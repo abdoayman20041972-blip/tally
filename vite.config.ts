@@ -74,5 +74,16 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // تقسيم الباندل: React وSupabase وPowerSync في chunks منفصلة عشان
+        // المتصفح يكاشها لوحدها (الباندل الواحد كان ~649 كيلوبايت).
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          supabase: ['@supabase/supabase-js'],
+          powersync: ['@powersync/web'],
+        },
+      },
+    },
   },
 });
