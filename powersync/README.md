@@ -1,6 +1,8 @@
 # PowerSync — Sync Streams
 
-`sync-streams.yaml` هو الملف المنشور فعلياً على النسخة `6b2941174a1ea46d8adc8cb7` (v4، 439 بايت، `edition: 3`، stream واحد `poc` على `poc_notes` بدون فلتر).
+`sync-streams.yaml` هو ملف v4 اللي اتحضّر للنشر على النسخة `6b2941174a1ea46d8adc8cb7` (439 بايت، `edition: 3`، stream واحد `poc` على `poc_notes` بدون فلتر).
+
+> **ملاحظة (جولة 0):** التأكد إن النسخة المنشورة فعلاً v4 محتاج نظرة على لوحة PowerSync — مش ممكن يتأكد من الريبو.
 
 ## ليه stream واحد بس
 
