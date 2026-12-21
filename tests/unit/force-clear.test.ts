@@ -52,6 +52,14 @@ describe('المسح القسري', () => {
     expect(disconnectAndClear).not.toHaveBeenCalled();
   });
 
+  it('getSession رجّع error مع session فاضية = بيفشل بأمان', async () => {
+    // {session:null, error} مش دليل إن الجلسة راحت — ما بنمسحش على شك.
+    signOut.mockResolvedValue(OFFLINE);
+    getSession.mockResolvedValue({ data: { session: null }, error: { message: 'boom' } });
+    await expect(forceClearDevice()).rejects.toBeTruthy();
+    expect(disconnectAndClear).not.toHaveBeenCalled();
+  });
+
   it('فشل مسح القاعدة ما بيدمرش الحمولات ولا قايمة «فشل رفعه»', async () => {
     signOut.mockResolvedValue({ error: null });
     disconnectAndClear.mockRejectedValueOnce(new Error('db busy'));

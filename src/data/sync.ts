@@ -108,8 +108,9 @@ export async function forceClearDevice(): Promise<void> {
     if (error) {
       let session: unknown = 'unknown';
       try {
-        const { data } = await supabase.auth.getSession();
-        session = data.session;
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        // خطأ مرجّع من getSession = مش متأكدين إن الجلسة راحت → نفشل بأمان.
+        session = sessionError ? 'unknown' : data.session;
       } catch {
         /* مش قادرين نتأكد — بنفشل بأمان ونخلي المستخدم يعيد */
       }
