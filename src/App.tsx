@@ -1,0 +1,95 @@
+import { useEffect, useState } from 'react';
+import { Link, NavLink, BrowserRouter } from 'react-router-dom';
+import { AppRoutes } from './routes';
+import { SyncPill, type SyncState } from './ui/SyncPill';
+import { Banner } from './ui/Banner';
+import { t } from './i18n/ar';
+import { isSyncConfigured } from './infra/config';
+import { useSyncStatus } from './features/poc/useSyncStatus';
+import { useRegisterSW } from 'virtual:pwa-register/react';
+
+function UpdatePrompt() {
+  const {
+    needRefresh: [needRefresh, setNeedRefresh],
+    updateServiceWorker,
+  } = useRegisterSW();
+
+  if (!needRefresh) return null;
+  return (
+    <Banner
+      tone="info"
+      title={t('updateReady')}
+      actionLabel={t('updateNow')}
+      onAction={() => void updateServiceWorker(true)}
+      secondaryLabel={t('updateLater')}
+      onSecondary={() => setNeedRefresh(false)}
+    >
+      {t('appName')}
+    </Banner>
+  );
+}
+
+function Shell() {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const sync = useSyncStatus();
+
+  useEffect(() => {
+    const goOnline = () => setOnline(true);
+    const goOffline = () => setOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  const state: SyncState = !isSyncConfigured()
+    ? 'unconfigured'
+    : sync.error
+      ? 'problem'
+      : !online
+        ? 'offline'
+        : sync.connected
+          ? 'online'
+          : 'syncing';
+
+  return (
+    <div className="shell">
+      <header className="shell__header">
+        <Link className="shell__brand" to="/">
+          <img className="shell__logo" src="/icons/favicon.svg" alt="" width={32} height={32} />
+          <span>{t('appName')}</span>
+          <span className="shell__phase">{t('phase')}</span>
+        </Link>
+        <SyncPill state={state} pendingCount={sync.pendingCount} />
+      </header>
+
+      <UpdatePrompt />
+
+      <main className="shell__main">
+        <AppRoutes />
+      </main>
+
+      <nav className="shell__nav" aria-label={t('navMore')}>
+        <NavLink className="shell__nav-link" to="/" end>
+          {t('navHome')}
+        </NavLink>
+        <NavLink className="shell__nav-link" to="/poc">
+          {t('navPoc')}
+        </NavLink>
+        <NavLink className="shell__nav-link" to="/logs">
+          {t('logsTitle')}
+        </NavLink>
+      </nav>
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <Shell />
+    </BrowserRouter>
+  );
+}

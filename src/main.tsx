@@ -1,0 +1,28 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+import { initUiPrefs } from './app/ui-prefs';
+import { logError } from './infra/logger';
+import './theme/tokens.css';
+import './styles/base.css';
+import './styles/components.css';
+
+initUiPrefs();
+
+window.addEventListener('error', (event) => {
+  logError('window', event.error ?? event.message);
+});
+window.addEventListener('unhandledrejection', (event) => {
+  logError('promise', event.reason);
+});
+
+const container = document.getElementById('root');
+if (!container) {
+  throw new Error('root element missing');
+}
+
+createRoot(container).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

@@ -1,0 +1,70 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { palette } from './src/theme/palette';
+import { buildTokensCss } from './src/theme/tokens';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+
+/** tokens.css بيتولد من palette.ts قبل أي بناء (خطة 10.1). */
+function tokensPlugin() {
+  return {
+    name: 'tally-tokens',
+    buildStart() {
+      fs.writeFileSync(path.join(root, 'src/theme/tokens.css'), buildTokensCss());
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [
+    react(),
+    tokensPlugin(),
+    VitePWA({
+      registerType: 'prompt',
+      injectRegister: null,
+      includeAssets: ['icons/icon.svg', 'icons/favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
+      manifest: {
+        name: 'Tally',
+        short_name: 'Tally',
+        description: 'بيع ومخزون وديون — أوفلاين أولاً',
+        lang: 'ar',
+        dir: 'rtl',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: palette.light.bg,
+        theme_color: palette.light.primary,
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: '/icons/icon-512-maskable.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+        globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico,webmanifest,wasm}'],
+        navigateFallback: '/index.html',
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
+  optimizeDeps: {
+    exclude: ['@powersync/web'],
+  },
+  worker: {
+    format: 'es',
+  },
+  build: {
+    target: 'es2022',
+    sourcemap: false,
+  },
+});
