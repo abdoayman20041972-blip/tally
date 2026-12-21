@@ -41,6 +41,22 @@ describe('logger (خطة 13.2)', () => {
     expect(message).toContain('duplicate key value');
   });
 
+  it('readLog بيتجاهل الصفوف المش مظبوطة في التخزين', () => {
+    localStorage.setItem(
+      'tally.error_log.v1',
+      JSON.stringify([
+        { id: 'a', at: 'now', level: 'error', area: 'sale', message: 'm', stack: '' },
+        { id: 'b', level: 'error' },
+        'nonsense',
+        null,
+        { id: 'c', at: 'now', level: 'weird', area: 'x', message: 'm', stack: '' },
+      ]),
+    );
+    const rows = readLog();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.id).toBe('a');
+  });
+
   it('بيحتفظ بآخر 500 صف بس', () => {
     for (let index = 0; index < limits.errorLogRows + 25; index += 1) {
       logError('loop', new Error(`e${index}`));

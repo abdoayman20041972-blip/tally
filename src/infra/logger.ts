@@ -84,12 +84,29 @@ export function describe(error: unknown): { message: string; stack: string } {
   return { message: sanitize(redactSecrets(json) || 'unknown', limits.errorMessageMax), stack: '' };
 }
 
+const LEVELS: LogLevel[] = ['error', 'warn', 'info'];
+
+function isLogRow(value: unknown): value is LogRow {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Partial<Record<keyof LogRow, unknown>>;
+  return (
+    typeof row.id === 'string' &&
+    typeof row.at === 'string' &&
+    typeof row.area === 'string' &&
+    typeof row.message === 'string' &&
+    typeof row.stack === 'string' &&
+    LEVELS.includes(row.level as LogLevel)
+  );
+}
+
 export function readLog(): LogRow[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const rows: unknown = JSON.parse(raw);
-    return Array.isArray(rows) ? (rows as LogRow[]) : [];
+    if (!Array.isArray(rows)) return [];
+    // التخزين ممكن يكون قديم أو متلاعب فيه: بناخد الصفوف اللي شكلها صح بس.
+    return rows.filter(isLogRow);
   } catch {
     return [];
   }
