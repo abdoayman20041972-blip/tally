@@ -3,7 +3,7 @@
 -- محتاج مخطط auth موجود (بيتحقق منه auth.users) زي باقي الاختبارات.
 
 begin;
-select plan(7);
+select plan(10);
 
 -- محلات ومستخدمين للاختبار (rollback في الآخر).
 insert into public.shops (id, name) values
@@ -12,7 +12,8 @@ insert into public.shops (id, name) values
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'owner1@test.local'),
   ('aaaaaaaa-0000-4000-8000-000000000002', 'owner2@test.local'),
-  ('aaaaaaaa-0000-4000-8000-000000000003', 'cashier1@test.local');
+  ('aaaaaaaa-0000-4000-8000-000000000003', 'cashier1@test.local'),
+  ('aaaaaaaa-0000-4000-8000-000000000004', 'blank-name@test.local');
 
 insert into public.shop_members (id, user_id, shop_id, display_name, role) values
   ('bbbbbbbb-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001',
@@ -26,7 +27,7 @@ insert into public.shop_members (id, user_id, shop_id, display_name, role) value
 select throws_ok(
   $$ insert into public.shop_members (id, user_id, shop_id, display_name, role)
      values ('cccccccc-0000-4000-8000-000000000001',
-             'aaaaaaaa-0000-4000-8000-000000000003',
+             'aaaaaaaa-0000-4000-8000-000000000004',
              '11111111-1111-4111-8111-111111111111', '   ', 'cashier') $$::text,
   '23514'::char(5),
   null::text,
@@ -88,6 +89,33 @@ select is(
                      '33333333-3333-4333-8333-333333333333')),
   38,
   'الـseed idempotent والمحل الجديد بياخد 19'
+);
+
+-- 8. تنزيل دور آخر مالك لكاشير مرفوض.
+select throws_ok(
+  $$ update public.shop_members set role = 'cashier'
+     where id = 'bbbbbbbb-0000-4000-8000-000000000001' $$::text,
+  '23514'::char(5),
+  null::text,
+  'تنزيل دور آخر مالك مرفوض'::text
+);
+
+-- 9. تعيين removed_at على آخر مالك مرفوض.
+select throws_ok(
+  $$ update public.shop_members set removed_at = now()
+     where id = 'bbbbbbbb-0000-4000-8000-000000000001' $$::text,
+  '23514'::char(5),
+  null::text,
+  'إزالة آخر مالك مرفوضة'::text
+);
+
+-- 10. حذف آخر مالك من القاعدة مرفوض كمان (مش بس من التطبيق).
+select throws_ok(
+  $$ delete from public.shop_members
+     where id = 'bbbbbbbb-0000-4000-8000-000000000001' $$::text,
+  '23514'::char(5),
+  null::text,
+  'حذف آخر مالك مرفوض'::text
 );
 
 select * from finish();

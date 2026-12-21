@@ -6,9 +6,19 @@
 
 -- 1) الاسم ما يبقاش فاضي. NOT VALID عشان الصفوف الموجودة على الحي ما توقفش التطبيق،
 --    والقيود على الصفوف الجديدة بتتطبق فورًا.
-alter table public.shop_members
-  add constraint shop_members_display_name_not_blank
-  check (btrim(display_name) <> '') not valid;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'shop_members_display_name_not_blank'
+      and conrelid = 'public.shop_members'::regclass
+  ) then
+    alter table public.shop_members
+      add constraint shop_members_display_name_not_blank
+      check (btrim(display_name) <> '') not valid;
+  end if;
+end;
+$$;
 
 -- 2) فهرس البحث اللي الاستريم والـRLS بيعتمدوا عليه.
 create index if not exists shop_members_user_active_idx
@@ -24,6 +34,24 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
+  -- DELETE مالوش `new`، فبنفصل الحالتين بدل ما نعتمد على NULL في الشرط.
+  if tg_op = 'DELETE' then
+    if old.role = 'owner' and old.active and old.removed_at is null then
+      if not exists (
+        select 1 from public.shop_members m
+        where m.shop_id = old.shop_id
+          and m.id <> old.id
+          and m.role = 'owner'
+          and m.active
+          and m.removed_at is null
+      ) then
+        raise exception 'آخر مالك في المحل ما ينفعش يتوقف أو يتشال'
+          using errcode = 'check_violation';
+      end if;
+    end if;
+    return old;
+  end if;
+
   if old.role = 'owner' and old.active and old.removed_at is null
      and not (new.role = 'owner' and new.active and new.removed_at is null) then
     if not exists (
@@ -48,7 +76,7 @@ revoke execute on function public.shop_members_keep_last_owner() from anon, auth
 
 drop trigger if exists shop_members_keep_last_owner on public.shop_members;
 create trigger shop_members_keep_last_owner
-  before update on public.shop_members
+  before update or delete on public.shop_members
   for each row execute function public.shop_members_keep_last_owner();
 
 -- 4) الـ19 صلاحية (خطة 7.7) وقيمها الافتراضية — مصدر واحد للحقيقة.
@@ -115,12 +143,17 @@ create trigger shops_seed_permissions
 create or replace function public.touch_updated_at()
 returns trigger
 language plpgsql
+security definer
+set search_path = public, pg_temp
 as $$
 begin
   new.updated_at := now();
   return new;
 end;
 $$;
+
+revoke execute on function public.touch_updated_at() from public;
+revoke execute on function public.touch_updated_at() from anon, authenticated;
 
 drop trigger if exists cashier_permissions_touch_updated_at on public.cashier_permissions;
 create trigger cashier_permissions_touch_updated_at

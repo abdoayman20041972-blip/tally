@@ -19,6 +19,16 @@ export function clearDeviceCode(): void {
   }
 }
 
+/** بيرجّع كود الجهاز زي ما هو بعد المسح (بيتحقق من الشكل قبل الحفظ). */
+export function saveDeviceCode(code: string): void {
+  if (!CODE.test(code)) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, code);
+  } catch {
+    /* التخزين ممكن يكون ممنوع */
+  }
+}
+
 export function readDeviceCode(): string {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);

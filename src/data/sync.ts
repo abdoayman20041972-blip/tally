@@ -11,6 +11,7 @@ import { clearSyncIssue } from './sync-errors';
 import { clearDeviceCode } from './repos/device';
 import { SupabaseConnector } from './connector';
 import { getDb } from './db';
+import { isSchemaMismatchError, markSchemaMismatch } from './repos/schema-mismatch';
 import { supabase } from './supabase';
 
 let started = false;
@@ -27,6 +28,8 @@ export async function connectSync(): Promise<void> {
     .connect(new SupabaseConnector())
     .catch((error: unknown) => {
       logError('sync.connect', error);
+      // عدم تطابق المخطط مالوش حل غير التصفير — لازم يوصل للواجهة مش يتبلع.
+      if (isSchemaMismatchError(error)) markSchemaMismatch(String(error));
       throw error;
     })
     .finally(() => {

@@ -5,6 +5,7 @@
  * - بيتأكد **بالقياس** إن `ps_crud` فضل فاضي بعد التصفير — مش بيفترض.
  */
 import { getDb } from '../db';
+import { readDeviceCode, saveDeviceCode } from './device';
 import {
   decideLocalReset,
   type LocalResetDecision,
@@ -29,7 +30,11 @@ export type LocalResetResult =
 
 /**
  * بيصفّر قاعدة الجهاز وبيرجع نتيجة متحققة.
- * الترتيب: عدّ الطابور → القرار → فصل ومسح كامل → مسح حالة المزامنة في localStorage → إعادة عدّ.
+ * **كود الجهاز وعداد الفواتير بيتاخدوا نسخة قبل المسح ويترجعوا بعده** — التصفير
+ * بيمسح كل حاجة محليًا، وضياعهم معناه عداد يبدأ من 1 وكود جهاز جديد، والـUNIQUE
+ * على (shop_id, receipt_no) هيرفض أول فواتير بعد التحديث.
+ * الترتيب: عدّ الطابور → القرار → نسخة من العداد والكود → فصل ومسح كامل →
+ * رجوع العداد والكود → مسح حالة المزامنة في localStorage → إعادة عدّ.
  */
 export async function resetLocalDatabase(): Promise<LocalResetResult> {
   const before = await countPendingUploads();
@@ -38,8 +43,25 @@ export async function resetLocalDatabase(): Promise<LocalResetResult> {
 
   const pendingBefore = before as number;
   const db = getDb();
+  const counter = await db.getAll<{
+    id: string;
+    device_code: string;
+    business_date: string;
+    last_seq: number;
+  }>('select id, device_code, business_date, last_seq from local_receipt_counter');
+  const deviceCode = readDeviceCode();
+
   await db.disconnectAndClear({ clearLocal: true });
+
+  // رجوع العداد وكود الجهاز بعد المسح — قبل أي حاجة تانية.
+  for (const row of counter) {
+    await db.execute(
+      'insert into local_receipt_counter (id, device_code, business_date, last_seq) values (?, ?, ?, ?)',
+      [row.id, row.device_code, row.business_date, row.last_seq],
+    );
+  }
   clearSyncLocalState();
+  saveDeviceCode(deviceCode);
 
   const after = await countPendingUploads();
   const pendingAfter = after === 'unknown' ? -1 : after;

@@ -1,6 +1,7 @@
 # Tally sync streams — PHASE 1 (accounts & login)
-# Full section 7.2 config is deferred to phase 1: PowerSync sync streams do not
-# support LIKE or EXISTS subqueries.
+# لغة Sync Streams بتدعم الفلترة بـsubqueries (`IN (SELECT ...)`) و`auth.user_id()`،
+# وده اللي مستخدم هنا. اللي مش مدعوم: `LIKE` و`EXISTS` — بنستخدم `IN (SELECT ...)`
+# بدالهم. الفلترة الكاملة حسب الدور (streams لكل صلاحية) لسه في بند 10 بعد الهوك.
 #
 # فلترة المحل (22 ديسمبر): النسخ المباشر (logical replication) مش بيطبق RLS،
 # فالعزل لازم يكون جوه الاستريم نفسه.
@@ -20,7 +21,7 @@ streams:
   members:
     auto_subscribe: true
     queries:
-      - SELECT * FROM shop_members WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true)
+      - SELECT * FROM shop_members WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true) AND (user_id = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true))
 
   devices:
     auto_subscribe: true

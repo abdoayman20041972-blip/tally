@@ -26,6 +26,12 @@ export function LocalResetCard() {
     };
   }, []);
 
+  // العدد بيتغير مع الوقت (الطابور بيرفع)، فالمستخدم لازم يقدر يقراه تاني.
+  async function refreshCount() {
+    setPending(null);
+    setPending(await countPendingUploads());
+  }
+
   async function run() {
     setBusy(true);
     setMessage(null);
@@ -66,13 +72,18 @@ export function LocalResetCard() {
           </Button>
         </div>
       ) : (
-        <Button
-          variant="ghost"
-          disabled={!state?.canReset || busy}
-          onClick={() => setConfirming(true)}
-        >
-          {t('localResetAction')}
-        </Button>
+        <div className="row">
+          <Button
+            variant="ghost"
+            disabled={!state?.canReset || busy}
+            onClick={() => setConfirming(true)}
+          >
+            {t('localResetAction')}
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={() => void refreshCount()}>
+            {t('localResetRefresh')}
+          </Button>
+        </div>
       )}
       {message ? <p className="muted">{message}</p> : null}
     </div>

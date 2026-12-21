@@ -9,6 +9,8 @@ import { isSyncConfigured } from './infra/config';
 import { useSyncStatus } from './features/poc/useSyncStatus';
 import { startSyncSession } from './data/sync';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { readSchemaMismatch } from './data/repos/schema-mismatch';
+import { LocalResetCard } from './features/sync-status/LocalResetCard';
 
 function UpdatePrompt() {
   const {
@@ -33,6 +35,7 @@ function UpdatePrompt() {
 
 function Shell() {
   const [online, setOnline] = useState(() => navigator.onLine);
+  const [schemaMismatch] = useState<string | null>(() => readSchemaMismatch());
   const sync = useSyncStatus();
 
   useEffect(() => {
@@ -75,6 +78,14 @@ function Shell() {
       </header>
 
       <UpdatePrompt />
+
+      {schemaMismatch ? (
+        <section className="panel" aria-live="polite">
+          <h2 className="panel__title">{t('schemaMismatchTitle')}</h2>
+          <p className="muted">{t('schemaMismatchBody')}</p>
+          <LocalResetCard />
+        </section>
+      ) : null}
 
       <main className="shell__main">
         <AppRoutes />

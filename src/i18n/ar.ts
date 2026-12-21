@@ -151,6 +151,10 @@ export const ar = {
   failedIgnore: 'تجاهل',
   failedIgnoreConfirm: 'متأكد؟ تجاهل',
   failedIgnoreCancel: 'إلغاء',
+  schemaMismatchTitle: 'التطبيق اتحدّث ومحتاج يعيد تحميل البيانات',
+  schemaMismatchBody:
+    'البيانات القديمة على الجهاز مش متوافقة مع النسخة الجديدة. التحديث بيعيد تحميلها من السيرفر، وعداد الفواتير وكود الجهاز بيرجعوا زي ما هما.',
+  localResetRefresh: 'حدّث العدد',
   localResetTitle: 'تحديث بيانات الجهاز',
   localResetReading: 'بنتأكد من الطابور الأول…',
   localResetAction: 'حدّث البيانات',
