@@ -124,6 +124,42 @@ export async function forceClearDevice(): Promise<void> {
   clearSyncLocalState();
 }
 
+const LAST_USER_KEY = 'tally.last_user.v1';
+
+/** آخر حساب سجّل دخول على الجهاز ده (مش سر، مجرد معرّف للمقارنة). */
+export function readLastUserId(): string | null {
+  try {
+    return localStorage.getItem(LAST_USER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * تبديل الحساب على نفس الجهاز (تطبيق محلات: جهاز واحد، أكتر من حساب).
+ *
+ * لو اللي داخل غير آخر واحد سجّل هنا، بنمسح بيانات المستخدم القديم — صفوف
+ * `poc_notes` المحلية والعدّاد (جوه قاعدة الجهاز) وكود الجهاز والطابور — **قبل**
+ * ما المزامنة تبدأ، عشان مايشوفش صفوف حد تاني ولو للحظة. نفس المستخدم: مفيش أي
+ * مسح، عشان مايتعملش تنزيل كامل كل مرة يفتح التطبيق.
+ *
+ * بيرجّع true لو حصل تبديل.
+ */
+export async function prepareLocalUser(userId: string): Promise<boolean> {
+  const last = readLastUserId();
+  if (last === userId) return false;
+  if (last !== null) {
+    await disconnectAndClearSync({ clearLocal: true });
+    clearSyncLocalState();
+  }
+  try {
+    localStorage.setItem(LAST_USER_KEY, userId);
+  } catch {
+    /* التخزين ممكن يكون ممنوع — المقارنة هتتكرر المرة الجاية */
+  }
+  return last !== null;
+}
+
 /**
  * بينادى مرة واحدة عند فتح التطبيق. بيربط الاتصال بالجلسة المحفوظة
  * وبأي تغيّر جلسة بعد كده (دخول/خروج/تجديد توكن).
@@ -137,7 +173,15 @@ export function startSyncSession(): void {
   const later = (work: () => void) => window.setTimeout(work, 0);
 
   void client.auth.getSession().then(({ data }) => {
-    if (data.session) later(() => void connectSync().catch(() => undefined));
+    const userId = data.session?.user.id;
+    if (!userId) return;
+    // تبديل الحساب بيتحل قبل الاتصال، مش بعده.
+    later(
+      () =>
+        void prepareLocalUser(userId)
+          .then(() => connectSync())
+          .catch((error) => logError('sync.prepareUser', error)),
+    );
   });
 
   client.auth.onAuthStateChange((event, session) => {

@@ -5,7 +5,12 @@ import { Banner } from '../../ui/Banner';
 import { t } from '../../i18n/ar';
 import { isSyncConfigured } from '../../infra/config';
 import { supabase } from '../../data/supabase';
-import { clearSyncLocalState, connectSync, disconnectAndClearSync } from '../../data/sync';
+import {
+  clearSyncLocalState,
+  connectSync,
+  disconnectAndClearSync,
+  prepareLocalUser,
+} from '../../data/sync';
 import { addNote as addNoteRow, listNotes, type PocNote } from '../../data/repos/poc-notes';
 import { readCounter, setCounter as writeCounter } from '../../data/repos/receipt-counter';
 import { readPendingUploadCount } from '../../data/repos/sync-status';
@@ -16,6 +21,7 @@ import { cairoBusinessDate } from '../../infra/clock';
 import { logError } from '../../infra/logger';
 import { SyncDetails } from './SyncDetails';
 import { NotesCard } from './NotesCard';
+import { noteComposerState } from './note-composer';
 import { GateCard } from './GateCard';
 
 interface SessionInfo {
@@ -87,6 +93,8 @@ export function PocPage() {
     setPassword('');
     setInfo(readSessionInfo(data.session));
     try {
+      // حساب تاني على نفس الجهاز؟ بيانات الحساب القديم تتشال قبل المزامنة.
+      await prepareLocalUser(data.session.user.id);
       await connectSync();
       setMessage(t('syncOnline'));
     } catch {
@@ -194,6 +202,8 @@ export function PocPage() {
     window.setTimeout(() => window.location.reload(), 800);
   }
 
+  const composer = noteComposerState(info);
+
   if (!isSyncConfigured()) {
     return (
       <div className="page">
@@ -236,7 +246,14 @@ export function PocPage() {
         )}
       </section>
 
-      <NotesCard notes={notes} body={body} onBodyChange={setBody} onAdd={() => void addNote()} />
+      <NotesCard
+        notes={notes}
+        body={body}
+        onBodyChange={setBody}
+        onAdd={() => void addNote()}
+        disabled={composer.disabled}
+        hint={composer.hint}
+      />
 
       <GateCard />
 

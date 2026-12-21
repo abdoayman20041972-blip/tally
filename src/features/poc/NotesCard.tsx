@@ -10,10 +10,20 @@ export interface NotesCardProps {
   body: string;
   onBodyChange: (value: string) => void;
   onAdd: () => void;
+  /** مش داخل؟ الخانة والزرار بيتعطّلوا مع سبب واضح. */
+  disabled?: boolean;
+  hint?: string | null;
 }
 
 /** كارت «نص بيتزامن» في صفحة التجربة (خطة 14). */
-export function NotesCard({ notes, body, onBodyChange, onAdd }: NotesCardProps) {
+export function NotesCard({
+  notes,
+  body,
+  onBodyChange,
+  onAdd,
+  disabled = false,
+  hint = null,
+}: NotesCardProps) {
   return (
     <section className="card">
       <h2 className="card__title">{t('pocNoteTitle')}</h2>
@@ -22,8 +32,12 @@ export function NotesCard({ notes, body, onBodyChange, onAdd }: NotesCardProps) 
         value={body}
         onChange={onBodyChange}
         placeholder={t('pocNotePlaceholder')}
+        disabled={disabled}
       />
-      <Button onClick={onAdd}>{t('pocAddNote')}</Button>
+      <Button onClick={onAdd} disabled={disabled}>
+        {t('pocAddNote')}
+      </Button>
+      {hint ? <p className="muted">{hint}</p> : null}
       {notes.length === 0 ? (
         <EmptyState title={t('pocNotesEmpty')} />
       ) : (

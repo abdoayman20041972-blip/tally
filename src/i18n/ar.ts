@@ -98,6 +98,7 @@ export const ar = {
   pocSignedInAs: 'داخل باسم {name}',
   pocNoteTitle: 'نص بيتزامن',
   pocNotePlaceholder: 'اكتب أي حاجة…',
+  pocNoteNeedsSignIn: 'سجّل دخول الأول عشان تكتب — الكتابة من غير حساب بتترفض.',
   pocAddNote: 'أضف',
   pocNotesEmpty: 'مفيش نصوص لسه',
   pocNoteFailed: 'النص ما اتسجلش — جرّب تاني.',
