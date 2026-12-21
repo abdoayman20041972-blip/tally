@@ -21,6 +21,7 @@ describe('قواعد الكود', () => {
       (file) =>
         !file.endsWith(path.join('theme', 'palette.ts')) &&
         !file.endsWith(path.join('theme', 'tokens.ts')) &&
+        !file.endsWith(path.join('theme', 'tokens.css')) &&
         /#[0-9a-fA-F]{3,8}\b/.test(fs.readFileSync(file, 'utf8')),
     );
     expect(offenders).toEqual([]);

@@ -3,54 +3,19 @@
 @font-face {
   font-family: 'Cairo';
   font-style: normal;
-  font-weight: 400;
+  font-weight: 400 800;
   font-display: swap;
-  src: url('/fonts/Cairo-400-arabic.woff2') format('woff2');
+  src: url('/fonts/Cairo-arabic.woff2') format('woff2');
   unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF,
     U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
 }
+
 @font-face {
   font-family: 'Cairo';
   font-style: normal;
-  font-weight: 400;
+  font-weight: 400 800;
   font-display: swap;
-  src: url('/fonts/Cairo-400-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
-    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Cairo';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/fonts/Cairo-600-arabic.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF,
-    U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
-}
-@font-face {
-  font-family: 'Cairo';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/fonts/Cairo-600-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
-    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Cairo';
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url('/fonts/Cairo-800-arabic.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF,
-    U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
-}
-@font-face {
-  font-family: 'Cairo';
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url('/fonts/Cairo-800-latin.woff2') format('woff2');
+  src: url('/fonts/Cairo-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
@@ -191,18 +156,18 @@ a:hover {
 
 @media (min-width: 900px) {
   .shell {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 100dvh;
   }
 
-  .shell__header {
-    position: static;
-    order: 2;
-  }
-
+  /* في RTL العمود الأول على اليمين: الشريط الجانبي يمين (خطة 9.1) */
   .shell__nav {
+    grid-column: 1;
+    grid-row: 1 / span 2;
     position: sticky;
     top: 0;
-    order: 1;
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
@@ -211,19 +176,22 @@ a:hover {
     padding: var(--space-6) var(--space-3);
     border-block-start: none;
     border-inline-end: 1px solid var(--border);
+    background: var(--surface);
   }
 
-  .shell__nav-link {
-    justify-content: flex-start;
+  .shell__header {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .shell__main {
-    flex: 1;
+    grid-column: 2;
+    grid-row: 2;
     padding: var(--space-6);
     padding-block-end: var(--space-8);
   }
 
-  .shell__header {
-    order: 0;
+  .shell__nav-link {
+    justify-content: flex-start;
   }
 }

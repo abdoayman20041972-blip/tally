@@ -28,11 +28,12 @@ export function useSyncStatus(): SyncStatusView {
         const status = db.currentStatus;
         const stats = await db.getUploadQueueStats();
         if (cancelled) return;
+        const failure = status?.uploadError ?? status?.downloadError ?? null;
         setView({
           connected: Boolean(status?.connected),
           hasSynced: Boolean(status?.hasSynced),
           pendingCount: stats.count,
-          error: status?.uploadError ?? status?.downloadError ?? null,
+          error: failure ? String(failure) : null,
         });
       } catch {
         if (!cancelled) setView((prev) => ({ ...prev, error: 'status-failed' }));
