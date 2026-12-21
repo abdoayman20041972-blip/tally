@@ -13,7 +13,7 @@ create table if not exists public.shops (
 
 create table if not exists public.shop_members (
   id uuid primary key,
-  user_id uuid not null,
+  user_id uuid not null references auth.users(id),
   shop_id uuid not null references public.shops(id),
   display_name text not null,
   role text not null check (role in ('owner','cashier')),
@@ -137,7 +137,7 @@ create table if not exists public.customer_ledger (
   amount integer not null,
   reason text not null check (reason in ('sale_credit','collection','collection_void','void','adjust','opening_balance')),
   ref_id uuid,
-  reversed_ref_id uuid,
+  reversed_ref_id uuid references public.customer_ledger(id),
   business_date date not null,
   at timestamptz not null,
   note text,
@@ -198,7 +198,7 @@ create table if not exists public.supplier_ledger (
   amount integer not null,
   reason text not null check (reason in ('purchase_credit','payment','payment_void','adjust','opening_balance')),
   ref_id uuid,
-  reversed_ref_id uuid,
+  reversed_ref_id uuid references public.supplier_ledger(id),
   business_date date not null,
   at timestamptz not null,
   note text,
