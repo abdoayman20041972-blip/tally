@@ -9,6 +9,23 @@ export const ADMIN_TABLE_KIND: Record<string, string> = {
   cashier_permissions: 'set_cashier_permission',
 };
 
+/** PUT على `devices` = جهاز جديد (register)، وPATCH = تغيير اسم جهاز موجود. */
+export function adminKindFor(table: string, op: string): string | null {
+  if (table === 'devices') return op === 'PUT' ? 'register_device' : 'rename_device';
+  return ADMIN_TABLE_KIND[table] ?? null;
+}
+
+/**
+ * PowerSync بيبعت في الـPATCH الأعمدة المتغيّرة بس، والحمولة محتاجة الصف كامل.
+ * بنكمّل الناقص من الصف المحلي بدل ما نرفض العملية.
+ */
+export function mergeAdminData(
+  opData: Record<string, unknown> | null | undefined,
+  row: Record<string, unknown> | null,
+): Record<string, unknown> {
+  return { ...(row ?? {}), ...(opData ?? {}) };
+}
+
 export function isAdminTable(table: string): boolean {
   return table in ADMIN_TABLE_KIND;
 }
@@ -16,6 +33,7 @@ export function isAdminTable(table: string): boolean {
 export interface AdminOpInput {
   table: string;
   id: string;
+  op: string;
   opData: Record<string, unknown> | null | undefined;
 }
 
@@ -40,11 +58,11 @@ export function buildAdminPayload(
   opId: string,
   performedAt: string,
 ): Record<string, unknown> | null {
-  const kind = ADMIN_TABLE_KIND[input.table];
+  const kind = adminKindFor(input.table, input.op);
   if (!kind) return null;
   const data = input.opData ?? {};
 
-  if (kind === 'rename_device') {
+  if (kind === 'register_device' || kind === 'rename_device') {
     const code = typeof data.code === 'string' ? data.code : '';
     const name = typeof data.name === 'string' ? data.name.trim() : '';
     if (!code || !name) return null;
@@ -70,6 +88,29 @@ export function buildAdminPayload(
 }
 
 export type ApplyOutcome = 'ok' | 'review' | 'rejected' | 'retry';
+
+/** أكواد الرفض اللي بترجع من السيرفر — النص العربي في i18n. */
+export const REJECTION_KEYS: Record<string, string> = {
+  owner_only: 'rejectOwnerOnly',
+  bad_allowed: 'rejectBadAllowed',
+  bad_setting: 'rejectBadSetting',
+  bad_setting_value: 'rejectBadSettingValue',
+  bad_device: 'rejectBadDevice',
+  device_code_taken: 'rejectDeviceCodeTaken',
+  device_not_found: 'rejectDeviceNotFound',
+  unknown_action: 'rejectUnknownAction',
+  missing_action: 'rejectMissingAction',
+  unknown_kind: 'rejectUnknownKind',
+  no_membership: 'rejectNoMembership',
+  duplicate_membership: 'rejectDuplicateMembership',
+  already_applied: 'rejectAlreadyApplied',
+  bad_op_id: 'rejectBadOpId',
+  no_session: 'rejectNoSession',
+};
+
+export function rejectionKey(reason: string): string {
+  return REJECTION_KEYS[reason] ?? 'rejectUnknown';
+}
 
 export interface ApplyResult {
   status?: string;

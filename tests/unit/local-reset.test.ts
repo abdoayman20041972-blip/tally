@@ -19,6 +19,13 @@ describe('قرار تصفير البيانات المحلية (بند 2)', () =>
     expect(localResetWarning('unknown')).toContain('مش قادرين نتأكد');
   });
 
+  it('العداد الضايع بيقفل التصفير', () => {
+    const decision = decideLocalReset(0, true);
+    expect(decision).toMatchObject({ allowed: false, reason: 'counter_lost' });
+    expect(resetCardState(0, true).canReset).toBe(false);
+    expect(localResetWarning(0, true)).toContain('كلّم المالك');
+  });
+
   it('التحذير بيقول اللي هيفضل لما كل حاجة اترفعت', () => {
     expect(localResetWarning(0)).toContain('عداد الفواتير');
   });

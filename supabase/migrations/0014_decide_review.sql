@@ -25,10 +25,15 @@ begin
     set allowed = (p_payload->'allowed')::boolean, updated_at = now(), updated_by = p_user
     where p.shop_id = p_shop and p.action = p_payload->>'action';
     get diagnostics v_rows = row_count;
-  elsif p_kind = 'rename_device' then
+  elsif p_kind = 'register_device' then
     insert into public.devices (id, shop_id, code, name, created_by)
     values (gen_random_uuid(), p_shop, p_payload->>'device_code', btrim(p_payload->>'name'), p_user)
-    on conflict (shop_id, code) do update set name = excluded.name;
+    on conflict (shop_id, code) do nothing;
+    get diagnostics v_rows = row_count;
+  elsif p_kind = 'rename_device' then
+    update public.devices d
+    set name = btrim(p_payload->>'name')
+    where d.shop_id = p_shop and d.code = p_payload->>'device_code';
     get diagnostics v_rows = row_count;
   elsif p_kind = 'update_setting' then
     insert into public.settings (id, shop_id, key, value, created_by)

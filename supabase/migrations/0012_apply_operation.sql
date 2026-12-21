@@ -50,7 +50,9 @@ $$;
 
 revoke all on function public.log_rejected_op(uuid, uuid, uuid, text, text, text) from public;
 revoke all on function public.log_rejected_op(uuid, uuid, uuid, text, text, text) from anon;
-grant execute on function public.log_rejected_op(uuid, uuid, uuid, text, text, text) to authenticated;
+-- مفيش grant: apply_operation هي الـsecurity definer اللي بتناديها. الـgrant هنا كان
+-- بيدي أي مستخدم مسجّل القدرة يكتب صفوف op_log لأي محل.
+revoke all on function public.log_rejected_op(uuid, uuid, uuid, text, text, text) from authenticated;
 
 create or replace function public.apply_operation(payload jsonb)
 returns jsonb
@@ -105,7 +107,7 @@ begin
     perform public.log_rejected_op(v_shop, v_user, v_op_id, v_kind, 'missing_kind', 'owner');
     return jsonb_build_object('status', 'rejected', 'reason', 'missing_kind');
   end if;
-  if v_kind not in ('set_cashier_permission', 'rename_device', 'update_setting') then
+  if v_kind not in ('set_cashier_permission', 'register_device', 'rename_device', 'update_setting') then
     perform public.log_rejected_op(v_shop, v_user, v_op_id, v_kind, 'unknown_kind', 'owner');
     return jsonb_build_object('status', 'rejected', 'reason', 'unknown_kind');
   end if;
@@ -131,7 +133,7 @@ begin
       return jsonb_build_object('status', 'rejected', 'reason', 'bad_allowed');
     end if;
     v_allowed := (payload->'allowed')::boolean;
-  elsif v_kind = 'rename_device' then
+  elsif v_kind in ('register_device', 'rename_device') then
     if v_code is null or v_code = '' or v_name is null or btrim(v_name) = '' then
       perform public.log_rejected_op(v_shop, v_user, v_op_id, v_kind, 'bad_device', 'shared');
     return jsonb_build_object('status', 'rejected', 'reason', 'bad_device');
@@ -171,11 +173,19 @@ begin
       where p.shop_id = v_shop and p.action = v_action;
       get diagnostics v_rows = row_count;
       v_summary := 'تعديل صلاحية: ' || v_action || ' = ' || v_allowed::text;
-    elsif v_kind = 'rename_device' then
-      -- upsert: أول إعداد جهاز بيعمل الصف، والتاني بيغيّر الاسم بس.
+    elsif v_kind = 'register_device' then
+      -- جهاز جديد بس. `do nothing` مقصود: كود محجوز ما بيتسرقش من جهاز تاني،
+      -- والتطبيق بيقترح الكود اللي بعده مرة واحدة لما يشوف device_code_taken.
       insert into public.devices (id, shop_id, code, name, created_by)
       values (gen_random_uuid(), v_shop, v_code, btrim(v_name), v_user)
-      on conflict (shop_id, code) do update set name = excluded.name;
+      on conflict (shop_id, code) do nothing;
+      get diagnostics v_rows = row_count;
+      v_summary := 'تسجيل جهاز ' || v_code || ': ' || btrim(v_name);
+    elsif v_kind = 'rename_device' then
+      -- تغيير اسم جهاز موجود بس — مش بيعمل صف.
+      update public.devices d
+      set name = btrim(v_name)
+      where d.shop_id = v_shop and d.code = v_code;
       get diagnostics v_rows = row_count;
       v_summary := 'اسم الجهاز ' || v_code || ': ' || btrim(v_name);
     else
@@ -189,12 +199,23 @@ begin
 
     -- التحقق الحقيقي: صف اتكتب/اتغيّر فعلًا في الجدول الهدف.
     if v_rows <> 1 then
+      if v_kind = 'register_device' then
+        -- الكود محجوز: رفض واضح للتطبيق (مش review).
+        update public.applied_ops set status = 'rejected' where id = v_op_id;
+        perform public.log_rejected_op(v_shop, v_user, v_op_id, v_kind, 'device_code_taken', 'shared');
+        return jsonb_build_object('status', 'rejected', 'reason', 'device_code_taken', 'op_id', v_op_id);
+      elsif v_kind = 'rename_device' then
+        update public.applied_ops set status = 'rejected' where id = v_op_id;
+        perform public.log_rejected_op(v_shop, v_user, v_op_id, v_kind, 'device_not_found', 'shared');
+        return jsonb_build_object('status', 'rejected', 'reason', 'device_not_found', 'op_id', v_op_id);
+      end if;
       raise exception 'apply_operation: لم يتم كتابة أي صف للعملية %', v_op_id;
     end if;
 
     insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
     values (gen_random_uuid(), v_shop, now(), v_user, v_kind, v_kind, v_op_id, v_summary,
-            case when v_kind = 'rename_device' then 'shared' else 'owner' end, '{}'::jsonb);
+            case when v_kind in ('register_device', 'rename_device') then 'shared' else 'owner' end,
+            '{}'::jsonb);
   exception when others then
     -- مفيش عملية تضيع: بتتحفظ كاملة في المراجعة وحالتها تتحول review.
     update public.applied_ops set status = 'review' where id = v_op_id;
@@ -202,7 +223,12 @@ begin
       (id, shop_id, op_id, kind, payload, before_snapshot, base_rev, "by", performed_at, received_at, reason, status)
     values
       (gen_random_uuid(), v_shop, v_op_id, v_kind, payload, null, null, v_user,
-       coalesce((payload->>'performed_at')::timestamptz, now()), now(),
+       case
+         when jsonb_typeof(payload->'performed_at') = 'string'
+              and (payload->>'performed_at') ~ '^\d{4}-\d{2}-\d{2}T'
+           then (payload->>'performed_at')::timestamptz
+         else now()
+       end, now(),
        sqlerrm, 'pending')
     on conflict (op_id) do nothing;
     return jsonb_build_object('status', 'review', 'reason', 'server_error', 'op_id', v_op_id);

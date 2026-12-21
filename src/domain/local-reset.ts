@@ -5,17 +5,24 @@
  */
 export type PendingCount = number | 'unknown';
 
-export type LocalResetDecision =
-  { allowed: true } | { allowed: false; reason: 'pending' | 'unknown'; pending: PendingCount };
+/** العداد ضاع في تصفير سابق: مفيش تصفير تاني لحد ما المالك يتصرف. */
+export type ResetBlocker = 'pending' | 'unknown' | 'counter_lost';
 
-export function decideLocalReset(pending: PendingCount): LocalResetDecision {
+export type LocalResetDecision =
+  { allowed: true } | { allowed: false; reason: ResetBlocker; pending: PendingCount };
+
+export function decideLocalReset(pending: PendingCount, counterLost = false): LocalResetDecision {
+  if (counterLost) return { allowed: false, reason: 'counter_lost', pending };
   if (pending === 'unknown') return { allowed: false, reason: 'unknown', pending };
   if (pending > 0) return { allowed: false, reason: 'pending', pending };
   return { allowed: true };
 }
 
 /** نص التحذير قبل التصفير: بيقول بالظبط إيه اللي هيتمسح وإيه اللي هيفضل. */
-export function localResetWarning(pending: PendingCount): string {
+export function localResetWarning(pending: PendingCount, counterLost = false): string {
+  if (counterLost) {
+    return 'عداد الفواتير ضاع في تصفير سابق. ما تعملش تصفير تاني — كلّم المالك.';
+  }
   if (pending === 'unknown') {
     return 'مش قادرين نتأكد إن كل حاجة اترفعت. استنى النت وجرّب تاني قبل التحديث.';
   }
@@ -35,11 +42,11 @@ export type ResetCardState = {
   message: string;
 };
 
-export function resetCardState(pending: PendingCount): ResetCardState {
-  const decision = decideLocalReset(pending);
+export function resetCardState(pending: PendingCount, counterLost = false): ResetCardState {
+  const decision = decideLocalReset(pending, counterLost);
   return {
     canReset: decision.allowed,
     tone: decision.allowed ? 'success' : 'warning',
-    message: localResetWarning(pending),
+    message: localResetWarning(pending, counterLost),
   };
 }

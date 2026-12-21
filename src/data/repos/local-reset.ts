@@ -66,7 +66,7 @@ export async function resetLocalDatabase(): Promise<LocalResetResult> {
 
   // العداد لازم يرجع زي ما كان: بنقيسه مش بنفترضه.
   const restored = await db.getAll<{ id: string }>('select id from local_receipt_counter');
-  if (counter.length > 0 && restored.length === 0) {
+  if (restored.length !== counter.length) {
     return { status: 'counter_lost', counterRows: 0 };
   }
 

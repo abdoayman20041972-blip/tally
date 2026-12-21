@@ -3,14 +3,38 @@ import { HomePage } from './features/home/HomePage';
 import { PocPage } from './features/poc/PocPage';
 import { LogsPage } from './features/logs/LogsPage';
 import { NotFoundPage } from './features/home/NotFoundPage';
+import { LoginPage } from './features/auth/LoginPage';
+import { RequireSession } from './features/auth/RequireSession';
 
-/** مسارات المرحلة 0 بس. شاشات البيع والدخول في المراحل اللي بعدها. */
+/** مسارات المرحلة 0 + الدخول (المرحلة 1، بند 5). */
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/poc" element={<PocPage />} />
-      <Route path="/logs" element={<LogsPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/"
+        element={
+          <RequireSession>
+            <HomePage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/poc"
+        element={
+          <RequireSession>
+            <PocPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/logs"
+        element={
+          <RequireSession>
+            <LogsPage />
+          </RequireSession>
+        }
+      />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

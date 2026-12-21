@@ -1,0 +1,23 @@
+/** حالة الجلسة في الواجهة (المرحلة 1، بند 5). */
+import { useEffect, useState } from 'react';
+import { hasSession, watchSession } from '../../data/repos/session';
+
+export type SessionState = 'checking' | 'signed-in' | 'signed-out';
+
+export function useSession(): SessionState {
+  const [state, setState] = useState<SessionState>('checking');
+
+  useEffect(() => {
+    let alive = true;
+    void hasSession().then((signedIn) => {
+      if (alive) setState(signedIn ? 'signed-in' : 'signed-out');
+    });
+    const stop = watchSession((signedIn) => setState(signedIn ? 'signed-in' : 'signed-out'));
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, []);
+
+  return state;
+}

@@ -32,8 +32,10 @@ import {
 import { attemptKey, bumpUploadAttempt, clearUploadAttempt } from './upload-attempts';
 import { markTransientUploadFailure, markUploadOk, markUploadProblem } from './sync-signal';
 import { recordFailedUpload } from './failed-uploads';
-import { buildAdminPayload, interpretApplyResult, isAdminTable } from './admin-ops';
-import { clearOpId, opIdFor } from './repos/upload-op-id';
+import { buildAdminPayload, interpretApplyResult, isAdminTable, mergeAdminData } from './admin-ops';
+import { opIdFor } from './repos/upload-op-id';
+import { readDeviceCode } from './repos/device';
+import { getDb } from './db';
 
 /** بعد كام محاولة مؤقتة الصف يتحول لقائمة «فشل رفعه» والطابور يكمّل. */
 const MAX_UPLOAD_ATTEMPTS = 5;
@@ -129,9 +131,19 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
   private async uploadAdminOp(op: CrudEntry): Promise<void> {
     if (!supabase) throw new Error('supabase-not-configured');
     const key = attemptKey(op.table, op.id);
-    const opId = opIdFor(op.table, op.clientId);
+    const opId = await opIdFor(readDeviceCode(), op.table, op.clientId);
+    // الصف كامل من القاعدة المحلية + الأعمدة المتغيّرة فوقه (PATCH بيبعت المتغيّر بس).
+    let localRow: Record<string, unknown> | null = null;
+    try {
+      localRow = await getDb().get<Record<string, unknown>>(
+        `select * from ${op.table} where id = ?`,
+        [op.id],
+      );
+    } catch {
+      localRow = null;
+    }
     const payload = buildAdminPayload(
-      { table: op.table, id: op.id, opData: op.opData },
+      { table: op.table, id: op.id, op: op.op, opData: mergeAdminData(op.opData, localRow) },
       opId,
       new Date().toISOString(),
     );
@@ -160,19 +172,17 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         table: op.table,
         rowId: op.id,
         data: op.opData ?? {},
-        message: `rejected:${reason}`,
+        message: reason,
         attempts: 0,
       });
       recordSyncIssue(`rejected ${op.table}:${op.id}: ${reason}`);
       markUploadProblem();
-      clearOpId(op.table, op.clientId);
       return;
     }
     if (outcome === 'retry') {
       throw Object.assign(new Error(`apply-operation-${reason}`), { status: 500 });
     }
     // applied أو review: العملية اتقبلت على السيرفر (review مستنية المالك) — الطابور بيكمّل.
-    clearOpId(op.table, op.clientId);
     clearUploadAttempt(key);
     markUploadOk();
   }

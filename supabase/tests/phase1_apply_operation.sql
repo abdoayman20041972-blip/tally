@@ -2,7 +2,7 @@
 -- يتشغّل يدويًا (قرار عبده 22 ديسمبر) جوّا transaction ويرجع.
 
 begin;
-select plan(12);
+select plan(16);
 
 insert into public.shops (id, name) values
   ('44444444-4444-4444-8444-444444444444', 'shop-apply');
@@ -85,13 +85,13 @@ select is(
 );
 reset role;
 
--- 9. rename_device على كود مش موجود بيعمل صف جهاز جديد (upsert مش update بس).
+-- 9. register_device بيعمل صف جهاز جديد (والـrename مش بيعمل صف — اختبار 15).
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000001"}';
 select is(
-  (public.apply_operation('{"kind":"rename_device","op_id":"99999999-0000-4000-8000-000000000005","device_code":"A9","name":"جهاز جديد"}'::jsonb))->>'status',
+  (public.apply_operation('{"kind":"register_device","op_id":"99999999-0000-4000-8000-000000000005","device_code":"A9","name":"جهاز جديد"}'::jsonb))->>'status',
   'applied',
-  'rename_device بيعمل جهاز جديد'
+  'register_device بيعمل جهاز جديد'
 );
 select is(
   (select name from public.devices
@@ -114,6 +114,37 @@ select is(
   (select count(*)::int from public.shop_members),
   2,
   'المالك بيشوف كل صفوف المحل'
+);
+
+-- 12. register_device على كود مش موجود → applied وبيعمل صف.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation('{"kind":"register_device","op_id":"99999999-0000-4000-8000-000000000006","device_code":"C1","name":"جهاز 3"}'::jsonb))->>'status',
+  'applied',
+  'register_device بيعمل جهاز جديد'
+);
+
+-- 13. register_device على كود محجوز → rejected device_code_taken (مش upsert).
+select is(
+  (public.apply_operation('{"kind":"register_device","op_id":"99999999-0000-4000-8000-000000000007","device_code":"C1","name":"جهاز تاني"}'::jsonb))->>'reason',
+  'device_code_taken',
+  'كود محجوز بيرفض مش بيتسرق'
+);
+
+-- 14. الاسم القديم ما اتغيرش من المحاولة المرفوضة.
+select is(
+  (select name from public.devices
+   where shop_id = '44444444-4444-4444-8444-444444444444' and code = 'C1'),
+  'جهاز 3',
+  'المحاولة المرفوضة ما غيرتش الاسم'
+);
+
+-- 15. rename_device على كود مش موجود → rejected device_not_found (مش بيعمل صف).
+select is(
+  (public.apply_operation('{"kind":"rename_device","op_id":"99999999-0000-4000-8000-000000000008","device_code":"Z9","name":"مش موجود"}'::jsonb))->>'reason',
+  'device_not_found',
+  'rename_device مش بيعمل صف جديد'
 );
 
 select * from finish();

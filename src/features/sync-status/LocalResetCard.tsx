@@ -15,6 +15,7 @@ export function LocalResetCard() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [counterLost, setCounterLost] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -41,6 +42,8 @@ export function LocalResetCard() {
         setMessage(`${t('localResetDone')} (${result.pendingBefore} → ${result.pendingAfter})`);
         window.setTimeout(() => window.location.reload(), 800);
       } else if (result.status === 'counter_lost') {
+        // العداد ضاع: الزرار يتقفل، مفيش تصفير تاني من غير المالك.
+        setCounterLost(true);
         setMessage(t('localResetCounterLost'));
       } else if (result.status === 'refused') {
         setMessage(
@@ -58,7 +61,7 @@ export function LocalResetCard() {
     }
   }
 
-  const state = pending === null ? null : resetCardState(pending);
+  const state = pending === null ? null : resetCardState(pending, counterLost);
 
   return (
     <div className="panel">

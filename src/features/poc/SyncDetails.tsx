@@ -10,6 +10,7 @@ import {
 } from '../../data/repos/sync-status';
 import { forceClearDevice } from '../../data/sync';
 import { LocalResetCard } from '../sync-status/LocalResetCard';
+import { rejectionText } from '../../ui/rejection-text';
 import { clearWarning } from './clear-scope';
 import { ignoreFailed, listFailed, retryFailed } from '../../data/repos/failed-uploads';
 import type { FailedUpload } from '../../data/failed-uploads';
@@ -128,7 +129,8 @@ export function SyncDetails() {
             {failed.map((entry) => (
               <li className="list__row" key={entry.key}>
                 <span>
-                  <strong>{entry.op}</strong> {entry.rowId.slice(0, 8)} — {entry.message}
+                  <strong>{entry.op}</strong> {entry.rowId.slice(0, 8)} —{' '}
+                  {rejectionText(entry.message)}
                 </span>
                 <span className="row">
                   {confirmIgnore === entry.key ? (
