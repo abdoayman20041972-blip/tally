@@ -1,5 +1,5 @@
 /**
- * توليد أيقونات PNG من icon.svg (خطة 10.4): 192، 512، maskable 512 (آمن 80%)، favicon 32، وأحادية اللون.
+ * توليد أيقونات PNG من icon.svg (خطة 10.4): 180 (آيفون)، 192، 512، maskable 512 (آمن 80%)، favicon 32، وأحادية اللون.
  * الألوان هنا نسخة من palette.ts (background = primary، accent = danger، mark = onPrimary).
  */
 import fs from 'node:fs/promises';
@@ -42,6 +42,7 @@ const normal = svg({ background: primary, markColor: mark, accent: danger });
 const maskable = svg({ background: primary, markColor: mark, accent: danger, inset: 51 });
 const mono = svg({ background: null, markColor: '#000000', accent: '#000000' });
 
+await write('icon-180.png', normal, 180);
 await write('icon-192.png', normal, 192);
 await write('icon-512.png', normal, 512);
 await write('icon-512-maskable.png', maskable, 512);
