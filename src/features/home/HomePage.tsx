@@ -4,6 +4,7 @@ import { useUiPrefs, type FontSizePreference, type ThemePreference } from '../..
 import { ContrastPanel } from './ContrastPanel';
 import { EnvPanel } from './EnvPanel';
 import { Checklist } from './Checklist';
+import { InstallCard } from './InstallCard';
 
 const themes: ThemePreference[] = ['light', 'dark', 'system'];
 const sizes: FontSizePreference[] = ['small', 'medium', 'large'];
@@ -32,6 +33,8 @@ export function HomePage() {
         <h1 className="card__title">{t('homeTitle')}</h1>
         <p className="muted">{t('homeIntro')}</p>
       </section>
+
+      <InstallCard />
 
       <section className="card">
         <h2 className="card__title">{t('theme')}</h2>

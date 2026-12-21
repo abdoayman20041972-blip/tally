@@ -3,6 +3,11 @@ import { t } from '../../i18n/ar';
 import { measureTheme } from '../../theme/contrast';
 
 /** جدول التباين الفعلي لكل ثنائيات النص/الخلفية (خطة 10.1). */
+/** تقريب لنزلتين من غير toFixed (ممنوع في الكود — خطة 4.3). */
+function formatRatio(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
 export function ContrastPanel() {
   const theme = useUiPrefs((state) => state.theme);
   const effective = theme === 'system' ? 'light' : theme;
@@ -23,8 +28,8 @@ export function ContrastPanel() {
         <tbody>
           {results.map((row) => (
             <tr key={row.id}>
-              <td>{row.label}</td>
-              <td className="numeric">{row.ratio.toFixed(2)}:1</td>
+              <td>{t(row.labelKey)}</td>
+              <td className="numeric">{formatRatio(row.ratio)}:1</td>
               <td>
                 <span className={`tag ${row.passes ? 'tag--success' : 'tag--danger'}`}>
                   {row.passes ? t('contrastPass') : t('contrastFail')}

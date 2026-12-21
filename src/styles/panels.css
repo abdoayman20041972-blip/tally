@@ -57,6 +57,12 @@
   border-color: var(--danger);
 }
 
+.tag--muted {
+  background: var(--bg);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
 .tag--warning {
   background: var(--warning-soft);
   color: var(--warning);
@@ -97,4 +103,14 @@
 .empty-state__hint {
   color: var(--text-muted);
   font-size: var(--text-helper);
+}
+
+.link {
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
 }

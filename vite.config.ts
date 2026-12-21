@@ -5,9 +5,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { palette } from './src/theme/palette';
+import { ar } from './src/i18n/ar';
 import { buildTokensCss } from './src/theme/tokens';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+
+/** لون شريط المتصفح في index.html بيتحط من الباليت وقت البناء، مش رقم مكتوب بإيد. */
+function themeColorPlugin() {
+  return {
+    name: 'tally-theme-color',
+    transformIndexHtml(html: string) {
+      return html.replace('%THEME_COLOR%', palette.light.primary);
+    },
+  };
+}
 
 /** tokens.css بيتولد من palette.ts قبل أي بناء (خطة 10.1). */
 function tokensPlugin() {
@@ -23,6 +34,7 @@ export default defineConfig({
   plugins: [
     react(),
     tokensPlugin(),
+    themeColorPlugin(),
     VitePWA({
       registerType: 'prompt',
       injectRegister: null,
@@ -35,7 +47,7 @@ export default defineConfig({
       manifest: {
         name: 'Tally',
         short_name: 'Tally',
-        description: 'بيع ومخزون وديون — أوفلاين أولاً',
+        description: ar.tagline,
         lang: 'ar',
         dir: 'rtl',
         start_url: '/',
@@ -73,5 +85,16 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // تقسيم الباندل: React وSupabase وPowerSync في chunks منفصلة عشان
+        // المتصفح يكاشها لوحدها (الباندل الواحد كان ~649 كيلوبايت).
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          supabase: ['@supabase/supabase-js'],
+          powersync: ['@powersync/web'],
+        },
+      },
+    },
   },
 });

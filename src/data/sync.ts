@@ -5,6 +5,10 @@
  */
 import { isSyncConfigured } from '../infra/config';
 import { logError } from '../infra/logger';
+import { clearAllUploadAttempts } from './upload-attempts';
+import { clearFailedUploads } from './failed-uploads';
+import { clearSyncIssue } from './sync-errors';
+import { clearDeviceCode } from './repos/device';
 import { SupabaseConnector } from './connector';
 import { getDb } from './db';
 import { supabase } from './supabase';
@@ -32,10 +36,92 @@ export async function connectSync(): Promise<void> {
   return attempt;
 }
 
-export async function disconnectSync(): Promise<void> {
-  const db = getDb();
-  if (!db.currentStatus?.connected) return;
-  await db.disconnect();
+/**
+ * فصل واحد بس في المرة: signOut بينادي فصل من مكانين (الزر، وonAuthStateChange)
+ * فالاتنين بيتسلسلوا على نفس الـpromise بدل ما يتزاحموا على قاعدة الجهاز.
+ * المسح مسار منفصل: ما يندمجش أبداً في فصل عادي، وإلا المسح ما يحصلش والمستخدم يشوف نجاح كاذب.
+ */
+let disconnecting: Promise<void> | null = null;
+let clearing: { clearLocal: boolean; promise: Promise<void> } | null = null;
+
+export function disconnectSync(): Promise<void> {
+  // مفيش خروج بدري على !connected: الفصل لازم يشتغل حتى لو الحالة اتغيّرت في النص.
+  if (disconnecting) return disconnecting;
+  const run = getDb()
+    .disconnect()
+    .catch((error: unknown) => {
+      logError('sync.disconnect', error);
+    })
+    .finally(() => {
+      disconnecting = null;
+    });
+  disconnecting = run;
+  return run;
+}
+
+/**
+ * فصل + مسح بيانات المزامنة (خطة 8.5).
+ * - المسح مسار منفصل عن الفصل العادي: ما يندمجش في فصل شغال أبداً.
+ * - مسح بنفس النوع شغال؟ بنرجع نفس الـpromise. نوع مختلف (clearLocal صح/غلط)؟
+ *   بنسلسل بعده، عشان مسح كامل ما ياخدش نتيجة مسح جزئي.
+ * - الخطأ بيطلع للمستخدم مش بيتبلع.
+ */
+export function disconnectAndClearSync(options: { clearLocal: boolean }): Promise<void> {
+  if (clearing?.clearLocal === options.clearLocal) return clearing.promise;
+  const previous = clearing?.promise ?? null;
+  // const مقصود: الـfinally بيتنفذ بعد التخصيص، فالمرجع لسه صح.
+  const promise: Promise<void> = (async () => {
+    if (previous) await previous.catch(() => undefined);
+    if (disconnecting) await disconnecting.catch(() => undefined);
+    await getDb().disconnectAndClear({ clearLocal: options.clearLocal });
+  })().finally(() => {
+    if (clearing?.promise === promise) clearing = null;
+  });
+  clearing = { clearLocal: options.clearLocal, promise };
+  return promise;
+}
+
+/**
+ * بيانات المزامنة اللي مش جوه قاعدة PowerSync (localStorage): عدّاد المحاولات،
+ * قايمة «فشل رفعه»، آخر مشكلة مزامنة، وكود الجهاز. كلها ملك المزامنة، فبتتمسح
+ * مع المسح القسري — وإلا عدّاد محاولات قديم يخلي أول صف جديد يروح dead-letter.
+ */
+export function clearSyncLocalState(): void {
+  clearAllUploadAttempts();
+  clearFailedUploads();
+  clearSyncIssue();
+  clearDeviceCode();
+}
+
+/**
+ * مخرج قسري: خروج محلي + مسح كل بيانات الجهاز مهما كان الطابور.
+ * بيتنادى من «تفاصيل المزامنة» لما المستخدم يقرر يتخلى عن الصفوف اللي مش متزامنة،
+ * عشان مايبقاش محبوس على جهازه لو صف عالق.
+ *
+ * أوفلاين: supabase-js بيمسح الجلسة محلياً قبل ما يبعت الطلب، فبيرجّع error لو
+ * الطلب وقع. لو مفيش جلسة بعد الخطأ، الفصل حصل فعلاً — نكمّل بدل ما نرمي، وإلا
+ * المخرج المخصص للحالة دي ما بيشتغلش من أول مرة.
+ */
+export async function forceClearDevice(): Promise<void> {
+  if (supabase) {
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error) {
+      let session: unknown = 'unknown';
+      try {
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        // خطأ مرجّع من getSession = مش متأكدين إن الجلسة راحت → نفشل بأمان.
+        session = sessionError ? 'unknown' : data.session;
+      } catch {
+        /* مش قادرين نتأكد — بنفشل بأمان ونخلي المستخدم يعيد */
+      }
+      if (session) throw error;
+    }
+  }
+  // الترتيب مقصود: مسح القاعدة الأول (أكبر خطوة وليها احتمال فشل)، وبعديه بيانات
+  // المزامنة المحلية. لو اتعكسوا وفشل مسح القاعدة، الحمولات وقايمة «فشل رفعه»
+  // بيكونوا اتدمرُوا والجلسة راحت، والمستخدم شايف «ما تمّش» وحاجة مش هترجع.
+  await disconnectAndClearSync({ clearLocal: true });
+  clearSyncLocalState();
 }
 
 /**

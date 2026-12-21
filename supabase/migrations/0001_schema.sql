@@ -13,7 +13,7 @@ create table if not exists public.shops (
 
 create table if not exists public.shop_members (
   id uuid primary key,
-  user_id uuid not null,
+  user_id uuid not null references auth.users(id),
   shop_id uuid not null references public.shops(id),
   display_name text not null,
   role text not null check (role in ('owner','cashier')),
@@ -74,10 +74,12 @@ create table if not exists public.customers (
 create table if not exists public.sales (
   id uuid primary key,
   shop_id uuid not null references public.shops(id),
-  receipt_no integer not null,
+  -- نص مش رقم: {deviceCode}-{YYMMDD}-{seq:4} (خطة 6.2)
+  receipt_no text not null,
   day_seq integer,
   opened_date date,
-  business_date date not null,
+  -- بيتثبت وقت الإتمام (خطة 5.1 و6.2) — null طول ما الفاتورة مفتوحة
+  business_date date,
   status text not null default 'open' check (status in ('open','final','void')),
   customer_id uuid references public.customers(id),
   owner_device_code text,
@@ -86,9 +88,9 @@ create table if not exists public.sales (
   voided_at timestamptz,
   voided_by uuid,
   void_reason text,
-  total integer not null default 0,
-  paid_cash integer not null default 0,
-  on_credit integer not null default 0,
+  total integer not null default 0 check (total >= 0),
+  paid_cash integer not null default 0 check (paid_cash >= 0),
+  on_credit integer not null default 0 check (on_credit >= 0),
   over_limit boolean not null default false,
   rev integer not null default 0,
   note text,
@@ -103,7 +105,7 @@ create table if not exists public.sale_lines (
   sale_id uuid not null references public.sales(id),
   product_id uuid references public.products(id),
   name_snapshot text not null,
-  unit text not null,
+  unit text not null check (unit in ('kg','piece','head')),
   qty integer not null,
   original_price_snapshot integer not null,
   price_snapshot integer not null,
@@ -135,7 +137,7 @@ create table if not exists public.customer_ledger (
   amount integer not null,
   reason text not null check (reason in ('sale_credit','collection','collection_void','void','adjust','opening_balance')),
   ref_id uuid,
-  reversed_ref_id uuid,
+  reversed_ref_id uuid references public.customer_ledger(id),
   business_date date not null,
   at timestamptz not null,
   note text,
@@ -181,7 +183,7 @@ create table if not exists public.purchases (
   net_grams integer not null default 0,
   price_per_kg integer not null default 0,
   total integer not null default 0,
-  paid integer not null default 0,
+  paid integer not null default 0 check (paid >= 0),
   status text not null default 'final' check (status in ('final','void')),
   rev integer not null default 0,
   note text,
@@ -196,7 +198,7 @@ create table if not exists public.supplier_ledger (
   amount integer not null,
   reason text not null check (reason in ('purchase_credit','payment','payment_void','adjust','opening_balance')),
   ref_id uuid,
-  reversed_ref_id uuid,
+  reversed_ref_id uuid references public.supplier_ledger(id),
   business_date date not null,
   at timestamptz not null,
   note text,
@@ -224,7 +226,7 @@ create table if not exists public.expenses (
 create table if not exists public.stock_counts (
   id uuid primary key,
   shop_id uuid not null references public.shops(id),
-  target_month text not null,
+  target_month text not null check (target_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
   live_heads integer not null default 0,
   live_grams integer not null default 0,
   live_value integer not null default 0,
@@ -253,7 +255,7 @@ create table if not exists public.waste_logs (
   shop_id uuid not null references public.shops(id),
   product_id uuid references public.products(id),
   qty integer not null,
-  unit text not null,
+  unit text not null check (unit in ('kg','piece','head')),
   business_date date not null,
   at timestamptz not null,
   by uuid,
@@ -299,7 +301,7 @@ create table if not exists public.applied_ops (
 create table if not exists public.review_queue (
   id uuid primary key,
   shop_id uuid not null references public.shops(id),
-  op_id uuid not null,
+  op_id uuid not null unique,
   kind text not null,
   payload jsonb,
   before_snapshot jsonb,
@@ -317,6 +319,7 @@ create table if not exists public.review_queue (
 create table if not exists public.client_errors (
   id uuid primary key,
   device_code text,
+  shop_id uuid references public.shops(id),
   user_id uuid,
   area text,
   message text check (char_length(message) <= 500),
@@ -368,6 +371,27 @@ $$;
 revoke all on function public.keepalive_ping() from public;
 grant execute on function public.keepalive_ping() to anon, authenticated;
 
+-- ---------- سياسات: عضوية نشطة (خطة 7.3) ----------
+-- دالة مساعدة عشان السياسات تقدر تتحقق من shop_members من غير recursion على RLS.
+create or replace function public.is_active_member(target_shop uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.shop_members m
+    where m.user_id = auth.uid()
+      and m.shop_id = target_shop
+      and m.active
+  );
+$$;
+
+revoke all on function public.is_active_member(uuid) from public;
+grant execute on function public.is_active_member(uuid) to authenticated;
+
 -- ---------- RLS: on everywhere, default deny (plan 7.3) ----------
 do $$
 declare t text;
@@ -387,4 +411,8 @@ revoke all on all tables in schema public from anon, authenticated;
 grant insert on public.client_errors to authenticated;
 create policy client_errors_insert_own on public.client_errors
   for insert to authenticated
-  with check (user_id = auth.uid());
+  with check (
+    user_id = auth.uid()
+    and shop_id is not null
+    and public.is_active_member(shop_id)
+  );

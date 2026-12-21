@@ -1,7 +1,17 @@
-import { useEffect, useState } from 'react';
-import { getDb } from '../../data/db';
+import { useCallback, useEffect, useState } from 'react';
+import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
+import { logError } from '../../infra/logger';
 import { readSyncIssue, type SyncIssue } from '../../data/sync-errors';
+import {
+  readPendingUploadCount,
+  readSyncStatus,
+  watchSyncStatus,
+} from '../../data/repos/sync-status';
+import { forceClearDevice } from '../../data/sync';
+import { clearWarning } from './clear-scope';
+import { ignoreFailed, listFailed, retryFailed } from '../../data/repos/failed-uploads';
+import type { FailedUpload } from '../../data/failed-uploads';
 
 interface Details {
   connected: boolean;
@@ -20,30 +30,67 @@ export function SyncDetails() {
     error: null,
     issue: null,
   });
+  const [failed, setFailed] = useState<FailedUpload[]>([]);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  const [confirmIgnore, setConfirmIgnore] = useState<string | null>(null);
+  const [pendingCount, setPendingCount] = useState<number | null>(null);
+  const [confirmForce, setConfirmForce] = useState(false);
+  const [forceError, setForceError] = useState<string | null>(null);
+
+  const read = useCallback(() => {
+    const status = readSyncStatus();
+    setDetails({
+      connected: status.connected,
+      hasSynced: status.hasSynced,
+      lastSyncedAt: status.lastSyncedAt
+        ? new Date(status.lastSyncedAt).toLocaleTimeString('en-GB')
+        : null,
+      error: status.error ? status.error.slice(0, 160) : null,
+      issue: readSyncIssue(),
+    });
+    setFailed(listFailed());
+    void readPendingUploadCount().then(setPendingCount);
+  }, []);
 
   useEffect(() => {
-    const db = getDb();
-    const read = () => {
-      const status = db.currentStatus;
-      const failure = status?.uploadError ?? status?.downloadError ?? null;
-      setDetails({
-        connected: Boolean(status?.connected),
-        hasSynced: Boolean(status?.hasSynced),
-        lastSyncedAt: status?.lastSyncedAt
-          ? new Date(status.lastSyncedAt).toLocaleTimeString('en-GB')
-          : null,
-        error: failure ? String(failure).slice(0, 160) : null,
-        issue: readSyncIssue(),
-      });
-    };
-    const dispose = db.registerListener({ statusChanged: () => read() });
+    const dispose = watchSyncStatus(read);
     read();
     const timer = window.setInterval(read, 2000);
     return () => {
       dispose();
       window.clearInterval(timer);
     };
-  }, []);
+  }, [read]);
+
+  async function retry(entry: FailedUpload) {
+    setRetryError(null);
+    try {
+      await retryFailed(entry);
+    } catch (error) {
+      // فشل الإعادة لازم يبان للمستخدم، مش يتسجل في اللوج بس.
+      logError('poc.retryUpload', error);
+      setRetryError(t('failedRetryError'));
+    }
+    read();
+  }
+
+  function ignore(entry: FailedUpload) {
+    ignoreFailed(entry);
+    setConfirmIgnore(null);
+    read();
+  }
+
+  async function forceClear() {
+    setForceError(null);
+    try {
+      await forceClearDevice();
+      window.location.reload();
+    } catch (error) {
+      logError('poc.forceClear', error);
+      setConfirmForce(false);
+      setForceError(t('forceClearFailed'));
+    }
+  }
 
   return (
     <section className="card">
@@ -72,6 +119,64 @@ export function SyncDetails() {
           {t('syncIssueTitle')}: {details.issue.message}
         </p>
       ) : null}
+      {failed.length > 0 ? (
+        <div>
+          <p className="field__error">{t('failedUploadsTitle', { count: failed.length })}</p>
+          {retryError ? <p className="field__error">{retryError}</p> : null}
+          <ul className="list">
+            {failed.map((entry) => (
+              <li className="list__row" key={entry.key}>
+                <span>
+                  <strong>{entry.op}</strong> {entry.rowId.slice(0, 8)} — {entry.message}
+                </span>
+                <span className="row">
+                  {confirmIgnore === entry.key ? (
+                    <>
+                      <Button variant="danger" onClick={() => ignore(entry)}>
+                        {t('failedIgnoreConfirm')}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setConfirmIgnore(null)}>
+                        {t('failedIgnoreCancel')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button variant="secondary" onClick={() => void retry(entry)}>
+                        {t('failedRetry')}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setConfirmIgnore(entry.key)}>
+                        {t('failedIgnore')}
+                      </Button>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div className="row">
+        {confirmForce ? (
+          <>
+            <Button variant="danger" onClick={() => void forceClear()}>
+              {t('forceClearConfirm')}
+            </Button>
+            <Button variant="ghost" onClick={() => setConfirmForce(false)}>
+              {t('forceClearCancel')}
+            </Button>
+          </>
+        ) : (
+          <Button variant="ghost" onClick={() => setConfirmForce(true)}>
+            {t('forceClear')}
+          </Button>
+        )}
+      </div>
+      {confirmForce ? (
+        <p className="field__error">
+          {clearWarning({ pending: pendingCount, failed: failed.length })}
+        </p>
+      ) : null}
+      {forceError ? <p className="field__error">{forceError}</p> : null}
     </section>
   );
 }

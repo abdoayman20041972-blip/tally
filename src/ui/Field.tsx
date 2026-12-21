@@ -1,4 +1,4 @@
-import type { ChangeEvent, InputHTMLAttributes } from 'react';
+import { useId, type ChangeEvent, type InputHTMLAttributes } from 'react';
 
 export interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
   label: string;
@@ -9,7 +9,9 @@ export interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
 
 /** مدخل نص/رقم (خطة 10.3): الأرقام LTR دايماً. */
 export function Field({ label, error, onChange, numeric = false, id, ...rest }: FieldProps) {
-  const fieldId = id ?? `field-${label.replace(/\s+/g, '-')}`;
+  // useId بيدي معرّف فريد لكل حقل، فمش بيتكرر مع ليبل عربي متكرر.
+  const generatedId = useId();
+  const fieldId = id ?? `field-${generatedId}`;
   return (
     <label className="field" htmlFor={fieldId}>
       <span className="field__label">{label}</span>

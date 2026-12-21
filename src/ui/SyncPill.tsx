@@ -1,6 +1,7 @@
 import { t } from '../i18n/ar';
 
-export type SyncState = 'online' | 'syncing' | 'offline' | 'review' | 'problem' | 'unconfigured';
+export type SyncState =
+  'online' | 'syncing' | 'offline' | 'review' | 'problem' | 'unconfigured' | 'signedOut';
 
 export interface SyncPillProps {
   state: SyncState;
@@ -15,11 +16,32 @@ const toneByState: Record<SyncState, string> = {
   review: 'warning',
   problem: 'danger',
   unconfigured: 'muted',
+  signedOut: 'muted',
 };
 
-/** مؤشر المزامنة — لا يختفي أبداً (خطة 7.5). */
+/**
+ * مؤشر المزامنة — لا يختفي أبداً (خطة 7.5).
+ * النص الظاهر قصير (سطر واحد على 390px)، والوصف الكامل في aria-label وفي التفاصيل.
+ */
 export function SyncPill({ state, pendingCount = 0, onClick }: SyncPillProps) {
   const label =
+    state === 'online'
+      ? t('syncShortOnline')
+      : state === 'syncing'
+        ? t('syncShortSyncing')
+        : state === 'offline'
+          ? pendingCount > 0
+            ? t('syncShortPending', { count: pendingCount })
+            : t('syncShortOffline')
+          : state === 'review'
+            ? t('syncShortReview', { count: pendingCount })
+            : state === 'problem'
+              ? t('syncShortProblem')
+              : state === 'signedOut'
+                ? t('syncShortSignedOut')
+                : t('syncShortUnconfigured');
+
+  const description =
     state === 'online'
       ? t('syncOnline')
       : state === 'syncing'
@@ -29,17 +51,20 @@ export function SyncPill({ state, pendingCount = 0, onClick }: SyncPillProps) {
             ? t('syncPending', { count: pendingCount })
             : t('syncOffline')
           : state === 'review'
-            ? t('syncPending', { count: pendingCount })
+            ? t('syncReview', { count: pendingCount })
             : state === 'problem'
               ? t('syncProblem')
-              : t('syncNotConfigured');
+              : state === 'signedOut'
+                ? t('syncSignedOut')
+                : t('syncNotConfigured');
 
   return (
     <button
       type="button"
       className={`sync-pill sync-pill--${toneByState[state]}`}
       onClick={onClick}
-      title={t('syncDetails')}
+      title={description}
+      aria-label={`${description} — ${t('syncDetails')}`}
     >
       <span className="sync-pill__dot" aria-hidden="true" />
       <span>{label}</span>

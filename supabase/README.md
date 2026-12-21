@@ -6,7 +6,16 @@
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `migrations/0001_schema.sql`    | الـ25 جدول بتاعة الخطة (5.2) + الفهارس (5.3) + صف ودالة `keepalive_ping()` (7.6) + تفعيل RLS وforce على كل جدول + سحب كل الصلاحيات من `anon` و`authenticated` + استثناء `client_errors` |
 | `migrations/0002_poc_notes.sql` | جدول التجربة `poc_notes` + سياساته الثلاثة + منح `authenticated` + إضافته لـpublication `powersync` + منح `SELECT` لدور النسخ                                                           |
+| `migrations/0003`–`0009`        | إصلاحات الجولة 0 (receipt_no، business_date، grants/publication، client_errors، قيود النزاهة، المفاتيح الأجنبية)                                                                        |
 | `tests/permissions.sql`         | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP)                                                                                                                                      |
+
+**الـpublication:** `0006` بتعمل publication اسمها `powersync` لو مش موجودة، وبتضيف الـ25 جدول
+وتمنح `SELECT` لدور النسخ بس. لو الـpublication مش موجودة وما اتعملتش، الملف بيفشل بخطأ واضح
+بدل ما يعدّي بهدوء.
+
+**الصلاحيات:** `authenticated` معاه 4 grants بس (poc_notes select/insert/update + client_errors insert).
+الـ25 جدول التانية مفيهاش أي grant للعميل — تتفتح جدول جدول مع المرحلة اللي محتاجاها ومعاها سياسة RLS.
+دور النسخ (`powersync_*`) هو اللي بياخد `SELECT` على الجداول اللي في الـpublication.
 
 ## المصدر
 

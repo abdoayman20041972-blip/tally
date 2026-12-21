@@ -18,13 +18,11 @@
     "icons": "node scripts/gen-icons.mjs"
   },
   "dependencies": {
-    "@powersync/react": "^2.3.1",
     "@powersync/web": "^2.7.2",
     "@supabase/supabase-js": "^2.121.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",
-    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -38,7 +36,6 @@
     "eslint-plugin-react-refresh": "^0.4.0",
     "fast-check": "^4.0.0",
     "jsdom": "^26.0.0",
-    "libsodium-wrappers": "^0.8.4",
     "playwright": "^1.66.1",
     "prettier": "^3.0.0",
     "sharp": "^0.35.6",

@@ -18,6 +18,15 @@ export function recordSyncIssue(message: string): void {
   }
 }
 
+/** بيمسح آخر مشكلة — بيتنادى في المسح القسري بس. */
+export function clearSyncIssue(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* التخزين ممكن يكون ممنوع */
+  }
+}
+
 export function readSyncIssue(): SyncIssue | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -29,13 +38,5 @@ export function readSyncIssue(): SyncIssue | null {
     return { at, message };
   } catch {
     return null;
-  }
-}
-
-export function clearSyncIssue(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    /* ignore */
   }
 }

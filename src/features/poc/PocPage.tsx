@@ -1,22 +1,22 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
-import { EmptyState } from '../../ui/EmptyState';
 import { Banner } from '../../ui/Banner';
 import { t } from '../../i18n/ar';
 import { isSyncConfigured } from '../../infra/config';
 import { supabase } from '../../data/supabase';
-import { getDb } from '../../data/db';
-import { connectSync } from '../../data/sync';
+import { clearSyncLocalState, connectSync, disconnectAndClearSync } from '../../data/sync';
+import { addNote as addNoteRow, listNotes, type PocNote } from '../../data/repos/poc-notes';
+import { readCounter, setCounter as writeCounter } from '../../data/repos/receipt-counter';
+import { readPendingUploadCount } from '../../data/repos/sync-status';
+import { normalSignOutDecision, signOutBlockedMessage } from './sign-out-policy';
+import { failedUploadCount } from '../../data/failed-uploads';
+import { readDeviceCode } from '../../data/repos/device';
+import { cairoBusinessDate } from '../../infra/clock';
 import { logError } from '../../infra/logger';
 import { SyncDetails } from './SyncDetails';
+import { NotesCard } from './NotesCard';
 import { GateCard } from './GateCard';
-
-interface Note {
-  id: string;
-  body: string;
-  created_at: string;
-}
 
 interface SessionInfo {
   email: string | null;
@@ -24,7 +24,6 @@ interface SessionInfo {
   shopId: string;
 }
 
-const COUNTER_KEY = 'poc-device';
 const EMPTY_SESSION: SessionInfo = { email: null, userId: null, shopId: '' };
 
 type Session = { user: { email?: string | null; id: string; app_metadata?: unknown } } | null;
@@ -39,24 +38,18 @@ function readSessionInfo(session: Session): SessionInfo {
   };
 }
 
-async function readCounter(): Promise<number> {
-  const db = getDb();
-  const rows = await db.getAll<{ last_seq: number }>(
-    'SELECT last_seq FROM local_receipt_counter WHERE device_code = ?',
-    [COUNTER_KEY],
-  );
-  return rows[0]?.last_seq ?? 0;
-}
-
 /** تجربة المرحلة 0: المزامنة الأوفلاين، بوابة الصلاحيات، وبقاء العداد (خطة 14). */
 export function PocPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [info, setInfo] = useState<SessionInfo>(EMPTY_SESSION);
-  const [notes, setNotes] = useState<Note[]>([]);
+  const [notes, setNotes] = useState<PocNote[]>([]);
   const [body, setBody] = useState('');
   const [counter, setCounter] = useState(0);
+  const [deviceCode] = useState(() => readDeviceCode());
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [failedCount, setFailedCount] = useState(0);
 
   useEffect(() => {
     if (!isSyncConfigured() || !supabase) return;
@@ -74,12 +67,9 @@ export function PocPage() {
 
   async function refresh() {
     try {
-      const db = getDb();
-      const rows = await db.getAll<Note>(
-        'SELECT id, body, created_at FROM poc_notes ORDER BY created_at DESC LIMIT 50',
-      );
-      setNotes(rows);
-      setCounter(await readCounter());
+      setNotes(await listNotes());
+      setCounter(await readCounter(readDeviceCode()));
+      setFailedCount(failedUploadCount());
     } catch (error) {
       logError('poc.refresh', error);
     }
@@ -89,7 +79,9 @@ export function PocPage() {
     if (!supabase) return;
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      setMessage(error.message);
+      // رسالة Supabase إنجليزي وبتكشف تفاصيل داخلية — بنسجلها ونعرض نص عربي.
+      logError('poc.signIn', error);
+      setMessage(t('pocSignInFailed'));
       return;
     }
     setPassword('');
@@ -104,17 +96,33 @@ export function PocPage() {
   }
 
   async function signOut() {
-    await supabase?.auth.signOut({ scope: 'local' });
-    try {
-      // فصل ومسح: بيانات المزامنة تتشال من الجهاز، والعداد المحلي بيفضل (خطة 8.5).
-      await getDb().disconnectAndClear({ clearLocal: false });
-    } catch (error) {
-      logError('poc.signOut', error);
+    // خطة 8.5: الخروج متوقف لحد ما العمليات المعلقة تترفع.
+    const pending = await readPendingUploadCount();
+    // العدد المش معروف بيمنع الخروج: لو فيه عمليات معلّقة والخروج مشي، الطابور
+    // بيتمسح وبيضيع بصمت. المخرج هو «المسح القسري» في تفاصيل المزامنة.
+    const blocked = signOutBlockedMessage(normalSignOutDecision(pending), pending);
+    if (blocked) {
+      setMessage(blocked);
+      return;
     }
+    try {
+      // signOut بيرجّع { error } ومش بيرمي استثناء — من غير الفحص ده بنعلن نجاح
+      // والجلسة لسه قايمة على الجهاز.
+      const { error } = (await supabase?.auth.signOut({ scope: 'local' })) ?? { error: null };
+      if (error) throw error;
+      // فصل ومسح: بيانات المزامنة تتشال من الجهاز، والعداد المحلي بيفضل (خطة 8.5).
+      await disconnectAndClearSync({ clearLocal: false });
+    } catch (error) {
+      // مفيش رسالة نجاح إلا لما المسح ينجح فعلًا.
+      logError('poc.signOut', error);
+      setMessage(t('pocSignOutFailed'));
+      return;
+    }
+    const failed = failedUploadCount();
     setInfo(EMPTY_SESSION);
     setPassword('');
     setNotes([]);
-    setMessage(t('pocSignedOut'));
+    setMessage(failed > 0 ? t('pocSignedOutWithFailed', { count: failed }) : t('pocSignedOut'));
     await refresh();
   }
 
@@ -126,29 +134,64 @@ export function PocPage() {
       setMessage(t('pocNeedSignIn'));
       return;
     }
-    const db = getDb();
-    await db.execute(
-      'INSERT INTO poc_notes (id, shop_id, body, created_by, created_at) VALUES (?, ?, ?, ?, ?)',
-      [crypto.randomUUID(), info.shopId, text, info.userId, new Date().toISOString()],
-    );
+    try {
+      await addNoteRow({
+        id: crypto.randomUUID(),
+        shopId: info.shopId,
+        body: text,
+        createdBy: info.userId,
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      logError('poc.addNote', error);
+      setMessage(t('pocNoteFailed'));
+      return;
+    }
     setBody('');
     await refresh();
   }
 
   async function bumpCounter() {
     const next = counter + 1;
-    const db = getDb();
-    await db.execute('DELETE FROM local_receipt_counter WHERE device_code = ?', [COUNTER_KEY]);
-    await db.execute(
-      'INSERT INTO local_receipt_counter (id, device_code, business_date, last_seq) VALUES (?, ?, ?, ?)',
-      [crypto.randomUUID(), COUNTER_KEY, new Date().toISOString().slice(0, 10), next],
-    );
+    await writeCounter({
+      id: crypto.randomUUID(),
+      deviceCode,
+      businessDate: cairoBusinessDate(),
+      seq: next,
+    });
     setCounter(next);
   }
 
+  /** الخطوة الأولى: تحذير بعدد الصفوف اللي هتتمسح، مش تنفيذ فوري. */
+  function askClearLocal() {
+    setConfirmClear(true);
+  }
+
   async function clearLocal() {
-    await getDb().disconnectAndClear({ clearLocal: false });
-    setMessage(t('pocCounterClear'));
+    // خروج محلي كامل: الجلسة تتشال، بيانات الجهاز كلها تتمسح، والصفحة تعيد التحميل.
+    const pending = await readPendingUploadCount();
+    // نفس قاعدة الخروج العادي: العدد المش معروف بيمنع، و«المسح القسري» هو المخرج.
+    const blocked = signOutBlockedMessage(normalSignOutDecision(pending), pending);
+    if (blocked) {
+      setMessage(blocked);
+      return;
+    }
+    try {
+      const { error } = (await supabase?.auth.signOut({ scope: 'local' })) ?? { error: null };
+      if (error) throw error;
+      await disconnectAndClearSync({ clearLocal: true });
+    } catch (error) {
+      logError('poc.clearLocal', error);
+      setConfirmClear(false);
+      setMessage(t('pocClearFailed'));
+      return;
+    }
+    clearSyncLocalState();
+    setInfo(EMPTY_SESSION);
+    setPassword('');
+    setNotes([]);
+    setMessage(t('pocLocalCleared'));
+    window.setTimeout(() => window.location.reload(), 800);
   }
 
   if (!isSyncConfigured()) {
@@ -193,28 +236,7 @@ export function PocPage() {
         )}
       </section>
 
-      <section className="card">
-        <h2 className="card__title">{t('pocNoteTitle')}</h2>
-        <Field
-          label={t('pocNotePlaceholder')}
-          value={body}
-          onChange={setBody}
-          placeholder={t('pocNotePlaceholder')}
-        />
-        <Button onClick={() => void addNote()}>{t('pocAddNote')}</Button>
-        {notes.length === 0 ? (
-          <EmptyState title={t('pocNotesEmpty')} />
-        ) : (
-          <ul className="list">
-            {notes.map((note) => (
-              <li className="list__row" key={note.id}>
-                <span>{note.body}</span>
-                <span className="muted numeric">{note.created_at.slice(11, 19)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <NotesCard notes={notes} body={body} onBodyChange={setBody} onAdd={() => void addNote()} />
 
       <GateCard />
 
@@ -228,10 +250,28 @@ export function PocPage() {
         </p>
         <div className="row">
           <Button onClick={() => void bumpCounter()}>{t('pocCounterBump')}</Button>
-          <Button variant="secondary" onClick={() => void clearLocal()}>
-            {t('pocCounterClear')}
-          </Button>
+          {confirmClear ? (
+            <>
+              <Button variant="danger" onClick={() => void clearLocal()}>
+                {t('pocClearConfirm')}
+              </Button>
+              <Button variant="ghost" onClick={() => setConfirmClear(false)}>
+                {t('pocClearCancel')}
+              </Button>
+            </>
+          ) : (
+            <Button variant="secondary" onClick={askClearLocal}>
+              {t('pocCounterClear')}
+            </Button>
+          )}
         </div>
+        {confirmClear ? (
+          <p className="field__error">
+            {failedCount > 0
+              ? t('pocClearWarnWithFailed', { count: failedCount })
+              : t('pocClearWarn')}
+          </p>
+        ) : null}
       </section>
     </div>
   );

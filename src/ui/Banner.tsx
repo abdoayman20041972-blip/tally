@@ -24,7 +24,7 @@ export function Banner({
   onSecondary,
 }: BannerProps) {
   return (
-    <div className={`banner banner--${tone}`} role="status">
+    <div className={`banner banner--${tone}`} role={tone === 'danger' ? 'alert' : 'status'}>
       <div className="banner__body">
         {title ? <strong className="banner__title">{title}</strong> : null}
         <span>{children}</span>
