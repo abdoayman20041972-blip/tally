@@ -49,6 +49,8 @@ export function PocPage() {
       setShopId(meta?.shop_id ?? '');
     });
     void refresh();
+    const timer = window.setInterval(() => void refresh(), 2000);
+    return () => window.clearInterval(timer);
   }, []);
 
   async function refresh() {
