@@ -33,6 +33,7 @@ export function PocPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [session, setSession] = useState<string | null>(null);
+  const [shopId, setShopId] = useState<string>('');
   const [notes, setNotes] = useState<Note[]>([]);
   const [body, setBody] = useState('');
   const [counter, setCounter] = useState(0);
@@ -44,6 +45,8 @@ export function PocPage() {
     if (!isSyncConfigured()) return;
     void supabase?.auth.getSession().then(({ data }) => {
       setSession(data.session?.user.email ?? null);
+      const meta = data.session?.user.app_metadata as { shop_id?: string } | undefined;
+      setShopId(meta?.shop_id ?? '');
     });
     void refresh();
   }, []);
@@ -69,6 +72,8 @@ export function PocPage() {
       return;
     }
     setSession(data.user?.email ?? null);
+    const meta = data.user?.app_metadata as { shop_id?: string } | undefined;
+    setShopId(meta?.shop_id ?? '');
     try {
       await getDb().connect(new SupabaseConnector());
       setMessage(t('syncOnline'));
@@ -84,7 +89,7 @@ export function PocPage() {
     const db = getDb();
     await db.execute(
       'INSERT INTO poc_notes (id, shop_id, body, created_by, created_at) VALUES (?, ?, ?, ?, ?)',
-      [crypto.randomUUID(), 'poc', body.trim(), session ?? 'anon', new Date().toISOString()],
+      [crypto.randomUUID(), shopId, body.trim(), session ?? 'anon', new Date().toISOString()],
     );
     setBody('');
     await refresh();

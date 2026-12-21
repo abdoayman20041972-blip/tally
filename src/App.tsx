@@ -46,10 +46,10 @@ function Shell() {
 
   const state: SyncState = !isSyncConfigured()
     ? 'unconfigured'
-    : sync.error
-      ? 'problem'
-      : !online
-        ? 'offline'
+    : !online
+      ? 'offline'
+      : sync.error
+        ? 'problem'
         : sync.connected
           ? 'online'
           : 'syncing';
