@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
 import { logError } from '../../infra/logger';
@@ -15,9 +15,11 @@ function probeLabel(probe: GateProbe): string {
 export function GateCard() {
   const [gate, setGate] = useState<GateResult | null>(null);
   const [busy, setBusy] = useState(false);
+  // عميل anon واحد بيتعمل مرة واحدة، مش مع كل ضغطة.
+  const anonClient = useMemo(() => createAnonClient(), []);
 
   async function checkGate() {
-    const anon = createAnonClient();
+    const anon = anonClient;
     if (!anon || !supabase) return;
     setBusy(true);
     try {
