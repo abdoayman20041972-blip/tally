@@ -6,6 +6,7 @@ import {
   watchSyncStatus,
 } from '../../data/repos/sync-status';
 import { hasSession, watchSession } from '../../data/repos/session';
+import { readUploadLevel, watchUploadLevel } from '../../data/sync-signal';
 
 export interface SyncStatusView {
   /** فيه جلسة مسجّلة على الجهاز. من غيرها الشارة «مش داخل» مش «جاري المزامنة». */
@@ -14,6 +15,8 @@ export interface SyncStatusView {
   hasSynced: boolean;
   pendingCount: number;
   error: string | null;
+  /** آخر فشل رفع كان شبكة/سيرفر مؤقت: الشارة ما تبقاش «مشكلة». */
+  transient: boolean;
 }
 
 /** حالة المزامنة للـ SyncPill (خطة 7.5). */
@@ -24,6 +27,7 @@ export function useSyncStatus(): SyncStatusView {
     hasSynced: false,
     pendingCount: 0,
     error: null,
+    transient: false,
   });
 
   useEffect(() => {
@@ -41,6 +45,7 @@ export function useSyncStatus(): SyncStatusView {
           hasSynced: status.hasSynced,
           pendingCount: pendingCount ?? 0,
           error: status.error,
+          transient: readUploadLevel() === 'transient',
         }));
       } catch {
         if (!cancelled) setView((prev) => ({ ...prev, error: 'status-failed' }));
@@ -54,11 +59,13 @@ export function useSyncStatus(): SyncStatusView {
       if (!cancelled) setView((prev) => ({ ...prev, signedIn }));
     });
     const dispose = watchSyncStatus(() => void read());
+    const disposeSignal = watchUploadLevel(() => void read());
     void read();
 
     return () => {
       cancelled = true;
       dispose();
+      disposeSignal();
       disposeSession();
     };
   }, []);

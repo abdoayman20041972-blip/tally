@@ -30,6 +30,7 @@ import {
   rejectUploadOp,
 } from './upload-errors';
 import { attemptKey, bumpUploadAttempt, clearUploadAttempt } from './upload-attempts';
+import { markTransientUploadFailure, markUploadOk, markUploadProblem } from './sync-signal';
 import { recordFailedUpload } from './failed-uploads';
 
 /** بعد كام محاولة مؤقتة الصف يتحول لقائمة «فشل رفعه» والطابور يكمّل. */
@@ -74,18 +75,26 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
           attempts: 0,
         });
         recordSyncIssue(rejection);
+        markUploadProblem();
         continue;
       }
       const key = attemptKey(op.table, op.id);
       try {
         await this.uploadOp(op);
         clearUploadAttempt(key);
+        // نجح: الشارة ترجع طبيعية مهما كان فشل قبل كده.
+        markUploadOk();
       } catch (error) {
-        logError('sync.upload', error);
         const message = (error as { message?: string }).message ?? 'خطأ رفع';
         const kind = classifyUploadError(error);
-        // المؤقت (شبكة/مهلة/429/5xx/401/403) بيتعاد من غير ما يحرق عدّاد المحاولات.
-        if (kind === 'transient') throw error;
+        // المؤقت (شبكة/مهلة/429/5xx/401/403) بيتعاد من غير ما يحرق عدّاد المحاولات،
+        // ومن غير ما يتسجل في سجل الأخطاء: النت بيرجع لوحده، والسجل كان بيتملي
+        // بـ`Failed to fetch` على كل تقطيعة شبكة والعمليات بتنجح بعدها.
+        if (kind === 'transient') {
+          markTransientUploadFailure();
+          throw error;
+        }
+        logError('sync.upload', error);
         const attempts = bumpUploadAttempt(key);
         // المش معروف بيتحسب، وبعد الحد بيروح dead-letter — مفيش صف بيعلّق الطابور للأبد.
         if (decideUploadFailure(kind, attempts, MAX_UPLOAD_ATTEMPTS) === 'retry') throw error;
@@ -99,6 +108,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         });
         clearUploadAttempt(key);
         recordSyncIssue(`${op.op} ${op.table} ${op.id}: ${message} (${attempts} محاولة)`);
+        markUploadProblem();
       }
     }
 

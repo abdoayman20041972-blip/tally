@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, BrowserRouter, useNavigate } from 'react-router-dom';
 import { AppRoutes } from './routes';
-import { SyncPill, type SyncState } from './ui/SyncPill';
+import { SyncPill } from './ui/SyncPill';
+import { resolveSyncState } from './ui/sync-state';
 import { Banner } from './ui/Banner';
 import { t } from './i18n/ar';
 import { isSyncConfigured } from './infra/config';
@@ -52,17 +53,15 @@ function Shell() {
 
   const navigate = useNavigate();
 
-  const state: SyncState = !isSyncConfigured()
-    ? 'unconfigured'
-    : !sync.signedIn
-      ? 'signedOut'
-      : !online
-        ? 'offline'
-        : sync.error
-          ? 'problem'
-          : sync.connected
-            ? 'online'
-            : 'syncing';
+  const state = resolveSyncState({
+    configured: isSyncConfigured(),
+    signedIn: sync.signedIn,
+    online,
+    connected: sync.connected,
+    pendingCount: sync.pendingCount,
+    error: sync.error,
+    transient: sync.transient,
+  });
 
   return (
     <div className="shell">
