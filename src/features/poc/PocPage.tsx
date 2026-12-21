@@ -6,10 +6,10 @@ import { Banner } from '../../ui/Banner';
 import { t } from '../../i18n/ar';
 import { isSyncConfigured } from '../../infra/config';
 import { supabase } from '../../data/supabase';
-import { connectSync } from '../../data/sync';
+import { connectSync, disconnectAndClearSync } from '../../data/sync';
 import { addNote as addNoteRow, listNotes, type PocNote } from '../../data/repos/poc-notes';
 import { readCounter, setCounter as writeCounter } from '../../data/repos/receipt-counter';
-import { clearDeviceData, readPendingUploadCount } from '../../data/repos/sync-status';
+import { readPendingUploadCount } from '../../data/repos/sync-status';
 import { logError } from '../../infra/logger';
 import { SyncDetails } from './SyncDetails';
 import { GateCard } from './GateCard';
@@ -96,7 +96,7 @@ export function PocPage() {
     await supabase?.auth.signOut({ scope: 'local' });
     try {
       // فصل ومسح: بيانات المزامنة تتشال من الجهاز، والعداد المحلي بيفضل (خطة 8.5).
-      await clearDeviceData({ clearLocal: false });
+      await disconnectAndClearSync({ clearLocal: false });
     } catch (error) {
       logError('poc.signOut', error);
     }
@@ -146,7 +146,7 @@ export function PocPage() {
     }
     try {
       await supabase?.auth.signOut({ scope: 'local' });
-      await clearDeviceData({ clearLocal: true });
+      await disconnectAndClearSync({ clearLocal: true });
     } catch (error) {
       logError('poc.clearLocal', error);
       setMessage(t('syncProblem'));

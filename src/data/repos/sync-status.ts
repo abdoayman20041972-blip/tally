@@ -43,8 +43,3 @@ export async function readPendingUploadCount(): Promise<number> {
 export function watchSyncStatus(listener: () => void): () => void {
   return getDb().registerListener({ statusChanged: listener });
 }
-
-/** مسح كل بيانات الجهاز. clearLocal=false بيسيب العداد وبيانات الجهاز المحلية. */
-export async function clearDeviceData(options: { clearLocal: boolean }): Promise<void> {
-  await getDb().disconnectAndClear({ clearLocal: options.clearLocal });
-}

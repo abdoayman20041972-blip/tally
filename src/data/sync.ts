@@ -32,10 +32,36 @@ export async function connectSync(): Promise<void> {
   return attempt;
 }
 
-export async function disconnectSync(): Promise<void> {
-  const db = getDb();
-  if (!db.currentStatus?.connected) return;
-  await db.disconnect();
+/**
+ * فصل واحد بس في المرة: signOut بينادي فصل من مكانين (الزر، وonAuthStateChange)
+ * فالاتنين بيتسلسلوا على نفس الـpromise بدل ما يتزاحموا على قاعدة الجهاز.
+ */
+let teardown: Promise<void> | null = null;
+
+function runTeardown(work: () => Promise<void>, area: string): Promise<void> {
+  if (teardown) return teardown;
+  const run = work()
+    .catch((error: unknown) => {
+      logError(area, error);
+    })
+    .finally(() => {
+      teardown = null;
+    });
+  teardown = run;
+  return run;
+}
+
+export function disconnectSync(): Promise<void> {
+  // مفيش خروج بدري على !connected: الفصل لازم يشتغل حتى لو الحالة اتغيّرت في النص.
+  return runTeardown(() => getDb().disconnect(), 'sync.disconnect');
+}
+
+/** فصل + مسح بيانات المزامنة (خطة 8.5)، وبيتسلسل مع فصل الـauth التلقائي. */
+export function disconnectAndClearSync(options: { clearLocal: boolean }): Promise<void> {
+  return runTeardown(
+    () => getDb().disconnectAndClear({ clearLocal: options.clearLocal }),
+    'sync.clear',
+  );
 }
 
 /**
