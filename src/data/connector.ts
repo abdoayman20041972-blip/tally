@@ -22,6 +22,11 @@ import { supabase } from './supabase';
 import { logError } from '../infra/logger';
 import { recordSyncIssue } from './sync-errors';
 import { isPermanentUploadError, POC_TABLE, rejectUploadOp } from './upload-errors';
+import { attemptKey, bumpUploadAttempt, clearUploadAttempt } from './upload-attempts';
+import { recordFailedUpload } from './failed-uploads';
+
+/** بعد كام محاولة مؤقتة الصف يتحول لقائمة «فشل رفعه» والطابور يكمّل. */
+const MAX_UPLOAD_ATTEMPTS = 5;
 
 export { isPermanentUploadError };
 
@@ -48,14 +53,26 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         recordSyncIssue(rejection);
         throw new Error(`${rejection} — الرفع في المرحلة 0 upsert/update على poc_notes بس`);
       }
+      const key = attemptKey(op.table, op.id);
       try {
         await this.uploadOp(op);
+        clearUploadAttempt(key);
       } catch (error) {
         logError('sync.upload', error);
-        if (!isPermanentUploadError(error)) throw error;
-        recordSyncIssue(
-          `${op.op} ${op.table} ${op.id}: ${(error as { message?: string }).message ?? 'خطأ دائم'}`,
-        );
+        const message = (error as { message?: string }).message ?? 'خطأ رفع';
+        const attempts = bumpUploadAttempt(key);
+        // خطأ بيانات دائم، أو صف استنفد محاولاته: يتحول لقائمة «فشل رفعه» والطابور يكمّل.
+        if (!isPermanentUploadError(error) && attempts < MAX_UPLOAD_ATTEMPTS) throw error;
+        recordFailedUpload({
+          op: op.op,
+          table: op.table,
+          rowId: op.id,
+          data: op.opData ?? {},
+          message,
+          attempts,
+        });
+        clearUploadAttempt(key);
+        recordSyncIssue(`${op.op} ${op.table} ${op.id}: ${message} (${attempts} محاولة)`);
       }
     }
 

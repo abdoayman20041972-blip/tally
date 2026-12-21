@@ -10,6 +10,8 @@ import { connectSync, disconnectAndClearSync } from '../../data/sync';
 import { addNote as addNoteRow, listNotes, type PocNote } from '../../data/repos/poc-notes';
 import { readCounter, setCounter as writeCounter } from '../../data/repos/receipt-counter';
 import { readPendingUploadCount } from '../../data/repos/sync-status';
+import { clearFailedUploads, failedUploadCount } from '../../data/failed-uploads';
+import { clearAllUploadAttempts } from '../../data/upload-attempts';
 import { logError } from '../../infra/logger';
 import { SyncDetails } from './SyncDetails';
 import { GateCard } from './GateCard';
@@ -105,10 +107,11 @@ export function PocPage() {
     } catch (error) {
       logError('poc.signOut', error);
     }
+    const failed = failedUploadCount();
     setInfo(EMPTY_SESSION);
     setPassword('');
     setNotes([]);
-    setMessage(t('pocSignedOut'));
+    setMessage(failed > 0 ? t('pocSignedOutWithFailed', { count: failed }) : t('pocSignedOut'));
     await refresh();
   }
 
@@ -167,6 +170,8 @@ export function PocPage() {
       setMessage(t('syncProblem'));
       return;
     }
+    clearFailedUploads();
+    clearAllUploadAttempts();
     setInfo(EMPTY_SESSION);
     setPassword('');
     setNotes([]);

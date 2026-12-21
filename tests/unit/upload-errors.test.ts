@@ -3,13 +3,14 @@ import { isPermanentUploadError, rejectUploadOp } from '../../src/data/upload-er
 
 describe('تصنيف أخطاء الرفع', () => {
   it('أخطاء بنية البيانات دائمة', () => {
-    for (const code of ['23502', '23503', '23505', '23514', '22P02']) {
+    for (const code of ['23502', '23505', '23514', '22P02', '22001', '22003', 'PGRST204']) {
       expect(isPermanentUploadError({ code })).toBe(true);
     }
   });
 
   it('الصلاحيات والجدول المش موجود والأخطاء المؤقتة بتتعاد', () => {
-    for (const code of ['42501', '42P01', '08006', '57014']) {
+    // 23503 مؤقت: ممكن الصف الأب لسه ما اترفعش.
+    for (const code of ['42501', '42P01', '08006', '57014', '23503']) {
       expect(isPermanentUploadError({ code })).toBe(false);
     }
   });
