@@ -30,6 +30,18 @@
   border-block-end: 1px solid var(--border);
 }
 
+.list__body {
+  /* النص هو اللي ياخد المساحة: يقصّر/يلتف، مش الوقت. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.list__time {
+  /* الوقت في سطر واحد دايماً: «05:55 م» ما تتقسمش لسطرين على 390px. */
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .checklist {
   display: grid;
   gap: var(--space-2);

@@ -44,8 +44,8 @@ export function NotesCard({
         <ul className="list">
           {notes.map((note) => (
             <li className="list__row" key={note.id}>
-              <span>{note.body}</span>
-              <span className="muted numeric">
+              <span className="list__body">{note.body}</span>
+              <span className="muted numeric list__time">
                 {formatNoteTime(note.created_at) ?? note.created_at}
               </span>
             </li>
