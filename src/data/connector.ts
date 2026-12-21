@@ -84,8 +84,18 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     const data = op.opData ?? {};
 
     if (op.op === UpdateType.PATCH) {
-      const { error } = await supabase.from(POC_TABLE).update(data).eq('id', op.id);
+      // select('id') عشان نعرف إذا التحديث مسّ صف فعلاً: صفر صفوف = الصف مش موجود
+      // على السيرفر، وده انحراف صامت بين الجهاز والسيرفر لو حسبناه نجاح.
+      const { data: updated, error } = await supabase
+        .from(POC_TABLE)
+        .update(data)
+        .eq('id', op.id)
+        .select('id');
       if (error) throw error;
+      if (!updated || updated.length === 0) {
+        const missing = new Error('patch-missing-row');
+        throw Object.assign(missing, { code: 'PATCH_MISSING_ROW', status: 404 });
+      }
       return;
     }
 
