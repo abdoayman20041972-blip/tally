@@ -4,7 +4,7 @@
 -- client_errors row, and nobody can delete.
 
 begin;
-select plan(12);
+select plan(14);
 
 -- 1. RLS is on for every table in public.
 select ok(
@@ -101,6 +101,27 @@ select is(
   4,
   '4 policies in public: 3 on poc_notes, 1 on client_errors'
 );
+
+-- 13. A signed-in member only sees its own shop's PoC rows (app_metadata claim).
+insert into public.poc_notes (id, shop_id, body)
+values ('poc-test-a', 'shop-a', 'a'), ('poc-test-b', 'shop-b', 'b');
+set local role authenticated;
+set local request.jwt.claims =
+  '{"sub":"00000000-0000-0000-0000-0000000000a1","app_metadata":{"shop_id":"shop-a"}}';
+select is(
+  (select count(*)::int from public.poc_notes where id like 'poc-test-%'),
+  1,
+  'member sees only its own shop rows'
+);
+
+-- 14. Writing a row for another shop is rejected by the insert policy.
+select throws_ok(
+  $$ insert into public.poc_notes (id, shop_id, body) values ('poc-test-c', 'shop-b', 'c') $$,
+  '42501',
+  null,
+  'insert with a foreign shop_id is rejected'
+);
+reset role;
 
 select * from finish();
 rollback;

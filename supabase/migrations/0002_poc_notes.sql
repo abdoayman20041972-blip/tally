@@ -14,15 +14,21 @@ create table if not exists public.poc_notes (
 alter table public.poc_notes enable row level security;
 alter table public.poc_notes force row level security;
 
--- signed-in users only; no delete for anybody (plan 5.1: corrections are reversals).
+-- signed-in users only, and only their own shop's rows (plan 7.2/7.3).
+-- The shop comes from the server-set app_metadata claim, never from the client body.
+-- no delete for anybody (plan 5.1: corrections are reversals).
 drop policy if exists poc_notes_read on public.poc_notes;
-create policy poc_notes_read on public.poc_notes for select to authenticated using (true);
+create policy poc_notes_read on public.poc_notes for select to authenticated
+using (shop_id = (auth.jwt() -> 'app_metadata' ->> 'shop_id'));
 
 drop policy if exists poc_notes_write on public.poc_notes;
-create policy poc_notes_write on public.poc_notes for insert to authenticated with check (true);
+create policy poc_notes_write on public.poc_notes for insert to authenticated
+with check (shop_id = (auth.jwt() -> 'app_metadata' ->> 'shop_id'));
 
 drop policy if exists poc_notes_update on public.poc_notes;
-create policy poc_notes_update on public.poc_notes for update to authenticated using (true) with check (true);
+create policy poc_notes_update on public.poc_notes for update to authenticated
+using (shop_id = (auth.jwt() -> 'app_metadata' ->> 'shop_id'))
+with check (shop_id = (auth.jwt() -> 'app_metadata' ->> 'shop_id'));
 
 grant select, insert, update on public.poc_notes to authenticated;
 
