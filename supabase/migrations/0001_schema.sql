@@ -319,6 +319,7 @@ create table if not exists public.review_queue (
 create table if not exists public.client_errors (
   id uuid primary key,
   device_code text,
+  shop_id uuid references public.shops(id),
   user_id uuid,
   area text,
   message text check (char_length(message) <= 500),
@@ -370,6 +371,27 @@ $$;
 revoke all on function public.keepalive_ping() from public;
 grant execute on function public.keepalive_ping() to anon, authenticated;
 
+-- ---------- سياسات: عضوية نشطة (خطة 7.3) ----------
+-- دالة مساعدة عشان السياسات تقدر تتحقق من shop_members من غير recursion على RLS.
+create or replace function public.is_active_member(target_shop uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.shop_members m
+    where m.user_id = auth.uid()
+      and m.shop_id = target_shop
+      and m.active
+  );
+$$;
+
+revoke all on function public.is_active_member(uuid) from public;
+grant execute on function public.is_active_member(uuid) to authenticated;
+
 -- ---------- RLS: on everywhere, default deny (plan 7.3) ----------
 do $$
 declare t text;
@@ -389,4 +411,8 @@ revoke all on all tables in schema public from anon, authenticated;
 grant insert on public.client_errors to authenticated;
 create policy client_errors_insert_own on public.client_errors
   for insert to authenticated
-  with check (user_id = auth.uid());
+  with check (
+    user_id = auth.uid()
+    and shop_id is not null
+    and public.is_active_member(shop_id)
+  );
