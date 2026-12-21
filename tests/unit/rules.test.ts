@@ -68,11 +68,9 @@ describe('قواعد الكود', () => {
   it('الواجهة ما بتكلمش قاعدة الجهاز مباشرة (خطة 4.3)', () => {
     const dataDir = path.join('src', 'data');
     const code = files.filter((file) => /\.(ts|tsx)$/.test(file) && !file.includes(dataDir));
-    const offenders = code.filter((file) =>
-      /\bgetDb\s*\(|\.execute\s*\(|\.getAll\s*\(|\.getOptional\s*\(/.test(
-        fs.readFileSync(file, 'utf8'),
-      ),
-    );
+    const pattern =
+      /\bgetDb\s*\(|\.execute\s*\(|\.getAll\s*\(|\.getOptional\s*\(|\.executeTransaction\s*\(|\.writeTransaction\s*\(|\.watch\s*\(|from\s+['"][^'"]*data\/db['"]/;
+    const offenders = code.filter((file) => pattern.test(fs.readFileSync(file, 'utf8')));
     expect(offenders).toEqual([]);
   });
 

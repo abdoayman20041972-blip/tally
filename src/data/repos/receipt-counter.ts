@@ -18,9 +18,12 @@ export async function setCounter(input: {
   seq: number;
 }): Promise<void> {
   const db = getDb();
-  await db.execute('DELETE FROM local_receipt_counter WHERE device_code = ?', [input.deviceCode]);
-  await db.execute(
-    'INSERT INTO local_receipt_counter (id, device_code, business_date, last_seq) VALUES (?, ?, ?, ?)',
-    [input.id, input.deviceCode, input.businessDate, input.seq],
-  );
+  // الحذف والإدراج في معاملة واحدة: انقطاع بينهم كان بيصفّر العداد.
+  await db.writeTransaction(async (tx) => {
+    await tx.execute('DELETE FROM local_receipt_counter WHERE device_code = ?', [input.deviceCode]);
+    await tx.execute(
+      'INSERT INTO local_receipt_counter (id, device_code, business_date, last_seq) VALUES (?, ?, ?, ?)',
+      [input.id, input.deviceCode, input.businessDate, input.seq],
+    );
+  });
 }
