@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isPermanentUploadError, rejectUploadOp } from '../../src/data/upload-errors';
+import {
+  classifyUploadError,
+  isPermanentUploadError,
+  rejectUploadOp,
+} from '../../src/data/upload-errors';
 
 describe('تصنيف أخطاء الرفع', () => {
   it('أخطاء بنية البيانات دائمة', () => {
@@ -49,5 +53,36 @@ describe('عمليات الرفع المسموحة', () => {
 
   it('أي جدول غير poc_notes مرفوض', () => {
     expect(rejectUploadOp({ op: 'PUT', table: 'sales', id: 'a' })).toContain('unexpected-table');
+  });
+});
+
+describe('تصنيف المحاولات (ميوز جولة 2)', () => {
+  it('الأخطاء المؤقتة ما بتحرقش العدّاد', () => {
+    for (const error of [
+      new Error('fetch failed'),
+      { status: 500 },
+      { status: 503 },
+      { status: 429 },
+      { status: 401 },
+      { status: 403 },
+      { code: '42501' },
+      { code: '42P01' },
+      { code: '23503' },
+      { code: '08006' },
+      { code: 'PGRST301' },
+    ]) {
+      expect(classifyUploadError(error), JSON.stringify(error)).toBe('transient');
+    }
+  });
+
+  it('أخطاء بيانات معروفة دائمة', () => {
+    for (const code of ['23502', '23505', '23514', '22P02', '22001', '22003', 'PGRST204']) {
+      expect(classifyUploadError({ code })).toBe('permanent');
+    }
+  });
+
+  it('أي كود مش معروف بيتحسب لحد 5 محاولات', () => {
+    expect(classifyUploadError({ code: '99999', status: 400 })).toBe('unknown');
+    expect(classifyUploadError({ code: 'PGRST999' })).toBe('unknown');
   });
 });

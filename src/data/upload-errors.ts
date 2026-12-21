@@ -20,6 +20,32 @@ interface PostgrestLikeError {
   status?: number;
 }
 
+/** تصنيف ثلاثي: دائم، مؤقت (ما بيحرقش محاولات)، أو مش معروف (بيتحسب ويتحدد بعد 5). */
+export type UploadErrorKind = 'permanent' | 'transient' | 'unknown';
+
+/** أكواد SQLSTATE اللي معناها مشكلة اتصال/سيرفر مش بيانات. */
+const TRANSIENT_CODE_PREFIXES = ['08', '40', '53', '57'];
+
+/**
+ * الأخطاء المؤقتة ما تحرقش عدّاد المحاولات: عطل نت نص دقيقة كان بيحوّل كل الصفوف
+ * المعلقة لقائمة «فشل رفعه» والمستخدم يعيدها بإيده.
+ */
+export function classifyUploadError(error: unknown): UploadErrorKind {
+  if (!error || typeof error !== 'object') return 'transient';
+  const { code, status } = error as PostgrestLikeError;
+  if (code && PERMANENT_CODES.has(code)) return 'permanent';
+  if (typeof status === 'number') {
+    if (status >= 500) return 'transient';
+    if (RETRYABLE_STATUSES.has(status)) return 'transient';
+  }
+  // خطأ من غير status (شبكة أو مهلة) أو من غير code خالص: مؤقت.
+  if (!code) return 'transient';
+  if (code === '42501' || code === '42P01' || code === '23503') return 'transient';
+  if (TRANSIENT_CODE_PREFIXES.some((prefix) => code.startsWith(prefix))) return 'transient';
+  if (code.startsWith('PGRST3')) return 'transient';
+  return 'unknown';
+}
+
 export function isPermanentUploadError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const { code, status } = error as PostgrestLikeError;

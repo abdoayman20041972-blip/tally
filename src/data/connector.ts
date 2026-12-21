@@ -21,7 +21,12 @@ import { config } from '../infra/config';
 import { supabase } from './supabase';
 import { logError } from '../infra/logger';
 import { recordSyncIssue } from './sync-errors';
-import { isPermanentUploadError, POC_TABLE, rejectUploadOp } from './upload-errors';
+import {
+  classifyUploadError,
+  isPermanentUploadError,
+  POC_TABLE,
+  rejectUploadOp,
+} from './upload-errors';
 import { attemptKey, bumpUploadAttempt, clearUploadAttempt } from './upload-attempts';
 import { recordFailedUpload } from './failed-uploads';
 
@@ -29,6 +34,12 @@ import { recordFailedUpload } from './failed-uploads';
 const MAX_UPLOAD_ATTEMPTS = 5;
 
 export { isPermanentUploadError };
+
+/** postgrest-js بيرجّع status على الرد مش على الخطأ — بنلزقه عشان التصنيف يشتغل. */
+function withStatus(error: unknown, status: number | undefined): unknown {
+  if (!error || typeof error !== 'object' || typeof status !== 'number') return error;
+  return Object.assign(error as Record<string, unknown>, { status });
+}
 
 export class SupabaseConnector implements PowerSyncBackendConnector {
   async fetchCredentials(): Promise<PowerSyncCredentials> {
@@ -60,9 +71,11 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       } catch (error) {
         logError('sync.upload', error);
         const message = (error as { message?: string }).message ?? 'خطأ رفع';
+        const kind = classifyUploadError(error);
+        // المؤقت (شبكة/مهلة/429/5xx/401/403) بيتعاد من غير ما يحرق عدّاد المحاولات.
+        if (kind === 'transient') throw error;
         const attempts = bumpUploadAttempt(key);
-        // خطأ بيانات دائم، أو صف استنفد محاولاته: يتحول لقائمة «فشل رفعه» والطابور يكمّل.
-        if (!isPermanentUploadError(error) && attempts < MAX_UPLOAD_ATTEMPTS) throw error;
+        if (kind === 'unknown' && attempts < MAX_UPLOAD_ATTEMPTS) throw error;
         recordFailedUpload({
           op: op.op,
           table: op.table,
@@ -86,12 +99,12 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     if (op.op === UpdateType.PATCH) {
       // select('id') عشان نعرف إذا التحديث مسّ صف فعلاً: صفر صفوف = الصف مش موجود
       // على السيرفر، وده انحراف صامت بين الجهاز والسيرفر لو حسبناه نجاح.
-      const { data: updated, error } = await supabase
-        .from(POC_TABLE)
-        .update(data)
-        .eq('id', op.id)
-        .select('id');
-      if (error) throw error;
+      const {
+        data: updated,
+        error,
+        status,
+      } = await supabase.from(POC_TABLE).update(data).eq('id', op.id).select('id');
+      if (error) throw withStatus(error, status);
       if (!updated || updated.length === 0) {
         const missing = new Error('patch-missing-row');
         throw Object.assign(missing, { code: 'PATCH_MISSING_ROW', status: 404 });
@@ -99,9 +112,9 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       return;
     }
 
-    const { error } = await supabase
+    const { error, status } = await supabase
       .from(POC_TABLE)
       .upsert({ id: op.id, ...data }, { onConflict: 'id', ignoreDuplicates: false });
-    if (error) throw error;
+    if (error) throw withStatus(error, status);
   }
 }
