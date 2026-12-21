@@ -66,7 +66,7 @@ PostgREST بس مش بتمنع تنزيل صفوف المحلات التانية
 
 ## متوسط-3 (القرار): pgTAP في الـCI مؤجل
 
-`supabase/tests/permissions.sql` (13 اختبار) لسه بيتشغل يدوي بـ`supabase test db`.
+`supabase/tests/permissions.sql` (15 اختبار) لسه بيتشغل يدوي بـ`supabase test db`.
 ربطه بالـCI محتاج Docker + Supabase CLI في GitHub Actions.
 
 - **الشرط:** يتقفل **قبل المرحلة 1**.
