@@ -9,6 +9,9 @@ export const ar = {
   navHome: 'الرئيسية',
   navPoc: 'تجربة المزامنة',
   navMore: 'المزيد',
+  notFoundTitle: 'الصفحة مش موجودة',
+  notFoundHint: 'الرابط ده مش بتاع صفحة في التطبيق. ارجع للرئيسية.',
+  notFoundHome: 'الرئيسية',
 
   theme: 'المظهر',
   themeLight: 'فاتح',

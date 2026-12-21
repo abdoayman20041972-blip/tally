@@ -104,3 +104,13 @@
   color: var(--text-muted);
   font-size: var(--text-helper);
 }
+
+.link {
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
