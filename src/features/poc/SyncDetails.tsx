@@ -9,8 +9,8 @@ import {
   watchSyncStatus,
 } from '../../data/repos/sync-status';
 import { forceClearDevice } from '../../data/sync';
+import { clearWarning } from './clear-scope';
 import { ignoreFailed, listFailed, retryFailed } from '../../data/repos/failed-uploads';
-import { clearFailedUploads } from '../../data/failed-uploads';
 import type { FailedUpload } from '../../data/failed-uploads';
 
 interface Details {
@@ -33,7 +33,7 @@ export function SyncDetails() {
   const [failed, setFailed] = useState<FailedUpload[]>([]);
   const [retryError, setRetryError] = useState<string | null>(null);
   const [confirmIgnore, setConfirmIgnore] = useState<string | null>(null);
-  const [pendingCount, setPendingCount] = useState(0);
+  const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [confirmForce, setConfirmForce] = useState(false);
   const [forceError, setForceError] = useState<string | null>(null);
 
@@ -49,7 +49,7 @@ export function SyncDetails() {
       issue: readSyncIssue(),
     });
     setFailed(listFailed());
-    void readPendingUploadCount().then((count) => setPendingCount(count ?? 0));
+    void readPendingUploadCount().then(setPendingCount);
   }, []);
 
   useEffect(() => {
@@ -84,7 +84,6 @@ export function SyncDetails() {
     setForceError(null);
     try {
       await forceClearDevice();
-      clearFailedUploads();
       window.location.reload();
     } catch (error) {
       logError('poc.forceClear', error);
@@ -174,9 +173,7 @@ export function SyncDetails() {
       </div>
       {confirmForce ? (
         <p className="field__error">
-          {pendingCount > 0
-            ? t('forceClearWarnPending', { count: pendingCount })
-            : t('forceClearWarn')}
+          {clearWarning({ pending: pendingCount, failed: failed.length })}
         </p>
       ) : null}
       {forceError ? <p className="field__error">{forceError}</p> : null}
