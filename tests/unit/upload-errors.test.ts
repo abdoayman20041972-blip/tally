@@ -95,6 +95,17 @@ describe('تصنيف المحاولات (ميوز جولة 2)', () => {
     }
   });
 
+  it('42501 مع 401/403 بيفضل «مش معروف» — فحص الحالة ما بيبلعش كود الصلاحيات', () => {
+    // الحالة الحقيقية من PostgREST: الرفض بييجي 401 ومعه 42501. لو فحص الحالة سبق
+    // الكود، الصف بيتعاد للأبد وبيعلّق الطابور — وده اللي كان بيحصل.
+    expect(classifyUploadError({ code: '42501', status: 401 })).toBe('unknown');
+    expect(classifyUploadError({ code: '42501', status: 403 })).toBe('unknown');
+    expect(classifyUploadError({ code: '42P01', status: 404 })).toBe('unknown');
+    expect(classifyUploadError({ code: '23503', status: 409 })).toBe('unknown');
+    // توكن منتهي (PGRST301) لسه مؤقت: التجديد بيحلها.
+    expect(classifyUploadError({ code: 'PGRST301', status: 401 })).toBe('transient');
+  });
+
   it('المؤقت بيتعاد مهما كان عدد المحاولات، والدائم فورًا dead-letter', () => {
     expect(decideUploadFailure('transient', 999)).toBe('retry');
     expect(decideUploadFailure('permanent', 1)).toBe('dead-letter');

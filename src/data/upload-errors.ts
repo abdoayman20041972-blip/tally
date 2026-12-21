@@ -11,6 +11,13 @@
  */
 const PERMANENT_CODES = new Set(['23502', '23505', '23514', '22P02', '22001', '22003', 'PGRST204']);
 
+/**
+ * أكواد بتوصل غالباً مع 401/403/404 — ولو سيبنا فحص الحالة قبلها بتتحسب «مؤقتة»
+ * وتتعاد للأبد. دي مش مشكلة توكن (PGRST301) ولا شبكة: نفس الصلاحية أو نفس الجدول
+ * مش هيتغير بإعادة المحاولة، فبتتحسب بحد محاولات وبعدها «فشل رفعه».
+ */
+const BOUNDED_CODES = new Set(['42501', '42P01', '23503']);
+
 /** حالات HTTP اللي بتبان 4xx بس معناها «جرّب تاني» مش «الصف غلط». */
 const RETRYABLE_STATUSES = new Set([401, 403, 408, 425, 429]);
 
@@ -34,6 +41,8 @@ export function classifyUploadError(error: unknown): UploadErrorKind {
   if (!error || typeof error !== 'object') return 'transient';
   const { code, status } = error as PostgrestLikeError;
   if (code && PERMANENT_CODES.has(code)) return 'permanent';
+  // لازم قبل فحص الحالة: 42501 بييجي مع 401، و401 في القايمة «جرّب تاني».
+  if (code && BOUNDED_CODES.has(code)) return 'unknown';
   if (typeof status === 'number') {
     if (status >= 500) return 'transient';
     if (RETRYABLE_STATUSES.has(status)) return 'transient';
