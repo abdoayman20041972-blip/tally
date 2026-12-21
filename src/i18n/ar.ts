@@ -86,6 +86,8 @@ export const ar = {
   pocCounterKept: 'العداد محفوظ بعد الخروج المحلي',
   pocCounterLost: 'العداد ضاع!',
   pocLog: 'آخر الأحداث',
+  pocHasSynced: 'نزلت بيانات من السيرفر',
+  pocLastSync: 'آخر مزامنة',
 
   errorTitle: 'حصلت مشكلة',
   errorRetry: 'إعادة المحاولة',

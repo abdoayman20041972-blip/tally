@@ -9,6 +9,7 @@ import { supabase } from '../../data/supabase';
 import { getDb } from '../../data/db';
 import { SupabaseConnector } from '../../data/connector';
 import { logError } from '../../infra/logger';
+import { SyncDetails } from './SyncDetails';
 
 interface Note {
   id: string;
@@ -197,6 +198,8 @@ export function PocPage() {
           {memberRows === null ? '-' : memberRows}
         </p>
       </section>
+
+      <SyncDetails />
 
       <section className="card">
         <h2 className="card__title">{t('pocCounterTitle')}</h2>
