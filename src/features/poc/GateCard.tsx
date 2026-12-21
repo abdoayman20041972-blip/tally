@@ -76,7 +76,9 @@ export function GateCard() {
               ? t('pocGatePass')
               : gate.verdict === 'unknown'
                 ? t('pocGateUnknown')
-                : t('pocGateFail')}
+                : gate.member.outcome === 'empty'
+                  ? t('pocGateEmptyVerdict')
+                  : t('pocGateFail')}
           </p>
         </>
       ) : null}

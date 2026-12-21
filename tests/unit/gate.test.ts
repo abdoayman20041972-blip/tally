@@ -127,8 +127,8 @@ describe('بوابة الصلاحيات', () => {
     expect(result.member.outcome).toBe('empty');
     expect(result.member.allowed).toBe(false);
     expect(result.passed).toBe(false);
-    // صفر صفوف مش دليل فشل: الحكم «مش معروف» مش «فشل».
-    expect(result.verdict).toBe('unknown');
+    // fail-closed: عضو مسموح بصفر صفوف = فشل البوابة، مش «مش معروف».
+    expect(result.verdict).toBe('fail');
   });
 
   it('الـanon المسموح بصفر صفوف مش «مرفوض»', async () => {

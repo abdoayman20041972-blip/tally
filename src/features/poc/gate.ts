@@ -73,12 +73,13 @@ export async function runPermissionGate(
     probeTable(anonClient, table),
     probeTable(memberClient, table),
   ]);
-  // «مش معروف» بتغطي أي قياس ما اتمّش: خطأ شبكة، أو عضو مسموح بصفر صفوف
-  // (ممكن يكون محل جديد فعلاً مش كسر عزل) — ما ينفعش نعلن فشل من غير دليل.
+  // fail-closed: البوابة ما بتنجحش غير لما الـanon يترفض والعضو يقرا صفوف فعلاً.
+  // خطأ شبكة = «مش معروف»؛ عضو مسموح بصفر صفوف = فشل، لأن ده بالظبط شكل كسر
+  // العزل أو سياسة بتخفي كل حاجة.
   const verdict: GateVerdict =
     anon.outcome === 'denied' && member.outcome === 'allowed'
       ? 'pass'
-      : anon.outcome === 'unknown' || member.outcome === 'unknown' || member.outcome === 'empty'
+      : anon.outcome === 'unknown' || member.outcome === 'unknown'
         ? 'unknown'
         : 'fail';
   return { anon, member, passed: verdict === 'pass', verdict };
