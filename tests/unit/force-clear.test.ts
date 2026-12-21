@@ -52,6 +52,32 @@ describe('المسح القسري', () => {
     expect(disconnectAndClear).not.toHaveBeenCalled();
   });
 
+  it('فشل مسح القاعدة ما بيدمرش الحمولات ولا قايمة «فشل رفعه»', async () => {
+    signOut.mockResolvedValue({ error: null });
+    disconnectAndClear.mockRejectedValueOnce(new Error('db busy'));
+    localStorage.setItem('tally.failed_uploads.v1', JSON.stringify([{ key: 'k' }]));
+    localStorage.setItem('tally.upload_attempts.v1', JSON.stringify({ 'poc_notes:x': 2 }));
+    localStorage.setItem('tally.device_code.v1', 'POC-AAAA');
+    await expect(forceClearDevice()).rejects.toBeTruthy();
+    // الترتيب: القاعدة الأول. لو اتعكس، الحمولات بتضيع والمستخدم شايف «ما تمّش».
+    expect(localStorage.getItem('tally.failed_uploads.v1')).not.toBeNull();
+    expect(localStorage.getItem('tally.upload_attempts.v1')).not.toBeNull();
+    expect(localStorage.getItem('tally.device_code.v1')).toBe('POC-AAAA');
+  });
+
+  it('الترتيب: مسح القاعدة قبل مسح بيانات المزامنة المحلية', async () => {
+    signOut.mockResolvedValue({ error: null });
+    localStorage.setItem('tally.failed_uploads.v1', JSON.stringify([{ key: 'k' }]));
+    let during: string | null = 'not-called';
+    disconnectAndClear.mockImplementationOnce(() => {
+      during = localStorage.getItem('tally.failed_uploads.v1');
+      return Promise.resolve();
+    });
+    await forceClearDevice();
+    expect(during).not.toBeNull();
+    expect(localStorage.getItem('tally.failed_uploads.v1')).toBeNull();
+  });
+
   it('المسح القسري بيمسح بيانات المزامنة المحلية كمان مش بس قاعدة الجهاز', () => {
     localStorage.setItem('tally.upload_attempts.v1', JSON.stringify({ 'poc_notes:x': 3 }));
     localStorage.setItem('tally.failed_uploads.v1', JSON.stringify([{ key: 'k' }]));

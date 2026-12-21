@@ -116,8 +116,11 @@ export async function forceClearDevice(): Promise<void> {
       if (session) throw error;
     }
   }
-  clearSyncLocalState();
+  // الترتيب مقصود: مسح القاعدة الأول (أكبر خطوة وليها احتمال فشل)، وبعديه بيانات
+  // المزامنة المحلية. لو اتعكسوا وفشل مسح القاعدة، الحمولات وقايمة «فشل رفعه»
+  // بيكونوا اتدمرُوا والجلسة راحت، والمستخدم شايف «ما تمّش» وحاجة مش هترجع.
   await disconnectAndClearSync({ clearLocal: true });
+  clearSyncLocalState();
 }
 
 /**
