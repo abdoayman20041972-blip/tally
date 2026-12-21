@@ -13,7 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * نتيجة القياس: مسموح (وفيه صفوف فعلاً)، مرفوض بحكم صريح من السيرفر،
  * مسموح بس صفر صفوف (يعني العزل شغال أو السياسة بايظة — مش نجاح)، أو ما اتقاسش.
  */
-export type ProbeOutcome = 'allowed' | 'denied' | 'empty' | 'unknown';
+export type ProbeOutcome = 'allowed' | 'denied' | 'empty' | 'unknown' | 'signed-out';
 
 export interface GateProbe {
   allowed: boolean;
@@ -24,7 +24,7 @@ export interface GateProbe {
   outcome: ProbeOutcome;
 }
 
-export type GateVerdict = 'pass' | 'fail' | 'unknown';
+export type GateVerdict = 'pass' | 'fail' | 'unknown' | 'signed-out';
 
 export interface GateResult {
   anon: GateProbe;
@@ -64,15 +64,31 @@ export async function probeTable(
   return { allowed: outcome === 'allowed', rows, status: httpStatus, code: null, outcome };
 }
 
+export interface GateOptions {
+  table?: string;
+  /** فيه جلسة مسجّلة على الجهاز؟ من غير جلسة، ناحية «بحساب» مش قابلة للقياس أصلاً. */
+  hasSession?: boolean;
+}
+
 export async function runPermissionGate(
   anonClient: SupabaseClient,
   memberClient: SupabaseClient,
-  table: string = GATE_TABLE,
+  options: GateOptions = {},
 ): Promise<GateResult> {
-  const [anon, member] = await Promise.all([
-    probeTable(anonClient, table),
-    probeTable(memberClient, table),
-  ]);
+  const table = options.table ?? GATE_TABLE;
+  const hasSession = options.hasSession ?? true;
+  const anon = await probeTable(anonClient, table);
+  // من غير جلسة، استعلام «بحساب» بيرجع 401 مش لأنه ممنوع، بل لأن مفيش حساب.
+  // نسيبه «محتاج تسجيل دخول» بدل ما نحوّله فشل مضلل للمستخدم.
+  if (!hasSession) {
+    return {
+      anon,
+      member: { allowed: false, rows: null, status: null, code: null, outcome: 'signed-out' },
+      passed: false,
+      verdict: 'signed-out',
+    };
+  }
+  const member = await probeTable(memberClient, table);
   // fail-closed: البوابة ما بتنجحش غير لما الـanon يترفض والعضو يقرا صفوف فعلاً.
   // خطأ شبكة = «مش معروف»؛ عضو مسموح بصفر صفوف = فشل، لأن ده بالظبط شكل كسر
   // العزل أو سياسة بتخفي كل حاجة.

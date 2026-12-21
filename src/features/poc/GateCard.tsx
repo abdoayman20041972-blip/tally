@@ -3,11 +3,13 @@ import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
 import { logError } from '../../infra/logger';
 import { createAnonClient, supabase } from '../../data/supabase';
+import { hasSession } from '../../data/repos/session';
 import { runPermissionGate, type GateProbe, type GateResult } from './gate';
 import { verdictText } from './gate-text';
 
 function probeLabel(probe: GateProbe): string {
   const status = probe.status ? ` (${probe.status})` : '';
+  if (probe.outcome === 'signed-out') return t('pocGateNeedsSignIn');
   if (probe.outcome === 'unknown') return `${t('pocGateUnknownTag')}${status}`;
   if (probe.outcome === 'empty') return `${t('pocGateEmpty')}${status}`;
   if (!probe.allowed) return `${t('pocGateBlocked')}${status}`;
@@ -16,7 +18,9 @@ function probeLabel(probe: GateProbe): string {
 
 /** لون التاج: «مش معروف» و«صفر صفوف» محايد، مش نجاح ولا فشل. */
 function probeTone(probe: GateProbe, role: 'anon' | 'member'): string {
-  if (probe.outcome === 'unknown' || probe.outcome === 'empty') return 'muted';
+  if (probe.outcome === 'unknown' || probe.outcome === 'empty' || probe.outcome === 'signed-out') {
+    return 'muted';
+  }
   if (role === 'anon') return probe.outcome === 'denied' ? 'success' : 'danger';
   return probe.outcome === 'allowed' ? 'success' : 'warning';
 }
@@ -35,7 +39,7 @@ export function GateCard() {
     setBusy(true);
     setFailed(false);
     try {
-      setGate(await runPermissionGate(anon, supabase));
+      setGate(await runPermissionGate(anon, supabase, { hasSession: await hasSession() }));
     } catch (error) {
       logError('poc.gate', error);
       // نتيجة قديمة مش من حقها تفضل معروضة كأنها نتيجة القياس الحالي.

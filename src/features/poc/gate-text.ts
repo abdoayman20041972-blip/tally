@@ -13,6 +13,8 @@ import type { GateResult } from './gate';
 export function verdictText(gate: GateResult): string {
   if (gate.verdict === 'pass') return t('pocGatePass');
   if (gate.verdict === 'unknown') return t('pocGateUnknown');
+  // من غير جلسة، الحكم «مش قابلة للاختبار» مش «مش مطابقة»: نص الحالة التانية مضلل.
+  if (gate.verdict === 'signed-out') return t('pocGateNotTestable');
   if (gate.anon.outcome === 'denied' && gate.member.outcome === 'empty') {
     return t('pocGateEmptyVerdict');
   }

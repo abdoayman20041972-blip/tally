@@ -199,6 +199,36 @@ describe('بوابة الصلاحيات', () => {
     }
   });
 
+  it('من غير جلسة: ناحية «بحساب» بتبقى «محتاج تسجيل دخول» والنتيجة «مش قابلة للاختبار»', async () => {
+    // ده اللي عبده شافه بعد الخروج المحلي: الاستعلام بيرجع 401 لأن مفيش حساب،
+    // مش لأن الصلاحيات غلط — فما ينفعش يتحول «النتيجة مش مطابقة».
+    const log: string[] = [];
+    const result = await runPermissionGate(
+      fakeClient(BLOCKED, 'anon', log),
+      fakeClient(BLOCKED, 'member', log),
+      {
+        hasSession: false,
+      },
+    );
+    expect(result.anon.outcome).toBe('denied');
+    expect(result.member.outcome).toBe('signed-out');
+    expect(result.passed).toBe(false);
+    expect(result.verdict).toBe('signed-out');
+    expect(verdictText(result)).toBe(t('pocGateNotTestable'));
+    // ناحية «بحساب» ما بتتنداش أصلاً من غير جلسة.
+    expect(log).toEqual(['anon:poc_notes']);
+  });
+
+  it('فيه جلسة: السلوك زي ما هو (anon مرفوض + عضو مسموح = pass)', async () => {
+    const result = await runPermissionGate(
+      fakeClient(BLOCKED, 'anon', []),
+      fakeClient(ALLOWED, 'member', []),
+      { hasSession: true },
+    );
+    expect(result.member.outcome).toBe('allowed');
+    expect(result.verdict).toBe('pass');
+  });
+
   it('الحالة الناجحة بتطلع verdict = pass', async () => {
     const result = await runPermissionGate(
       fakeClient(BLOCKED, 'anon', []),
