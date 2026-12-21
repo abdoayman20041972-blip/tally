@@ -115,13 +115,19 @@ export function PocPage() {
       setMessage(t('pocNeedSignIn'));
       return;
     }
-    await addNoteRow({
-      id: crypto.randomUUID(),
-      shopId: info.shopId,
-      body: text,
-      createdBy: info.userId,
-      createdAt: new Date().toISOString(),
-    });
+    try {
+      await addNoteRow({
+        id: crypto.randomUUID(),
+        shopId: info.shopId,
+        body: text,
+        createdBy: info.userId,
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      logError('poc.addNote', error);
+      setMessage(t('pocNoteFailed'));
+      return;
+    }
     setBody('');
     await refresh();
   }

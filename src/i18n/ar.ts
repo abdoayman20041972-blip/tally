@@ -70,6 +70,7 @@ export const ar = {
   pocNotePlaceholder: 'اكتب أي حاجة…',
   pocAddNote: 'أضف',
   pocNotesEmpty: 'مفيش نصوص لسه',
+  pocNoteFailed: 'النص ما اتسجلش — جرّب تاني.',
   pocNotesCount: '{count} نص محفوظ',
   pocGateTitle: 'بوابة الصلاحيات',
   pocGateHint: 'بدون حساب: مفيش أي صف. بحساب مالك: صفوفه بس.',
