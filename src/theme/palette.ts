@@ -69,8 +69,9 @@ export const palette: Record<ThemeName, Record<ColorToken, string>> = {
     text: '#F0F4F8',
     textMuted: '#9FAAB8',
     primary: '#4D8AF0',
-    primaryPress: '#3A73D4',
-    primarySoft: '#1A2C47',
+    // اتفتحت في الجولة 0: onPrimary على primaryPress كان 4.04، وprimary على primarySoft 4.15
+    primaryPress: '#4A82E0',
+    primarySoft: '#152438',
     onPrimary: '#0F141A',
     danger: '#F26D6D',
     dangerSoft: '#3B1B1B',

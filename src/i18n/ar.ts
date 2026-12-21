@@ -51,6 +51,8 @@ export const ar = {
   contrastSuccessSoft: 'النجاح على خلفيته',
   contrastWarningSoft: 'التحذير على خلفيته',
   contrastPrimarySurface: 'الأساسي على البطاقة',
+  contrastPrimarySoft: 'الأساسي على خلفيته الفاتحة',
+  contrastOnPrimaryPress: 'نص الزر على حالة الضغط',
   contrastRatio: 'التباين',
   contrastPass: 'مقبول',
   contrastFail: 'ضعيف',

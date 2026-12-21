@@ -99,6 +99,20 @@ export const contrastPairs: ContrastPair[] = [
     min: 4.5,
   },
   {
+    id: 'primary-soft',
+    labelKey: 'contrastPrimarySoft',
+    foreground: 'primary',
+    background: 'primarySoft',
+    min: 4.5,
+  },
+  {
+    id: 'on-primary-press',
+    labelKey: 'contrastOnPrimaryPress',
+    foreground: 'onPrimary',
+    background: 'primaryPress',
+    min: 4.5,
+  },
+  {
     id: 'primary-surface',
     labelKey: 'contrastPrimarySurface',
     foreground: 'primary',
