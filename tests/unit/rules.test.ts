@@ -46,6 +46,11 @@ describe('قواعد الكود', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('index.html مفيهوش لون مكتوب بإيد (بيتحط من الباليت وقت البناء)', () => {
+    const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
   it('كل لون في tokens.css موجود في الباليت', () => {
     const palette = new Set(hexes(read(path.resolve(srcRoot, palettePath))));
     const unknown = hexes(read(path.resolve(srcRoot, tokensCssPath))).filter(

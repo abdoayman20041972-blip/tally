@@ -10,6 +10,16 @@ import { buildTokensCss } from './src/theme/tokens';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
+/** لون شريط المتصفح في index.html بيتحط من الباليت وقت البناء، مش رقم مكتوب بإيد. */
+function themeColorPlugin() {
+  return {
+    name: 'tally-theme-color',
+    transformIndexHtml(html: string) {
+      return html.replace('%THEME_COLOR%', palette.light.primary);
+    },
+  };
+}
+
 /** tokens.css بيتولد من palette.ts قبل أي بناء (خطة 10.1). */
 function tokensPlugin() {
   return {
@@ -24,6 +34,7 @@ export default defineConfig({
   plugins: [
     react(),
     tokensPlugin(),
+    themeColorPlugin(),
     VitePWA({
       registerType: 'prompt',
       injectRegister: null,

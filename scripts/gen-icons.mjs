@@ -1,15 +1,27 @@
 /**
  * توليد أيقونات PNG من icon.svg (خطة 10.4): 180 (آيفون)، 192، 512، maskable 512 (آمن 80%)، favicon 32، وأحادية اللون.
- * الألوان هنا نسخة من palette.ts (background = primary، accent = danger، mark = onPrimary).
+ * الألوان بتتقرا من palette.ts نفسه (background = primary، accent = danger، mark = onPrimary)
+ * عشان مايبقاش فيه لون مكتوب بإيد في مكانين.
  */
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 
 const outDir = path.resolve('public/icons');
-const primary = '#1F5FBF';
-const danger = '#B02A2A';
-const mark = '#FFFFFF';
+
+/** بياخد قيمة لون من بلوك الثيم الفاتح في palette.ts. */
+function paletteColor(token) {
+  const source = fsSync.readFileSync(path.resolve('src/theme/palette.ts'), 'utf8');
+  const light = source.slice(source.indexOf('light: {'), source.indexOf('dark: {'));
+  const match = light.match(new RegExp(`${token}:\\s*'([^']+)'`));
+  if (!match) throw new Error(`palette token not found: ${token}`);
+  return match[1];
+}
+
+const primary = paletteColor('primary');
+const danger = paletteColor('danger');
+const mark = paletteColor('onPrimary');
 
 const markLines = [
   [150, 132, 150, 380],
@@ -40,7 +52,7 @@ await fs.mkdir(outDir, { recursive: true });
 
 const normal = svg({ background: primary, markColor: mark, accent: danger });
 const maskable = svg({ background: primary, markColor: mark, accent: danger, inset: 51 });
-const mono = svg({ background: null, markColor: '#000000', accent: '#000000' });
+const mono = svg({ background: null, markColor: 'black', accent: 'black' });
 
 await write('icon-180.png', normal, 180);
 await write('icon-192.png', normal, 192);
