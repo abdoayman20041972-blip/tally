@@ -38,6 +38,66 @@ const pocNotes = new Table({
   created_at: column.text,
 });
 
+/** أجهزة المحل (خطة 5.2) — كود الجهاز واسمه. */
+const devices = new Table({
+  shop_id: column.text,
+  code: column.text,
+  name: column.text,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/** إعدادات المحل (خطة 5.2) — الأساسي بس بينزل للجهاز. */
+const settings = new Table({
+  shop_id: column.text,
+  key: column.text,
+  value: column.text,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/** الـ19 صلاحية (خطة 7.7) — كل صف مفتاح واحد للمحل. */
+const cashierPermissions = new Table({
+  shop_id: column.text,
+  action: column.text,
+  allowed: column.integer,
+  updated_at: column.text,
+  updated_by: column.text,
+  created_at: column.text,
+});
+
+/** سجل العمليات (خطة 5.2) — insert فقط. الكاشير بيشوف scope='shared'. */
+const opLog = new Table({
+  shop_id: column.text,
+  at: column.text,
+  by: column.text,
+  kind: column.text,
+  ref_type: column.text,
+  ref_id: column.text,
+  summary: column.text,
+  scope: column.text,
+  flags: column.text,
+  created_at: column.text,
+});
+
+/** طابور المراجعة (خطة 7.4) — المالك بيشوف الكل، والكاشير عملياته. */
+const reviewQueue = new Table({
+  shop_id: column.text,
+  op_id: column.text,
+  kind: column.text,
+  payload: column.text,
+  before_snapshot: column.text,
+  base_rev: column.integer,
+  by: column.text,
+  performed_at: column.text,
+  received_at: column.text,
+  reason: column.text,
+  status: column.text,
+  decided_by: column.text,
+  decision_note: column.text,
+  created_at: column.text,
+});
+
 /** عداد الفواتير محلي على الجهاز، بيفضل بعد disconnectAndClear({ clearLocal: false }). */
 const localReceiptCounter = new Table(
   {
@@ -52,6 +112,11 @@ export const AppSchema = new Schema({
   shops,
   shop_members: shopMembers,
   products,
+  devices,
+  settings,
+  cashier_permissions: cashierPermissions,
+  op_log: opLog,
+  review_queue: reviewQueue,
   poc_notes: pocNotes,
   local_receipt_counter: localReceiptCounter,
 });
