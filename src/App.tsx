@@ -6,6 +6,7 @@ import { Banner } from './ui/Banner';
 import { t } from './i18n/ar';
 import { isSyncConfigured } from './infra/config';
 import { useSyncStatus } from './features/poc/useSyncStatus';
+import { startSyncSession } from './data/sync';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 function UpdatePrompt() {
@@ -32,6 +33,11 @@ function UpdatePrompt() {
 function Shell() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const sync = useSyncStatus();
+
+  useEffect(() => {
+    // جلسة محفوظة = اتصال مزامنة عند الفتح، وبدون كده الشارة تفضل «جاري» للأبد.
+    startSyncSession();
+  }, []);
 
   useEffect(() => {
     const goOnline = () => setOnline(true);
