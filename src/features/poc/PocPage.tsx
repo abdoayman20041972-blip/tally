@@ -9,7 +9,7 @@ import { connectSync, disconnectAndClearSync } from '../../data/sync';
 import { addNote as addNoteRow, listNotes, type PocNote } from '../../data/repos/poc-notes';
 import { readCounter, setCounter as writeCounter } from '../../data/repos/receipt-counter';
 import { readPendingUploadCount } from '../../data/repos/sync-status';
-import { signOutDecision } from './sign-out-policy';
+import { normalSignOutDecision, signOutBlockedMessage } from './sign-out-policy';
 import { clearFailedUploads, failedUploadCount } from '../../data/failed-uploads';
 import { clearAllUploadAttempts } from '../../data/upload-attempts';
 import { readDeviceCode } from '../../data/repos/device';
@@ -99,10 +99,11 @@ export function PocPage() {
   async function signOut() {
     // خطة 8.5: الخروج متوقف لحد ما العمليات المعلقة تترفع.
     const pending = await readPendingUploadCount();
-    // قراءة الطابور فشلت؟ ما نقفلش الخروج على المستخدم: «المسح القسري» في تفاصيل
-    // المزامنة هو المخرج، والقفل هنا كان بيحبسه من غير أي مسار.
-    if (signOutDecision(pending) === 'blocked') {
-      setMessage(t('pocSignOutBlocked', { count: pending ?? 0 }));
+    // العدد المش معروف بيمنع الخروج: لو فيه عمليات معلّقة والخروج مشي، الطابور
+    // بيتمسح وبيضيع بصمت. المخرج هو «المسح القسري» في تفاصيل المزامنة.
+    const blocked = signOutBlockedMessage(normalSignOutDecision(pending), pending);
+    if (blocked) {
+      setMessage(blocked);
       return;
     }
     try {
@@ -170,9 +171,10 @@ export function PocPage() {
   async function clearLocal() {
     // خروج محلي كامل: الجلسة تتشال، بيانات الجهاز كلها تتمسح، والصفحة تعيد التحميل.
     const pending = await readPendingUploadCount();
-    // نفس قاعدة الخروج: فشل قراءة الطابور مش سبب يمنع المسح المحلي.
-    if (signOutDecision(pending) === 'blocked') {
-      setMessage(t('pocSignOutBlocked', { count: pending ?? 0 }));
+    // نفس قاعدة الخروج العادي: العدد المش معروف بيمنع، و«المسح القسري» هو المخرج.
+    const blocked = signOutBlockedMessage(normalSignOutDecision(pending), pending);
+    if (blocked) {
+      setMessage(blocked);
       return;
     }
     try {
