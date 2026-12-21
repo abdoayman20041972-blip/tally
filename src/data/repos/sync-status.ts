@@ -31,7 +31,8 @@ export function readSyncStatus(): SyncStatusSnapshot {
 
 /**
  * عدد العمليات المستنية الرفع — بيحدد إذا كان الخروج مسموح (خطة 8.5).
- * بيرجّع null لو القراءة فشلت: «مش عارف» مش معناها «مفيش معلّق»، والخروج بيتقفل.
+ * بيرجّع null لو القراءة فشلت: «مش عارف» مش معناها «مفيش معلّق»، فالخروج العادي
+ * بيتقفل، والمخرج «المسح القسري» في تفاصيل المزامنة.
  */
 export async function readPendingUploadCount(): Promise<number | null> {
   try {
