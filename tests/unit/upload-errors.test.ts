@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   classifyUploadError,
+  decideUploadFailure,
   isPermanentUploadError,
   rejectUploadOp,
 } from '../../src/data/upload-errors';
@@ -65,9 +66,6 @@ describe('تصنيف المحاولات (ميوز جولة 2)', () => {
       { status: 429 },
       { status: 401 },
       { status: 403 },
-      { code: '42501' },
-      { code: '42P01' },
-      { code: '23503' },
       { code: '08006' },
       { code: 'PGRST301' },
     ]) {
@@ -87,6 +85,19 @@ describe('تصنيف المحاولات (ميوز جولة 2)', () => {
     // اللي هو retryable صريح بيفضل مؤقت.
     expect(classifyUploadError({ status: 408 })).toBe('transient');
     expect(classifyUploadError({ status: 429 })).toBe('transient');
+  });
+
+  it('42501 و42P01 و23503 بتتحسب وبتتحول بعد 5 محاولات (مش إعادة أبدية)', () => {
+    for (const code of ['42501', '42P01', '23503']) {
+      expect(classifyUploadError({ code })).toBe('unknown');
+      expect(decideUploadFailure('unknown', 4)).toBe('retry');
+      expect(decideUploadFailure('unknown', 5)).toBe('dead-letter');
+    }
+  });
+
+  it('المؤقت بيتعاد مهما كان عدد المحاولات، والدائم فورًا dead-letter', () => {
+    expect(decideUploadFailure('transient', 999)).toBe('retry');
+    expect(decideUploadFailure('permanent', 1)).toBe('dead-letter');
   });
 
   it('أي كود مش معروف بيتحسب لحد 5 محاولات', () => {

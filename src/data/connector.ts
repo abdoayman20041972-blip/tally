@@ -23,6 +23,7 @@ import { logError } from '../infra/logger';
 import { recordSyncIssue } from './sync-errors';
 import {
   classifyUploadError,
+  decideUploadFailure,
   isPermanentUploadError,
   POC_TABLE,
   rejectUploadOp,
@@ -85,7 +86,8 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         // المؤقت (شبكة/مهلة/429/5xx/401/403) بيتعاد من غير ما يحرق عدّاد المحاولات.
         if (kind === 'transient') throw error;
         const attempts = bumpUploadAttempt(key);
-        if (kind === 'unknown' && attempts < MAX_UPLOAD_ATTEMPTS) throw error;
+        // المش معروف بيتحسب، وبعد الحد بيروح dead-letter — مفيش صف بيعلّق الطابور للأبد.
+        if (decideUploadFailure(kind, attempts, MAX_UPLOAD_ATTEMPTS) === 'retry') throw error;
         recordFailedUpload({
           op: op.op,
           table: op.table,

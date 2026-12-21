@@ -42,10 +42,28 @@ export function classifyUploadError(error: unknown): UploadErrorKind {
   }
   // خطأ من غير status (شبكة أو مهلة): مؤقت.
   if (!code) return 'transient';
-  if (code === '42501' || code === '42P01' || code === '23503') return 'transient';
+  // 42501/42P01/23503 كانت «مؤقتة» فبتتعاد للأبد وبتعلّق رأس الطابور والمستخدم معاه.
+  // بقت «مش معروفة» = بتتحسب، وبعد 5 محاولات بتروح «فشل رفعه» بمخرج للمستخدم.
   if (TRANSIENT_CODE_PREFIXES.some((prefix) => code.startsWith(prefix))) return 'transient';
   if (code.startsWith('PGRST3')) return 'transient';
   return 'unknown';
+}
+
+/** قرار الرفع بعد فشل: نعيد، ولا نحوّل الصف لقائمة «فشل رفعه»؟ */
+export type UploadDecision = 'retry' | 'dead-letter';
+
+/**
+ * المؤقت بيتعاد من غير حد (الشبكة بترجع لوحدها)، والدائم بيروح dead-letter فورًا،
+ * والمش معروف بيتحسب: بعد `maxAttempts` بيروح dead-letter عشان مايحبسش الطابور.
+ */
+export function decideUploadFailure(
+  kind: UploadErrorKind,
+  attempts: number,
+  maxAttempts = 5,
+): UploadDecision {
+  if (kind === 'transient') return 'retry';
+  if (kind === 'permanent') return 'dead-letter';
+  return attempts >= maxAttempts ? 'dead-letter' : 'retry';
 }
 
 export function isPermanentUploadError(error: unknown): boolean {
