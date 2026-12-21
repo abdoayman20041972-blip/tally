@@ -25,9 +25,7 @@ function channelLuminance(channel: number): number {
 
 export function relativeLuminance(hex: string): number {
   const { r, g, b } = hexToRgb(hex);
-  return (
-    0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b)
-  );
+  return 0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
 }
 
 export function contrastRatio(foreground: string, background: string): number {

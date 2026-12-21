@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { probeTable, runPermissionGate } from '../../src/features/poc/gate';
+
+interface Reply {
+  count: number | null;
+  status: number;
+  error: { code?: string; message: string } | null;
+}
+
+/** عميل وهمي بيرد بنتيجة ثابتة، ويسجل اسمه في اللوج عشان نتأكد إن كل استعلام راح لعميل مختلف. */
+function fakeClient(reply: Reply, label: string, log: string[]): SupabaseClient {
+  return {
+    from(table: string) {
+      log.push(`${label}:${table}`);
+      return { select: () => Promise.resolve(reply) };
+    },
+  } as unknown as SupabaseClient;
+}
+
+const BLOCKED: Reply = {
+  count: null,
+  status: 401,
+  error: { code: '42501', message: 'permission denied' },
+};
+const BLOCKED_NO_CODE: Reply = { count: null, status: 401, error: { message: '' } };
+const ALLOWED: Reply = { count: 3, status: 200, error: null };
+
+describe('بوابة الصلاحيات', () => {
+  it('عميل anon مرفوض وعميل الجلسة مسموح = البوابة ناجحة، والنتيجتين مختلفتين', async () => {
+    const log: string[] = [];
+    const result = await runPermissionGate(
+      fakeClient(BLOCKED, 'anon', log),
+      fakeClient(ALLOWED, 'member', log),
+    );
+    expect(result.anon.allowed).toBe(false);
+    expect(result.anon.code).toBe('42501');
+    expect(result.anon.status).toBe(401);
+    expect(result.member.status).toBe(200);
+    expect(result.member.allowed).toBe(true);
+    expect(result.member.rows).toBe(3);
+    expect(result.anon.allowed).not.toBe(result.member.allowed);
+    expect(result.passed).toBe(true);
+  });
+
+  it('الاستعلامين بيروحوا لعميلين مختلفين مش نفس العميل', async () => {
+    const log: string[] = [];
+    await runPermissionGate(fakeClient(BLOCKED, 'anon', log), fakeClient(ALLOWED, 'member', log));
+    expect(log).toHaveLength(2);
+    expect(new Set(log).size).toBe(2);
+    expect(log.some((entry) => entry.startsWith('anon:'))).toBe(true);
+    expect(log.some((entry) => entry.startsWith('member:'))).toBe(true);
+  });
+
+  it('لو الاتنين مسموحين، البوابة فاشلة (anon كان المفروض يترفض)', async () => {
+    const result = await runPermissionGate(
+      fakeClient(ALLOWED, 'anon', []),
+      fakeClient(ALLOWED, 'member', []),
+    );
+    expect(result.passed).toBe(false);
+  });
+
+  it('لو الاتنين مرفوضين (مفيش جلسة)، البوابة فاشلة', async () => {
+    const result = await runPermissionGate(
+      fakeClient(BLOCKED, 'anon', []),
+      fakeClient(BLOCKED, 'member', []),
+    );
+    expect(result.passed).toBe(false);
+  });
+
+  it('probeTable بيرجّع عدد الصفوف وكود الخطأ من غير أي تحويل', async () => {
+    expect(await probeTable(fakeClient(ALLOWED, 'x', []))).toEqual({
+      allowed: true,
+      rows: 3,
+      status: 200,
+      code: null,
+    });
+    expect(await probeTable(fakeClient(BLOCKED, 'x', []))).toEqual({
+      allowed: false,
+      rows: null,
+      status: 401,
+      code: '42501',
+    });
+  });
+
+  it('لما الخطأ يجي من غير code (401 من البوابة)، بنعرض الحالة نفسها', async () => {
+    expect(await probeTable(fakeClient(BLOCKED_NO_CODE, 'x', []))).toEqual({
+      allowed: false,
+      rows: null,
+      status: 401,
+      code: '401',
+    });
+  });
+});

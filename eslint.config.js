@@ -19,7 +19,7 @@ export default tseslint.config(
       'no-restricted-syntax': [
         'error',
         {
-          selector: "Literal[value=/[٠-٩۰-۹]/]",
+          selector: 'Literal[value=/[٠-٩۰-۹]/]',
           message: 'ممنوع رقم عربي في الكود. استخدم 0-9.',
         },
       ],

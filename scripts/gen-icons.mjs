@@ -24,9 +24,7 @@ function svg({ background, markColor, accent, inset = 0 }) {
   const lines = markLines
     .map(([x1, y1, x2, y2]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" />`)
     .join('');
-  const bg = background
-    ? `<rect width="512" height="512" rx="96" fill="${background}" />`
-    : '';
+  const bg = background ? `<rect width="512" height="512" rx="96" fill="${background}" />` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   ${bg}
   <g transform="translate(${tx} ${tx}) scale(${scale})" stroke="${markColor}" stroke-width="34" stroke-linecap="round" fill="none">${lines}</g>

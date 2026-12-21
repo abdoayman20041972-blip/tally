@@ -39,7 +39,9 @@ describe('قواعد الكود', () => {
   });
 
   it('كل ملف أقل من 300 سطر', () => {
-    const offenders = files.filter((file) => fs.readFileSync(file, 'utf8').split('\n').length > 300);
+    const offenders = files.filter(
+      (file) => fs.readFileSync(file, 'utf8').split('\n').length > 300,
+    );
     expect(offenders).toEqual([]);
   });
 });
