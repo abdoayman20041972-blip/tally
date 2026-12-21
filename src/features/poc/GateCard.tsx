@@ -4,6 +4,7 @@ import { t } from '../../i18n/ar';
 import { logError } from '../../infra/logger';
 import { createAnonClient, supabase } from '../../data/supabase';
 import { runPermissionGate, type GateProbe, type GateResult } from './gate';
+import { verdictText } from './gate-text';
 
 function probeLabel(probe: GateProbe): string {
   const status = probe.status ? ` (${probe.status})` : '';
@@ -71,15 +72,7 @@ export function GateCard() {
               </span>
             </li>
           </ul>
-          <p className="muted">
-            {gate.verdict === 'pass'
-              ? t('pocGatePass')
-              : gate.verdict === 'unknown'
-                ? t('pocGateUnknown')
-                : gate.member.outcome === 'empty'
-                  ? t('pocGateEmptyVerdict')
-                  : t('pocGateFail')}
-          </p>
+          <p className="muted">{verdictText(gate)}</p>
         </>
       ) : null}
     </section>

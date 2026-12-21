@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { probeTable, runPermissionGate } from '../../src/features/poc/gate';
+import { probeTable, runPermissionGate, type GateResult } from '../../src/features/poc/gate';
+import { verdictText } from '../../src/features/poc/gate-text';
+import { t } from '../../src/i18n/ar';
 
 interface Reply {
   count: number | null;
@@ -138,6 +140,63 @@ describe('بوابة الصلاحيات', () => {
     );
     expect(result.anon.outcome).toBe('empty');
     expect(result.passed).toBe(false);
+  });
+
+  it('anon مسموح + العضو «مش معروف» = فشل، مش «مش معروف» (كسر عزل مؤكد)', async () => {
+    const result = await runPermissionGate(
+      fakeClient(ALLOWED, 'anon', []),
+      fakeClient({ count: null, status: 500, error: { message: 'boom' } }, 'member', []),
+    );
+    expect(result.anon.outcome).toBe('allowed');
+    expect(result.member.outcome).toBe('unknown');
+    expect(result.passed).toBe(false);
+    expect(result.verdict).toBe('fail');
+  });
+
+  it('أولوية نص الحكم: الفشل العام قبل نص «صفر صفوف»', () => {
+    const base = { rows: 3, status: 200, code: null } as const;
+    const anonAllowed = { ...base, allowed: true, outcome: 'allowed' as const };
+    const denied = {
+      allowed: false,
+      rows: null,
+      status: 401,
+      code: '42501',
+      outcome: 'denied' as const,
+    };
+    const emptyMember = {
+      allowed: false,
+      rows: 0,
+      status: 200,
+      code: null,
+      outcome: 'empty' as const,
+    };
+    const unknown = {
+      allowed: false,
+      rows: null,
+      status: 500,
+      code: '500',
+      outcome: 'unknown' as const,
+    };
+    const cases: Array<[GateResult, Parameters<typeof t>[0]]> = [
+      [
+        {
+          anon: denied,
+          member: { ...base, allowed: true, outcome: 'allowed' },
+          passed: true,
+          verdict: 'pass',
+        },
+        'pocGatePass',
+      ],
+      [{ anon: denied, member: unknown, passed: false, verdict: 'unknown' }, 'pocGateUnknown'],
+      [{ anon: anonAllowed, member: emptyMember, passed: false, verdict: 'fail' }, 'pocGateFail'],
+      [
+        { anon: denied, member: emptyMember, passed: false, verdict: 'fail' },
+        'pocGateEmptyVerdict',
+      ],
+    ];
+    for (const [result, expected] of cases) {
+      expect(verdictText(result)).toBe(t(expected));
+    }
   });
 
   it('الحالة الناجحة بتطلع verdict = pass', async () => {

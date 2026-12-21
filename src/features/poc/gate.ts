@@ -76,11 +76,15 @@ export async function runPermissionGate(
   // fail-closed: البوابة ما بتنجحش غير لما الـanon يترفض والعضو يقرا صفوف فعلاً.
   // خطأ شبكة = «مش معروف»؛ عضو مسموح بصفر صفوف = فشل، لأن ده بالظبط شكل كسر
   // العزل أو سياسة بتخفي كل حاجة.
+  // anon مسموح = العزل مكسور بحكم السيرفر نفسه، وده أقوى دليل من أي قياس تاني:
+  // حتى لو العضو «مش معروف» الحكم فشل، مش «مش معروف» — وإلا بنخفي كسر مؤكد.
   const verdict: GateVerdict =
-    anon.outcome === 'denied' && member.outcome === 'allowed'
-      ? 'pass'
-      : anon.outcome === 'unknown' || member.outcome === 'unknown'
-        ? 'unknown'
-        : 'fail';
+    anon.outcome === 'allowed'
+      ? 'fail'
+      : anon.outcome === 'denied' && member.outcome === 'allowed'
+        ? 'pass'
+        : anon.outcome === 'unknown' || member.outcome === 'unknown'
+          ? 'unknown'
+          : 'fail';
   return { anon, member, passed: verdict === 'pass', verdict };
 }
