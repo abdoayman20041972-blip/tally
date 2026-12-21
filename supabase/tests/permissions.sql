@@ -83,12 +83,12 @@ select ok(
 
 -- 8. The anon key cannot read the PoC table.
 set local role anon;
-select throws_ok('select 1 from public.poc_notes limit 1', '42501', null, 'anon cannot read poc_notes');
+select throws_ok('select 1 from public.poc_notes limit 1'::text, '42501'::char(5), null::text, 'anon cannot read poc_notes'::text);
 reset role;
 
 -- 9. The anon key cannot read operational data either.
 set local role anon;
-select throws_ok('select 1 from public.sales limit 1', '42501', null, 'anon cannot read sales');
+select throws_ok('select 1 from public.sales limit 1'::text, '42501'::char(5), null::text, 'anon cannot read sales'::text);
 reset role;
 
 -- 10. The keepalive RPC stays callable by anon and only touches its own row.
@@ -123,10 +123,10 @@ select is(
 
 -- 13. Writing a row for another shop is rejected by the insert policy.
 select throws_ok(
-  $$ insert into public.poc_notes (id, shop_id, body) values ('poc-test-c', 'shop-b', 'c') $$,
-  '42501',
-  null,
-  'insert with a foreign shop_id is rejected'
+  $$ insert into public.poc_notes (id, shop_id, body) values ('poc-test-c', 'shop-b', 'c') $$::text,
+  '42501'::char(5),
+  null::text,
+  'insert with a foreign shop_id is rejected'::text
 );
 reset role;
 

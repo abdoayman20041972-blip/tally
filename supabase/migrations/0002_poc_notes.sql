@@ -14,6 +14,12 @@ create table if not exists public.poc_notes (
 alter table public.poc_notes enable row level security;
 alter table public.poc_notes force row level security;
 
+-- الـdefault ACL بتاعة Supabase بتمنح anon وauthenticated كل الصلاحيات على أي جدول
+-- جديد في public. TRUNCATE ما بيمشيش على RLS، فممنوع يفضل على جدول محمي بيه:
+-- بنسحب كل حاجة الأول، وبعدين نمنح الأربعة المقصودين بس.
+revoke all on public.poc_notes from anon;
+revoke all on public.poc_notes from authenticated;
+
 -- signed-in users only, and only their own shop's rows (plan 7.2/7.3).
 -- The shop comes from the server-set app_metadata claim, never from the client body.
 -- no delete for anybody (plan 5.1: corrections are reversals).
