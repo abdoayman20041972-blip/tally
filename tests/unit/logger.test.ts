@@ -23,6 +23,24 @@ describe('logger (خطة 13.2)', () => {
     expect(message).toContain('[redacted]');
   });
 
+  it('بينضّف JWT والتوكنات من نص الرسالة والـ stack', () => {
+    const jwt =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+    const { message, stack } = describeError(
+      new Error(`failed with ${jwt} apikey=sb_secret_abcdef123`),
+    );
+    expect(message).not.toContain(jwt);
+    expect(message).not.toContain('sb_secret_abcdef123');
+    expect(message).toContain('[redacted');
+    expect(stack).not.toContain(jwt);
+  });
+
+  it('أكواد Postgres التشخيصية بتفضل في الرسالة', () => {
+    const { message } = describeError({ code: '23505', message: 'duplicate key value' });
+    expect(message).toContain('23505');
+    expect(message).toContain('duplicate key value');
+  });
+
   it('بيحتفظ بآخر 500 صف بس', () => {
     for (let index = 0; index < limits.errorLogRows + 25; index += 1) {
       logError('loop', new Error(`e${index}`));

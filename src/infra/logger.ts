@@ -17,8 +17,41 @@ export interface LogRow {
 
 const STORAGE_KEY = 'tally.error_log.v1';
 
-/** أي مفتاح حساس بيتشال قبل التسجيل. */
-const SECRET_KEYS = ['password', 'pass', 'pin', 'token', 'secret', 'key', 'otp', 'code'];
+/**
+ * أي مفتاح حساس بيتشال قبل التسجيل.
+ * «code» مش هنا بقصد: أكواد Postgres التشخيصية (23505، 42501) هي أهم حاجة في السجل.
+ */
+const SECRET_KEYS = [
+  'password',
+  'pass',
+  'pin',
+  'token',
+  'secret',
+  'apikey',
+  'api_key',
+  'key',
+  'otp',
+];
+
+/** أنماط التوكنات في النص الحر — رسالة خطأ ممكن تحتوي توكن كامل. */
+const SECRET_PATTERNS: { pattern: RegExp; replace: string }[] = [
+  {
+    pattern: /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b/g,
+    replace: '[redacted-jwt]',
+  },
+  { pattern: /\bsb_(?:publishable|secret)_[A-Za-z0-9_-]{8,}/g, replace: '[redacted-key]' },
+  { pattern: /\bBearer\s+[A-Za-z0-9._~+/-]{8,}=*/gi, replace: 'Bearer [redacted]' },
+  {
+    pattern:
+      /\b(access_token|refresh_token|apikey|api_key|token|password|secret|pin|key)=([^&\s"']{3,})/gi,
+    replace: '$1=[redacted]',
+  },
+];
+
+/** بينضّف التوكنات من نص حر (رسالة أو stack) قبل أي تخزين أو تصدير. */
+export function redactSecrets(text: string): string {
+  return SECRET_PATTERNS.reduce((acc, { pattern, replace }) => acc.replace(pattern, replace), text);
+}
 
 function newId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -33,12 +66,12 @@ export function sanitize(text: string, max: number): string {
 export function describe(error: unknown): { message: string; stack: string } {
   if (error instanceof Error) {
     return {
-      message: sanitize(error.message || error.name, limits.errorMessageMax),
-      stack: sanitize(error.stack ?? '', limits.errorStackMax),
+      message: sanitize(redactSecrets(error.message || error.name), limits.errorMessageMax),
+      stack: sanitize(redactSecrets(error.stack ?? ''), limits.errorStackMax),
     };
   }
   if (typeof error === 'string') {
-    return { message: sanitize(error, limits.errorMessageMax), stack: '' };
+    return { message: sanitize(redactSecrets(error), limits.errorMessageMax), stack: '' };
   }
   let json = '';
   try {
@@ -48,7 +81,7 @@ export function describe(error: unknown): { message: string; stack: string } {
   } catch {
     json = String(error);
   }
-  return { message: sanitize(json || 'unknown', limits.errorMessageMax), stack: '' };
+  return { message: sanitize(redactSecrets(json) || 'unknown', limits.errorMessageMax), stack: '' };
 }
 
 export function readLog(): LogRow[] {
