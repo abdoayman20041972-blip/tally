@@ -74,7 +74,8 @@ create table if not exists public.customers (
 create table if not exists public.sales (
   id uuid primary key,
   shop_id uuid not null references public.shops(id),
-  receipt_no integer not null,
+  -- نص مش رقم: {deviceCode}-{YYMMDD}-{seq:4} (خطة 6.2)
+  receipt_no text not null,
   day_seq integer,
   opened_date date,
   business_date date not null,
