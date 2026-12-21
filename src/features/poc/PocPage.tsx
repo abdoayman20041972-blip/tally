@@ -103,7 +103,23 @@ export function PocPage() {
     await refresh();
   }
 
+  async function pendingUploadCount(): Promise<number> {
+    try {
+      const stats = await getDb().getUploadQueueStats();
+      return stats.count;
+    } catch (error) {
+      logError('poc.pendingUploads', error);
+      return 0;
+    }
+  }
+
   async function signOut() {
+    // خطة 8.5: الخروج متوقف لحد ما العمليات المعلقة تترفع.
+    const pending = await pendingUploadCount();
+    if (pending > 0) {
+      setMessage(t('pocSignOutBlocked', { count: pending }));
+      return;
+    }
     await supabase?.auth.signOut({ scope: 'local' });
     try {
       // فصل ومسح: بيانات المزامنة تتشال من الجهاز، والعداد المحلي بيفضل (خطة 8.5).
