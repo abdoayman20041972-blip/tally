@@ -6,7 +6,8 @@
  * قواعد الرفع هنا:
  * - أي جدول غير poc_notes: المعاملة ما تتعلّمش مكتملة، وبنرمي خطأ واضح عشان المزامنة تقف بدل ما الكتابة تضيع بصمت.
  * - نوع العملية بيتنفّذ زي ما هو: PUT = upsert، PATCH = update للأعمدة المتغيرة بس، DELETE = delete.
- * - خطأ تحقق دائم (البيانات نفسها غلط) بيتسجل ويتعدى، وخطأ شبكة أو سيرفر مؤقت بيتعاد.
+ * - خطأ تحقق دائم (البيانات نفسها غلط) بيتسجل ويتعدى، وأي خطأ تاني (شبكة، 403، 408، 429،
+ *   صلاحيات، جدول مش موجود) بيتعاد والصف بيفضل في الطابور — شوف upload-errors.ts.
  */
 import {
   UpdateType,
@@ -19,24 +20,11 @@ import { config } from '../infra/config';
 import { supabase } from './supabase';
 import { logError } from '../infra/logger';
 import { recordSyncIssue } from './sync-errors';
+import { isPermanentUploadError } from './upload-errors';
+
+export { isPermanentUploadError };
 
 const POC_TABLE = 'poc_notes';
-
-/** أكواد Postgres اللي معناها إن الصف نفسه غلط: إعادة المحاولة مش هتنجح أبداً. */
-const PERMANENT_CODES = new Set(['23502', '23503', '23505', '23514', '22P02', '42501', '42P01']);
-
-interface PostgrestLikeError {
-  code?: string;
-  message?: string;
-  status?: number;
-}
-
-export function isPermanentUploadError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const { code, status } = error as PostgrestLikeError;
-  if (code && PERMANENT_CODES.has(code)) return true;
-  return typeof status === 'number' && status >= 400 && status < 500 && status !== 401;
-}
 
 export class SupabaseConnector implements PowerSyncBackendConnector {
   async fetchCredentials(): Promise<PowerSyncCredentials> {
@@ -64,7 +52,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         logError('sync.upload', error);
         if (!isPermanentUploadError(error)) throw error;
         recordSyncIssue(
-          `${op.op} ${op.table} ${op.id}: ${(error as PostgrestLikeError).message ?? 'خطأ دائم'}`,
+          `${op.op} ${op.table} ${op.id}: ${(error as { message?: string }).message ?? 'خطأ دائم'}`,
         );
       }
     }
