@@ -10,10 +10,23 @@ export interface PocNote {
   created_at: string;
 }
 
-export async function listNotes(limit = 50): Promise<PocNote[]> {
+/**
+ * نصوص المحل اللي داخل بيه بس.
+ *
+ * ليه الفلتر هنا مش في الاستريم: استريم PowerSync في المرحلة 0 مفتوح
+ * (`SELECT * FROM poc_notes` في `powersync/sync-streams.yaml`) وبيوصل لكل جهاز
+ * صفوف **كل** المحلات، لأن النسخ المباشر مش بيطبق RLS. فلو القراءة المحلية
+ * مافلترتش، حساب تاني على نفس الجهاز بيشوف نصوص حساب قبله.
+ *
+ * الفلتر هنا بيحمي العرض؛ العزل الحقيقي على مستوى الاستريم مؤجل للمرحلة 1
+ * (شوف DEBT.md)، وبيحتاج JWT claim في إعداد PowerSync.
+ */
+export async function listNotes(shopId: string, limit = 50): Promise<PocNote[]> {
+  // مش داخل بمحل؟ مفيش صفوف تتعرض (ومافيش استعلام أصلاً).
+  if (!shopId) return [];
   return getDb().getAll<PocNote>(
-    'SELECT id, body, created_at FROM poc_notes ORDER BY created_at DESC LIMIT ?',
-    [limit],
+    'SELECT id, body, created_at FROM poc_notes WHERE shop_id = ? ORDER BY created_at DESC LIMIT ?',
+    [shopId, limit],
   );
 }
 

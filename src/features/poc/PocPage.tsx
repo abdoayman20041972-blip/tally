@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { Banner } from '../../ui/Banner';
@@ -22,27 +22,8 @@ import { logError } from '../../infra/logger';
 import { SyncDetails } from './SyncDetails';
 import { NotesCard } from './NotesCard';
 import { noteComposerState } from './note-composer';
+import { EMPTY_SESSION, readSessionInfo, type SessionInfo } from './session-info';
 import { GateCard } from './GateCard';
-
-interface SessionInfo {
-  email: string | null;
-  userId: string | null;
-  shopId: string;
-}
-
-const EMPTY_SESSION: SessionInfo = { email: null, userId: null, shopId: '' };
-
-type Session = { user: { email?: string | null; id: string; app_metadata?: unknown } } | null;
-
-function readSessionInfo(session: Session): SessionInfo {
-  if (!session) return EMPTY_SESSION;
-  const meta = session.user.app_metadata as { shop_id?: string } | undefined;
-  return {
-    email: session.user.email ?? null,
-    userId: session.user.id,
-    shopId: meta?.shop_id ?? '',
-  };
-}
 
 /** تجربة المرحلة 0: المزامنة الأوفلاين، بوابة الصلاحيات، وبقاء العداد (خطة 14). */
 export function PocPage() {
@@ -56,12 +37,15 @@ export function PocPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [failedCount, setFailedCount] = useState(0);
+  // المرايا دي بتقرا منها دالة refresh اللي شغالة في interval ثابت: من غيرها
+  // الـclosure بيفضل شايف قيمة أول render (shopId فاضي) فالقايمة تفضل فاضية.
+  const shopIdRef = useRef('');
 
   useEffect(() => {
     if (!isSyncConfigured() || !supabase) return;
-    void supabase.auth.getSession().then(({ data }) => setInfo(readSessionInfo(data.session)));
+    void supabase.auth.getSession().then(({ data }) => applySession(readSessionInfo(data.session)));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setInfo(readSessionInfo(session));
+      applySession(readSessionInfo(session));
     });
     void refresh();
     const timer = window.setInterval(() => void refresh(), 2000);
@@ -71,9 +55,15 @@ export function PocPage() {
     };
   }, []);
 
+  function applySession(next: SessionInfo) {
+    shopIdRef.current = next.shopId;
+    setInfo(next);
+  }
+
   async function refresh() {
     try {
-      setNotes(await listNotes());
+      // الفلتر بالمحل: الجهاز ممكن يكون عليه صفوف محلات تانية من الاستريم المفتوح.
+      setNotes(await listNotes(shopIdRef.current));
       setCounter(await readCounter(readDeviceCode()));
       setFailedCount(failedUploadCount());
     } catch (error) {
@@ -91,7 +81,7 @@ export function PocPage() {
       return;
     }
     setPassword('');
-    setInfo(readSessionInfo(data.session));
+    applySession(readSessionInfo(data.session));
     try {
       // حساب تاني على نفس الجهاز؟ بيانات الحساب القديم تتشال قبل المزامنة.
       await prepareLocalUser(data.session.user.id);
@@ -127,7 +117,7 @@ export function PocPage() {
       return;
     }
     const failed = failedUploadCount();
-    setInfo(EMPTY_SESSION);
+    applySession(EMPTY_SESSION);
     setPassword('');
     setNotes([]);
     setMessage(failed > 0 ? t('pocSignedOutWithFailed', { count: failed }) : t('pocSignedOut'));
