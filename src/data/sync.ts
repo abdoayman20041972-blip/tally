@@ -35,33 +35,41 @@ export async function connectSync(): Promise<void> {
 /**
  * فصل واحد بس في المرة: signOut بينادي فصل من مكانين (الزر، وonAuthStateChange)
  * فالاتنين بيتسلسلوا على نفس الـpromise بدل ما يتزاحموا على قاعدة الجهاز.
+ * المسح مسار منفصل: ما يندمجش أبداً في فصل عادي، وإلا المسح ما يحصلش والمستخدم يشوف نجاح كاذب.
  */
-let teardown: Promise<void> | null = null;
-
-function runTeardown(work: () => Promise<void>, area: string): Promise<void> {
-  if (teardown) return teardown;
-  const run = work()
-    .catch((error: unknown) => {
-      logError(area, error);
-    })
-    .finally(() => {
-      teardown = null;
-    });
-  teardown = run;
-  return run;
-}
+let disconnecting: Promise<void> | null = null;
+let clearing: Promise<void> | null = null;
 
 export function disconnectSync(): Promise<void> {
   // مفيش خروج بدري على !connected: الفصل لازم يشتغل حتى لو الحالة اتغيّرت في النص.
-  return runTeardown(() => getDb().disconnect(), 'sync.disconnect');
+  if (disconnecting) return disconnecting;
+  const run = getDb()
+    .disconnect()
+    .catch((error: unknown) => {
+      logError('sync.disconnect', error);
+    })
+    .finally(() => {
+      disconnecting = null;
+    });
+  disconnecting = run;
+  return run;
 }
 
-/** فصل + مسح بيانات المزامنة (خطة 8.5)، وبيتسلسل مع فصل الـauth التلقائي. */
+/**
+ * فصل + مسح بيانات المزامنة (خطة 8.5).
+ * بينفذ المسح بنفسه دايماً (بيستنى أي فصل شغال الأول)، والخطأ بيطلع للمستخدم
+ * مش بيتبلع — عشان مايبقاش فيه رسالة نجاح والبيانات لسه مكانها.
+ */
 export function disconnectAndClearSync(options: { clearLocal: boolean }): Promise<void> {
-  return runTeardown(
-    () => getDb().disconnectAndClear({ clearLocal: options.clearLocal }),
-    'sync.clear',
-  );
+  if (clearing) return clearing;
+  const run = (async () => {
+    if (disconnecting) await disconnecting.catch(() => undefined);
+    await getDb().disconnectAndClear({ clearLocal: options.clearLocal });
+  })().finally(() => {
+    clearing = null;
+  });
+  clearing = run;
+  return run;
 }
 
 /**
