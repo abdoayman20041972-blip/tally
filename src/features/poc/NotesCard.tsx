@@ -3,6 +3,7 @@ import { Field } from '../../ui/Field';
 import { EmptyState } from '../../ui/EmptyState';
 import { t } from '../../i18n/ar';
 import type { PocNote } from '../../data/repos/poc-notes';
+import { formatNoteTime } from './note-time';
 
 export interface NotesCardProps {
   notes: PocNote[];
@@ -30,7 +31,9 @@ export function NotesCard({ notes, body, onBodyChange, onAdd }: NotesCardProps) 
           {notes.map((note) => (
             <li className="list__row" key={note.id}>
               <span>{note.body}</span>
-              <span className="muted numeric">{note.created_at.slice(11, 19)}</span>
+              <span className="muted numeric">
+                {formatNoteTime(note.created_at) ?? note.created_at}
+              </span>
             </li>
           ))}
         </ul>
