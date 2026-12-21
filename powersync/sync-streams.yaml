@@ -1,0 +1,13 @@
+# Tally sync streams — PHASE 0 (PoC only)
+# Full section 7.2 config is deferred to phase 1: PowerSync sync streams do not
+# support LIKE, EXISTS subqueries or permission subqueries.
+# No shop_id filter here on purpose: the PoC table is temporary and the claim
+# lives in app_metadata (phase 1 adds a Supabase access-token hook).
+config:
+  edition: 3
+
+streams:
+  poc:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM poc_notes
