@@ -163,8 +163,25 @@ export function PocPage() {
   }
 
   async function clearLocal() {
-    await getDb().disconnectAndClear({ clearLocal: false });
-    setMessage(t('pocCounterClear'));
+    // خروج محلي كامل: الجلسة تتشال، بيانات الجهاز كلها تتمسح، والصفحة تعيد التحميل.
+    const pending = await pendingUploadCount();
+    if (pending > 0) {
+      setMessage(t('pocSignOutBlocked', { count: pending }));
+      return;
+    }
+    try {
+      await supabase?.auth.signOut({ scope: 'local' });
+      await getDb().disconnectAndClear({ clearLocal: true });
+    } catch (error) {
+      logError('poc.clearLocal', error);
+      setMessage(t('syncProblem'));
+      return;
+    }
+    setInfo(EMPTY_SESSION);
+    setPassword('');
+    setNotes([]);
+    setMessage(t('pocLocalCleared'));
+    window.setTimeout(() => window.location.reload(), 800);
   }
 
   if (!isSyncConfigured()) {
