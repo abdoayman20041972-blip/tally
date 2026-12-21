@@ -1,6 +1,8 @@
 -- إصلاح بند متوسط (الفحص المجمع — الجولة 0): قيود نزاهة ناقصة في القاعدة.
 -- 0001 اتصلح للمشاريع الجديدة، والملف ده بيوصّل المشروع اللي اتعمل قبل كده.
 -- كل قيد في بلوك لوحده عشان الملف يتشغل أكتر من مرة بأمان.
+-- ملاحظة: 0001 بيعمل قيد ضمني اسمه purchases_paid_check، فاسم القيد هنا مختلف
+-- عشان مايتبلعش بصمت في مشروع جديد.
 
 do $$ begin
   alter table public.sale_lines
@@ -14,7 +16,7 @@ exception when duplicate_object then null; end $$;
 
 do $$ begin
   alter table public.purchases
-    add constraint purchases_paid_check check (paid >= 0 and paid <= total);
+    add constraint purchases_paid_amount_check check (paid >= 0 and paid <= total);
 exception when duplicate_object then null; end $$;
 
 do $$ begin
