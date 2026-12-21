@@ -119,6 +119,26 @@ describe('بوابة الصلاحيات', () => {
     expect(result.passed).toBe(false);
   });
 
+  it('العضو المسموح بصفر صفوف مش نجاح (ممكن السياسة بتخفي كل حاجة)', async () => {
+    const result = await runPermissionGate(
+      fakeClient(BLOCKED, 'anon', []),
+      fakeClient({ count: 0, status: 200, error: null }, 'member', []),
+    );
+    expect(result.member.outcome).toBe('empty');
+    expect(result.member.allowed).toBe(false);
+    expect(result.passed).toBe(false);
+    expect(result.verdict).toBe('fail');
+  });
+
+  it('الـanon المسموح بصفر صفوف مش «مرفوض»', async () => {
+    const result = await runPermissionGate(
+      fakeClient({ count: 0, status: 200, error: null }, 'anon', []),
+      fakeClient(ALLOWED, 'member', []),
+    );
+    expect(result.anon.outcome).toBe('empty');
+    expect(result.passed).toBe(false);
+  });
+
   it('الحالة الناجحة بتطلع verdict = pass', async () => {
     const result = await runPermissionGate(
       fakeClient(BLOCKED, 'anon', []),

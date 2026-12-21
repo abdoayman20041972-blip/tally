@@ -77,6 +77,8 @@ export const ar = {
   pocGateAnonymous: 'من غير حساب',
   pocGateMember: 'بحساب',
   pocGateBlocked: 'مرفوض',
+  pocGateEmpty: 'مسموح بس صفر صفوف',
+  pocGateUnknownTag: 'القياس ما تمّش',
   pocGateAllowed: 'مسموح',
   pocGateRows: '{count} صف',
   pocCounterTitle: 'عداد الفواتير',

@@ -9,8 +9,11 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-/** نتيجة القياس: مسموح، مرفوض بحكم صريح من السيرفر، أو ما اتقاسش. */
-export type ProbeOutcome = 'allowed' | 'denied' | 'unknown';
+/**
+ * نتيجة القياس: مسموح (وفيه صفوف فعلاً)، مرفوض بحكم صريح من السيرفر،
+ * مسموح بس صفر صفوف (يعني العزل شغال أو السياسة بايظة — مش نجاح)، أو ما اتقاسش.
+ */
+export type ProbeOutcome = 'allowed' | 'denied' | 'empty' | 'unknown';
 
 export interface GateProbe {
   allowed: boolean;
@@ -55,7 +58,10 @@ export async function probeTable(
     const outcome: ProbeOutcome = isDenial(httpStatus, code) ? 'denied' : 'unknown';
     return { allowed: false, rows: null, status: httpStatus, code, outcome };
   }
-  return { allowed: true, rows: count ?? 0, status: httpStatus, code: null, outcome: 'allowed' };
+  // «مسموح» بلا صفوف مش نجاح: ممكن السياسة بتخفي كل حاجة (كسر /poc مثلاً).
+  const rows = count ?? 0;
+  const outcome: ProbeOutcome = rows > 0 ? 'allowed' : 'empty';
+  return { allowed: outcome === 'allowed', rows, status: httpStatus, code: null, outcome };
 }
 
 export async function runPermissionGate(

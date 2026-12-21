@@ -57,6 +57,12 @@
   border-color: var(--danger);
 }
 
+.tag--muted {
+  background: var(--bg);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
 .tag--warning {
   background: var(--warning-soft);
   color: var(--warning);
