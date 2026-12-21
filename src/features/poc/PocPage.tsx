@@ -12,6 +12,8 @@ import { readCounter, setCounter as writeCounter } from '../../data/repos/receip
 import { readPendingUploadCount } from '../../data/repos/sync-status';
 import { clearFailedUploads, failedUploadCount } from '../../data/failed-uploads';
 import { clearAllUploadAttempts } from '../../data/upload-attempts';
+import { readDeviceCode } from '../../data/repos/device';
+import { cairoBusinessDate } from '../../infra/clock';
 import { logError } from '../../infra/logger';
 import { SyncDetails } from './SyncDetails';
 import { GateCard } from './GateCard';
@@ -22,7 +24,6 @@ interface SessionInfo {
   shopId: string;
 }
 
-const COUNTER_KEY = 'poc-device';
 const EMPTY_SESSION: SessionInfo = { email: null, userId: null, shopId: '' };
 
 type Session = { user: { email?: string | null; id: string; app_metadata?: unknown } } | null;
@@ -45,6 +46,7 @@ export function PocPage() {
   const [notes, setNotes] = useState<PocNote[]>([]);
   const [body, setBody] = useState('');
   const [counter, setCounter] = useState(0);
+  const [deviceCode] = useState(() => readDeviceCode());
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export function PocPage() {
   async function refresh() {
     try {
       setNotes(await listNotes());
-      setCounter(await readCounter(COUNTER_KEY));
+      setCounter(await readCounter(readDeviceCode()));
     } catch (error) {
       logError('poc.refresh', error);
     }
@@ -144,8 +146,8 @@ export function PocPage() {
     const next = counter + 1;
     await writeCounter({
       id: crypto.randomUUID(),
-      deviceCode: COUNTER_KEY,
-      businessDate: new Date().toISOString().slice(0, 10),
+      deviceCode,
+      businessDate: cairoBusinessDate(),
       seq: next,
     });
     setCounter(next);
