@@ -38,7 +38,7 @@ export async function connectSync(): Promise<void> {
  * المسح مسار منفصل: ما يندمجش أبداً في فصل عادي، وإلا المسح ما يحصلش والمستخدم يشوف نجاح كاذب.
  */
 let disconnecting: Promise<void> | null = null;
-let clearing: Promise<void> | null = null;
+let clearing: { clearLocal: boolean; promise: Promise<void> } | null = null;
 
 export function disconnectSync(): Promise<void> {
   // مفيش خروج بدري على !connected: الفصل لازم يشتغل حتى لو الحالة اتغيّرت في النص.
@@ -57,19 +57,24 @@ export function disconnectSync(): Promise<void> {
 
 /**
  * فصل + مسح بيانات المزامنة (خطة 8.5).
- * بينفذ المسح بنفسه دايماً (بيستنى أي فصل شغال الأول)، والخطأ بيطلع للمستخدم
- * مش بيتبلع — عشان مايبقاش فيه رسالة نجاح والبيانات لسه مكانها.
+ * - المسح مسار منفصل عن الفصل العادي: ما يندمجش في فصل شغال أبداً.
+ * - مسح بنفس النوع شغال؟ بنرجع نفس الـpromise. نوع مختلف (clearLocal صح/غلط)؟
+ *   بنسلسل بعده، عشان مسح كامل ما ياخدش نتيجة مسح جزئي.
+ * - الخطأ بيطلع للمستخدم مش بيتبلع.
  */
 export function disconnectAndClearSync(options: { clearLocal: boolean }): Promise<void> {
-  if (clearing) return clearing;
-  const run = (async () => {
+  if (clearing?.clearLocal === options.clearLocal) return clearing.promise;
+  const previous = clearing?.promise ?? null;
+  // const مقصود: الـfinally بيتنفذ بعد التخصيص، فالمرجع لسه صح.
+  const promise: Promise<void> = (async () => {
+    if (previous) await previous.catch(() => undefined);
     if (disconnecting) await disconnecting.catch(() => undefined);
     await getDb().disconnectAndClear({ clearLocal: options.clearLocal });
   })().finally(() => {
-    clearing = null;
+    if (clearing?.promise === promise) clearing = null;
   });
-  clearing = run;
-  return run;
+  clearing = { clearLocal: options.clearLocal, promise };
+  return promise;
 }
 
 /**
