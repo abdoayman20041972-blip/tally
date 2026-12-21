@@ -127,7 +127,8 @@ describe('بوابة الصلاحيات', () => {
     expect(result.member.outcome).toBe('empty');
     expect(result.member.allowed).toBe(false);
     expect(result.passed).toBe(false);
-    expect(result.verdict).toBe('fail');
+    // صفر صفوف مش دليل فشل: الحكم «مش معروف» مش «فشل».
+    expect(result.verdict).toBe('unknown');
   });
 
   it('الـanon المسموح بصفر صفوف مش «مرفوض»', async () => {

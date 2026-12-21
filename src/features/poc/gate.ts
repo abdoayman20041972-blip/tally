@@ -73,10 +73,12 @@ export async function runPermissionGate(
     probeTable(anonClient, table),
     probeTable(memberClient, table),
   ]);
+  // «مش معروف» بتغطي أي قياس ما اتمّش: خطأ شبكة، أو عضو مسموح بصفر صفوف
+  // (ممكن يكون محل جديد فعلاً مش كسر عزل) — ما ينفعش نعلن فشل من غير دليل.
   const verdict: GateVerdict =
     anon.outcome === 'denied' && member.outcome === 'allowed'
       ? 'pass'
-      : anon.outcome === 'unknown' || member.outcome === 'unknown'
+      : anon.outcome === 'unknown' || member.outcome === 'unknown' || member.outcome === 'empty'
         ? 'unknown'
         : 'fail';
   return { anon, member, passed: verdict === 'pass', verdict };
