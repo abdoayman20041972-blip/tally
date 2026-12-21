@@ -4,12 +4,15 @@ import path from 'node:path';
 
 /**
  * مخطط SQLite المحلي (src/data/schema.ts) لازم يطابق migrations الـPostgres:
- * نفس أسماء الجداول المتزامنة، وكل عمود محلي موجود في القاعدة. لو العمود مش موجود
- * على السيرفر، PowerSync بيفشل في المزامنة وقت التشغيل — وده اللي الاختبار بيمنعه.
+ * نفس أسماء الجداول، وكل عمود محلي موجود في القاعدة بنفس النوع التقريبي.
+ * لو عمود مش موجود أو نوعه غلط، PowerSync بيفشل في المزامنة وقت التشغيل.
+ *
+ * القراءة هنا مش معتمدة على تنسيق الملفات: بنقرا الأقواس المتوازنة، وبنرتّب
+ * ملفات الـmigrations، فإعادة التنسيق أو إضافة migration جديد مش بتكسر الاختبار.
  */
-
 const schemaSource = fs.readFileSync(path.resolve('src/data/schema.ts'), 'utf8');
 const migrationsDir = path.resolve('supabase/migrations');
+const streamsPath = path.resolve('powersync/sync-streams.yaml');
 
 function balanced(source: string, openIndex: number): string {
   let depth = 0;
@@ -24,20 +27,41 @@ function balanced(source: string, openIndex: number): string {
   throw new Error('unbalanced parentheses');
 }
 
-interface LocalTable {
+/** تقسيم على الفواصل في المستوى الأعلى بس (مش جوه أقواس زي numeric(10,2)). */
+function splitTopLevel(body: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of body) {
+    if (ch === '(') depth += 1;
+    if (ch === ')') depth -= 1;
+    if (ch === ',' && depth === 0) {
+      parts.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  parts.push(current);
+  return parts;
+}
+
+interface ColumnTypes {
   name: string;
-  columns: string[];
+  types: Map<string, string>;
   localOnly: boolean;
 }
 
-function readLocalTables(): LocalTable[] {
-  const byVar = new Map<string, { columns: string[]; localOnly: boolean }>();
-  const tableCall = /const (\w+) = new Table\(/g;
-  for (const match of schemaSource.matchAll(tableCall)) {
+function readLocalTables(): ColumnTypes[] {
+  const byVar = new Map<string, { types: Map<string, string>; localOnly: boolean }>();
+  for (const match of schemaSource.matchAll(/const (\w+) = new Table\(/g)) {
     const start = (match.index ?? 0) + match[0].length - 1;
     const body = balanced(schemaSource, start);
-    const columns = [...body.matchAll(/(\w+):\s*column\./g)].map((col) => col[1] as string);
-    byVar.set(match[1] as string, { columns, localOnly: /localOnly:\s*true/.test(body) });
+    const types = new Map<string, string>();
+    for (const column of body.matchAll(/(\w+):\s*column\.(\w+)/g)) {
+      types.set(column[1] as string, column[2] as string);
+    }
+    byVar.set(match[1] as string, { types, localOnly: /localOnly:\s*true/.test(body) });
   }
 
   const schemaStart = schemaSource.indexOf('new Schema(');
@@ -46,38 +70,80 @@ function readLocalTables(): LocalTable[] {
     .trim()
     .replace(/^\{/, '')
     .replace(/\}$/, '');
-  const tables: LocalTable[] = [];
+  const tables: ColumnTypes[] = [];
   for (const entry of schemaBody.split(',')) {
     const item = entry.trim();
     if (!item) continue;
     const [name, variable] = item.split(':').map((part) => part.trim());
     const target = byVar.get(variable ?? name ?? '');
     if (!name || !target) throw new Error(`unmapped schema entry: ${item}`);
-    tables.push({ name, columns: target.columns, localOnly: target.localOnly });
+    tables.push({ name, types: target.types, localOnly: target.localOnly });
   }
   return tables;
 }
 
 interface SqlTable {
   name: string;
-  columns: string[];
+  columns: Map<string, string>;
 }
 
-const CONSTRAINT_WORDS = new Set(['primary', 'unique', 'constraint', 'check', 'foreign']);
+const CONSTRAINT_WORDS = new Set([
+  'primary',
+  'unique',
+  'constraint',
+  'check',
+  'foreign',
+  'references',
+]);
+
+/** نوع Postgres → نوع PowerSync (text/integer/real). */
+const TYPE_MAP: Record<string, string> = {
+  text: 'text',
+  varchar: 'text',
+  'character varying': 'text',
+  date: 'text',
+  timestamp: 'text',
+  timestamptz: 'text',
+  time: 'text',
+  uuid: 'text',
+  jsonb: 'text',
+  json: 'text',
+  boolean: 'integer',
+  smallint: 'integer',
+  integer: 'integer',
+  bigint: 'integer',
+  serial: 'integer',
+  bigserial: 'integer',
+  real: 'real',
+  numeric: 'real',
+  'double precision': 'real',
+};
+
+function migrationFiles(): string[] {
+  // الترتيب مهم: migrations بتتطبق بالاسم، والقراءة بترتيب عشوائي كانت بتخلي
+  // النتيجة غير متوقعة لو نفس الجدول اتعدّل في أكتر من ملف.
+  return fs
+    .readdirSync(migrationsDir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .map((name) => path.join(migrationsDir, name));
+}
 
 function readSqlTables(): Map<string, SqlTable> {
   const tables = new Map<string, SqlTable>();
-  for (const file of fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql'))) {
-    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-    for (const match of sql.matchAll(
-      /create table if not exists public\.(\w+)\s*\(([\s\S]*?)\n\);/g,
-    )) {
-      const columns = (match[2] ?? '')
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line) => line.split(/\s+/)[0] ?? '')
-        .filter((word) => word && !CONSTRAINT_WORDS.has(word));
+  for (const file of migrationFiles()) {
+    // بنشيل تعليقات السطر الأول: تعليق جوه تعريف الجدول كان بيخلي العمود اللي بعده يضيع.
+    const sql = fs.readFileSync(file, 'utf8').replace(/--[^\n]*/g, '');
+    for (const match of sql.matchAll(/create table if not exists public\.(\w+)\s*\(/gi)) {
+      const open = (match.index ?? 0) + match[0].length - 1;
+      const columns = new Map<string, string>();
+      for (const definition of splitTopLevel(balanced(sql, open))) {
+        const words = definition.trim().split(/\s+/).filter(Boolean);
+        const name = (words[0] ?? '').toLowerCase();
+        if (!name || CONSTRAINT_WORDS.has(name)) continue;
+        const type = (words[1] ?? '').toLowerCase().replace(/\(.*$/, '');
+        columns.set(name, TYPE_MAP[type] ?? type);
+      }
       tables.set(match[1] as string, { name: match[1] as string, columns });
     }
   }
@@ -86,11 +152,15 @@ function readSqlTables(): Map<string, SqlTable> {
 
 const local = readLocalTables();
 const sql = readSqlTables();
+const streams = fs.readFileSync(streamsPath, 'utf8');
 
 describe('مطابقة المخطط المحلي للـmigrations', () => {
   it('migrations فيها 25 جدول الخطة + poc_notes', () => {
     expect(sql.size).toBe(26);
     expect(sql.has('poc_notes')).toBe(true);
+    // تأكيد إن القارئ شاف الأعمدة فعلاً مش رجّع جداول فاضية.
+    expect(sql.get('poc_notes')?.columns.size).toBe(5);
+    expect(sql.get('sales')?.columns.get('receipt_no')).toBe('text');
   });
 
   it('كل جدول متزامن موجود في migrations بنفس الاسم', () => {
@@ -100,13 +170,17 @@ describe('مطابقة المخطط المحلي للـmigrations', () => {
     expect(missing).toEqual([]);
   });
 
-  it('كل عمود محلي موجود في جدول Postgres المقابل', () => {
+  it('كل عمود محلي موجود في جدول Postgres بنفس النوع', () => {
     const mismatched: string[] = [];
     for (const table of local) {
       if (table.localOnly) continue;
       const remote = sql.get(table.name);
-      for (const column of table.columns) {
-        if (!remote?.columns.includes(column)) mismatched.push(`${table.name}.${column}`);
+      for (const [column, type] of table.types) {
+        const remoteType = remote?.columns.get(column);
+        if (!remoteType) mismatched.push(`${table.name}.${column} (مش موجود)`);
+        else if (remoteType !== type) {
+          mismatched.push(`${table.name}.${column}: محلي ${type} / سيرفر ${remoteType}`);
+        }
       }
     }
     expect(mismatched).toEqual([]);
@@ -117,5 +191,13 @@ describe('مطابقة المخطط المحلي للـmigrations', () => {
       .filter((table) => table.localOnly && sql.has(table.name))
       .map((table) => table.name);
     expect(leaked).toEqual([]);
+  });
+
+  it('كل جدول في sync-streams.yaml موجود في المخطط', () => {
+    const streamTables = [...streams.matchAll(/from\s+(\w+)/gi)].map((match) => match[1] as string);
+    expect(streams).toContain('edition:');
+    expect(streamTables.length).toBeGreaterThan(0);
+    expect(streamTables.filter((name) => !sql.has(name))).toEqual([]);
+    expect(streamTables).toContain('poc_notes');
   });
 });
