@@ -1,0 +1,41 @@
+# قاعدة البيانات — Supabase
+
+## الملفات
+
+| الملف                           | إيه اللي فيه                                                                                                                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `migrations/0001_schema.sql`    | الـ25 جدول بتاعة الخطة (5.2) + الفهارس (5.3) + صف ودالة `keepalive_ping()` (7.6) + تفعيل RLS وforce على كل جدول + سحب كل الصلاحيات من `anon` و`authenticated` + استثناء `client_errors` |
+| `migrations/0002_poc_notes.sql` | جدول التجربة `poc_notes` + سياساته الثلاثة + منح `authenticated` + إضافته لـpublication `powersync` + منح `SELECT` لدور النسخ                                                           |
+| `tests/permissions.sql`         | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP)                                                                                                                                      |
+
+## المصدر
+
+الملفات دي مكتوبة من **الحالة الفعلية** للمشروع `vkyldrsnbkttzrxiruoe`، مش من الخطة لوحدها:
+
+- `0001_schema.sql` هو نفس الـSQL اللي اتنفّذ على المشروع (25 جدول اتأكدوا بالاستعلام).
+- `0002_poc_notes.sql` هو نفس الـSQL اللي أنشأ `poc_notes` وسياساته والـgrant والـpublication.
+- `powersync/sync-streams.yaml` هو نفس الملف المنشور على PowerSync (v4، 439 بايت، edition 3).
+
+التحقق الحيّ اللي اتعمل من برّه الداشبورد (بالمفتاح العام):
+
+```
+GET /rest/v1/poc_notes   → 401 permission denied (42501)
+GET /rest/v1/sales       → 401 permission denied (42501)
+POST /rest/v1/rpc/keepalive_ping → 200
+```
+
+يعني `anon` مسدود فعلاً على الجداول، والـRPC شغال — وده اللي الاختبارات بتقيسه.
+
+## التشغيل
+
+```bash
+supabase link --project-ref <ref>
+supabase db push        # تطبيق الـmigrations على مشروع فاضي أو موجود
+supabase test db        # تشغيل supabase/tests
+```
+
+`supabase test db` محتاج اتصال بقاعدة فيها إضافة `pgtap` (موجودة على Supabase).
+
+## اللي لسه مش في الريبو
+
+`supabase/functions/manage-accounts/` — Edge Function إدارة الحسابات (خطة 7.8) شغل المرحلة 1، لسه مش مكتوبة.
