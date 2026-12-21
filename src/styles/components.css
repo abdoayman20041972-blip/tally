@@ -142,12 +142,18 @@
   /* سطر واحد دايماً: النص القصير هو اللي بيظهر، والوصف الكامل في aria-label. */
   white-space: nowrap;
   flex: none;
+  max-width: 40vw;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface-alt);
   color: var(--text);
   font-size: var(--text-helper);
   cursor: pointer;
+}
+
+.sync-pill > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sync-pill__dot {
@@ -230,9 +236,6 @@
 .field__input {
   min-height: var(--tap-min);
   padding-inline: var(--space-3);
-  /* سطر واحد دايماً: النص القصير هو اللي بيظهر، والوصف الكامل في aria-label. */
-  white-space: nowrap;
-  flex: none;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface-alt);
