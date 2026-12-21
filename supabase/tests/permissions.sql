@@ -95,14 +95,14 @@ select is(
   'keepalive holds exactly one row'
 );
 
--- 12. Only the four intended policies exist (deny-by-default elsewhere).
+-- 11. Only the four intended policies exist (deny-by-default elsewhere).
 select is(
   (select count(*)::int from pg_policies where schemaname = 'public'),
   4,
   '4 policies in public: 3 on poc_notes, 1 on client_errors'
 );
 
--- 13. A signed-in member only sees its own shop's PoC rows (app_metadata claim).
+-- 12. A signed-in member only sees its own shop's PoC rows (app_metadata claim).
 insert into public.poc_notes (id, shop_id, body)
 values ('poc-test-a', 'shop-a', 'a'), ('poc-test-b', 'shop-b', 'b');
 set local role authenticated;
@@ -114,7 +114,7 @@ select is(
   'member sees only its own shop rows'
 );
 
--- 14. Writing a row for another shop is rejected by the insert policy.
+-- 13. Writing a row for another shop is rejected by the insert policy.
 select throws_ok(
   $$ insert into public.poc_notes (id, shop_id, body) values ('poc-test-c', 'shop-b', 'c') $$,
   '42501',
