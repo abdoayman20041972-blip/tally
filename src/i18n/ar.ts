@@ -32,6 +32,8 @@ export const ar = {
   syncPending: 'أوفلاين · {count} بانتظار المزامنة',
   syncProblem: 'فيه مشكلة · افتح التفاصيل',
   syncNotConfigured: 'المزامنة مش متظبطة',
+  syncSignedOut: 'مش داخل',
+  syncReview: 'فيه {count} عملية للمراجعة',
   syncDetails: 'تفاصيل المزامنة',
 
   homeTitle: 'الأساس جاهز',

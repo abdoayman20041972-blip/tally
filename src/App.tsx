@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, BrowserRouter } from 'react-router-dom';
+import { Link, NavLink, BrowserRouter, useNavigate } from 'react-router-dom';
 import { AppRoutes } from './routes';
 import { SyncPill, type SyncState } from './ui/SyncPill';
 import { Banner } from './ui/Banner';
@@ -50,15 +50,19 @@ function Shell() {
     };
   }, []);
 
+  const navigate = useNavigate();
+
   const state: SyncState = !isSyncConfigured()
     ? 'unconfigured'
-    : !online
-      ? 'offline'
-      : sync.error
-        ? 'problem'
-        : sync.connected
-          ? 'online'
-          : 'syncing';
+    : !sync.signedIn
+      ? 'signedOut'
+      : !online
+        ? 'offline'
+        : sync.error
+          ? 'problem'
+          : sync.connected
+            ? 'online'
+            : 'syncing';
 
   return (
     <div className="shell">
@@ -68,7 +72,7 @@ function Shell() {
           <span>{t('appName')}</span>
           <span className="shell__phase">{t('phase')}</span>
         </Link>
-        <SyncPill state={state} pendingCount={sync.pendingCount} />
+        <SyncPill state={state} pendingCount={sync.pendingCount} onClick={() => navigate('/poc')} />
       </header>
 
       <UpdatePrompt />
