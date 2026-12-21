@@ -8,6 +8,23 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 export type FontSizePreference = 'small' | 'medium' | 'large';
 
 const STORAGE_KEY = 'tally.ui_prefs.v1';
+const THEMES: ThemePreference[] = ['light', 'dark', 'system'];
+const SIZES: FontSizePreference[] = ['small', 'medium', 'large'];
+const DEFAULTS: StoredPrefs = { theme: 'system', fontSize: 'medium' };
+
+function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value)
+    ? (value as T)
+    : fallback;
+}
+
+function writePrefs(prefs: StoredPrefs): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    /* التخزين ممكن يكون ممنوع أو ممتلئ — التفضيل بيفضل شغال في الجلسة دي */
+  }
+}
 
 const rootFontPx: Record<FontSizePreference, string> = {
   small: '14px',
@@ -28,14 +45,17 @@ interface UiPrefs extends StoredPrefs {
 function readStored(): StoredPrefs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { theme: 'system', fontSize: 'medium' };
-    const parsed = JSON.parse(raw) as Partial<StoredPrefs>;
+    if (!raw) return DEFAULTS;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return DEFAULTS;
+    const stored = parsed as Partial<Record<keyof StoredPrefs, unknown>>;
+    // أي قيمة مش من المجموعة المسموحة بترجع للافتراضي بدل ما تتقبل زي ما هي.
     return {
-      theme: parsed.theme ?? 'system',
-      fontSize: parsed.fontSize ?? 'medium',
+      theme: pick(stored.theme, THEMES, DEFAULTS.theme),
+      fontSize: pick(stored.fontSize, SIZES, DEFAULTS.fontSize),
     };
   } catch {
-    return { theme: 'system', fontSize: 'medium' };
+    return DEFAULTS;
   }
 }
 
@@ -62,12 +82,12 @@ export const useUiPrefs = create<UiPrefs>((set, get) => ({
   ...readStored(),
   setTheme: (theme) => {
     applyTheme(theme);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...get(), theme }));
+    writePrefs({ theme, fontSize: get().fontSize });
     set({ theme });
   },
   setFontSize: (fontSize) => {
     applyFontSize(fontSize);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...get(), fontSize }));
+    writePrefs({ theme: get().theme, fontSize });
     set({ fontSize });
   },
 }));

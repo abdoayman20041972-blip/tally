@@ -31,9 +31,12 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     if (!supabase) throw new Error('supabase-not-configured');
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
-    const token = data.session?.access_token;
-    if (!token) throw new Error('no-session');
-    return { endpoint: config.powerSyncUrl, token };
+    const session = data.session;
+    if (!session?.access_token) throw new Error('no-session');
+    // expiresAt بيخلي PowerSync يجدّد التوكن قبل انتهائه بدل ما يفشل الرفع فجأة.
+    const expiresAt =
+      typeof session.expires_at === 'number' ? new Date(session.expires_at * 1000) : undefined;
+    return { endpoint: config.powerSyncUrl, token: session.access_token, expiresAt };
   }
 
   async uploadData(database: AbstractPowerSyncDatabase): Promise<void> {
