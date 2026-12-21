@@ -116,6 +116,13 @@ export const ar = {
   pocCounterValue: 'آخر رقم',
   pocCounterBump: 'زوّد الرقم',
   pocCounterClear: 'خروج محلي + مسح بيانات الجهاز وإعادة تحميل',
+  pocClearConfirm: 'متأكد؟ امسح كل حاجة',
+  pocClearCancel: 'إلغاء',
+  pocClearWarn:
+    'المسح بيشيل جلسة الدخول وكل بيانات الجهاز المحلية (العداد وكود الجهاز وقايمة «فشل رفعه») وبعدها بيعيد التحميل.',
+  pocClearWarnWithFailed:
+    'المسح بيشيل جلسة الدخول وكل بيانات الجهاز المحلية، ومعاها {count} عملية فشل رفعها — مش هتقدر ترجعها.',
+  pocClearFailed: 'المسح ما تمّش — البيانات لسه على الجهاز. جرّب تاني.',
   pocCounterKept: 'العداد محفوظ بعد الخروج المحلي',
   pocLocalCleared: 'اتمسحت بيانات الجهاز المحلية وخرجت — بيعاد التحميل…',
   pocSignOutUnknown:

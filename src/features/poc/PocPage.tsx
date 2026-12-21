@@ -48,6 +48,8 @@ export function PocPage() {
   const [counter, setCounter] = useState(0);
   const [deviceCode] = useState(() => readDeviceCode());
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [failedCount, setFailedCount] = useState(0);
 
   useEffect(() => {
     if (!isSyncConfigured() || !supabase) return;
@@ -67,6 +69,7 @@ export function PocPage() {
     try {
       setNotes(await listNotes());
       setCounter(await readCounter(readDeviceCode()));
+      setFailedCount(failedUploadCount());
     } catch (error) {
       logError('poc.refresh', error);
     }
@@ -155,6 +158,11 @@ export function PocPage() {
     setCounter(next);
   }
 
+  /** الخطوة الأولى: تحذير بعدد الصفوف اللي هتتمسح، مش تنفيذ فوري. */
+  function askClearLocal() {
+    setConfirmClear(true);
+  }
+
   async function clearLocal() {
     // خروج محلي كامل: الجلسة تتشال، بيانات الجهاز كلها تتمسح، والصفحة تعيد التحميل.
     const pending = await readPendingUploadCount();
@@ -171,7 +179,8 @@ export function PocPage() {
       await disconnectAndClearSync({ clearLocal: true });
     } catch (error) {
       logError('poc.clearLocal', error);
-      setMessage(t('syncProblem'));
+      setConfirmClear(false);
+      setMessage(t('pocClearFailed'));
       return;
     }
     clearFailedUploads();
@@ -260,10 +269,28 @@ export function PocPage() {
         </p>
         <div className="row">
           <Button onClick={() => void bumpCounter()}>{t('pocCounterBump')}</Button>
-          <Button variant="secondary" onClick={() => void clearLocal()}>
-            {t('pocCounterClear')}
-          </Button>
+          {confirmClear ? (
+            <>
+              <Button variant="danger" onClick={() => void clearLocal()}>
+                {t('pocClearConfirm')}
+              </Button>
+              <Button variant="ghost" onClick={() => setConfirmClear(false)}>
+                {t('pocClearCancel')}
+              </Button>
+            </>
+          ) : (
+            <Button variant="secondary" onClick={askClearLocal}>
+              {t('pocCounterClear')}
+            </Button>
+          )}
         </div>
+        {confirmClear ? (
+          <p className="field__error">
+            {failedCount > 0
+              ? t('pocClearWarnWithFailed', { count: failedCount })
+              : t('pocClearWarn')}
+          </p>
+        ) : null}
       </section>
     </div>
   );
