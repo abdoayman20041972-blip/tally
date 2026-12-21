@@ -54,7 +54,13 @@ export function GateCard() {
               </span>
             </li>
           </ul>
-          <p className="muted">{gate.passed ? t('pocGatePass') : t('pocGateFail')}</p>
+          <p className="muted">
+            {gate.verdict === 'pass'
+              ? t('pocGatePass')
+              : gate.verdict === 'unknown'
+                ? t('pocGateUnknown')
+                : t('pocGateFail')}
+          </p>
         </>
       ) : null}
     </section>

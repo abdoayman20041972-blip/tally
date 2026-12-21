@@ -3,8 +3,14 @@
  * - استعلام بعميل anon مستقل من غير أي جلسة محفوظة.
  * - استعلام بعميل التطبيق (الجلسة المسجّلة).
  * لازم النتيجتين يختلفوا: anon مرفوض، والمسجّل مسموح.
+ *
+ * خطأ شبكة أو 500 مش دليل على «مرفوض»: القياس في الحالة دي «مش معروف»
+ * والبوابة ما تنجحش — عشان مايبقاش فيه إيجابي كاذب.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+
+/** نتيجة القياس: مسموح، مرفوض بحكم صريح من السيرفر، أو ما اتقاسش. */
+export type ProbeOutcome = 'allowed' | 'denied' | 'unknown';
 
 export interface GateProbe {
   allowed: boolean;
@@ -12,16 +18,28 @@ export interface GateProbe {
   /** كود HTTP اللي رجع من PostgREST (401 للممنوع، 200 للمسموح). */
   status: number | null;
   code: string | null;
+  outcome: ProbeOutcome;
 }
+
+export type GateVerdict = 'pass' | 'fail' | 'unknown';
 
 export interface GateResult {
   anon: GateProbe;
   member: GateProbe;
   passed: boolean;
+  verdict: GateVerdict;
 }
 
 /** الجدول اللي بنقيس عليه — نفس جدول التجربة. */
 export const GATE_TABLE = 'poc_notes';
+
+/** الأكواد اللي معناها «مرفوض» بحكم السيرفر، مش خطأ عابر. */
+const DENIED_CODES = new Set(['42501', 'PGRST301', 'PGRST302']);
+
+function isDenial(status: number | null, code: string | null): boolean {
+  if (code && DENIED_CODES.has(code)) return true;
+  return status === 401 || status === 403;
+}
 
 export async function probeTable(
   client: SupabaseClient,
@@ -34,9 +52,10 @@ export async function probeTable(
   if (error) {
     // supabase-js بيرجّع أحياناً خطأ من غير code (401 من البوابة) — الحالة نفسها هي الدليل.
     const code = error.code ?? (httpStatus ? String(httpStatus) : null);
-    return { allowed: false, rows: null, status: httpStatus, code };
+    const outcome: ProbeOutcome = isDenial(httpStatus, code) ? 'denied' : 'unknown';
+    return { allowed: false, rows: null, status: httpStatus, code, outcome };
   }
-  return { allowed: true, rows: count ?? 0, status: httpStatus, code: null };
+  return { allowed: true, rows: count ?? 0, status: httpStatus, code: null, outcome: 'allowed' };
 }
 
 export async function runPermissionGate(
@@ -48,5 +67,11 @@ export async function runPermissionGate(
     probeTable(anonClient, table),
     probeTable(memberClient, table),
   ]);
-  return { anon, member, passed: !anon.allowed && member.allowed };
+  const verdict: GateVerdict =
+    anon.outcome === 'denied' && member.outcome === 'allowed'
+      ? 'pass'
+      : anon.outcome === 'unknown' || member.outcome === 'unknown'
+        ? 'unknown'
+        : 'fail';
+  return { anon, member, passed: verdict === 'pass', verdict };
 }

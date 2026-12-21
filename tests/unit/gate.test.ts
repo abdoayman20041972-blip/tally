@@ -74,12 +74,14 @@ describe('بوابة الصلاحيات', () => {
       rows: 3,
       status: 200,
       code: null,
+      outcome: 'allowed',
     });
     expect(await probeTable(fakeClient(BLOCKED, 'x', []))).toEqual({
       allowed: false,
       rows: null,
       status: 401,
       code: '42501',
+      outcome: 'denied',
     });
   });
 
@@ -89,6 +91,39 @@ describe('بوابة الصلاحيات', () => {
       rows: null,
       status: 401,
       code: '401',
+      outcome: 'denied',
     });
+  });
+
+  it('خطأ شبكة أو 500 في ناحية anon مش دليل رفض: البوابة ما تنجحش', async () => {
+    const networkError: Reply = { count: null, status: 0, error: { message: 'fetch failed' } };
+    const serverError: Reply = { count: null, status: 500, error: { message: 'boom' } };
+    for (const anonReply of [networkError, serverError]) {
+      const result = await runPermissionGate(
+        fakeClient(anonReply, 'anon', []),
+        fakeClient(ALLOWED, 'member', []),
+      );
+      expect(result.anon.allowed).toBe(false);
+      expect(result.anon.outcome).toBe('unknown');
+      expect(result.passed).toBe(false);
+      expect(result.verdict).toBe('unknown');
+    }
+  });
+
+  it('لو حساب الجلسة رجع 500، البوابة ما تنجحش', async () => {
+    const result = await runPermissionGate(
+      fakeClient(BLOCKED, 'anon', []),
+      fakeClient({ count: null, status: 500, error: { message: 'boom' } }, 'member', []),
+    );
+    expect(result.member.outcome).toBe('unknown');
+    expect(result.passed).toBe(false);
+  });
+
+  it('الحالة الناجحة بتطلع verdict = pass', async () => {
+    const result = await runPermissionGate(
+      fakeClient(BLOCKED, 'anon', []),
+      fakeClient(ALLOWED, 'member', []),
+    );
+    expect(result.verdict).toBe('pass');
   });
 });
