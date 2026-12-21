@@ -25,6 +25,7 @@ export function SyncDetails() {
     issue: null,
   });
   const [failed, setFailed] = useState<FailedUpload[]>([]);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   const read = useCallback(() => {
     const status = readSyncStatus();
@@ -51,10 +52,13 @@ export function SyncDetails() {
   }, [read]);
 
   async function retry(entry: FailedUpload) {
+    setRetryError(null);
     try {
       await retryFailed(entry);
     } catch (error) {
+      // فشل الإعادة لازم يبان للمستخدم، مش يتسجل في اللوج بس.
       logError('poc.retryUpload', error);
+      setRetryError(t('failedRetryError'));
     }
     read();
   }
@@ -94,6 +98,7 @@ export function SyncDetails() {
       {failed.length > 0 ? (
         <div>
           <p className="field__error">{t('failedUploadsTitle', { count: failed.length })}</p>
+          {retryError ? <p className="field__error">{retryError}</p> : null}
           <ul className="list">
             {failed.map((entry) => (
               <li className="list__row" key={entry.key}>
