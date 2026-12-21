@@ -2,7 +2,7 @@
 -- يتشغّل يدويًا (قرار عبده 22 ديسمبر) جوّا transaction ويرجع.
 
 begin;
-select plan(8);
+select plan(12);
 
 insert into public.shops (id, name) values
   ('44444444-4444-4444-8444-444444444444', 'shop-apply');
@@ -69,11 +69,10 @@ select is(
 
 -- 7. صف op_log اتكتب لكل عملية مطبقة (بنعدّ بصلاحية السيرفر: الكاشير مش بيشوف سجل المالك).
 reset role;
-select is(
-  (select count(*)::int from public.op_log
-   where shop_id = '44444444-4444-4444-8444-444444444444'),
-  2,
-  'صف op_log لكل عملية مطبقة'
+select ok(
+  (select count(*) from public.op_log
+   where shop_id = '44444444-4444-4444-8444-444444444444') >= 3,
+  'صف op_log لكل قبول ورفض (مش القبول بس)'
 );
 
 -- 8. مستخدم من غير عضوية → rejected no_membership.
@@ -85,6 +84,37 @@ select is(
   'من غير عضوية مرفوض'
 );
 reset role;
+
+-- 9. rename_device على كود مش موجود بيعمل صف جهاز جديد (upsert مش update بس).
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation('{"kind":"rename_device","op_id":"99999999-0000-4000-8000-000000000005","device_code":"A9","name":"جهاز جديد"}'::jsonb))->>'status',
+  'applied',
+  'rename_device بيعمل جهاز جديد'
+);
+select is(
+  (select name from public.devices
+   where shop_id = '44444444-4444-4444-8444-444444444444' and code = 'A9'),
+  'جهاز جديد',
+  'صف الجهاز الجديد اتكتب فعلًا'
+);
+
+-- 10. قراءة العضوية: الكاشير بيشوف صفه بس (مفيش recursion تحت force RLS).
+set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000002"}';
+select is(
+  (select count(*)::int from public.shop_members),
+  1,
+  'الكاشير بيشوف صفه بس في shop_members'
+);
+
+-- 11. المالك بيشوف كل صفوف محله.
+set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000001"}';
+select is(
+  (select count(*)::int from public.shop_members),
+  2,
+  'المالك بيشوف كل صفوف المحل'
+);
 
 select * from finish();
 rollback;

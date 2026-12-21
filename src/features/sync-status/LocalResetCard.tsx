@@ -40,6 +40,8 @@ export function LocalResetCard() {
       if (result.status === 'done') {
         setMessage(`${t('localResetDone')} (${result.pendingBefore} → ${result.pendingAfter})`);
         window.setTimeout(() => window.location.reload(), 800);
+      } else if (result.status === 'counter_lost') {
+        setMessage(t('localResetCounterLost'));
       } else if (result.status === 'refused') {
         setMessage(
           result.decision.reason === 'unknown' ? t('localResetUnknown') : t('localResetPending'),

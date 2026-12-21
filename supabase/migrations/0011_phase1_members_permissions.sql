@@ -26,7 +26,7 @@ create index if not exists shop_members_user_active_idx
   where active;
 
 -- 3) حارس آخر مالك: ممنوع إيقاف أو إزالة أو تنزيل دور آخر مالك نشط في المحل.
---    (مفيش DELETE في التطبيق أصلًا، والحارس بيغطي UPDATE اللي هو مسار الإيقاف والإزالة.)
+--    (UPDATE هو مسار الإيقاف والإزالة، والحارس بيغطي DELETE كمان عشان صف المالك ما يتمسحش من اللوحة.)
 create or replace function public.shop_members_keep_last_owner()
 returns trigger
 language plpgsql

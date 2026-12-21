@@ -6,6 +6,7 @@
  * بحد محاولات وبعدها «فشل رفعه» — الإعادة مش هتغيّر صلاحية ولا جدول، وكانت
  * بتعلّق رأس الطابور والمستخدم معاه.
  */
+import { isAdminTable } from './admin-ops';
 
 /**
  * أكواد Postgres اللي معناها إن الصف نفسه غلط.
@@ -95,7 +96,9 @@ export const POC_TABLE = 'poc_notes';
  * بتبقى خطأ برمجي — بنوقف الطابور بدل ما نبلعها ونكمّل كأنها اتنفذت.
  */
 export function rejectUploadOp(op: { op: string; table: string; id: string }): string | null {
-  if (op.table !== POC_TABLE) return `unexpected-table:${op.table}`;
+  // الجداول الإدارية (أجهزة/إعدادات/صلاحيات) بتروح `apply_operation` في الـconnector.
+  const allowed = op.table === POC_TABLE || isAdminTable(op.table);
+  if (!allowed) return `unexpected-table:${op.table}`;
   if (op.op === 'DELETE') return `unexpected-delete:${op.table}:${op.id}`;
   return null;
 }

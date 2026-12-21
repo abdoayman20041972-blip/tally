@@ -163,6 +163,7 @@ export const ar = {
   localResetPending: 'فيه عمليات لسه ما اترفعتش — التحديث بيتمسحها، فاستنى النت الأول.',
   localResetUnknown: 'مش قادرين نتأكد إن كل حاجة اترفعت. استنى النت وجرّب تاني.',
   localResetDone: 'البيانات اتحدثت',
+  localResetCounterLost: 'عداد الفواتير ما رجعش بعد التحديث — وقف وكلّم المالك قبل أي بيع.',
   localResetVerifyFailed: 'التحديث خلص بس الطابور مش فاضي — ما تكمّلش وكلّم المالك.',
   localResetFailed: 'التحديث ما تمّش',
   forceClear: 'مسح قسري للجهاز',

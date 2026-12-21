@@ -24,7 +24,8 @@ export async function countPendingUploads(): Promise<PendingCount> {
 }
 
 export type LocalResetResult =
-  | { status: 'done'; pendingBefore: number; pendingAfter: number }
+  | { status: 'done'; pendingBefore: number; pendingAfter: number; counterRows: number }
+  | { status: 'counter_lost'; counterRows: number }
   | { status: 'refused'; decision: Extract<LocalResetDecision, { allowed: false }> }
   | { status: 'verify_failed'; pendingBefore: number; pendingAfter: number };
 
@@ -63,8 +64,14 @@ export async function resetLocalDatabase(): Promise<LocalResetResult> {
   clearSyncLocalState();
   saveDeviceCode(deviceCode);
 
+  // العداد لازم يرجع زي ما كان: بنقيسه مش بنفترضه.
+  const restored = await db.getAll<{ id: string }>('select id from local_receipt_counter');
+  if (counter.length > 0 && restored.length === 0) {
+    return { status: 'counter_lost', counterRows: 0 };
+  }
+
   const after = await countPendingUploads();
   const pendingAfter = after === 'unknown' ? -1 : after;
   if (pendingAfter !== 0) return { status: 'verify_failed', pendingBefore, pendingAfter };
-  return { status: 'done', pendingBefore, pendingAfter };
+  return { status: 'done', pendingBefore, pendingAfter, counterRows: restored.length };
 }

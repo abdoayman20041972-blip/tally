@@ -32,6 +32,8 @@ import {
 import { attemptKey, bumpUploadAttempt, clearUploadAttempt } from './upload-attempts';
 import { markTransientUploadFailure, markUploadOk, markUploadProblem } from './sync-signal';
 import { recordFailedUpload } from './failed-uploads';
+import { buildAdminPayload, interpretApplyResult, isAdminTable } from './admin-ops';
+import { clearOpId, opIdFor } from './repos/upload-op-id';
 
 /** بعد كام محاولة مؤقتة الصف يتحول لقائمة «فشل رفعه» والطابور يكمّل. */
 const MAX_UPLOAD_ATTEMPTS = 5;
@@ -78,6 +80,10 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         markUploadProblem();
         continue;
       }
+      if (isAdminTable(op.table)) {
+        await this.uploadAdminOp(op);
+        continue;
+      }
       const key = attemptKey(op.table, op.id);
       try {
         await this.uploadOp(op);
@@ -113,6 +119,62 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     }
 
     await transaction.complete();
+  }
+
+  /**
+   * كتابة إدارية: بتتحول لحمولة `apply_operation` وتتنادى RPC واحد.
+   * `rejected` رفض نهائي (رسالة + سبب، من غير إعادة)، و`review` مقبولة للمالك،
+   * وأي رد غير متوقع بيتعاد — نفس تصنيف المرحلة 0.
+   */
+  private async uploadAdminOp(op: CrudEntry): Promise<void> {
+    if (!supabase) throw new Error('supabase-not-configured');
+    const key = attemptKey(op.table, op.id);
+    const opId = opIdFor(op.table, op.clientId);
+    const payload = buildAdminPayload(
+      { table: op.table, id: op.id, opData: op.opData },
+      opId,
+      new Date().toISOString(),
+    );
+    if (!payload) {
+      const message = `bad-admin-payload:${op.table}:${op.id}`;
+      recordFailedUpload({
+        op: op.op,
+        table: op.table,
+        rowId: op.id,
+        data: op.opData ?? {},
+        message,
+        attempts: 0,
+      });
+      recordSyncIssue(message);
+      markUploadProblem();
+      return;
+    }
+
+    const { data, error, status } = await supabase.rpc('apply_operation', { payload });
+    if (error) throw withStatus(error, status);
+
+    const { outcome, reason } = interpretApplyResult((data ?? null) as { status?: string } | null);
+    if (outcome === 'rejected') {
+      recordFailedUpload({
+        op: op.op,
+        table: op.table,
+        rowId: op.id,
+        data: op.opData ?? {},
+        message: `rejected:${reason}`,
+        attempts: 0,
+      });
+      recordSyncIssue(`rejected ${op.table}:${op.id}: ${reason}`);
+      markUploadProblem();
+      clearOpId(op.table, op.clientId);
+      return;
+    }
+    if (outcome === 'retry') {
+      throw Object.assign(new Error(`apply-operation-${reason}`), { status: 500 });
+    }
+    // applied أو review: العملية اتقبلت على السيرفر (review مستنية المالك) — الطابور بيكمّل.
+    clearOpId(op.table, op.clientId);
+    clearUploadAttempt(key);
+    markUploadOk();
   }
 
   private async uploadOp(op: CrudEntry): Promise<void> {

@@ -9,7 +9,7 @@ import { isSyncConfigured } from './infra/config';
 import { useSyncStatus } from './features/poc/useSyncStatus';
 import { startSyncSession } from './data/sync';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { readSchemaMismatch } from './data/repos/schema-mismatch';
+import { readSchemaMismatch, subscribeSchemaMismatch } from './data/repos/schema-mismatch';
 import { LocalResetCard } from './features/sync-status/LocalResetCard';
 
 function UpdatePrompt() {
@@ -35,13 +35,16 @@ function UpdatePrompt() {
 
 function Shell() {
   const [online, setOnline] = useState(() => navigator.onLine);
-  const [schemaMismatch] = useState<string | null>(() => readSchemaMismatch());
+  const [schemaMismatch, setSchemaMismatch] = useState<string | null>(() => readSchemaMismatch());
   const sync = useSyncStatus();
 
   useEffect(() => {
     // جلسة محفوظة = اتصال مزامنة عند الفتح، وبدون كده الشارة تفضل «جاري» للأبد.
     startSyncSession();
   }, []);
+
+  // عدم تطابق المخطط بيوصل أثناء التشغيل، فالكارت لازم يتحدّث مش يتقرا مرة واحدة.
+  useEffect(() => subscribeSchemaMismatch(setSchemaMismatch), []);
 
   useEffect(() => {
     const goOnline = () => setOnline(true);
