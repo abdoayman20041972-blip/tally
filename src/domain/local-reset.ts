@@ -24,3 +24,22 @@ export function localResetWarning(pending: PendingCount): string {
   }
   return 'كل حاجة اترفعت. التحديث هيعيد تحميل البيانات من السيرفر، وعداد الفواتير وكود الجهاز هيفضلوا.';
 }
+
+/**
+ * حالة كارت التصفير في الواجهة — دالة نقية عشان تتختبر من غير React.
+ * تلات حالات: مسموح، معلّق بعدد، والعدد مش معروف.
+ */
+export type ResetCardState = {
+  canReset: boolean;
+  tone: 'success' | 'warning';
+  message: string;
+};
+
+export function resetCardState(pending: PendingCount): ResetCardState {
+  const decision = decideLocalReset(pending);
+  return {
+    canReset: decision.allowed,
+    tone: decision.allowed ? 'success' : 'warning',
+    message: localResetWarning(pending),
+  };
+}

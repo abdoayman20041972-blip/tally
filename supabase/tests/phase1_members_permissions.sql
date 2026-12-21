@@ -81,11 +81,11 @@ select is(
 -- 7. تشغيل الـseed تاني ما بيضاعفش، وأي محل جديد بياخد مفاتيحه لوحده.
 select public.seed_cashier_permissions('11111111-1111-4111-8111-111111111111');
 insert into public.shops (id, name) values
-  ('22222222-2222-4222-8222-222222222222', 'shop-test-2');
+  ('33333333-3333-4333-8333-333333333333', 'shop-test-2');
 select is(
   (select count(*)::int from public.cashier_permissions
    where shop_id in ('11111111-1111-4111-8111-111111111111',
-                     '22222222-2222-4222-8222-222222222222')),
+                     '33333333-3333-4333-8333-333333333333')),
   38,
   'الـseed idempotent والمحل الجديد بياخد 19'
 );
