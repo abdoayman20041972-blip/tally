@@ -1,8 +1,11 @@
 # Tally sync streams — PHASE 0 (PoC only)
 # Full section 7.2 config is deferred to phase 1: PowerSync sync streams do not
 # support LIKE, EXISTS subqueries or permission subqueries.
-# No shop_id filter here on purpose: the PoC table is temporary and the claim
-# lives in app_metadata (phase 1 adds a Supabase access-token hook).
+#
+# فلتر المحل (22 ديسمبر): النسخ المباشر (logical replication) مش بيطبق RLS،
+# فالعزل لازم يكون جوه الاستريم نفسه. المنشور على اللايف هو ده بالظبط:
+# نسخة 5 (a139)، الساعة 00:18 بتوقيت القاهرة.
+# الرجوع لو حصلت مشكلة: النسخة 4 (b8eb) كانت `SELECT * FROM poc_notes`.
 config:
   edition: 3
 
@@ -10,4 +13,4 @@ streams:
   poc:
     auto_subscribe: true
     queries:
-      - SELECT * FROM poc_notes
+      - SELECT * FROM poc_notes WHERE shop_id IN (SELECT CAST(shop_id AS TEXT) FROM shop_members WHERE user_id = auth.user_id() AND active = true)

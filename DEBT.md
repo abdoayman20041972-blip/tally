@@ -175,7 +175,21 @@ RLS** — فكل جهاز بينزّل صفوف **كل** المحلات. وال�
 صفوف خالص؛ و`PocPage` بيمرّر محل الجلسة من ref (مش closure قديم). المسح عند تبديل
 الحساب فضل زي ما هو كطبقة تانية.
 
-**المؤجل (مهم):** العزل الحقيقي لازم يكون في الاستريم نفسه — `WHERE shop_id =
-auth.claim('shop_id')` أو ما يعادلها في Sync Streams — وده محتاج نشر إعداد جديد على
-PowerSync وربط claim الـJWT، ومتفق عليه في الخطة للمرحلة 1. لحد ما يحصل، أي جهاز
-بينزّل صفوف كل المحلات على القرص المحلي (العرض مفلتر، والتخزين لأ).
+**اتصلح (22 ديسمبر، منشور على اللايف):** العزل بقى في الاستريم نفسه، نسخة 5 (a139):
+
+```sql
+SELECT * FROM poc_notes
+WHERE shop_id IN (
+  SELECT CAST(shop_id AS TEXT) FROM shop_members
+  WHERE user_id = auth.user_id() AND active = true
+)
+```
+
+`auth.user_id()` هو الـclaim من JWT ومتاح في لغة Sync Streams. الرجوع لو حصلت مشكلة:
+النسخة 4 (b8eb) كانت `SELECT * FROM poc_notes`. التحقق على اللايف: `poc2@tally.app` بعد
+مسح كامل بياخد صفر صفوف، و`poc@tally.app` بياخد صفوفه الـ11 بس، والكتابة من الحسابين
+بتوصل للداتابيز وبتظهر في الواجهة. `powersync/sync-streams.yaml` بقى مطابق للمنشور.
+
+**المتبقي:** الفلتر بيعتمد على `auth.user_id()` + `shop_members`، وده بيسدّ العزل بين
+المحلات في المرحلة 0. streams حسب الدور (كاشير/مدير) لسه محتاجة claims في المرحلة 1
+(Access Token Hook) — نفس البند المفتوح في `DECISIONS.md`.
