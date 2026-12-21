@@ -106,7 +106,10 @@ export function PocPage() {
       return;
     }
     try {
-      await supabase?.auth.signOut({ scope: 'local' });
+      // signOut بيرجّع { error } ومش بيرمي استثناء — من غير الفحص ده بنعلن نجاح
+      // والجلسة لسه قايمة على الجهاز.
+      const { error } = (await supabase?.auth.signOut({ scope: 'local' })) ?? { error: null };
+      if (error) throw error;
       // فصل ومسح: بيانات المزامنة تتشال من الجهاز، والعداد المحلي بيفضل (خطة 8.5).
       await disconnectAndClearSync({ clearLocal: false });
     } catch (error) {
@@ -173,7 +176,8 @@ export function PocPage() {
       return;
     }
     try {
-      await supabase?.auth.signOut({ scope: 'local' });
+      const { error } = (await supabase?.auth.signOut({ scope: 'local' })) ?? { error: null };
+      if (error) throw error;
       await disconnectAndClearSync({ clearLocal: true });
     } catch (error) {
       logError('poc.clearLocal', error);
