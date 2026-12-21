@@ -83,7 +83,12 @@ export function removeFailedUpload(key: string): void {
 
 /** بتمسح القائمة كلها (بيتندى لما بيانات الجهاز تتمسح). */
 export function clearFailedUploads(): void {
-  write([]);
+  // إزالة المفتاح مش كتابة []: بعد المسح القسري ما يفضلش أثر للقايمة.
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* التخزين ممكن يكون ممنوع */
+  }
 }
 
 export function failedUploadCount(): number {

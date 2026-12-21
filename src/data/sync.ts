@@ -5,6 +5,10 @@
  */
 import { isSyncConfigured } from '../infra/config';
 import { logError } from '../infra/logger';
+import { clearAllUploadAttempts } from './upload-attempts';
+import { clearFailedUploads } from './failed-uploads';
+import { clearSyncIssue } from './sync-errors';
+import { clearDeviceCode } from './repos/device';
 import { SupabaseConnector } from './connector';
 import { getDb } from './db';
 import { supabase } from './supabase';
@@ -78,15 +82,41 @@ export function disconnectAndClearSync(options: { clearLocal: boolean }): Promis
 }
 
 /**
+ * بيانات المزامنة اللي مش جوه قاعدة PowerSync (localStorage): عدّاد المحاولات،
+ * قايمة «فشل رفعه»، آخر مشكلة مزامنة، وكود الجهاز. كلها ملك المزامنة، فبتتمسح
+ * مع المسح القسري — وإلا عدّاد محاولات قديم يخلي أول صف جديد يروح dead-letter.
+ */
+export function clearSyncLocalState(): void {
+  clearAllUploadAttempts();
+  clearFailedUploads();
+  clearSyncIssue();
+  clearDeviceCode();
+}
+
+/**
  * مخرج قسري: خروج محلي + مسح كل بيانات الجهاز مهما كان الطابور.
  * بيتنادى من «تفاصيل المزامنة» لما المستخدم يقرر يتخلى عن الصفوف اللي مش متزامنة،
  * عشان مايبقاش محبوس على جهازه لو صف عالق.
+ *
+ * أوفلاين: supabase-js بيمسح الجلسة محلياً قبل ما يبعت الطلب، فبيرجّع error لو
+ * الطلب وقع. لو مفيش جلسة بعد الخطأ، الفصل حصل فعلاً — نكمّل بدل ما نرمي، وإلا
+ * المخرج المخصص للحالة دي ما بيشتغلش من أول مرة.
  */
 export async function forceClearDevice(): Promise<void> {
   if (supabase) {
     const { error } = await supabase.auth.signOut({ scope: 'local' });
-    if (error) throw error;
+    if (error) {
+      let session: unknown = 'unknown';
+      try {
+        const { data } = await supabase.auth.getSession();
+        session = data.session;
+      } catch {
+        /* مش قادرين نتأكد — بنفشل بأمان ونخلي المستخدم يعيد */
+      }
+      if (session) throw error;
+    }
   }
+  clearSyncLocalState();
   await disconnectAndClearSync({ clearLocal: true });
 }
 

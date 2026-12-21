@@ -54,7 +54,12 @@ export function bumpUploadAttempt(key: string): number {
 }
 
 export function clearAllUploadAttempts(): void {
-  write({});
+  // إزالة المفتاح مش كتابة {} — المسح القسري المفروض مايسيبش أثر للعدّاد.
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* التخزين ممكن يكون ممنوع */
+  }
 }
 
 export function clearUploadAttempt(key: string): void {

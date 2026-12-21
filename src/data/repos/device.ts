@@ -10,6 +10,15 @@ function generate(): string {
   return `POC-${random}`;
 }
 
+/** بيمسح كود الجهاز — المسح القسري بس، والكود بيتولّد من جديد بعدها. */
+export function clearDeviceCode(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* التخزين ممكن يكون ممنوع */
+  }
+}
+
 export function readDeviceCode(): string {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
