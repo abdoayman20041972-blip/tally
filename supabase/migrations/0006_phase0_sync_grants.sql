@@ -6,6 +6,14 @@
 -- فقط، وصلاحيات القراءة للعميل تتفتح جدول جدول مع المرحلة اللي محتاجاها، وكل واحدة
 -- معاها سياسة RLS. من غير كده الـgrant بيكسر حارس pgTAP رقم 5.
 
+-- الـpublication نفسها جزء من إعادة البناء من الريبو: لو مش موجودة، بنعملها.
+do $$
+begin
+  if not exists (select 1 from pg_publication where pubname = 'powersync') then
+    create publication powersync;
+  end if;
+end $$;
+
 do $$
 declare
   synced text[] := array[
@@ -25,7 +33,7 @@ begin
     exception
       when duplicate_object then null;
       when undefined_object then
-        raise notice 'publication powersync not found - create it first (guided PowerSync setup)';
+        raise exception 'publication powersync not found and could not be created';
     end;
   end loop;
 

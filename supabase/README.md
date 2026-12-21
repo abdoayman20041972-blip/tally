@@ -9,6 +9,10 @@
 | `migrations/0003`–`0009`        | إصلاحات الجولة 0 (receipt_no، business_date، grants/publication، client_errors، قيود النزاهة، المفاتيح الأجنبية)                                                                        |
 | `tests/permissions.sql`         | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP)                                                                                                                                      |
 
+**الـpublication:** `0006` بتعمل publication اسمها `powersync` لو مش موجودة، وبتضيف الـ25 جدول
+وتمنح `SELECT` لدور النسخ بس. لو الـpublication مش موجودة وما اتعملتش، الملف بيفشل بخطأ واضح
+بدل ما يعدّي بهدوء.
+
 **الصلاحيات:** `authenticated` معاه 4 grants بس (poc_notes select/insert/update + client_errors insert).
 الـ25 جدول التانية مفيهاش أي grant للعميل — تتفتح جدول جدول مع المرحلة اللي محتاجاها ومعاها سياسة RLS.
 دور النسخ (`powersync_*`) هو اللي بياخد `SELECT` على الجداول اللي في الـpublication.
