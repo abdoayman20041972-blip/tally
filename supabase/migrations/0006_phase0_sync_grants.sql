@@ -1,7 +1,10 @@
--- إصلاح بند عالي (الفحص المجمع — الجولة 0): الـpublication `powersync` وgrants الـselect
--- للـ25 جدول اتعملوا من الداشبورد ومش موجودين في الـmigrations، فمشروع جديد ما ينفعش
--- يتعاد بناؤه من الريبو. الملف ده بيعيد نفس اللي اتعمل، بشكل idempotent.
--- الـRLS لسه مفعّلة على كل جدول: الـgrant لوحده ما بيديش أي صف من غير policy.
+-- إصلاح بند عالي (الفحص المجمع — الجولة 0): الـpublication `powersync` اتعملت من
+-- الداشبورد ومش موجودة في الـmigrations، فمشروع جديد ما ينفعش يتعاد بناؤه من الريبو.
+-- الملف ده بيعيدها بشكل idempotent، ومعاها grant الـselect لدور النسخ بس.
+--
+-- مفيش grant select لـ`authenticated` هنا (مراجعة ميوز): PowerSync محتاج دور النسخ
+-- فقط، وصلاحيات القراءة للعميل تتفتح جدول جدول مع المرحلة اللي محتاجاها، وكل واحدة
+-- معاها سياسة RLS. من غير كده الـgrant بيكسر حارس pgTAP رقم 5.
 
 do $$
 declare
@@ -24,7 +27,6 @@ begin
       when undefined_object then
         raise notice 'publication powersync not found - create it first (guided PowerSync setup)';
     end;
-    execute format('grant select on public.%I to authenticated', t);
   end loop;
 
   -- الـreplication role بيتعمل من إعداد PowerSync، فاسمه خاص بكل مشروع.

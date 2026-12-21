@@ -4,7 +4,7 @@
 -- client_errors row, and nobody can delete.
 
 begin;
-select plan(14);
+select plan(15);
 
 -- 1. RLS is on for every table in public.
 select ok(
@@ -49,6 +49,13 @@ select is(
    where table_schema = 'public' and grantee = 'authenticated'),
   4,
   'authenticated has exactly 4 grants (poc_notes select/insert/update, client_errors insert)'
+);
+
+-- 5b. جدول عمليات ما لوش grant مباشر للعميل: الصلاحيات بتتفتح جدول جدول مع المرحلة.
+select ok(
+  not has_table_privilege('authenticated', 'public.sales', 'select')
+  and not has_table_privilege('authenticated', 'public.customers', 'select'),
+  'operational tables grant nothing to authenticated yet'
 );
 
 -- 6. Nobody can delete: the plan corrects by reversal and deactivation.
