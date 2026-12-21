@@ -71,10 +71,20 @@ describe('logger (خطة 13.2)', () => {
   });
 
   it('بيحتفظ بآخر 500 صف بس', () => {
-    for (let index = 0; index < limits.errorLogRows + 25; index += 1) {
-      logError('loop', new Error(`e${index}`));
-    }
-    expect(readLog()).toHaveLength(limits.errorLogRows);
+    // بنحط 500 صف جاهزين بدل 525 كتابة (الاختبار كان بياخد ~5 ثواني في الـCI).
+    const seeded = Array.from({ length: limits.errorLogRows }, (_, index) => ({
+      id: `seed-${index}`,
+      at: new Date().toISOString(),
+      level: 'error',
+      area: 'seed',
+      message: `e${index}`,
+      stack: '',
+    }));
+    localStorage.setItem('tally.error_log.v1', JSON.stringify(seeded));
+    logError('loop', new Error('one more'));
+    const rows = readLog();
+    expect(rows).toHaveLength(limits.errorLogRows);
+    expect(rows[0]?.message).toBe('one more');
   });
 
   it('بيقص الرسالة والـ stack', () => {
