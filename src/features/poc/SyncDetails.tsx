@@ -52,13 +52,13 @@ export function SyncDetails() {
         <li className="list__row">
           <span>{t('syncOnline')}</span>
           <span className={`tag ${details.connected ? 'tag--success' : 'tag--warning'}`}>
-            {details.connected ? t('pocGateAllowed') : t('pocGateBlocked')}
+            {details.connected ? t('syncYes') : t('syncNo')}
           </span>
         </li>
         <li className="list__row">
           <span>{t('pocHasSynced')}</span>
           <span className={`tag ${details.hasSynced ? 'tag--success' : 'tag--warning'}`}>
-            {details.hasSynced ? t('pocGateAllowed') : t('pocGateBlocked')}
+            {details.hasSynced ? t('syncYes') : t('syncNotYet')}
           </span>
         </li>
         <li className="list__row">
