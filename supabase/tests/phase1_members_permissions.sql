@@ -1,0 +1,94 @@
+-- المرحلة 1 (بند 1): قيود العضوية، حارس آخر مالك، والـ19 صلاحية الافتراضية.
+-- يتشغّل يدويًا (قرار عبده 22 ديسمبر): supabase test db — مفيش مشروع اختبار منفصل.
+-- محتاج مخطط auth موجود (بيتحقق منه auth.users) زي باقي الاختبارات.
+
+begin;
+select plan(7);
+
+-- محلات ومستخدمين للاختبار (rollback في الآخر).
+insert into public.shops (id, name) values
+  ('11111111-1111-4111-8111-111111111111', 'shop-test-1');
+
+insert into auth.users (id, email) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'owner1@test.local'),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'owner2@test.local'),
+  ('aaaaaaaa-0000-4000-8000-000000000003', 'cashier1@test.local');
+
+insert into public.shop_members (id, user_id, shop_id, display_name, role) values
+  ('bbbbbbbb-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001',
+   '11111111-1111-4111-8111-111111111111', 'مالك 1', 'owner'),
+  ('bbbbbbbb-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000002',
+   '11111111-1111-4111-8111-111111111111', 'مالك 2', 'owner'),
+  ('bbbbbbbb-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000003',
+   '11111111-1111-4111-8111-111111111111', 'كاشير', 'cashier');
+
+-- 1. اسم فاضي مرفوض.
+select throws_ok(
+  $$ insert into public.shop_members (id, user_id, shop_id, display_name, role)
+     values ('cccccccc-0000-4000-8000-000000000001',
+             'aaaaaaaa-0000-4000-8000-000000000003',
+             '11111111-1111-4111-8111-111111111111', '   ', 'cashier') $$::text,
+  '23514'::char(5),
+  null::text,
+  'display_name الفاضي مرفوض'::text
+);
+
+-- 2. قيد الدور موجود (من 0001) — بنتأكد إنه لسه موجود.
+select ok(
+  exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.shop_members'::regclass
+      and contype = 'c'
+      and pg_get_constraintdef(oid) like '%owner%cashier%'
+  ),
+  'قيد الدور owner/cashier موجود'
+);
+
+-- 3. إيقاف مالك واحد مسموح (فيه مالك تاني نشط).
+select lives_ok(
+  $$ update public.shop_members set active = false
+     where id = 'bbbbbbbb-0000-4000-8000-000000000002' $$::text,
+  'إيقاف مالك مش الأخير مسموح'::text
+);
+
+-- 4. إيقاف آخر مالك مرفوض.
+select throws_ok(
+  $$ update public.shop_members set active = false
+     where id = 'bbbbbbbb-0000-4000-8000-000000000001' $$::text,
+  '23514'::char(5),
+  null::text,
+  'إيقاف آخر مالك مرفوض'::text
+);
+
+-- 5. الـseed عمل 19 مفتاح للمحل.
+select is(
+  (select count(*)::int from public.cashier_permissions
+   where shop_id = '11111111-1111-4111-8111-111111111111'),
+  19,
+  'المحل عنده 19 مفتاح'
+);
+
+-- 6. القيم الافتراضية مطابقة لخطة 7.7.
+select is(
+  (select string_agg(action || '=' || allowed::text, ',' order by action)
+   from public.cashier_permissions
+   where shop_id = '11111111-1111-4111-8111-111111111111'
+     and action in ('sale_open', 'set_credit_limit', 'monthly_report')),
+  'monthly_report=false,sale_open=true,set_credit_limit=false',
+  'القيم الافتراضية مطابقة للخطة'
+);
+
+-- 7. تشغيل الـseed تاني ما بيضاعفش، وأي محل جديد بياخد مفاتيحه لوحده.
+select public.seed_cashier_permissions('11111111-1111-4111-8111-111111111111');
+insert into public.shops (id, name) values
+  ('22222222-2222-4222-8222-222222222222', 'shop-test-2');
+select is(
+  (select count(*)::int from public.cashier_permissions
+   where shop_id in ('11111111-1111-4111-8111-111111111111',
+                     '22222222-2222-4222-8222-222222222222')),
+  38,
+  'الـseed idempotent والمحل الجديد بياخد 19'
+);
+
+select * from finish();
+rollback;
