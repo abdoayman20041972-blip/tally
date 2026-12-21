@@ -7,6 +7,7 @@ import { clearLog, exportLog, readLog } from '../../infra/logger';
 /** سجل الأخطاء المحلي (خطة 13.2). */
 export function LogsPage() {
   const [rows, setRows] = useState(() => readLog());
+  const [confirmClear, setConfirmClear] = useState(false);
 
   return (
     <div className="page">
@@ -27,15 +28,27 @@ export function LogsPage() {
           >
             {t('logsExport')}
           </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              clearLog();
-              setRows([]);
-            }}
-          >
-            {t('logsClear')}
-          </Button>
+          {confirmClear ? (
+            <>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  clearLog();
+                  setRows([]);
+                  setConfirmClear(false);
+                }}
+              >
+                {t('logsClearConfirm')}
+              </Button>
+              <Button variant="ghost" onClick={() => setConfirmClear(false)}>
+                {t('logsClearCancel')}
+              </Button>
+            </>
+          ) : (
+            <Button variant="danger" onClick={() => setConfirmClear(true)}>
+              {t('logsClear')}
+            </Button>
+          )}
         </div>
         {rows.length === 0 ? (
           <EmptyState title={t('logsEmpty')} />

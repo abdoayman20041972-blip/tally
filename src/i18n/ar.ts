@@ -115,6 +115,8 @@ export const ar = {
   logsTitle: 'سجل الأخطاء',
   logsEmpty: 'مفيش أخطاء مسجلة',
   logsClear: 'امسح السجل',
+  logsClearConfirm: 'متأكد؟ امسح',
+  logsClearCancel: 'إلغاء',
   logsExport: 'صدّر JSON',
 } as const;
 

@@ -57,6 +57,19 @@ describe('logger (خطة 13.2)', () => {
     expect(rows[0]?.id).toBe('a');
   });
 
+  it('readLog بينضّف التوكنات حتى في صفوف قديمة اتخزنت قبل الإصلاح', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop';
+    localStorage.setItem(
+      'tally.error_log.v1',
+      JSON.stringify([
+        { id: 'a', at: 'now', level: 'error', area: 'sale', message: `boom ${jwt}`, stack: '' },
+      ]),
+    );
+    const rows = readLog();
+    expect(rows[0]?.message).not.toContain(jwt);
+    expect(rows[0]?.message).toContain('[redacted');
+  });
+
   it('بيحتفظ بآخر 500 صف بس', () => {
     for (let index = 0; index < limits.errorLogRows + 25; index += 1) {
       logError('loop', new Error(`e${index}`));

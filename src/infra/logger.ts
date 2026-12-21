@@ -105,8 +105,13 @@ export function readLog(): LogRow[] {
     if (!raw) return [];
     const rows: unknown = JSON.parse(raw);
     if (!Array.isArray(rows)) return [];
-    // التخزين ممكن يكون قديم أو متلاعب فيه: بناخد الصفوف اللي شكلها صح بس.
-    return rows.filter(isLogRow);
+    // التخزين ممكن يكون قديم أو متلاعب فيه: بناخد الصفوف اللي شكلها صح بس،
+    // وبنمرّر التنضيف تاني عشان الصفوف القديمة اللي اتسجلت قبل الإصلاح.
+    return rows.filter(isLogRow).map((row) => ({
+      ...row,
+      message: redactSecrets(row.message),
+      stack: redactSecrets(row.stack),
+    }));
   } catch {
     return [];
   }
