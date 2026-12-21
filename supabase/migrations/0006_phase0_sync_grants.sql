@@ -22,7 +22,10 @@ declare
     'suppliers', 'purchases', 'supplier_ledger', 'expenses',
     'stock_counts', 'stock_count_lines', 'waste_logs',
     'entity_revisions', 'cashier_permissions', 'applied_ops',
-    'review_queue', 'client_errors', 'backup_runs', 'keepalive'
+    'review_queue', 'client_errors', 'backup_runs', 'keepalive',
+    -- جدول التجربة: 0002 بيضيفه، لكن لو 0002 اتطبق قبل ما الـpublication تتوجد،
+    -- المزامنة كانت بتقف بصمت في مشروع جديد.
+    'poc_notes'
   ];
   t text;
   r text;
