@@ -78,7 +78,8 @@ create table if not exists public.sales (
   receipt_no text not null,
   day_seq integer,
   opened_date date,
-  business_date date not null,
+  -- بيتثبت وقت الإتمام (خطة 5.1 و6.2) — null طول ما الفاتورة مفتوحة
+  business_date date,
   status text not null default 'open' check (status in ('open','final','void')),
   customer_id uuid references public.customers(id),
   owner_device_code text,
