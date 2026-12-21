@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { getDb } from '../../data/db';
 import { t } from '../../i18n/ar';
 import { readSyncIssue, type SyncIssue } from '../../data/sync-errors';
+import { readSyncStatus, watchSyncStatus } from '../../data/repos/sync-status';
 
 interface Details {
   connected: boolean;
@@ -22,21 +22,19 @@ export function SyncDetails() {
   });
 
   useEffect(() => {
-    const db = getDb();
     const read = () => {
-      const status = db.currentStatus;
-      const failure = status?.uploadError ?? status?.downloadError ?? null;
+      const status = readSyncStatus();
       setDetails({
-        connected: Boolean(status?.connected),
-        hasSynced: Boolean(status?.hasSynced),
-        lastSyncedAt: status?.lastSyncedAt
+        connected: status.connected,
+        hasSynced: status.hasSynced,
+        lastSyncedAt: status.lastSyncedAt
           ? new Date(status.lastSyncedAt).toLocaleTimeString('en-GB')
           : null,
-        error: failure ? String(failure).slice(0, 160) : null,
+        error: status.error ? status.error.slice(0, 160) : null,
         issue: readSyncIssue(),
       });
     };
-    const dispose = db.registerListener({ statusChanged: () => read() });
+    const dispose = watchSyncStatus(read);
     read();
     const timer = window.setInterval(read, 2000);
     return () => {

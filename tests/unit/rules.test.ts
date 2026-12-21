@@ -38,6 +38,17 @@ describe('قواعد الكود', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('الواجهة ما بتكلمش قاعدة الجهاز مباشرة (خطة 4.3)', () => {
+    const dataDir = path.join('src', 'data');
+    const code = files.filter((file) => /\.(ts|tsx)$/.test(file) && !file.includes(dataDir));
+    const offenders = code.filter((file) =>
+      /\bgetDb\s*\(|\.execute\s*\(|\.getAll\s*\(|\.getOptional\s*\(/.test(
+        fs.readFileSync(file, 'utf8'),
+      ),
+    );
+    expect(offenders).toEqual([]);
+  });
+
   it('كل ملف أقل من 300 سطر', () => {
     const offenders = files.filter(
       (file) => fs.readFileSync(file, 'utf8').split('\n').length > 300,

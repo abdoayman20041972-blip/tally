@@ -6,17 +6,13 @@ import { Banner } from '../../ui/Banner';
 import { t } from '../../i18n/ar';
 import { isSyncConfigured } from '../../infra/config';
 import { supabase } from '../../data/supabase';
-import { getDb } from '../../data/db';
 import { connectSync } from '../../data/sync';
+import { addNote as addNoteRow, listNotes, type PocNote } from '../../data/repos/poc-notes';
+import { readCounter, setCounter as writeCounter } from '../../data/repos/receipt-counter';
+import { clearDeviceData, readPendingUploadCount } from '../../data/repos/sync-status';
 import { logError } from '../../infra/logger';
 import { SyncDetails } from './SyncDetails';
 import { GateCard } from './GateCard';
-
-interface Note {
-  id: string;
-  body: string;
-  created_at: string;
-}
 
 interface SessionInfo {
   email: string | null;
@@ -39,21 +35,12 @@ function readSessionInfo(session: Session): SessionInfo {
   };
 }
 
-async function readCounter(): Promise<number> {
-  const db = getDb();
-  const rows = await db.getAll<{ last_seq: number }>(
-    'SELECT last_seq FROM local_receipt_counter WHERE device_code = ?',
-    [COUNTER_KEY],
-  );
-  return rows[0]?.last_seq ?? 0;
-}
-
 /** تجربة المرحلة 0: المزامنة الأوفلاين، بوابة الصلاحيات، وبقاء العداد (خطة 14). */
 export function PocPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [info, setInfo] = useState<SessionInfo>(EMPTY_SESSION);
-  const [notes, setNotes] = useState<Note[]>([]);
+  const [notes, setNotes] = useState<PocNote[]>([]);
   const [body, setBody] = useState('');
   const [counter, setCounter] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
@@ -74,12 +61,8 @@ export function PocPage() {
 
   async function refresh() {
     try {
-      const db = getDb();
-      const rows = await db.getAll<Note>(
-        'SELECT id, body, created_at FROM poc_notes ORDER BY created_at DESC LIMIT 50',
-      );
-      setNotes(rows);
-      setCounter(await readCounter());
+      setNotes(await listNotes());
+      setCounter(await readCounter(COUNTER_KEY));
     } catch (error) {
       logError('poc.refresh', error);
     }
@@ -103,19 +86,9 @@ export function PocPage() {
     await refresh();
   }
 
-  async function pendingUploadCount(): Promise<number> {
-    try {
-      const stats = await getDb().getUploadQueueStats();
-      return stats.count;
-    } catch (error) {
-      logError('poc.pendingUploads', error);
-      return 0;
-    }
-  }
-
   async function signOut() {
     // خطة 8.5: الخروج متوقف لحد ما العمليات المعلقة تترفع.
-    const pending = await pendingUploadCount();
+    const pending = await readPendingUploadCount();
     if (pending > 0) {
       setMessage(t('pocSignOutBlocked', { count: pending }));
       return;
@@ -123,7 +96,7 @@ export function PocPage() {
     await supabase?.auth.signOut({ scope: 'local' });
     try {
       // فصل ومسح: بيانات المزامنة تتشال من الجهاز، والعداد المحلي بيفضل (خطة 8.5).
-      await getDb().disconnectAndClear({ clearLocal: false });
+      await clearDeviceData({ clearLocal: false });
     } catch (error) {
       logError('poc.signOut', error);
     }
@@ -142,36 +115,38 @@ export function PocPage() {
       setMessage(t('pocNeedSignIn'));
       return;
     }
-    const db = getDb();
-    await db.execute(
-      'INSERT INTO poc_notes (id, shop_id, body, created_by, created_at) VALUES (?, ?, ?, ?, ?)',
-      [crypto.randomUUID(), info.shopId, text, info.userId, new Date().toISOString()],
-    );
+    await addNoteRow({
+      id: crypto.randomUUID(),
+      shopId: info.shopId,
+      body: text,
+      createdBy: info.userId,
+      createdAt: new Date().toISOString(),
+    });
     setBody('');
     await refresh();
   }
 
   async function bumpCounter() {
     const next = counter + 1;
-    const db = getDb();
-    await db.execute('DELETE FROM local_receipt_counter WHERE device_code = ?', [COUNTER_KEY]);
-    await db.execute(
-      'INSERT INTO local_receipt_counter (id, device_code, business_date, last_seq) VALUES (?, ?, ?, ?)',
-      [crypto.randomUUID(), COUNTER_KEY, new Date().toISOString().slice(0, 10), next],
-    );
+    await writeCounter({
+      id: crypto.randomUUID(),
+      deviceCode: COUNTER_KEY,
+      businessDate: new Date().toISOString().slice(0, 10),
+      seq: next,
+    });
     setCounter(next);
   }
 
   async function clearLocal() {
     // خروج محلي كامل: الجلسة تتشال، بيانات الجهاز كلها تتمسح، والصفحة تعيد التحميل.
-    const pending = await pendingUploadCount();
+    const pending = await readPendingUploadCount();
     if (pending > 0) {
       setMessage(t('pocSignOutBlocked', { count: pending }));
       return;
     }
     try {
       await supabase?.auth.signOut({ scope: 'local' });
-      await getDb().disconnectAndClear({ clearLocal: true });
+      await clearDeviceData({ clearLocal: true });
     } catch (error) {
       logError('poc.clearLocal', error);
       setMessage(t('syncProblem'));

@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { isSyncConfigured } from '../../infra/config';
-import { getDb } from '../../data/db';
+import {
+  readPendingUploadCount,
+  readSyncStatus,
+  watchSyncStatus,
+} from '../../data/repos/sync-status';
 
 export interface SyncStatusView {
   connected: boolean;
@@ -20,29 +24,25 @@ export function useSyncStatus(): SyncStatusView {
 
   useEffect(() => {
     if (!isSyncConfigured()) return;
-    const db = getDb();
     let cancelled = false;
 
     const read = async () => {
       try {
-        const status = db.currentStatus;
-        const stats = await db.getUploadQueueStats();
+        const status = readSyncStatus();
+        const pendingCount = await readPendingUploadCount();
         if (cancelled) return;
-        const failure = status?.uploadError ?? status?.downloadError ?? null;
         setView({
-          connected: Boolean(status?.connected),
-          hasSynced: Boolean(status?.hasSynced),
-          pendingCount: stats.count,
-          error: failure ? String(failure) : null,
+          connected: status.connected,
+          hasSynced: status.hasSynced,
+          pendingCount,
+          error: status.error,
         });
       } catch {
         if (!cancelled) setView((prev) => ({ ...prev, error: 'status-failed' }));
       }
     };
 
-    const dispose = db.registerListener({
-      statusChanged: () => void read(),
-    });
+    const dispose = watchSyncStatus(() => void read());
     void read();
 
     return () => {
