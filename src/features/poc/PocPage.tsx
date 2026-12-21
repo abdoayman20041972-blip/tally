@@ -76,7 +76,9 @@ export function PocPage() {
     if (!supabase) return;
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      setMessage(error.message);
+      // رسالة Supabase إنجليزي وبتكشف تفاصيل داخلية — بنسجلها ونعرض نص عربي.
+      logError('poc.signIn', error);
+      setMessage(t('pocSignInFailed'));
       return;
     }
     setPassword('');

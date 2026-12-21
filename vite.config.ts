@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { palette } from './src/theme/palette';
+import { ar } from './src/i18n/ar';
 import { buildTokensCss } from './src/theme/tokens';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +36,7 @@ export default defineConfig({
       manifest: {
         name: 'Tally',
         short_name: 'Tally',
-        description: 'بيع ومخزون وديون — أوفلاين أولاً',
+        description: ar.tagline,
         lang: 'ar',
         dir: 'rtl',
         start_url: '/',

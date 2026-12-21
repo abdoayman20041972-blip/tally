@@ -2,6 +2,7 @@
  * حساب التباين (WCAG 2.1) للباليت — الأساس اللي بيتأكد إن النص >= 4.5:1 (خطة 10.1).
  */
 import { palette, type ColorToken, type ThemeName } from './palette';
+import type { Messages } from '../i18n/ar';
 
 export type Rgb = { r: number; g: number; b: number };
 
@@ -38,7 +39,8 @@ export function contrastRatio(foreground: string, background: string): number {
 
 export interface ContrastPair {
   id: string;
-  label: string;
+  /** مفتاح النص في ar.ts — مفيش نص عربي جوه الكود (خطة 1). */
+  labelKey: keyof Messages;
   foreground: ColorToken;
   background: ColorToken;
   min: number;
@@ -46,59 +48,59 @@ export interface ContrastPair {
 
 /** كل ثنائيات النص/الخلفية اللي لازم تتقاس. */
 export const contrastPairs: ContrastPair[] = [
-  { id: 'text-bg', label: 'النص على خلفية الصفحة', foreground: 'text', background: 'bg', min: 4.5 },
+  { id: 'text-bg', labelKey: 'contrastTextBg', foreground: 'text', background: 'bg', min: 4.5 },
   {
     id: 'text-surface',
-    label: 'النص على البطاقة',
+    labelKey: 'contrastTextSurface',
     foreground: 'text',
     background: 'surface',
     min: 4.5,
   },
   {
     id: 'muted-bg',
-    label: 'النص الثانوي على خلفية الصفحة',
+    labelKey: 'contrastMutedBg',
     foreground: 'textMuted',
     background: 'bg',
     min: 4.5,
   },
   {
     id: 'muted-surface',
-    label: 'النص الثانوي على البطاقة',
+    labelKey: 'contrastMutedSurface',
     foreground: 'textMuted',
     background: 'surface',
     min: 4.5,
   },
   {
     id: 'on-primary',
-    label: 'النص على الزر الأساسي',
+    labelKey: 'contrastOnPrimary',
     foreground: 'onPrimary',
     background: 'primary',
     min: 4.5,
   },
   {
     id: 'danger-soft',
-    label: 'الخطر على خلفيته',
+    labelKey: 'contrastDangerSoft',
     foreground: 'danger',
     background: 'dangerSoft',
     min: 4.5,
   },
   {
     id: 'success-soft',
-    label: 'النجاح على خلفيته',
+    labelKey: 'contrastSuccessSoft',
     foreground: 'success',
     background: 'successSoft',
     min: 4.5,
   },
   {
     id: 'warning-soft',
-    label: 'التحذير على خلفيته',
+    labelKey: 'contrastWarningSoft',
     foreground: 'warning',
     background: 'warningSoft',
     min: 4.5,
   },
   {
     id: 'primary-surface',
-    label: 'الأساسي على البطاقة',
+    labelKey: 'contrastPrimarySurface',
     foreground: 'primary',
     background: 'surface',
     min: 4.5,

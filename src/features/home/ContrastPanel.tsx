@@ -28,7 +28,7 @@ export function ContrastPanel() {
         <tbody>
           {results.map((row) => (
             <tr key={row.id}>
-              <td>{row.label}</td>
+              <td>{t(row.labelKey)}</td>
               <td className="numeric">{formatRatio(row.ratio)}:1</td>
               <td>
                 <span className={`tag ${row.passes ? 'tag--success' : 'tag--danger'}`}>
