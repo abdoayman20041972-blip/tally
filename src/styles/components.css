@@ -139,6 +139,9 @@
   gap: var(--space-2);
   min-height: var(--tap-min);
   padding-inline: var(--space-3);
+  /* سطر واحد دايماً: النص القصير هو اللي بيظهر، والوصف الكامل في aria-label. */
+  white-space: nowrap;
+  flex: none;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface-alt);
@@ -227,6 +230,9 @@
 .field__input {
   min-height: var(--tap-min);
   padding-inline: var(--space-3);
+  /* سطر واحد دايماً: النص القصير هو اللي بيظهر، والوصف الكامل في aria-label. */
+  white-space: nowrap;
+  flex: none;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface-alt);

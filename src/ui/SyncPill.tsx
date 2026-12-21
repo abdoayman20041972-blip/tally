@@ -19,9 +19,29 @@ const toneByState: Record<SyncState, string> = {
   signedOut: 'muted',
 };
 
-/** مؤشر المزامنة — لا يختفي أبداً (خطة 7.5). */
+/**
+ * مؤشر المزامنة — لا يختفي أبداً (خطة 7.5).
+ * النص الظاهر قصير (سطر واحد على 390px)، والوصف الكامل في aria-label وفي التفاصيل.
+ */
 export function SyncPill({ state, pendingCount = 0, onClick }: SyncPillProps) {
   const label =
+    state === 'online'
+      ? t('syncShortOnline')
+      : state === 'syncing'
+        ? t('syncShortSyncing')
+        : state === 'offline'
+          ? pendingCount > 0
+            ? t('syncShortPending', { count: pendingCount })
+            : t('syncShortOffline')
+          : state === 'review'
+            ? t('syncShortReview', { count: pendingCount })
+            : state === 'problem'
+              ? t('syncShortProblem')
+              : state === 'signedOut'
+                ? t('syncShortSignedOut')
+                : t('syncShortUnconfigured');
+
+  const description =
     state === 'online'
       ? t('syncOnline')
       : state === 'syncing'
@@ -43,7 +63,8 @@ export function SyncPill({ state, pendingCount = 0, onClick }: SyncPillProps) {
       type="button"
       className={`sync-pill sync-pill--${toneByState[state]}`}
       onClick={onClick}
-      title={t('syncDetails')}
+      title={description}
+      aria-label={`${description} — ${t('syncDetails')}`}
     >
       <span className="sync-pill__dot" aria-hidden="true" />
       <span>{label}</span>
