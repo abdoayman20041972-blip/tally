@@ -3,8 +3,14 @@ import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
 import { logError } from '../../infra/logger';
 import { readSyncIssue, type SyncIssue } from '../../data/sync-errors';
-import { readSyncStatus, watchSyncStatus } from '../../data/repos/sync-status';
+import {
+  readPendingUploadCount,
+  readSyncStatus,
+  watchSyncStatus,
+} from '../../data/repos/sync-status';
+import { forceClearDevice } from '../../data/sync';
 import { ignoreFailed, listFailed, retryFailed } from '../../data/repos/failed-uploads';
+import { clearFailedUploads } from '../../data/failed-uploads';
 import type { FailedUpload } from '../../data/failed-uploads';
 
 interface Details {
@@ -27,6 +33,9 @@ export function SyncDetails() {
   const [failed, setFailed] = useState<FailedUpload[]>([]);
   const [retryError, setRetryError] = useState<string | null>(null);
   const [confirmIgnore, setConfirmIgnore] = useState<string | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [confirmForce, setConfirmForce] = useState(false);
+  const [forceError, setForceError] = useState<string | null>(null);
 
   const read = useCallback(() => {
     const status = readSyncStatus();
@@ -40,6 +49,7 @@ export function SyncDetails() {
       issue: readSyncIssue(),
     });
     setFailed(listFailed());
+    void readPendingUploadCount().then((count) => setPendingCount(count ?? 0));
   }, []);
 
   useEffect(() => {
@@ -68,6 +78,19 @@ export function SyncDetails() {
     ignoreFailed(entry);
     setConfirmIgnore(null);
     read();
+  }
+
+  async function forceClear() {
+    setForceError(null);
+    try {
+      await forceClearDevice();
+      clearFailedUploads();
+      window.location.reload();
+    } catch (error) {
+      logError('poc.forceClear', error);
+      setConfirmForce(false);
+      setForceError(t('forceClearFailed'));
+    }
   }
 
   return (
@@ -133,6 +156,30 @@ export function SyncDetails() {
           </ul>
         </div>
       ) : null}
+      <div className="row">
+        {confirmForce ? (
+          <>
+            <Button variant="danger" onClick={() => void forceClear()}>
+              {t('forceClearConfirm')}
+            </Button>
+            <Button variant="ghost" onClick={() => setConfirmForce(false)}>
+              {t('forceClearCancel')}
+            </Button>
+          </>
+        ) : (
+          <Button variant="ghost" onClick={() => setConfirmForce(true)}>
+            {t('forceClear')}
+          </Button>
+        )}
+      </div>
+      {confirmForce ? (
+        <p className="field__error">
+          {pendingCount > 0
+            ? t('forceClearWarnPending', { count: pendingCount })
+            : t('forceClearWarn')}
+        </p>
+      ) : null}
+      {forceError ? <p className="field__error">{forceError}</p> : null}
     </section>
   );
 }

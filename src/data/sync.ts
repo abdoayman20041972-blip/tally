@@ -78,6 +78,19 @@ export function disconnectAndClearSync(options: { clearLocal: boolean }): Promis
 }
 
 /**
+ * مخرج قسري: خروج محلي + مسح كل بيانات الجهاز مهما كان الطابور.
+ * بيتنادى من «تفاصيل المزامنة» لما المستخدم يقرر يتخلى عن الصفوف اللي مش متزامنة،
+ * عشان مايبقاش محبوس على جهازه لو صف عالق.
+ */
+export async function forceClearDevice(): Promise<void> {
+  if (supabase) {
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error) throw error;
+  }
+  await disconnectAndClearSync({ clearLocal: true });
+}
+
+/**
  * بينادى مرة واحدة عند فتح التطبيق. بيربط الاتصال بالجلسة المحفوظة
  * وبأي تغيّر جلسة بعد كده (دخول/خروج/تجديد توكن).
  */

@@ -9,6 +9,7 @@ import { connectSync, disconnectAndClearSync } from '../../data/sync';
 import { addNote as addNoteRow, listNotes, type PocNote } from '../../data/repos/poc-notes';
 import { readCounter, setCounter as writeCounter } from '../../data/repos/receipt-counter';
 import { readPendingUploadCount } from '../../data/repos/sync-status';
+import { signOutDecision } from './sign-out-policy';
 import { clearFailedUploads, failedUploadCount } from '../../data/failed-uploads';
 import { clearAllUploadAttempts } from '../../data/upload-attempts';
 import { readDeviceCode } from '../../data/repos/device';
@@ -98,13 +99,10 @@ export function PocPage() {
   async function signOut() {
     // خطة 8.5: الخروج متوقف لحد ما العمليات المعلقة تترفع.
     const pending = await readPendingUploadCount();
-    if (pending === null) {
-      // fail-closed: لو مش قادرين نقرا الطابور، ما نخرجش بدل ما نضيّع عمليات.
-      setMessage(t('pocSignOutUnknown'));
-      return;
-    }
-    if (pending > 0) {
-      setMessage(t('pocSignOutBlocked', { count: pending }));
+    // قراءة الطابور فشلت؟ ما نقفلش الخروج على المستخدم: «المسح القسري» في تفاصيل
+    // المزامنة هو المخرج، والقفل هنا كان بيحبسه من غير أي مسار.
+    if (signOutDecision(pending) === 'blocked') {
+      setMessage(t('pocSignOutBlocked', { count: pending ?? 0 }));
       return;
     }
     try {
@@ -169,12 +167,9 @@ export function PocPage() {
   async function clearLocal() {
     // خروج محلي كامل: الجلسة تتشال، بيانات الجهاز كلها تتمسح، والصفحة تعيد التحميل.
     const pending = await readPendingUploadCount();
-    if (pending === null) {
-      setMessage(t('pocSignOutUnknown'));
-      return;
-    }
-    if (pending > 0) {
-      setMessage(t('pocSignOutBlocked', { count: pending }));
+    // نفس قاعدة الخروج: فشل قراءة الطابور مش سبب يمنع المسح المحلي.
+    if (signOutDecision(pending) === 'blocked') {
+      setMessage(t('pocSignOutBlocked', { count: pending ?? 0 }));
       return;
     }
     try {
