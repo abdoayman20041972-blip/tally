@@ -3,12 +3,15 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { initUiPrefs } from './app/ui-prefs';
 import { logError } from './infra/logger';
+import { requestPersistentStorage } from './infra/storage';
 import './theme/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
 import './styles/panels.css';
 
 initUiPrefs();
+// تخزين دائم: من غير كده المتصفح ممكن يمسح بيانات أوفلاين تحت ضغط المساحة.
+void requestPersistentStorage();
 
 window.addEventListener('error', (event) => {
   logError('window', event.error ?? event.message);
