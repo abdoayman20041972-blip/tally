@@ -22,6 +22,10 @@ export default tseslint.config(
           selector: 'Literal[value=/[٠-٩۰-۹]/]',
           message: 'ممنوع رقم عربي في الكود. استخدم 0-9.',
         },
+        {
+          selector: 'TemplateElement[value.raw=/[٠-٩۰-۹]/]',
+          message: 'ممنوع رقم عربي في نص قالب (template literal). استخدم 0-9.',
+        },
       ],
     },
   },
