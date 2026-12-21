@@ -26,6 +26,7 @@ export function SyncDetails() {
   });
   const [failed, setFailed] = useState<FailedUpload[]>([]);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const [confirmIgnore, setConfirmIgnore] = useState<string | null>(null);
 
   const read = useCallback(() => {
     const status = readSyncStatus();
@@ -65,6 +66,7 @@ export function SyncDetails() {
 
   function ignore(entry: FailedUpload) {
     ignoreFailed(entry);
+    setConfirmIgnore(null);
     read();
   }
 
@@ -106,12 +108,25 @@ export function SyncDetails() {
                   <strong>{entry.op}</strong> {entry.rowId.slice(0, 8)} — {entry.message}
                 </span>
                 <span className="row">
-                  <Button variant="secondary" onClick={() => void retry(entry)}>
-                    {t('failedRetry')}
-                  </Button>
-                  <Button variant="ghost" onClick={() => ignore(entry)}>
-                    {t('failedIgnore')}
-                  </Button>
+                  {confirmIgnore === entry.key ? (
+                    <>
+                      <Button variant="danger" onClick={() => ignore(entry)}>
+                        {t('failedIgnoreConfirm')}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setConfirmIgnore(null)}>
+                        {t('failedIgnoreCancel')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button variant="secondary" onClick={() => void retry(entry)}>
+                        {t('failedRetry')}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setConfirmIgnore(entry.key)}>
+                        {t('failedIgnore')}
+                      </Button>
+                    </>
+                  )}
                 </span>
               </li>
             ))}

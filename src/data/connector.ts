@@ -61,8 +61,18 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     for (const op of transaction.crud) {
       const rejection = rejectUploadOp(op);
       if (rejection) {
+        // مفيش مخرج تاني: الصف بيتحول لقائمة «فشل رفعه» والطابور بيكمّل،
+        // بدل ما الطابور يقف للأبد والمستخدم يتحبس من غير مسار.
+        recordFailedUpload({
+          op: op.op,
+          table: op.table,
+          rowId: op.id,
+          data: op.opData ?? {},
+          message: rejection,
+          attempts: 0,
+        });
         recordSyncIssue(rejection);
-        throw new Error(`${rejection} — الرفع في المرحلة 0 upsert/update على poc_notes بس`);
+        continue;
       }
       const key = attemptKey(op.table, op.id);
       try {

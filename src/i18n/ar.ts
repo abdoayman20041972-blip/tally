@@ -145,6 +145,8 @@ export const ar = {
   failedUploadsTitle: '{count} عملية فشل رفعها ولسه محفوظة',
   failedRetry: 'حاول تاني',
   failedIgnore: 'تجاهل',
+  failedIgnoreConfirm: 'متأكد؟ تجاهل',
+  failedIgnoreCancel: 'إلغاء',
   failedRetryError: 'المحاولة ما نجحتش — الصف لسه في القايمة. جرّب تاني أو تجاهله.',
   syncYes: 'أيوه',
   syncNo: 'لأ',
