@@ -25,3 +25,17 @@ export function isPermanentUploadError(error: unknown): boolean {
   if (RETRYABLE_STATUSES.has(status)) return false;
   return status >= 400 && status < 500;
 }
+
+/** جدول التجربة الوحيد المسموح بالرفع في المرحلة 0. */
+export const POC_TABLE = 'poc_notes';
+
+/**
+ * العمليات المسموحة في المرحلة 0: upsert وupdate بس.
+ * الحذف ممنوع على أي جدول (خطة 5.1: التصحيح بقيد عكسي)، فلو وصلت عملية delete
+ * بتبقى خطأ برمجي — بنوقف الطابور بدل ما نبلعها ونكمّل كأنها اتنفذت.
+ */
+export function rejectUploadOp(op: { op: string; table: string; id: string }): string | null {
+  if (op.table !== POC_TABLE) return `unexpected-table:${op.table}`;
+  if (op.op === 'DELETE') return `unexpected-delete:${op.table}:${op.id}`;
+  return null;
+}

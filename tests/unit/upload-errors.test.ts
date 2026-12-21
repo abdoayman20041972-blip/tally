@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPermanentUploadError } from '../../src/data/upload-errors';
+import { isPermanentUploadError, rejectUploadOp } from '../../src/data/upload-errors';
 
 describe('تصنيف أخطاء الرفع', () => {
   it('أخطاء بنية البيانات دائمة', () => {
@@ -31,5 +31,22 @@ describe('تصنيف أخطاء الرفع', () => {
     expect(isPermanentUploadError(null)).toBe(false);
     expect(isPermanentUploadError('boom')).toBe(false);
     expect(isPermanentUploadError(undefined)).toBe(false);
+  });
+});
+
+describe('عمليات الرفع المسموحة', () => {
+  it('upsert وupdate على poc_notes مسموحين', () => {
+    expect(rejectUploadOp({ op: 'PUT', table: 'poc_notes', id: 'a' })).toBeNull();
+    expect(rejectUploadOp({ op: 'PATCH', table: 'poc_notes', id: 'a' })).toBeNull();
+  });
+
+  it('الحذف مرفوض على أي جدول', () => {
+    expect(rejectUploadOp({ op: 'DELETE', table: 'poc_notes', id: 'a' })).toContain(
+      'unexpected-delete',
+    );
+  });
+
+  it('أي جدول غير poc_notes مرفوض', () => {
+    expect(rejectUploadOp({ op: 'PUT', table: 'sales', id: 'a' })).toContain('unexpected-table');
   });
 });

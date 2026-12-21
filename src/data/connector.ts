@@ -5,7 +5,8 @@
  *
  * قواعد الرفع هنا:
  * - أي جدول غير poc_notes: المعاملة ما تتعلّمش مكتملة، وبنرمي خطأ واضح عشان المزامنة تقف بدل ما الكتابة تضيع بصمت.
- * - نوع العملية بيتنفّذ زي ما هو: PUT = upsert، PATCH = update للأعمدة المتغيرة بس، DELETE = delete.
+ * - نوع العملية بيتنفّذ زي ما هو: PUT = upsert، PATCH = update للأعمدة المتغيرة بس.
+ * - DELETE ممنوع تماماً (خطة 5.1): لو وصلت، الطابور بيقف بدل ما الحذف يتفشل بصمت.
  * - خطأ تحقق دائم (البيانات نفسها غلط) بيتسجل ويتعدى، وأي خطأ تاني (شبكة، 403، 408، 429،
  *   صلاحيات، جدول مش موجود) بيتعاد والصف بيفضل في الطابور — شوف upload-errors.ts.
  */
@@ -20,11 +21,9 @@ import { config } from '../infra/config';
 import { supabase } from './supabase';
 import { logError } from '../infra/logger';
 import { recordSyncIssue } from './sync-errors';
-import { isPermanentUploadError } from './upload-errors';
+import { isPermanentUploadError, POC_TABLE, rejectUploadOp } from './upload-errors';
 
 export { isPermanentUploadError };
-
-const POC_TABLE = 'poc_notes';
 
 export class SupabaseConnector implements PowerSyncBackendConnector {
   async fetchCredentials(): Promise<PowerSyncCredentials> {
@@ -44,10 +43,10 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     if (!transaction) return;
 
     for (const op of transaction.crud) {
-      if (op.table !== POC_TABLE) {
-        const message = `unexpected-table:${op.table}`;
-        recordSyncIssue(message);
-        throw new Error(`${message} — الرفع في المرحلة 0 لـ${POC_TABLE} بس`);
+      const rejection = rejectUploadOp(op);
+      if (rejection) {
+        recordSyncIssue(rejection);
+        throw new Error(`${rejection} — الرفع في المرحلة 0 upsert/update على poc_notes بس`);
       }
       try {
         await this.uploadOp(op);
@@ -66,12 +65,6 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
   private async uploadOp(op: CrudEntry): Promise<void> {
     if (!supabase) throw new Error('supabase-not-configured');
     const data = op.opData ?? {};
-
-    if (op.op === UpdateType.DELETE) {
-      const { error } = await supabase.from(POC_TABLE).delete().eq('id', op.id);
-      if (error) throw error;
-      return;
-    }
 
     if (op.op === UpdateType.PATCH) {
       const { error } = await supabase.from(POC_TABLE).update(data).eq('id', op.id);
