@@ -30,7 +30,7 @@ describe('قائمة فشل الرفع', () => {
   it('بتسجل الصف وتعدّه', () => {
     recordFailedUpload(entry);
     expect(failedUploadCount()).toBe(1);
-    expect(listFailedUploads()[0]?.key).toBe('poc_notes:row-1');
+    expect(listFailedUploads()[0]?.key).toBe('poc_notes:row-1:PUT');
   });
 
   it('نفس الصف ما بيتكررش', () => {
@@ -43,10 +43,28 @@ describe('قائمة فشل الرفع', () => {
   it('بتشيل صف واحد وبتتمسح كلها', () => {
     recordFailedUpload(entry);
     recordFailedUpload({ ...entry, rowId: 'row-2' });
-    removeFailedUpload('poc_notes:row-1');
+    removeFailedUpload('poc_notes:row-1:PUT');
     expect(failedUploadCount()).toBe(1);
     clearFailedUploads();
     expect(failedUploadCount()).toBe(0);
+  });
+
+  it('PUT كامل وPATCH جزئي لنفس الصف ما بيمسحوش حمولة بعض', () => {
+    recordFailedUpload({ ...entry, data: { body: 'x', shop_id: 's1' } });
+    recordFailedUpload({ ...entry, op: 'PATCH', data: { body: 'y' } });
+    const rows = listFailedUploads();
+    expect(rows).toHaveLength(2);
+    const put = rows.find((row) => row.op === 'PUT');
+    expect(put?.data).toEqual({ body: 'x', shop_id: 's1' });
+    const patch = rows.find((row) => row.op === 'PATCH');
+    expect(patch?.data).toEqual({ body: 'y' });
+  });
+
+  it('نفس العملية بندمج الحمولة مش بتستبدلها', () => {
+    recordFailedUpload({ ...entry, data: { body: 'x' } });
+    recordFailedUpload({ ...entry, data: { shop_id: 's1' } });
+    expect(listFailedUploads()).toHaveLength(1);
+    expect(listFailedUploads()[0]?.data).toEqual({ body: 'x', shop_id: 's1' });
   });
 
   it('بتتجاهل الصفوف المش مظبوطة في التخزين', () => {

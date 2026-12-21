@@ -29,19 +29,24 @@ export async function retryFailed(entry: FailedUpload): Promise<void> {
   const db = getDb();
   const values = columns.map((column) => entry.data[column] as string | number | null);
 
-  if (entry.op === 'PATCH') {
-    const assignments = columns.map((column) => `${column} = ?`).join(', ');
-    await db.execute(`UPDATE ${POC_TABLE} SET ${assignments} WHERE id = ?`, [
-      ...values,
-      entry.rowId,
-    ]);
-  } else {
-    const allColumns = ['id', ...columns];
-    const placeholders = allColumns.map(() => '?').join(', ');
-    await db.execute(
-      `INSERT OR REPLACE INTO ${POC_TABLE} (${allColumns.join(', ')}) VALUES (${placeholders})`,
-      [entry.rowId, ...values],
-    );
-  }
+  await db.writeTransaction(async (tx) => {
+    if (entry.op === 'PATCH') {
+      const assignments = columns.map((column) => `${column} = ?`).join(', ');
+      const result = await tx.execute(`UPDATE ${POC_TABLE} SET ${assignments} WHERE id = ?`, [
+        ...values,
+        entry.rowId,
+      ]);
+      // صفر صفوف = الصف مش موجود محلياً: ما نمسحش الإدخال، ونقول إن المحاولة فشلت.
+      if ((result.rowsAffected ?? 0) === 0) throw new Error('retry-no-rows');
+    } else {
+      const allColumns = ['id', ...columns];
+      const placeholders = allColumns.map(() => '?').join(', ');
+      const result = await tx.execute(
+        `INSERT OR REPLACE INTO ${POC_TABLE} (${allColumns.join(', ')}) VALUES (${placeholders})`,
+        [entry.rowId, ...values],
+      );
+      if ((result.rowsAffected ?? 0) === 0) throw new Error('retry-no-rows');
+    }
+  });
   removeFailedUpload(entry.key);
 }

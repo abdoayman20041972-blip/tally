@@ -18,8 +18,9 @@ export interface FailedUpload {
   attempts: number;
 }
 
-export function failedUploadKey(table: string, rowId: string): string {
-  return `${table}:${rowId}`;
+/** المفتاح: الجدول + الصف + نوع العملية، لأن PUT كامل وPATCH جزئي حاجتين مختلفتين. */
+export function failedUploadKey(table: string, rowId: string, op = ''): string {
+  return op ? `${table}:${rowId}:${op}` : `${table}:${rowId}`;
 }
 
 function isEntry(value: unknown): value is FailedUpload {
@@ -61,10 +62,15 @@ function write(entries: FailedUpload[]): void {
 export function recordFailedUpload(
   entry: Omit<FailedUpload, 'key' | 'at'> & { at?: string },
 ): FailedUpload {
+  const existing = listFailedUploads().find(
+    (item) => item.table === entry.table && item.rowId === entry.rowId && item.op === entry.op,
+  );
   const full: FailedUpload = {
     ...entry,
-    key: failedUploadKey(entry.table, entry.rowId),
-    at: entry.at ?? new Date().toISOString(),
+    // الدمج مش الاستبدال: PUT كامل بعديه PATCH جزئي لنفس الصف لازم يحتفظوا بالحمولتين.
+    data: { ...existing?.data, ...entry.data },
+    key: failedUploadKey(entry.table, entry.rowId, entry.op),
+    at: entry.at ?? existing?.at ?? new Date().toISOString(),
     message: entry.message.slice(0, 300),
   };
   write([full, ...listFailedUploads().filter((item) => item.key !== full.key)]);
