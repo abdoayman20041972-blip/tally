@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
-import { EmptyState } from '../../ui/EmptyState';
 import { Banner } from '../../ui/Banner';
 import { t } from '../../i18n/ar';
 import { isSyncConfigured } from '../../infra/config';
@@ -16,6 +15,7 @@ import { readDeviceCode } from '../../data/repos/device';
 import { cairoBusinessDate } from '../../infra/clock';
 import { logError } from '../../infra/logger';
 import { SyncDetails } from './SyncDetails';
+import { NotesCard } from './NotesCard';
 import { GateCard } from './GateCard';
 
 interface SessionInfo {
@@ -107,12 +107,15 @@ export function PocPage() {
       setMessage(t('pocSignOutBlocked', { count: pending }));
       return;
     }
-    await supabase?.auth.signOut({ scope: 'local' });
     try {
+      await supabase?.auth.signOut({ scope: 'local' });
       // فصل ومسح: بيانات المزامنة تتشال من الجهاز، والعداد المحلي بيفضل (خطة 8.5).
       await disconnectAndClearSync({ clearLocal: false });
     } catch (error) {
+      // مفيش رسالة نجاح إلا لما المسح ينجح فعلًا.
       logError('poc.signOut', error);
+      setMessage(t('pocSignOutFailed'));
+      return;
     }
     const failed = failedUploadCount();
     setInfo(EMPTY_SESSION);
@@ -234,28 +237,7 @@ export function PocPage() {
         )}
       </section>
 
-      <section className="card">
-        <h2 className="card__title">{t('pocNoteTitle')}</h2>
-        <Field
-          label={t('pocNotePlaceholder')}
-          value={body}
-          onChange={setBody}
-          placeholder={t('pocNotePlaceholder')}
-        />
-        <Button onClick={() => void addNote()}>{t('pocAddNote')}</Button>
-        {notes.length === 0 ? (
-          <EmptyState title={t('pocNotesEmpty')} />
-        ) : (
-          <ul className="list">
-            {notes.map((note) => (
-              <li className="list__row" key={note.id}>
-                <span>{note.body}</span>
-                <span className="muted numeric">{note.created_at.slice(11, 19)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <NotesCard notes={notes} body={body} onBodyChange={setBody} onAdd={() => void addNote()} />
 
       <GateCard />
 
