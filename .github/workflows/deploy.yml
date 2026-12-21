@@ -20,6 +20,11 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      # الفحوص جوه النشر نفسه: كوميت بيكسر حاجة ما يوصلش لايف حتى لو CI لسه ما خلصش.
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
