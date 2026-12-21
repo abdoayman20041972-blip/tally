@@ -6,6 +6,7 @@ import { logError } from './infra/logger';
 import './theme/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
+import './styles/panels.css';
 
 initUiPrefs();
 
