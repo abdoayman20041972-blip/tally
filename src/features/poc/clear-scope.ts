@@ -13,7 +13,13 @@ export interface ClearScope {
 }
 
 export function clearWarning(scope: ClearScope): string {
-  if (scope.pending === null) return t('forceClearWarnUnknownCount');
+  if (scope.pending === null) {
+    // المعلّق مش معروف: لو فيه فاشل معروف بنقول رقمه، وما بنأكدش وجود عمليات
+    // معلّقة من غير دليل — الصياغة بتقول إن العدد نفسه مش معروف.
+    return scope.failed > 0
+      ? t('forceClearWarnUnknownPending', { count: scope.failed })
+      : t('forceClearWarnUnknownCount');
+  }
   const total = scope.pending + scope.failed;
   return total > 0 ? t('forceClearWarnPending', { count: total }) : t('forceClearWarn');
 }

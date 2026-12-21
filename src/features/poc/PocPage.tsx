@@ -5,13 +5,12 @@ import { Banner } from '../../ui/Banner';
 import { t } from '../../i18n/ar';
 import { isSyncConfigured } from '../../infra/config';
 import { supabase } from '../../data/supabase';
-import { connectSync, disconnectAndClearSync } from '../../data/sync';
+import { clearSyncLocalState, connectSync, disconnectAndClearSync } from '../../data/sync';
 import { addNote as addNoteRow, listNotes, type PocNote } from '../../data/repos/poc-notes';
 import { readCounter, setCounter as writeCounter } from '../../data/repos/receipt-counter';
 import { readPendingUploadCount } from '../../data/repos/sync-status';
 import { normalSignOutDecision, signOutBlockedMessage } from './sign-out-policy';
-import { clearFailedUploads, failedUploadCount } from '../../data/failed-uploads';
-import { clearAllUploadAttempts } from '../../data/upload-attempts';
+import { failedUploadCount } from '../../data/failed-uploads';
 import { readDeviceCode } from '../../data/repos/device';
 import { cairoBusinessDate } from '../../infra/clock';
 import { logError } from '../../infra/logger';
@@ -187,8 +186,7 @@ export function PocPage() {
       setMessage(t('pocClearFailed'));
       return;
     }
-    clearFailedUploads();
-    clearAllUploadAttempts();
+    clearSyncLocalState();
     setInfo(EMPTY_SESSION);
     setPassword('');
     setNotes([]);
