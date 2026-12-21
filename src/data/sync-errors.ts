@@ -31,11 +31,3 @@ export function readSyncIssue(): SyncIssue | null {
     return null;
   }
 }
-
-export function clearSyncIssue(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    /* ignore */
-  }
-}
