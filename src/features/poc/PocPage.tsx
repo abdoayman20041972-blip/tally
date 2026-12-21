@@ -7,9 +7,10 @@ import { t } from '../../i18n/ar';
 import { isSyncConfigured } from '../../infra/config';
 import { supabase } from '../../data/supabase';
 import { getDb } from '../../data/db';
-import { SupabaseConnector } from '../../data/connector';
+import { connectSync } from '../../data/sync';
 import { logError } from '../../infra/logger';
 import { SyncDetails } from './SyncDetails';
+import { GateCard } from './GateCard';
 
 interface Note {
   id: string;
@@ -17,7 +18,26 @@ interface Note {
   created_at: string;
 }
 
+interface SessionInfo {
+  email: string | null;
+  userId: string | null;
+  shopId: string;
+}
+
 const COUNTER_KEY = 'poc-device';
+const EMPTY_SESSION: SessionInfo = { email: null, userId: null, shopId: '' };
+
+type Session = { user: { email?: string | null; id: string; app_metadata?: unknown } } | null;
+
+function readSessionInfo(session: Session): SessionInfo {
+  if (!session) return EMPTY_SESSION;
+  const meta = session.user.app_metadata as { shop_id?: string } | undefined;
+  return {
+    email: session.user.email ?? null,
+    userId: session.user.id,
+    shopId: meta?.shop_id ?? '',
+  };
+}
 
 async function readCounter(): Promise<number> {
   const db = getDb();
@@ -32,25 +52,24 @@ async function readCounter(): Promise<number> {
 export function PocPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [session, setSession] = useState<string | null>(null);
-  const [shopId, setShopId] = useState<string>('');
+  const [info, setInfo] = useState<SessionInfo>(EMPTY_SESSION);
   const [notes, setNotes] = useState<Note[]>([]);
   const [body, setBody] = useState('');
   const [counter, setCounter] = useState(0);
-  const [anonRows, setAnonRows] = useState<number | null>(null);
-  const [memberRows, setMemberRows] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isSyncConfigured()) return;
-    void supabase?.auth.getSession().then(({ data }) => {
-      setSession(data.session?.user.email ?? null);
-      const meta = data.session?.user.app_metadata as { shop_id?: string } | undefined;
-      setShopId(meta?.shop_id ?? '');
+    if (!isSyncConfigured() || !supabase) return;
+    void supabase.auth.getSession().then(({ data }) => setInfo(readSessionInfo(data.session)));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setInfo(readSessionInfo(session));
     });
     void refresh();
     const timer = window.setInterval(() => void refresh(), 2000);
-    return () => window.clearInterval(timer);
+    return () => {
+      listener.subscription.unsubscribe();
+      window.clearInterval(timer);
+    };
   }, []);
 
   async function refresh() {
@@ -73,25 +92,44 @@ export function PocPage() {
       setMessage(error.message);
       return;
     }
-    setSession(data.user?.email ?? null);
-    const meta = data.user?.app_metadata as { shop_id?: string } | undefined;
-    setShopId(meta?.shop_id ?? '');
+    setPassword('');
+    setInfo(readSessionInfo(data.session));
     try {
-      await getDb().connect(new SupabaseConnector());
+      await connectSync();
       setMessage(t('syncOnline'));
-    } catch (error) {
-      logError('poc.connect', error);
+    } catch {
       setMessage(t('syncProblem'));
     }
     await refresh();
   }
 
+  async function signOut() {
+    await supabase?.auth.signOut({ scope: 'local' });
+    try {
+      // فصل ومسح: بيانات المزامنة تتشال من الجهاز، والعداد المحلي بيفضل (خطة 8.5).
+      await getDb().disconnectAndClear({ clearLocal: false });
+    } catch (error) {
+      logError('poc.signOut', error);
+    }
+    setInfo(EMPTY_SESSION);
+    setPassword('');
+    setNotes([]);
+    setMessage(t('pocSignedOut'));
+    await refresh();
+  }
+
   async function addNote() {
-    if (!body.trim()) return;
+    const text = body.trim();
+    if (!text) return;
+    if (!info.userId || !info.shopId) {
+      // الكتابة من غير جلسة أو من غير shop_id بتعمل صف مرفوض بيعلّق طابور الرفع.
+      setMessage(t('pocNeedSignIn'));
+      return;
+    }
     const db = getDb();
     await db.execute(
       'INSERT INTO poc_notes (id, shop_id, body, created_by, created_at) VALUES (?, ?, ?, ?, ?)',
-      [crypto.randomUUID(), shopId, body.trim(), session ?? 'anon', new Date().toISOString()],
+      [crypto.randomUUID(), info.shopId, text, info.userId, new Date().toISOString()],
     );
     setBody('');
     await refresh();
@@ -111,14 +149,6 @@ export function PocPage() {
   async function clearLocal() {
     await getDb().disconnectAndClear({ clearLocal: false });
     setMessage(t('pocCounterClear'));
-  }
-
-  async function checkGate() {
-    if (!supabase) return;
-    const anon = await supabase.from('poc_notes').select('id', { count: 'exact', head: true });
-    setAnonRows(anon.error ? -1 : (anon.count ?? 0));
-    const member = await supabase.from('poc_notes').select('id', { count: 'exact', head: true });
-    setMemberRows(member.error ? -1 : (member.count ?? 0));
   }
 
   if (!isSyncConfigured()) {
@@ -141,16 +171,10 @@ export function PocPage() {
 
       <section className="card">
         <h2 className="card__title">{t('pocSignIn')}</h2>
-        {session ? (
+        {info.email ? (
           <>
-            <p className="muted">{t('pocSignedInAs', { name: session })}</p>
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                await supabase?.auth.signOut({ scope: 'local' });
-                setSession(null);
-              }}
-            >
+            <p className="muted">{t('pocSignedInAs', { name: info.email })}</p>
+            <Button variant="secondary" onClick={() => void signOut()}>
               {t('pocSignOutButton')}
             </Button>
           </>
@@ -192,19 +216,7 @@ export function PocPage() {
         )}
       </section>
 
-      <section className="card">
-        <h2 className="card__title">{t('pocGateTitle')}</h2>
-        <p className="muted">{t('pocGateHint')}</p>
-        <div className="row">
-          <Button variant="secondary" onClick={() => void checkGate()}>
-            {t('pocGateTitle')}
-          </Button>
-        </div>
-        <p className="muted">
-          {t('pocGateAnonymous')}: {anonRows === null ? '-' : anonRows} · {t('pocGateMember')}:{' '}
-          {memberRows === null ? '-' : memberRows}
-        </p>
-      </section>
+      <GateCard />
 
       <SyncDetails />
 
