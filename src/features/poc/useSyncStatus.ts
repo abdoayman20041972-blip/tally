@@ -34,7 +34,7 @@ export function useSyncStatus(): SyncStatusView {
         setView({
           connected: status.connected,
           hasSynced: status.hasSynced,
-          pendingCount,
+          pendingCount: pendingCount ?? 0,
           error: status.error,
         });
       } catch {

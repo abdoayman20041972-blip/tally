@@ -29,13 +29,16 @@ export function readSyncStatus(): SyncStatusSnapshot {
   };
 }
 
-/** عدد العمليات المستنية الرفع — بيحدد إذا كان الخروج مسموح (خطة 8.5). */
-export async function readPendingUploadCount(): Promise<number> {
+/**
+ * عدد العمليات المستنية الرفع — بيحدد إذا كان الخروج مسموح (خطة 8.5).
+ * بيرجّع null لو القراءة فشلت: «مش عارف» مش معناها «مفيش معلّق»، والخروج بيتقفل.
+ */
+export async function readPendingUploadCount(): Promise<number | null> {
   try {
     const stats = await getDb().getUploadQueueStats();
     return stats.count;
   } catch {
-    return 0;
+    return null;
   }
 }
 

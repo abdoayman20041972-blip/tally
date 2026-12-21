@@ -89,6 +89,11 @@ export function PocPage() {
   async function signOut() {
     // خطة 8.5: الخروج متوقف لحد ما العمليات المعلقة تترفع.
     const pending = await readPendingUploadCount();
+    if (pending === null) {
+      // fail-closed: لو مش قادرين نقرا الطابور، ما نخرجش بدل ما نضيّع عمليات.
+      setMessage(t('pocSignOutUnknown'));
+      return;
+    }
     if (pending > 0) {
       setMessage(t('pocSignOutBlocked', { count: pending }));
       return;
@@ -146,6 +151,10 @@ export function PocPage() {
   async function clearLocal() {
     // خروج محلي كامل: الجلسة تتشال، بيانات الجهاز كلها تتمسح، والصفحة تعيد التحميل.
     const pending = await readPendingUploadCount();
+    if (pending === null) {
+      setMessage(t('pocSignOutUnknown'));
+      return;
+    }
     if (pending > 0) {
       setMessage(t('pocSignOutBlocked', { count: pending }));
       return;
