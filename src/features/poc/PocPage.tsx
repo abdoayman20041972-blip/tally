@@ -68,7 +68,13 @@ export function PocPage() {
       return;
     }
     setSession(data.user?.email ?? null);
-    await getDb().connect(new SupabaseConnector());
+    try {
+      await getDb().connect(new SupabaseConnector());
+      setMessage(t('syncOnline'));
+    } catch (error) {
+      logError('poc.connect', error);
+      setMessage(t('syncProblem'));
+    }
     await refresh();
   }
 
@@ -88,8 +94,8 @@ export function PocPage() {
     const db = getDb();
     await db.execute('DELETE FROM local_receipt_counter WHERE device_code = ?', [COUNTER_KEY]);
     await db.execute(
-      'INSERT INTO local_receipt_counter (device_code, business_date, last_seq) VALUES (?, ?, ?)',
-      [COUNTER_KEY, new Date().toISOString().slice(0, 10), next],
+      'INSERT INTO local_receipt_counter (id, device_code, business_date, last_seq) VALUES (?, ?, ?, ?)',
+      [crypto.randomUUID(), COUNTER_KEY, new Date().toISOString().slice(0, 10), next],
     );
     setCounter(next);
   }
@@ -101,10 +107,10 @@ export function PocPage() {
 
   async function checkGate() {
     if (!supabase) return;
-    const anon = await supabase.from('expenses').select('id', { count: 'exact', head: true });
-    setAnonRows(anon.count ?? 0);
-    const member = await supabase.from('products').select('id', { count: 'exact', head: true });
-    setMemberRows(member.count ?? 0);
+    const anon = await supabase.from('poc_notes').select('id', { count: 'exact', head: true });
+    setAnonRows(anon.error ? -1 : (anon.count ?? 0));
+    const member = await supabase.from('poc_notes').select('id', { count: 'exact', head: true });
+    setMemberRows(member.error ? -1 : (member.count ?? 0));
   }
 
   if (!isSyncConfigured()) {

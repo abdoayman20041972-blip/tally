@@ -50,6 +50,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        clientsClaim: true,
+        skipWaiting: false,
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico,webmanifest,wasm}'],
         navigateFallback: '/index.html',
