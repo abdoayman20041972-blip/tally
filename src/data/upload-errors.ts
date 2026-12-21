@@ -37,8 +37,10 @@ export function classifyUploadError(error: unknown): UploadErrorKind {
   if (typeof status === 'number') {
     if (status >= 500) return 'transient';
     if (RETRYABLE_STATUSES.has(status)) return 'transient';
+    // 4xx من غير code = رفض نهائي (413، WAF، بوابة) — كان بيتعاد للأبد وبيعلّق رأس الطابور.
+    if (status >= 400 && status < 500 && !code) return 'permanent';
   }
-  // خطأ من غير status (شبكة أو مهلة) أو من غير code خالص: مؤقت.
+  // خطأ من غير status (شبكة أو مهلة): مؤقت.
   if (!code) return 'transient';
   if (code === '42501' || code === '42P01' || code === '23503') return 'transient';
   if (TRANSIENT_CODE_PREFIXES.some((prefix) => code.startsWith(prefix))) return 'transient';

@@ -81,6 +81,14 @@ describe('تصنيف المحاولات (ميوز جولة 2)', () => {
     }
   });
 
+  it('4xx من غير code رفض نهائي (413/بوابة/WAF) مش مؤقت للأبد', () => {
+    expect(classifyUploadError({ status: 413 })).toBe('permanent');
+    expect(classifyUploadError({ status: 400 })).toBe('permanent');
+    // اللي هو retryable صريح بيفضل مؤقت.
+    expect(classifyUploadError({ status: 408 })).toBe('transient');
+    expect(classifyUploadError({ status: 429 })).toBe('transient');
+  });
+
   it('أي كود مش معروف بيتحسب لحد 5 محاولات', () => {
     expect(classifyUploadError({ code: '99999', status: 400 })).toBe('unknown');
     expect(classifyUploadError({ code: 'PGRST999' })).toBe('unknown');
