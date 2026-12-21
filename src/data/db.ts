@@ -17,7 +17,9 @@ export function getDb(): PowerSyncDatabase {
       },
     });
   }
-  // للتشخيص من المتصفح (شاشة تفاصيل المزامنة والاختبارات) — مش بيحمّل أي بيانات
-  (globalThis as { __tallyDb?: PowerSyncDatabase }).__tallyDb = instance;
+  // للتشخيص من المتصفح في التطوير بس — مش بيتحط على globalThis في نسخة الإنتاج.
+  if (import.meta.env.DEV) {
+    (globalThis as { __tallyDb?: PowerSyncDatabase }).__tallyDb = instance;
+  }
   return instance;
 }
