@@ -197,7 +197,20 @@ export function startSyncSession(): void {
 
   client.auth.onAuthStateChange((event, session) => {
     if (session) {
-      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
+      // SIGNED_IN جوه نفس الـSPA معناها حساب (ممكن) مختلف: نجهّز بياناته
+      // المحلية قبل الاتصال، وإلا صفوف الحساب السابق تفضل في SQLite
+      // (مراجعة هليوم، حرج-4).
+      if (event === 'SIGNED_IN') {
+        const userId = session.user.id;
+        later(
+          () =>
+            void prepareLocalUser(userId)
+              .then(() => connectSync())
+              .catch((error) => logError('sync.prepareUser', error)),
+        );
+        return;
+      }
+      if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
         later(() => void connectSync().catch(() => undefined));
       }
       return;

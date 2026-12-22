@@ -82,12 +82,15 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         markUploadProblem();
         continue;
       }
-      if (isAdminTable(op.table)) {
-        await this.uploadAdminOp(op);
-        continue;
-      }
       const key = attemptKey(op.table, op.id);
       try {
+        // الكتابة الإدارية بتمر بنفس تصنيف الأخطاء والعدّاد والـdead-letter
+        // (مراجعة هليوم، حرج-3): قبل كده كانت بره الـtry فخطأ RPC واحد كان
+        // بيعلّق رأس الطابور للأبد.
+        if (isAdminTable(op.table)) {
+          await this.uploadAdminOp(op);
+          continue;
+        }
         await this.uploadOp(op);
         clearUploadAttempt(key);
         // نجح: الشارة ترجع طبيعية مهما كان فشل قبل كده.

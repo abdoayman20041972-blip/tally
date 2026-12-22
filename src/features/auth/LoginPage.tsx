@@ -1,5 +1,6 @@
 /** شاشة الدخول (المرحلة 1، بند 5). */
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
@@ -7,6 +8,7 @@ import { validateEmail } from '../../domain/auth';
 import { signIn } from '../../app/auth-operations';
 
 export function LoginPage() {
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +39,9 @@ export function LoginPage() {
                 : t('authUnknown'),
         );
       }
-      // النجاح: onAuthStateChange بيحدّث الحالة والمسار بيتغير لوحده.
+      // النجاح: منتقلش بنفسنا — onAuthStateChange بيحدّث الحالة، والمسار
+      // ما بيتغيرش لوحده (مراجعة هليوم، حرج-1).
+      if (result.status === 'ok') navigate('/', { replace: true });
     } finally {
       setBusy(false);
     }
