@@ -74,25 +74,41 @@ export async function recoverExisting(
 
   const { data: rows, error: rowsError } = await admin
     .from('shop_members')
-    .select('id, shop_id, removed_at')
+    .select('id, shop_id, role, removed_at')
     .eq('user_id', existing.id);
   if (rowsError) return serverError();
 
-  const memberships = (rows ?? []) as { id: string; shop_id: string; removed_at: string | null }[];
+  const memberships = (rows ?? []) as {
+    id: string;
+    shop_id: string;
+    role: string;
+    removed_at: string | null;
+  }[];
   const sameShop = memberships.find((row) => row.shop_id === caller.shop_id);
   const password = temporaryPassword();
 
   if (sameShop) {
     // عضو نشط بالفعل: مفيش استرجاع، ده تكرار حقيقي.
     if (!sameShop.removed_at) return rejected('duplicate_email');
+    // إحياء صف مالك كان بيدي صلاحية مالك بباسورد يعرفه المتصل (مراجعة 12).
+    if (sameShop.role !== 'cashier') return rejected('target_not_cashier');
+    // وعضوية حية في محل تاني معناها هيبقى له صفين نشطين ويضيع الـclaims.
+    const liveElsewhere = memberships.some(
+      (row) => row.shop_id !== caller.shop_id && row.removed_at === null,
+    );
+    if (liveElsewhere) return rejected('duplicate_email');
+    // تحديث شرطي: الصف لازم يكون لسه مشال وقت التحديث.
     const { data: revived, error: reviveError } = await admin
       .from('shop_members')
       .update({ active: true, removed_at: null, display_name: displayName })
       .eq('id', sameShop.id)
+      .not('removed_at', 'is', null)
       .select(MEMBER_COLUMNS)
       .single();
     if (reviveError) return serverError();
-    await admin.auth.admin.updateUserById(existing.id, { password });
+    // باسورد جديد لازم ينجح، وإلا العضو هيبقى نشط بباسورد قديم والشاشة بتقول غيره.
+    const { error: resetError } = await admin.auth.admin.updateUserById(existing.id, { password });
+    if (resetError) return serverError();
     return json({
       status: 'ok',
       member: toPublicMember(revived as Member, email),
@@ -119,7 +135,10 @@ export async function recoverExisting(
     .select(MEMBER_COLUMNS)
     .single();
   if (adoptError) return serverError();
-  await admin.auth.admin.updateUserById(existing.id, { password });
+  const { error: adoptResetError } = await admin.auth.admin.updateUserById(existing.id, {
+    password,
+  });
+  if (adoptResetError) return serverError();
   return json({
     status: 'ok',
     member: toPublicMember(adopted as Member, email),

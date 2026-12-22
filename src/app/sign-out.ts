@@ -7,7 +7,7 @@
  */
 import { supabase } from '../data/supabase';
 import { readPendingUploadCount } from '../data/repos/sync-status';
-import { disconnectAndClearSync } from '../data/sync';
+import { connectSync, disconnectAndClearSync } from '../data/sync';
 import { normalSignOutDecision, signOutBlockedMessage } from '../features/poc/sign-out-policy';
 import { refreshPin } from '../features/pin/gate-store';
 import { logError } from '../infra/logger';
@@ -49,9 +49,25 @@ export async function signOutGuarded(): Promise<SignOutOutcome> {
  * على السيرفر)، والبيانات المحلية بتتمسح — الحساب مش هيقدر يفتح التطبيق تاني.
  */
 export async function leaveBlockedAccount(): Promise<void> {
+  // محاولة رفع واحدة قبل المسح: عمليات الحساب الموقوف بتروح `review_queue`،
+  // ومسحها من غير محاولة = ضياع صامت لشغل أوفلاين (مراجعة 12، حرج-6 مقابل عالي-3).
+  const pending = await readPendingUploadCount();
+  if (pending === null || pending > 0) {
+    try {
+      await connectSync();
+      // مهلة قصيرة تسمح للطابور يرفع اللي عليه قبل الفصل.
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    } catch (error) {
+      logError('auth.leaveBlocked.flush', error);
+    }
+    const left = await readPendingUploadCount();
+    if (left && left > 0) logError('auth.leaveBlocked.pending', new Error(`pending:${left}`));
+  }
   try {
     await disconnectAndClearSync({ clearLocal: true });
   } catch (error) {
+    // الفصل أو المسح فشل: بنخرج برضه، بس بنسجل — الحارس مش هيفضل يلف في حلقة
+    // لأن الجلسة بتتشال في `localSignOut` تحت.
     logError('auth.leaveBlocked', error);
   }
   await localSignOut();

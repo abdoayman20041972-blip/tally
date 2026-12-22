@@ -68,6 +68,7 @@ export function readPin(): PinRecord | null {
       createdAt: parsed.createdAt,
       idleMinutes: normalizeIdle(parsed.idleMinutes),
       userId: typeof parsed.userId === 'string' ? parsed.userId : '',
+      resetAt: typeof parsed.resetAt === 'string' ? parsed.resetAt : null,
     };
   } catch {
     return null;

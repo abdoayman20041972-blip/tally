@@ -5,6 +5,7 @@
 import { supabase } from '../data/supabase';
 import { lookupMyMembership } from '../data/repos/membership';
 import { clearPinIfSameUser } from '../data/repos/pin';
+import { prepareLocalUser } from '../data/sync';
 import { refreshPin } from '../features/pin/gate-store';
 import { logError } from '../infra/logger';
 import {
@@ -49,6 +50,14 @@ export async function signIn(email: string, password: string): Promise<SignInRes
     // مسح الـPIN لازم يوصل للمتجر في الذاكرة كمان، مش `localStorage` بس
     // (مراجعة هليوم، حرج-2): من غير كده الجهاز يفضل مقفول بالـPIN المنسي.
     if (userId && clearPinIfSameUser(userId)) refreshPin();
+    // بيانات الحساب السابق تتمسح قبل ما الشاشة تتفتح، مش بعدها (مراجعة 12).
+    if (userId) {
+      try {
+        await prepareLocalUser(userId);
+      } catch (error) {
+        logError('auth.prepareUser', error);
+      }
+    }
   }
   if (state !== 'ok') {
     // الحساب الموقوف ما يقعدش داخل: بنخرج محليًا بعد ما نرفع اللي عليه (المزامنة بتتكفل بالرفع).

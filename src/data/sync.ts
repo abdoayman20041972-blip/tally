@@ -211,7 +211,15 @@ export function startSyncSession(): void {
         return;
       }
       if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
-        later(() => void connectSync().catch(() => undefined));
+        // نفس الحساب عادةً، بس لو الحساب اتغيّر (إعادة تحميل بحساب تاني)
+        // التجهيز لازم يسبق الاتصال برضه (مراجعة 12).
+        const userId = session.user.id;
+        later(
+          () =>
+            void prepareLocalUser(userId)
+              .then(() => connectSync())
+              .catch((error) => logError('sync.prepareUser', error)),
+        );
       }
       return;
     }
