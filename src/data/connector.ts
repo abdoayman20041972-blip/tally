@@ -34,7 +34,7 @@ import { markTransientUploadFailure, markUploadOk, markUploadProblem } from './s
 import { recordFailedUpload } from './failed-uploads';
 import { buildAdminPayload, interpretApplyResult, isAdminTable, mergeAdminData } from './admin-ops';
 import { opIdFor } from './repos/upload-op-id';
-import { readDeviceCode } from './repos/device';
+import { readInstallId } from './repos/device';
 import { getDb } from './db';
 
 /** بعد كام محاولة مؤقتة الصف يتحول لقائمة «فشل رفعه» والطابور يكمّل. */
@@ -134,7 +134,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
   private async uploadAdminOp(op: CrudEntry): Promise<void> {
     if (!supabase) throw new Error('supabase-not-configured');
     const key = attemptKey(op.table, op.id);
-    const opId = await opIdFor(readDeviceCode(), op.table, op.clientId);
+    const opId = await opIdFor(readInstallId(), op.table, op.clientId);
     // الصف كامل من القاعدة المحلية + الأعمدة المتغيّرة فوقه (PATCH بيبعت المتغيّر بس).
     let localRow: Record<string, unknown> | null = null;
     try {
@@ -145,10 +145,16 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     } catch {
       localRow = null;
     }
+    // وقت التنفيذ المحلي مش وقت الرفع (مراجعة هليوم، عالي-4): بناخده من صف
+    // القاعدة المحلية، وnew Date() احتياطي لما الصف مش موجود.
+    const performedAt =
+      (typeof localRow?.updated_at === 'string' && localRow.updated_at) ||
+      (typeof localRow?.created_at === 'string' && localRow.created_at) ||
+      new Date().toISOString();
     const payload = buildAdminPayload(
       { table: op.table, id: op.id, op: op.op, opData: mergeAdminData(op.opData, localRow) },
       opId,
-      new Date().toISOString(),
+      performedAt,
     );
     if (!payload) {
       const message = `bad-admin-payload:${op.table}:${op.id}`;
