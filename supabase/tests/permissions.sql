@@ -11,7 +11,7 @@
 begin;
 -- pgTAP متثبّت في extensions (شوف supabase/seed.sql).
 set search_path = public, extensions;
-select plan(45);
+select plan(48);
 
 -- ---------- RLS وحدود الجداول ----------
 
@@ -331,11 +331,14 @@ select ok(
   'anon cannot execute the trigger/hook functions'
 );
 
--- ملاحظة للبند الجاي (0015+): is_shop_owner وis_active_member لسه معاهم
--- EXECUTE الافتراضي لـanon (0001 و0007 بيسحبوا من public مش من anon)، والدالتين
--- بترجّع false لـanon فمفيش تسريب — بس الأحسن يتقفلوا مع باقي تشديد 0015.
+-- 35. والدالتين المساعدتين بتوع RLS (0015 سحبت منهم EXECUTE الافتراضي لـanon).
+select ok(
+  not has_function_privilege('anon', 'public.is_shop_owner(uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.is_active_member(uuid)', 'execute'),
+  'anon cannot execute the RLS helper functions'
+);
 
--- 35-36. والـauthenticated عنده الاتنين (التطبيق بيناديهم).
+-- 36-37. والـauthenticated عنده الاتنين (التطبيق بيناديهم).
 select ok(
   has_function_privilege('authenticated', 'public.apply_operation(jsonb)', 'execute'),
   'authenticated can execute apply_operation'
@@ -358,6 +361,7 @@ insert into auth.users (id, email) values
   ('a0000000-0000-4000-8000-000000000002', 'cashier-a@test.local'),
   ('a0000000-0000-4000-8000-000000000003', 'disabled-a@test.local'),
   ('a0000000-0000-4000-8000-000000000004', 'removed-a@test.local'),
+  ('a0000000-0000-4000-8000-000000000006', 'removed-active-a@test.local'),
   ('b0000000-0000-4000-8000-000000000005', 'owner-b@test.local');
 
 -- عضويات محل A: مالك، كاشير نشط، كاشير موقوف، وكاشير مشال.
@@ -369,7 +373,10 @@ insert into public.shop_members (id, user_id, shop_id, display_name, role, activ
   ('a2000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003',
    'a1111111-1111-4111-8111-111111111111', 'كاشير موقوف', 'cashier', false, null),
   ('a2000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000004',
-   'a1111111-1111-4111-8111-111111111111', 'كاشير مشال', 'cashier', false, now());
+   'a1111111-1111-4111-8111-111111111111', 'كاشير مشال', 'cashier', false, now()),
+  -- الحالة اللي الإزالة ممكن تسيبها: removed_at متسجل وactive لسه true.
+  ('a2000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000006',
+   'a1111111-1111-4111-8111-111111111111', 'كاشير مشال لسه active', 'cashier', true, now());
 
 -- وعضوية محل تاني، عشان نتأكد إن محل A ما بيتشافش من برّه.
 insert into public.shop_members (id, user_id, shop_id, display_name, role, active, removed_at) values
@@ -469,9 +476,6 @@ select is(
 reset role;
 
 -- 44. والعضو المشال كمان (removed_at متسجل وactive = false).
---     ملاحظة للبند 5.3: is_active_member بيتأكد من active بس ومش بيبص على
---     removed_at. لو الإزالة سابت active = true، الصفوف دي هتفضل مكشوفة —
---     ده إصلاح مكانه 0015+، مش هنا.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"a0000000-0000-4000-8000-000000000004"}';
 select is(
@@ -505,6 +509,28 @@ select is(
   (select count(*)::int from public.cashier_permissions),
   19,
   'active cashier sees the 19 seeded cashier permissions of the shop'
+);
+reset role;
+
+-- 47-48. العضو اللي removed_at متسجل عليه وactive لسه true: 0015 خلّت
+--        is_active_member تبص على removed_at، فما بقاش «عضو نشط».
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"a0000000-0000-4000-8000-000000000006"}';
+select is(
+  public.is_active_member('a1111111-1111-4111-8111-111111111111'::uuid),
+  false,
+  'is_active_member is false when removed_at is set, even if active is still true'
+);
+
+select is(
+  (select format('%s/%s/%s/%s/%s',
+     (select count(*) from public.devices),
+     (select count(*) from public.settings),
+     (select count(*) from public.cashier_permissions),
+     (select count(*) from public.op_log),
+     (select count(*) from public.review_queue))),
+  '0/0/0/0/0',
+  'member removed while still active sees no shop data'
 );
 reset role;
 
