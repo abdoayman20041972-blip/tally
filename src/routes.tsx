@@ -43,6 +43,9 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <CashiersPage />
+          </RequireSession>
+        }
+      />
       <Route
         path="/permissions"
         element={
