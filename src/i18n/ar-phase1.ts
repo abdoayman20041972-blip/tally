@@ -24,6 +24,7 @@ export const arPhase1 = {
   cashiersStatusDisabled: 'موقوف',
   cashiersStatusRemoved: 'مشال',
   cashiersResetPin: 'اطلب PIN جديد لـ{name}',
+  cashiersPinReset: 'تم. الـPIN القديم اتلغى، و{name} هيعمل PIN جديد أول ما يفتح.',
   pinSaveFailed: 'الـPIN ما اتحفظش. جرّب تاني.',
   cashiersPassword: 'الباسورد',
   cashiersPasswordTitle: 'الباسورد المبدئي لـ{name}',
