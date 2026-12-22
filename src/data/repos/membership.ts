@@ -10,6 +10,8 @@ export interface MyMembership {
   role: MemberRole;
   active: boolean;
   removed_at: string | null;
+  /** آخر مرة المالك طلب PIN جديد — الجهاز بيلغي الـPIN المحلي لو أقدم من كده. */
+  pin_reset_at: string | null;
 }
 
 /**
@@ -20,7 +22,7 @@ export async function getMyMembership(): Promise<MyMembership | null> {
   if (!supabase) return null;
   const { data, error } = await supabase
     .from('shop_members')
-    .select('shop_id, display_name, role, active, removed_at')
+    .select('shop_id, display_name, role, active, removed_at, pin_reset_at')
     .maybeSingle();
   if (error || !data) return null;
   return data as MyMembership;

@@ -1,6 +1,7 @@
 /** ربط متجر القفل بالواجهة (خطة 8.4). */
 import { useSyncExternalStore } from 'react';
 import {
+  applyOwnerReset,
   getSnapshot,
   lockNow,
   markUnlocked,
@@ -23,6 +24,7 @@ export interface PinGate {
   refresh(): void;
   markUnlocked(): void;
   syncOwner(userId: string | null): void;
+  applyOwnerReset(pinResetAt: string | null): void;
 }
 
 export function usePinGate(): PinGate {
@@ -36,5 +38,6 @@ export function usePinGate(): PinGate {
     refresh: refreshPin,
     markUnlocked,
     syncOwner: syncPinOwner,
+    applyOwnerReset,
   };
 }

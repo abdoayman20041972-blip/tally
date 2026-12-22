@@ -13,6 +13,7 @@ import {
   normalizePin,
   registerFailure,
   registerSuccess,
+  ownerResetPin,
   shouldAskForPin,
   type AttemptState,
 } from '../../domain/pin';
@@ -131,6 +132,21 @@ export function markUnlocked(): void {
 export function syncPinOwner(userId: string | null): void {
   if (!record || !userId) return;
   if (record.userId === userId) return;
+  clearPin();
+  record = null;
+  attempts = { wrong: 0, lockedUntil: 0 };
+  manualLock = false;
+  unlockedAt = null;
+  publish();
+}
+
+/**
+ * `reset_pin` من المالك: لو الجهاز شايل PIN أقدم من طلب الإلغاء، بنمسحه
+ * وبنطلب PIN جديد (مراجعة 8، 1.3).
+ */
+export function applyOwnerReset(pinResetAt: string | null): void {
+  if (!record || !pinResetAt) return;
+  if (!ownerResetPin(record.createdAt, pinResetAt)) return;
   clearPin();
   record = null;
   attempts = { wrong: 0, lockedUntil: 0 };
