@@ -5,6 +5,7 @@ import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
+import { SecretCard, type Secret } from './SecretCard';
 import { getMyMembership, isOwner } from '../../data/repos/membership';
 import {
   callManage,
@@ -15,11 +16,6 @@ import {
 import { dropCashier, sortCashiers, statusLabelKey, upsertCashier } from './cashiers';
 
 type ScreenState = 'checking' | 'denied' | 'ready' | 'error';
-
-interface Secret {
-  name: string;
-  password: string;
-}
 
 export function CashiersPage() {
   const [screen, setScreen] = useState<ScreenState>('checking');
@@ -171,6 +167,8 @@ export function CashiersPage() {
   if (screen === 'checking') return <p className="muted">{t('cashiersLoading')}</p>;
   // حالة خطأ ما تعرضش فورم إضافة ولا قايمة فاضية كأن مفيش كاشيرين (مراجعة 8، 1.10).
   if (screen === 'error') {
+    // السر بيتعرض هنا كمان: لو إعادة التحميل بعد الإنشاء فشلت، الباسورد ما يضيعش
+    // مع شاشة الخطأ (مراجعة 9، أولوية 2).
     return (
       <div className="page">
         <section className="card">
@@ -179,6 +177,9 @@ export function CashiersPage() {
             {error ?? t('cashiersNetwork')}
           </Banner>
         </section>
+        {secret ? (
+          <SecretCard secret={secret} copied={copied} onCopy={() => void copySecret()} />
+        ) : null}
       </div>
     );
   }
@@ -201,19 +202,12 @@ export function CashiersPage() {
       </section>
 
       {secret ? (
-        <section className="card">
-          <h2 className="card__title">{t('cashiersPasswordTitle', { name: secret.name })}</h2>
-          <p className="muted">{t('cashiersPasswordOnce')}</p>
-          <Field label={t('cashiersPassword')} value={secret.password} readOnly numeric />
-          <div className="row">
-            <Button variant="secondary" onClick={() => void copySecret()}>
-              {copied ? t('cashiersCopied') : t('cashiersCopy')}
-            </Button>
-            <Button variant="ghost" onClick={() => setSecret(null)}>
-              {t('cashiersRemoveNo')}
-            </Button>
-          </div>
-        </section>
+        <SecretCard
+          secret={secret}
+          copied={copied}
+          onCopy={() => void copySecret()}
+          onDismiss={() => setSecret(null)}
+        />
       ) : null}
 
       <section className="card">

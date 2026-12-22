@@ -24,8 +24,10 @@ export const arPhase1 = {
   cashiersStatusDisabled: 'موقوف',
   cashiersStatusRemoved: 'مشال',
   cashiersResetPin: 'اطلب PIN جديد لـ{name}',
-  cashiersPinReset: 'تم. الـPIN القديم اتلغى، و{name} هيعمل PIN جديد أول ما يفتح.',
+  cashiersPinReset:
+    'اتطلب PIN جديد. الـPIN القديم بيتشال من أجهزة {name} أول ما تفتح أونلاين، وبعدها يعمل PIN جديد من الإعدادات.',
   pinSaveFailed: 'الـPIN ما اتحفظش. جرّب تاني.',
+  membershipChecking: 'بنتأكد من حسابك…',
   cashiersPassword: 'الباسورد',
   cashiersPasswordTitle: 'الباسورد المبدئي لـ{name}',
   cashiersPasswordOnce: 'الباسورد ده بيظهر مرة واحدة بس. انسخه واديهوله دلوقتي — مش هيتعرض تاني.',
@@ -49,7 +51,7 @@ export const arPhase1 = {
   settingsIntro: 'قفل الجهاز وإدارة الحسابات من مكان واحد.',
   settingsPin: 'قفل بالـPIN',
   settingsPinIntro:
-    'الـPIN بيمنع أي حد يفتح التطبيق على الجهاز ده. اختياري، وبيتقفل كمان بعد فترة خمول.',
+    'الـPIN بيمنع أي حد يفتح التطبيق على الجهاز ده بسرعة. اختياري، وبيتقفل كمان بعد فترة خمول. ده قفل راحة مش تشفير: البيانات المحلية مش محمية بيه.',
   settingsIdle: 'يقفل بعد',
   settingsIdleOption: '{minutes} دقيقة',
   pinCreate: 'اعمل PIN',

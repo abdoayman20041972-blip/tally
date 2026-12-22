@@ -1,35 +1,54 @@
-/** حارس المسارات: من غير جلسة → شاشة الدخول (المرحلة 1، بند 5). */
-import { useEffect } from 'react';
+/** حارس المسارات: من غير جلسة → شاشة الدخول، ومن غير عضوية مؤكدة → خروج (المرحلة 1، بند 5). */
+import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { t } from '../../i18n/ar';
 import { useSession } from './useSession';
 import { usePinGate } from '../pin/usePinGate';
 import { LockScreen } from '../pin/LockScreen';
 import { currentUserId, signOutLocal } from '../../app/auth-operations';
-import { getMyMembership } from '../../data/repos/membership';
+import { lookupMyMembership } from '../../data/repos/membership';
 import { membershipState } from '../../domain/auth';
+
+/**
+ * حالة فحص العضوية للجلسة المحفوظة (مراجعة 9، 2.3):
+ * - `checking`: لسه بيحصل — مفيش محتوى محمي بيظهر.
+ * - `ok`: عضوية سليمة، والمحتوى بيتفتح.
+ * - `blocked`: مفيش صف أو الصف موقوف/مشال — خروج.
+ * - `offline`: الفحص نفسه فشل (شبكة/أوفلاين) — كمّل محليًا، فرع صريح لوحده.
+ */
+type MembershipCheck = 'checking' | 'ok' | 'blocked' | 'offline';
 
 export function RequireSession({ children }: { children: React.ReactNode }) {
   const state = useSession();
   const gate = usePinGate();
   const syncOwner = gate.syncOwner;
   const applyOwnerReset = gate.applyOwnerReset;
+  const [check, setCheck] = useState<MembershipCheck>('checking');
 
-  // جلسة محفوظة بتتعاد عليها العضوية، والـPIN بيتزامن مع صاحبه وطلب الإلغاء
-  // (مراجعة 8: 2.3، 2.4، 1.3).
   useEffect(() => {
     if (state !== 'signed-in') return;
     let alive = true;
     void (async () => {
-      const userId = await currentUserId();
+      const lookup = await lookupMyMembership();
       if (!alive) return;
-      syncOwner(userId);
-      const member = await getMyMembership();
-      if (!alive || !member) return;
-      if (membershipState(member.active, member.removed_at) !== 'ok') {
+      if (lookup.status === 'error') {
+        setCheck('offline');
+        return;
+      }
+      if (
+        lookup.status === 'none' ||
+        membershipState(lookup.membership.active, lookup.membership.removed_at) !== 'ok'
+      ) {
+        setCheck('blocked');
         await signOutLocal();
         return;
       }
-      applyOwnerReset(member.pin_reset_at);
+      // تزامن الـPIN بعد تأكيد العضوية بس — حساب غير مؤكد ما يمسحش PIN غيره (2.3/2.4).
+      const userId = await currentUserId();
+      if (!alive) return;
+      syncOwner(userId);
+      applyOwnerReset(lookup.membership.pin_reset_at);
+      setCheck('ok');
     })();
     return () => {
       alive = false;
@@ -38,6 +57,8 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
 
   if (state === 'checking') return null;
   if (state === 'signed-out') return <Navigate to="/login" replace />;
+  if (check === 'checking') return <p className="muted">{t('membershipChecking')}</p>;
+  if (check === 'blocked') return <Navigate to="/login" replace />;
   // الـPIN (لو معمول) بيتطلب عند الفتح وبعد الخمول — قبل أي محتوى.
   if (gate.state === 'locked') return <LockScreen gate={gate} />;
   return <>{children}</>;

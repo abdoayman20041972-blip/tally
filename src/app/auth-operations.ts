@@ -3,6 +3,7 @@
  * مفيش كود عرض هنا — الشاشة بتستدعي الدالة وبتعرض النتيجة.
  */
 import { supabase } from '../data/supabase';
+import { lookupMyMembership } from '../data/repos/membership';
 import { clearPinIfSameUser } from '../data/repos/pin';
 import { logError } from '../infra/logger';
 import {
@@ -26,19 +27,20 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   });
   if (error) return { status: 'error', kind: classifySignInError(error) };
 
-  // صف العضوية: RLS بتسمح للمستخدم يقرا صفه بس.
-  const { data, error: memberError } = await supabase
-    .from('shop_members')
-    .select('active, removed_at')
-    .maybeSingle();
-
-  if (memberError) {
-    logError('auth.membership', memberError);
-    return { status: 'error', kind: classifySignInError(memberError) };
+  // صف العضوية: RLS بتسمح للمستخدم يقرا صفه بس. فشل الفحص أو غياب الصف
+  // معناهم مفيش جلسة عايشة (مراجعة 9، 2.3) — زي فرع الموقوف بالظبط.
+  const lookup = await lookupMyMembership();
+  if (lookup.status === 'error') {
+    logError('auth.membership', new Error('membership_lookup_failed'));
+    await supabase.auth.signOut({ scope: 'local' });
+    return { status: 'error', kind: 'unknown' };
   }
-  if (!data) return { status: 'blocked', membership: 'removed' };
+  if (lookup.status === 'none') {
+    await supabase.auth.signOut({ scope: 'local' });
+    return { status: 'blocked', membership: 'removed' };
+  }
 
-  const row = data as { active: boolean; removed_at: string | null };
+  const row = lookup.membership;
   const state = membershipState(row.active, row.removed_at);
   // مسح الـPIN بعد التأكد من العضوية، مش قبلها (مراجعة 8، 2.3).
   if (state === 'ok') {

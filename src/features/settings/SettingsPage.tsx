@@ -6,7 +6,7 @@ import { Chip } from '../../ui/Chip';
 import { Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
 import { currentUserId } from '../../app/auth-operations';
-import { getMyMembership, isOwner } from '../../data/repos/membership';
+import { isOwner, lookupMyMembership } from '../../data/repos/membership';
 import { clearPin, readPin, savePin } from '../../data/repos/pin';
 import {
   DEFAULT_IDLE_MINUTES,
@@ -34,9 +34,11 @@ export function SettingsPage() {
   const [roleKnown, setRoleKnown] = useState(false);
 
   useEffect(() => {
-    void getMyMembership().then((membership) => {
-      setOwner(isOwner(membership));
-      setRole(membership?.role === 'owner' ? 'owner' : 'cashier');
+    void lookupMyMembership().then((lookup) => {
+      // فشل الجلب أو غياب الصف = الدور لسه مش معروف، والحفظ محجوب (مراجعة 9، 2.6).
+      if (lookup.status !== 'ok') return;
+      setOwner(isOwner(lookup.membership));
+      setRole(lookup.membership.role === 'owner' ? 'owner' : 'cashier');
       setRoleKnown(true);
     });
   }, []);

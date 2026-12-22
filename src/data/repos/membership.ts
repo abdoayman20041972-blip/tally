@@ -15,17 +15,33 @@ export interface MyMembership {
 }
 
 /**
- * صف عضوية المستخدم الحالي، أو null لو مفيش (أو فيه أكتر من صف — الحالة دي
- * مرفوضة أصلًا في apply_operation، وmaybeSingle بترجّع خطأ معاها).
+ * نتيجة فحص العضوية. «مفيش عضوية» و«الفحص نفسه فشل» حالتين مختلفتين:
+ * الأولى معناها خروج، والتانية (أوفلاين أو خطأ شبكة) معناها كمّل محليًا
+ * كتطبيق offline-first (مراجعة 9، 2.3).
  */
-export async function getMyMembership(): Promise<MyMembership | null> {
-  if (!supabase) return null;
+export type MembershipLookup =
+  { status: 'ok'; membership: MyMembership } | { status: 'none' } | { status: 'error' };
+
+/** فحص العضوية بنتيجة مميّزة — ده اللي الحرّاس بيستخدموه. */
+export async function lookupMyMembership(): Promise<MembershipLookup> {
+  if (!supabase) return { status: 'error' };
   const { data, error } = await supabase
     .from('shop_members')
     .select('shop_id, display_name, role, active, removed_at, pin_reset_at')
     .maybeSingle();
-  if (error || !data) return null;
-  return data as MyMembership;
+  if (error) return { status: 'error' };
+  if (!data) return { status: 'none' };
+  return { status: 'ok', membership: data as MyMembership };
+}
+
+/**
+ * صف عضوية المستخدم الحالي، أو null لو مفيش (أو فيه أكتر من صف — الحالة دي
+ * مرفوضة أصلًا في apply_operation، وmaybeSingle بترجّع خطأ معاها).
+ * اللي محتاج يفرّق بين «مفيش» و«فشل» يستخدم `lookupMyMembership`.
+ */
+export async function getMyMembership(): Promise<MyMembership | null> {
+  const result = await lookupMyMembership();
+  return result.status === 'ok' ? result.membership : null;
 }
 
 /** مالك نشط: owner + active + مش مشال. نفس شرط callerIsOwner في الدالة. */
