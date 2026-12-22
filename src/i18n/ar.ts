@@ -150,6 +150,8 @@ export const ar = {
   syncIssueTitle: 'آخر مشكلة رفع',
   failedUploadsTitle: '{count} عملية فشل رفعها ولسه محفوظة',
   failedRetry: 'حاول تاني',
+  failedCopy: 'انسخ التفاصيل',
+  failedCopied: 'اتنسخت',
   failedIgnore: 'تجاهل',
   failedIgnoreConfirm: 'متأكد؟ تجاهل',
   failedIgnoreCancel: 'إلغاء',

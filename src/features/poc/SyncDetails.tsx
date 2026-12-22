@@ -13,6 +13,7 @@ import { LocalResetCard } from '../sync-status/LocalResetCard';
 import { rejectionText } from '../../ui/rejection-text';
 import { clearWarning } from './clear-scope';
 import { ignoreFailed, listFailed, retryFailed } from '../../data/repos/failed-uploads';
+import { POC_TABLE } from '../../data/upload-errors';
 import type { FailedUpload } from '../../data/failed-uploads';
 
 interface Details {
@@ -35,6 +36,7 @@ export function SyncDetails() {
   const [failed, setFailed] = useState<FailedUpload[]>([]);
   const [retryError, setRetryError] = useState<string | null>(null);
   const [confirmIgnore, setConfirmIgnore] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [confirmForce, setConfirmForce] = useState(false);
   const [forceError, setForceError] = useState<string | null>(null);
@@ -63,6 +65,16 @@ export function SyncDetails() {
       window.clearInterval(timer);
     };
   }, [read]);
+
+  async function copyEntry(entry: FailedUpload): Promise<void> {
+    const text = `${entry.op} ${entry.table} ${entry.rowId}\n${rejectionText(entry.message)}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(entry.key);
+    } catch (error) {
+      logError('sync.copyRejected', error);
+    }
+  }
 
   async function retry(entry: FailedUpload) {
     setRetryError(null);
@@ -144,9 +156,17 @@ export function SyncDetails() {
                     </>
                   ) : (
                     <>
-                      <Button variant="secondary" onClick={() => void retry(entry)}>
-                        {t('failedRetry')}
-                      </Button>
+                      {/* المرفوض نهائيًا (جداول إدارية) مالوش إعادة محاولة — النسخ بدالها
+                          (مراجعة هليوم، عالي-11). */}
+                      {entry.table === POC_TABLE ? (
+                        <Button variant="secondary" onClick={() => void retry(entry)}>
+                          {t('failedRetry')}
+                        </Button>
+                      ) : (
+                        <Button variant="secondary" onClick={() => void copyEntry(entry)}>
+                          {copiedKey === entry.key ? t('failedCopied') : t('failedCopy')}
+                        </Button>
+                      )}
                       <Button variant="ghost" onClick={() => setConfirmIgnore(entry.key)}>
                         {t('failedIgnore')}
                       </Button>
