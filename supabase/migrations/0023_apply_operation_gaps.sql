@@ -10,6 +10,30 @@
 --
 -- القاعدة: مفيش تعديل على migration قديم، فالدوال معادة بالكامل هنا.
 
+create or replace function public.log_rejected_op(
+  p_shop uuid, p_user uuid, p_op uuid, p_kind text, p_reason text, p_scope text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  -- نفس المفتاح بتاع العملية، عشان السجل والـidempotency يبقوا على id واحد
+  -- (مراجعة 14: 0012 كان بيولّد uuid عشوائي هنا).
+  insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
+  values (
+    p_op, p_shop, now(), p_user, p_kind, p_kind, p_op,
+    'رفض: ' || coalesce(p_reason, ''), coalesce(p_scope, 'owner'),
+    jsonb_build_object('rejected', true, 'reason', p_reason)
+  )
+  on conflict (id) do nothing;
+end;
+$$;
+
+revoke all on function public.log_rejected_op(uuid, uuid, uuid, text, text, text) from public;
+revoke all on function public.log_rejected_op(uuid, uuid, uuid, text, text, text) from anon, authenticated;
+
 create or replace function public.mark_rejected(
   p_shop uuid, p_user uuid, p_op uuid, p_kind text, p_reason text, p_scope text
 )
@@ -41,6 +65,9 @@ declare
   v_kind text := payload->>'kind';
   v_op_id uuid;
   v_marked int := 0;
+  v_entity uuid;
+  v_before jsonb;
+  v_rev int := 1;
   v_rows int := 0;
   v_ref_id uuid;
   v_summary text;
@@ -90,6 +117,7 @@ begin
     order by (m.removed_at is null) desc, m.active desc
     limit 1;
     if v_shop is null then
+      update public.applied_ops set status = 'rejected' where id = v_op_id;
       return jsonb_build_object('status', 'rejected', 'reason', 'no_membership');
     end if;
     -- تحقق وسقف قبل الطابور: عضو مشال بصلاحيات Auth صالحة كان يقدر يحط
@@ -97,14 +125,16 @@ begin
     if coalesce(payload->>'kind', '') not in
        ('set_cashier_permission', 'register_device', 'rename_device', 'update_setting')
        or octet_length(payload::text) > 8192 then
-      update public.applied_ops set status = 'rejected' where id = v_op_id;
+      perform public.mark_rejected(v_shop, v_user, v_op_id, coalesce(payload->>'kind', 'unknown'),
+                                  'bad_payload', 'owner');
       return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload', 'op_id', v_op_id);
     end if;
     if (
       select count(*) from public.review_queue q
       where q."by" = v_user and q.reason = 'member_inactive' and q.status = 'pending'
     ) >= 20 then
-      update public.applied_ops set status = 'rejected' where id = v_op_id;
+      perform public.mark_rejected(v_shop, v_user, v_op_id, coalesce(payload->>'kind', 'unknown'),
+                                  'queue_full', 'owner');
       return jsonb_build_object('status', 'rejected', 'reason', 'queue_full', 'op_id', v_op_id);
     end if;
     update public.applied_ops set status = 'review' where id = v_op_id;
@@ -122,6 +152,7 @@ begin
     );
   end if;
   if v_memberships > 1 then
+    update public.applied_ops set status = 'rejected' where id = v_op_id;
     return jsonb_build_object('status', 'rejected', 'reason', 'duplicate_membership');
   end if;
 
@@ -204,23 +235,33 @@ begin
       -- والتطبيق بيقترح الكود اللي بعده مرة واحدة لما يشوف device_code_taken.
       insert into public.devices (id, shop_id, code, name, created_by)
       values (gen_random_uuid(), v_shop, v_code, btrim(v_name), v_user)
-      on conflict (shop_id, code) do nothing;
+      on conflict (shop_id, code) do nothing
+      returning id into v_entity;
       get diagnostics v_rows = row_count;
       v_summary := 'تسجيل جهاز ' || v_code || ': ' || btrim(v_name);
     elsif v_kind = 'rename_device' then
       -- تغيير اسم جهاز موجود بس — مش بيعمل صف، وللمالك أو صاحب الجهاز
       -- نفسه؛ قبل كده أي كاشير كان يغيّر اسم جهاز المالك (عالي-5).
+      select jsonb_build_object('name', d.name) into v_before
+      from public.devices d
+      where d.shop_id = v_shop and d.code = v_code
+        and (v_role = 'owner' or d.created_by = v_user);
       update public.devices d
       set name = btrim(v_name)
       where d.shop_id = v_shop and d.code = v_code
-        and (v_role = 'owner' or d.created_by = v_user);
+        and (v_role = 'owner' or d.created_by = v_user)
+      returning d.id into v_entity;
       get diagnostics v_rows = row_count;
       v_summary := 'اسم الجهاز ' || v_code || ': ' || btrim(v_name);
     else
+      select jsonb_build_object('value', st.value) into v_before
+      from public.settings st
+      where st.shop_id = v_shop and st.key = v_key;
       insert into public.settings (id, shop_id, key, value, created_by)
       values (gen_random_uuid(), v_shop, v_key, payload->'value', v_user)
       on conflict (shop_id, key) do update
-        set value = excluded.value;
+        set value = excluded.value
+      returning id into v_entity;
       get diagnostics v_rows = row_count;
       v_summary := 'إعداد: ' || v_key;
     end if;
@@ -242,13 +283,26 @@ begin
 
     -- سجل تعديل للإعدادات والأجهزة (خطة 5.1): من غير كده مفيش أثر لتغيير الإعداد.
     if v_kind in ('register_device', 'rename_device', 'update_setting') then
+      -- الصف الحقيقي بقى هو entity_id، والـrev بيتزايد لكل كيان، والـbefore
+      -- والـafter فيهما القيمة الفعلية (مراجعة 14).
+      if v_entity is null then
+        select d.id into v_entity from public.devices d
+        where d.shop_id = v_shop and d.code = v_code;
+      end if;
+      select coalesce(max(r.rev), 0) + 1 into v_rev
+      from public.entity_revisions r
+      where r.entity_type = case when v_kind = 'update_setting' then 'setting' else 'device' end
+        and r.entity_id = v_entity;
       insert into public.entity_revisions
         (id, shop_id, entity_type, entity_id, rev, before_json, after_json, action, "by", at)
       values (
         gen_random_uuid(), v_shop,
         case when v_kind = 'update_setting' then 'setting' else 'device' end,
-        gen_random_uuid(), 1, null,
-        jsonb_build_object('kind', v_kind, 'code', v_code, 'key', v_key, 'name', btrim(v_name)),
+        v_entity, v_rev, v_before,
+        jsonb_build_object(
+          'kind', v_kind, 'code', v_code, 'key', v_key,
+          'name', btrim(v_name), 'value', payload->'value'
+        ),
         v_kind, v_user, now()
       );
     end if;
