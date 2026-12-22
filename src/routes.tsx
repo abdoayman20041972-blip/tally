@@ -5,6 +5,7 @@ import { LogsPage } from './features/logs/LogsPage';
 import { NotFoundPage } from './features/home/NotFoundPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireSession } from './features/auth/RequireSession';
+import { PermissionsPage } from './features/owner/PermissionsPage';
 import { CashiersPage } from './features/owner/CashiersPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 
@@ -42,6 +43,11 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <CashiersPage />
+      <Route
+        path="/permissions"
+        element={
+          <RequireSession>
+            <PermissionsPage />
           </RequireSession>
         }
       />

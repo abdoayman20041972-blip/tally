@@ -195,6 +195,16 @@ export function SettingsPage() {
 
       {owner ? (
         <section className="card">
+          <h2 className="card__title">{t('settingsPermissions')}</h2>
+          <p className="muted">{t('settingsPermissionsHint')}</p>
+          <Link className="btn btn--secondary btn--md" to="/permissions">
+            <span>{t('settingsPermissions')}</span>
+          </Link>
+        </section>
+      ) : null}
+
+      {owner ? (
+        <section className="card">
           <h2 className="card__title">{t('homeCashiers')}</h2>
           <p className="muted">{t('homeCashiersHint')}</p>
           <Link className="btn btn--secondary btn--md" to="/cashiers">
