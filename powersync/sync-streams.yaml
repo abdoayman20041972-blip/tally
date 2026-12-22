@@ -15,37 +15,37 @@ streams:
   poc:
     auto_subscribe: true
     queries:
-      - SELECT * FROM poc_notes WHERE shop_id IN (SELECT CAST(shop_id AS TEXT) FROM shop_members WHERE user_id = auth.user_id() AND active = true)
+      - SELECT * FROM poc_notes WHERE shop_id IN (SELECT CAST(shop_id AS TEXT) FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
 
   # المرحلة 1 — عضوية المحل والأجهزة والإعدادات والصلاحيات.
   members:
     auto_subscribe: true
     queries:
-      - SELECT * FROM shop_members WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true) AND (user_id = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true))
+      - SELECT * FROM shop_members WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (user_id = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
 
   devices:
     auto_subscribe: true
     queries:
-      - SELECT * FROM devices WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true)
+      - SELECT * FROM devices WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
 
   settings:
     auto_subscribe: true
     queries:
-      - SELECT * FROM settings WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true)
+      - SELECT * FROM settings WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
 
   cashier_permissions:
     auto_subscribe: true
     queries:
-      - SELECT * FROM cashier_permissions WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true)
+      - SELECT * FROM cashier_permissions WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
 
   # سجل العمليات: الكاشير بيشوف المشترك وعملياته، والمالك بيشوف الكل.
   op_log:
     auto_subscribe: true
     queries:
-      - SELECT * FROM op_log WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true) AND (scope = 'shared' OR "by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true))
+      - SELECT * FROM op_log WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (scope = 'shared' OR "by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
 
   # المراجعة: عمليات المستخدم نفسه، أو كل عمليات المحل لو مالك.
   review_queue:
     auto_subscribe: true
     queries:
-      - SELECT * FROM review_queue WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true) AND ("by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true))
+      - SELECT * FROM review_queue WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ("by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))

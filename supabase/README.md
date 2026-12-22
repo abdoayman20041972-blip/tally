@@ -66,3 +66,14 @@ Edge Function (خطة 7.8): `list` و`create` و`set_password` و`reset_pin` و`
 الباسورد المبدئي بيتولّد على السيرفر (16 حرف) وبيترجع مرة واحدة في الرد، و`remove` بيظبط `active = false`
 و`removed_at` مع بعض. الدالة مش بتشتغل في الاختبارات المحلية (محتاجة Deno)، واللي بيتغطى آليًا هو المنطق
 النقي في `logic.ts`.
+
+## Access Token Hook (0016)
+
+`public.custom_access_token_hook` بيحسب `app_metadata.shop_id` و`shop_role` و`member_active` من
+`shop_members` وقت إصدار التوكن: عضو واحد غير مشال → المحل والدور بتاعه، ومفيش عضوية أو أكتر من
+واحدة → الـclaims بتتشال خالص (وأي قيمة قديمة متسجلة بالإيد بتتمسح). الـRLS على `poc_notes` والاستريمات
+بتعتمد على القيم دي، فالـhook هو اللي بيمنع claim متزوّر يفتح محل تاني.
+
+- محليًا: مفعّل من `config.toml` (`[auth.hook.custom_access_token]`).
+- على الحي: Authentication → Hooks → Custom Access Token، ونفس الـURI.
+- الاختبارات: `tests/phase1_access_token_hook.sql` (8 تأكيدات).

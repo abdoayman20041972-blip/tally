@@ -26,3 +26,8 @@ enabled = true
 [functions.manage-accounts]
 # التوكن بيتحقق منه Supabase قبل ما الدالة تشتغل، والدالة بتتحقق من العضوية بنفسها.
 verify_jwt = true
+
+[auth.hook.custom_access_token]
+# المحل والدور بيتحسبوا من shop_members وقت إصدار التوكن (0016).
+enabled = true
+uri = "pg-functions://postgres/public/custom_access_token_hook"
