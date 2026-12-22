@@ -36,7 +36,7 @@ export async function signIn(email: string, password: string): Promise<SignInRes
     await supabase.auth.signOut({ scope: 'local' });
     return { status: 'error', kind: 'unknown' };
   }
-  if (lookup.status === 'none') {
+  if (lookup.status === 'none' || lookup.status === 'duplicate') {
     await supabase.auth.signOut({ scope: 'local' });
     return { status: 'blocked', membership: 'removed' };
   }

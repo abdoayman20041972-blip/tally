@@ -39,7 +39,7 @@ export function SyncPill({ state, pendingCount = 0, onClick }: SyncPillProps) {
               ? t('syncShortPending', { count })
               : t('syncShortOffline')
           : state === 'review'
-            ? t('syncShortReview', { count: pendingCount })
+            ? t('syncShortReview', { count })
             : state === 'problem'
               ? t('syncShortProblem')
               : state === 'signedOut'
@@ -58,7 +58,7 @@ export function SyncPill({ state, pendingCount = 0, onClick }: SyncPillProps) {
               ? t('syncPending', { count })
               : t('syncOffline')
           : state === 'review'
-            ? t('syncReview', { count: pendingCount })
+            ? t('syncReview', { count })
             : state === 'problem'
               ? t('syncProblem')
               : state === 'signedOut'
