@@ -5,12 +5,30 @@
  * وفشل إدخال العضوية (حساب Auth يتيم). قبل كده `createUser` كان يرد
  * `duplicate_email` والإيميل يتقفل للأبد من غير طريق رجوع.
  */
-import { createClient } from 'npm:@supabase/supabase-js@2';
 import { toPublicMember, type Member } from './logic.ts';
 
 const MEMBER_COLUMNS = 'id, user_id, shop_id, display_name, role, active, removed_at';
 
-type SupabaseLike = ReturnType<typeof createClient>;
+/* deno check بيشتغل على الملف ده؛ الأنواع هنا ضيقة على قد اللي بنستخدمه
+   لأن عميل Supabase العام بيمشّي الأنواع العامة وده بيوقع الفحص. */
+interface AdminUser {
+  id: string;
+  email?: string | null;
+}
+
+export interface SupabaseLike {
+  auth: {
+    admin: {
+      listUsers(options?: { page?: number; perPage?: number }): Promise<{
+        data?: { users?: AdminUser[] } | null;
+        error?: unknown;
+      }>;
+      updateUserById(id: string, attributes: { password?: string }): Promise<{ error?: unknown }>;
+    };
+  };
+  // deno-lint-ignore no-explicit-any
+  from(table: string): any;
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

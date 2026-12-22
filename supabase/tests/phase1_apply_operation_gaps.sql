@@ -49,6 +49,8 @@ select is(
 );
 
 -- 5. op_log.id = op_id، وصف entity_revisions اتكتب.
+-- القراءة كـsuperuser: RLS على entity_revisions مش بتسمح للعميل يقراها.
+reset role;
 select is(
   (
     select count(*)::int from public.op_log
