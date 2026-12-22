@@ -56,6 +56,13 @@ supabase test db        # تشغيل supabase/tests
 بيشغّل نفس التلات خطوات على أي push لفرع `phase1/*` أو `main` وعلى كل PR. الاختبارات دي هي البوابة:
 أي migration بتفتح صلاحية أو سياسة زيادة بتفشل قبل ما حد يعمل `supabase db push`.
 
-## اللي لسه مش في الريبو
+## إدارة الحسابات (`functions/manage-accounts`)
 
-`supabase/functions/manage-accounts/` — Edge Function إدارة الحسابات (خطة 7.8) شغل المرحلة 1، لسه مش مكتوبة.
+Edge Function (خطة 7.8): `list` و`create` و`set_password` و`reset_pin` و`disable`/`enable` و`remove`.
+المفتاح الإداري (`SUPABASE_SERVICE_ROLE_KEY`) من بيئة الدالة بس، فمفيش RLS بتحمي المسار ده — الحماية كلها
+جوّا الدالة: بتتحقق من توكن صاحب الطلب، وبتجيب عضويته، وبتقرر بـ`decide()` في `logic.ts` (ملف نقي بيتغطى
+بـvitest) قبل أي كتابة. صاحب الطلب لازم يكون `owner` نشط في نفس المحل، والهدف كاشير في نفس المحل.
+
+الباسورد المبدئي بيتولّد على السيرفر (16 حرف) وبيترجع مرة واحدة في الرد، و`remove` بيظبط `active = false`
+و`removed_at` مع بعض. الدالة مش بتشتغل في الاختبارات المحلية (محتاجة Deno)، واللي بيتغطى آليًا هو المنطق
+النقي في `logic.ts`.
