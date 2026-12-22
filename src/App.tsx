@@ -101,6 +101,9 @@ function Shell() {
         <NavLink className="shell__nav-link" to="/poc">
           {t('navPoc')}
         </NavLink>
+        <NavLink className="shell__nav-link" to="/settings">
+          {t('settingsTitle')}
+        </NavLink>
         <NavLink className="shell__nav-link" to="/logs">
           {t('logsTitle')}
         </NavLink>

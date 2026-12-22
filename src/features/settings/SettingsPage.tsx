@@ -1,0 +1,161 @@
+/** شاشة الإعدادات (المرحلة 1، بند 7): الـPIN والقفل، ومدخل إدارة الكاشيرين للمالك. */
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button } from '../../ui/Button';
+import { Chip } from '../../ui/Chip';
+import { Field } from '../../ui/Field';
+import { t } from '../../i18n/ar';
+import { currentUserId } from '../../app/auth-operations';
+import { getMyMembership, isOwner } from '../../data/repos/membership';
+import { clearPin, readPin, savePin } from '../../data/repos/pin';
+import {
+  DEFAULT_IDLE_MINUTES,
+  IDLE_OPTIONS,
+  pinsMatch,
+  validatePin,
+  type IdleMinutes,
+  type PinRole,
+} from '../../domain/pin';
+import { usePinGate } from '../pin/usePinGate';
+import { pinProblemKey } from '../pin/pin-text';
+
+export function SettingsPage() {
+  const gate = usePinGate();
+  const [owner, setOwner] = useState(false);
+  const [role, setRole] = useState<PinRole>('cashier');
+  const [pin, setPin] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [idle, setIdle] = useState<IdleMinutes>(
+    () => readPin()?.idleMinutes ?? DEFAULT_IDLE_MINUTES,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void getMyMembership().then((membership) => {
+      setOwner(isOwner(membership));
+      setRole(membership?.role === 'owner' ? 'owner' : 'cashier');
+    });
+  }, []);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setNotice(null);
+    const check = validatePin(pin, role);
+    if (!check.ok) {
+      setError(t(pinProblemKey(check.reason)));
+      return;
+    }
+    if (!pinsMatch(pin, confirm)) {
+      setError(t('pinMismatch'));
+      return;
+    }
+    const userId = await currentUserId();
+    if (!userId) {
+      setError(t('pinNoSession'));
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await savePin(check.pin, idle, userId);
+      gate.refresh();
+      gate.markUnlocked();
+      setPin('');
+      setConfirm('');
+      setNotice(t('pinSaved'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function removePin() {
+    clearPin();
+    gate.refresh();
+    setPin('');
+    setConfirm('');
+    setError(null);
+    setNotice(t('pinRemoved'));
+  }
+
+  return (
+    <div className="page">
+      <section className="card">
+        <h1 className="card__title">{t('settingsTitle')}</h1>
+        <p className="muted">{t('settingsIntro')}</p>
+      </section>
+
+      <section className="card">
+        <h2 className="card__title">{t('settingsPin')}</h2>
+        <p className="muted">{t('settingsPinIntro')}</p>
+        {owner ? <p className="muted">{t('pinOwnerHint')}</p> : null}
+
+        <h3 className="card__title card__title--spaced">{t('settingsIdle')}</h3>
+        <div className="row">
+          {IDLE_OPTIONS.map((option) => (
+            <Chip key={option} active={idle === option} onClick={() => setIdle(option)}>
+              {t('settingsIdleOption', { minutes: option })}
+            </Chip>
+          ))}
+        </div>
+
+        <form onSubmit={(event) => void save(event)} noValidate>
+          <Field
+            label={t('pinLabel')}
+            type="password"
+            inputMode="numeric"
+            numeric
+            value={pin}
+            onChange={setPin}
+            autoComplete="off"
+          />
+          <Field
+            label={t('pinConfirm')}
+            type="password"
+            inputMode="numeric"
+            numeric
+            value={confirm}
+            onChange={setConfirm}
+            autoComplete="off"
+          />
+          {error ? (
+            <p className="tag tag--warning" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {notice ? (
+            <p className="tag" role="status">
+              {notice}
+            </p>
+          ) : null}
+          <div className="row">
+            <Button type="submit" loading={busy}>
+              {gate.hasPin ? t('pinChange') : t('pinCreate')}
+            </Button>
+            {gate.hasPin ? (
+              <Button variant="secondary" onClick={() => gate.lock()}>
+                {t('pinLockNow')}
+              </Button>
+            ) : null}
+            {gate.hasPin ? (
+              <Button variant="danger" onClick={removePin}>
+                {t('pinRemove')}
+              </Button>
+            ) : null}
+          </div>
+        </form>
+      </section>
+
+      {owner ? (
+        <section className="card">
+          <h2 className="card__title">{t('homeCashiers')}</h2>
+          <p className="muted">{t('homeCashiersHint')}</p>
+          <Link className="btn btn--secondary btn--md" to="/cashiers">
+            <span>{t('homeCashiers')}</span>
+          </Link>
+        </section>
+      ) : null}
+    </div>
+  );
+}

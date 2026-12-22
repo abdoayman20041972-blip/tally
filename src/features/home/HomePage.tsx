@@ -5,7 +5,6 @@ import { ContrastPanel } from './ContrastPanel';
 import { EnvPanel } from './EnvPanel';
 import { Checklist } from './Checklist';
 import { InstallCard } from './InstallCard';
-import { OwnerCard } from './OwnerCard';
 
 const themes: ThemePreference[] = ['light', 'dark', 'system'];
 const sizes: FontSizePreference[] = ['small', 'medium', 'large'];
@@ -36,7 +35,6 @@ export function HomePage() {
       </section>
 
       <InstallCard />
-      <OwnerCard />
 
       <section className="card">
         <h2 className="card__title">{t('theme')}</h2>

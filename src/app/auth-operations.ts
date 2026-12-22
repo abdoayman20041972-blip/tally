@@ -3,6 +3,7 @@
  * مفيش كود عرض هنا — الشاشة بتستدعي الدالة وبتعرض النتيجة.
  */
 import { supabase } from '../data/supabase';
+import { clearPinIfSameUser } from '../data/repos/pin';
 import { logError } from '../infra/logger';
 import {
   classifySignInError,
@@ -24,6 +25,10 @@ export async function signIn(email: string, password: string): Promise<SignInRes
     password,
   });
   if (error) return { status: 'error', kind: classifySignInError(error) };
+
+  // الدخول بنفس الحساب بيلغي الـPIN المحلي (خطة 8.4) — من غير ما نمسح بيانات معلقة.
+  const userId = await currentUserId();
+  if (userId) clearPinIfSameUser(userId);
 
   // صف العضوية: RLS بتسمح للمستخدم يقرا صفه بس.
   const { data, error: memberError } = await supabase
@@ -50,4 +55,11 @@ export async function signIn(email: string, password: string): Promise<SignInRes
 export async function signOutLocal(): Promise<void> {
   if (!supabase) return;
   await supabase.auth.signOut({ scope: 'local' });
+}
+
+/** معرّف المستخدم من الجلسة المحلية (من غير شبكة). */
+export async function currentUserId(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
 }
