@@ -33,6 +33,7 @@ export type Rejection =
   | 'bad_email'
   | 'bad_name'
   | 'duplicate_email'
+  | 'orphan_user'
   | 'not_configured'
   | 'server_error';
 

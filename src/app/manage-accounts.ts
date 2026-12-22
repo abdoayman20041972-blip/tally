@@ -56,6 +56,7 @@ export const MANAGE_REJECTION_KEYS: Record<string, keyof Messages> = {
   bad_email: 'manageRejectBadEmail',
   bad_name: 'manageRejectBadName',
   duplicate_email: 'manageRejectDuplicateEmail',
+  orphan_user: 'manageRejectOrphanUser',
   no_session: 'manageRejectNoSession',
   not_configured: 'manageRejectNotConfigured',
   server_error: 'manageRejectServerError',

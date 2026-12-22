@@ -9,6 +9,7 @@
  * و401 لما مفيش جلسة، و500 لما الحاجة نفسها واقعة. نفس نمط apply_operation.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { recoverExisting } from './recover.ts';
 import {
   decide,
   isAction,
@@ -55,6 +56,7 @@ function temporaryPassword(): string {
   for (const byte of bytes) out += alphabet.charAt(byte % alphabet.length);
   return out;
 }
+
 
 async function readBody(req: Request): Promise<Record<string, unknown> | null> {
   try {
@@ -151,13 +153,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
     if (createError) {
       const code = (createError as { code?: string }).code ?? '';
-      if (
+      const emailTaken =
         code === 'email_exists' ||
-        /already registered|already been registered/i.test(createError.message)
-      ) {
-        return rejected('duplicate_email');
-      }
-      return serverError();
+        /already registered|already been registered/i.test(createError.message);
+      if (!emailTaken) return serverError();
+      // الإيميل محجوز: فيه مسار استرجاع واحد بدل الفخ الدائم (عالي-1).
+      const recovered = await recoverExisting(admin, parsed.email, parsed.display_name, caller);
+      if (!recovered) return rejected('duplicate_email');
+      return recovered;
     }
     const newUserId = created.user?.id ?? '';
     if (!newUserId) return serverError();
@@ -176,8 +179,32 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .select(MEMBER_COLUMNS)
       .single();
     if (insertError) {
-      // حساب من غير عضوية = حساب يتيم يقدر يدخل وما يشوفش حاجة. بنشيله.
-      await admin.auth.admin.deleteUser(newUserId);
+      // إعادة محاولة واحدة قبل الحذف: أغلب الفشل هنا شبكة أو سباق لحظي،
+      // والحذف بيتقفل الإيميل للأبد لو نجح (عالي-1/1.6).
+      const retry = await admin
+        .from('shop_members')
+        .insert({
+          id: crypto.randomUUID(),
+          user_id: newUserId,
+          shop_id: caller.shop_id,
+          display_name: parsed.display_name,
+          role: 'cashier',
+          active: true,
+          created_by: caller.user_id,
+        })
+        .select(MEMBER_COLUMNS)
+        .single();
+      if (!retry.error) {
+        return json({
+          status: 'ok',
+          member: toPublicMember(retry.data as Member, parsed.email),
+          password,
+        });
+      }
+      // حساب من غير عضوية = حساب يتيم يقدر يدخل وما يشوفش حاجة. بنشيله، ولو
+      // الحذف نفسه فشل بنقول للمالك صريح إن الإيميل محتاج تدخل يدوي.
+      const { error: deleteError } = await admin.auth.admin.deleteUser(newUserId);
+      if (deleteError) return rejected('orphan_user');
       return serverError();
     }
 

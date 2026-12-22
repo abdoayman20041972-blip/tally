@@ -46,6 +46,8 @@ export const arPhase1 = {
   manageRejectTargetIsSelf: 'ما ينفعش تعمل ده على حسابك.',
   manageRejectBadEmail: 'الإيميل مش صحيح.',
   manageRejectBadName: 'الاسم لازم يكون من 1 لـ60 حرف.',
+  manageRejectOrphanUser:
+    'الإيميل ده اتحفظ حساب ليه والدالة مش قادرة تشيله. محتاج تدخل يدوي في Supabase.',
   manageRejectDuplicateEmail: 'الإيميل ده مستخدم بالفعل.',
   manageRejectNoSession: 'الجلسة انتهت. سجّل دخول تاني.',
   manageRejectNotConfigured: 'الدالة مش متظبطة على السيرفر.',
