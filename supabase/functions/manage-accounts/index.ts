@@ -109,11 +109,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const targetUserId = typeof body.user_id === 'string' ? body.user_id : '';
   let target: Member | null = null;
   if (needsTarget(action) && targetUserId && caller) {
+    // الهدف المشال مش هدف: قبل كده كان ينفع تغيير باسوره أو reset_pin له،
+    // و`enable` عليه كان يعمل active=true مع removed_at (مراجعة هليوم، متوسط).
     const { data: targetRow } = await admin
       .from('shop_members')
       .select(MEMBER_COLUMNS)
       .eq('user_id', targetUserId)
       .eq('shop_id', caller.shop_id)
+      .is('removed_at', null)
       .maybeSingle();
     target = (targetRow as Member | null) ?? null;
   }
