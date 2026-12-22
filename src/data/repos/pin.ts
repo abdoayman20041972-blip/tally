@@ -8,6 +8,8 @@ const PIN_KEY = 'tally.pin.v1';
 const ATTEMPTS_KEY = 'tally.pin_attempts.v1';
 /** مدة الخمول المختارة من الإعدادات، مستقلة عن حفظ الـPIN (مراجعة هليوم، متوسط). */
 const IDLE_KEY = 'tally.pin_idle.v1';
+/** المستخدم قال «تخطي» لموجه الـPIN — السؤال ما يتكررش. */
+const PROMPT_KEY = 'tally.pin_prompt_skipped.v1';
 const ITERATIONS = 120_000;
 
 export interface PinRecord {
@@ -69,6 +71,22 @@ export function readPin(): PinRecord | null {
     };
   } catch {
     return null;
+  }
+}
+
+export function readPinPromptSkipped(): boolean {
+  try {
+    return localStorage.getItem(PROMPT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function writePinPromptSkipped(): void {
+  try {
+    localStorage.setItem(PROMPT_KEY, '1');
+  } catch {
+    /* التخزين ممنوع */
   }
 }
 

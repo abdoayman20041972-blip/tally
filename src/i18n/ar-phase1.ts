@@ -28,6 +28,11 @@ export const arPhase1 = {
     'اتطلب PIN جديد. الـPIN القديم بيتشال من أجهزة {name} أول ما تفتح أونلاين، وبعدها يعمل PIN جديد من الإعدادات.',
   pinSaveFailed: 'الـPIN ما اتحفظش. جرّب تاني.',
   membershipChecking: 'بنتأكد من حسابك…',
+  pinPromptTitle: 'عايز تعمل PIN؟',
+  pinPromptHint:
+    'الـPIN بيقفل التطبيق على الجهاز ده بعد فترة خمول. اختياري، وتقدر تعمله بعدين من الإعدادات.',
+  pinPromptCreate: 'اعمل PIN',
+  pinPromptSkip: 'تخطي',
   permissionsTitle: 'صلاحيات الكاشير',
   permissionsIntro: 'المفاتيح دي بتتطبق على كل الكاشيرين في المحل، والتغيير بيوصل لأجهزتهم.',
   permissionsLoading: 'بنحمّل الصلاحيات…',
