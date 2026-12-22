@@ -23,11 +23,11 @@ select is(
   'shop is created with the given name'
 );
 
--- 3. العضوية مالك نشط وغير مشال.
+-- 3. العضوية مالك نشط وغير مشال. (format بيرندر البوليان t/f)
 select is(
   (select format('%s/%s/%s', m.role, m.active, m.removed_at is null) from public.shop_members m
    where m.user_id = 'dddddddd-3333-4000-8000-000000000001'),
-  'owner/true/true',
+  'owner/t/t',
   'membership is an active, not-removed owner'
 );
 
