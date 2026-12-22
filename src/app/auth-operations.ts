@@ -3,7 +3,7 @@
  * مفيش كود عرض هنا — الشاشة بتستدعي الدالة وبتعرض النتيجة.
  */
 import { supabase } from '../data/supabase';
-import { lookupMyMembership } from '../data/repos/membership';
+import { invalidateMyMembership, lookupMyMembership } from '../data/repos/membership';
 import { clearPinIfSameUser } from '../data/repos/pin';
 import { prepareLocalUser } from '../data/sync';
 import { refreshPin } from '../features/pin/gate-store';
@@ -68,6 +68,7 @@ export async function signIn(email: string, password: string): Promise<SignInRes
 }
 
 export async function signOutLocal(): Promise<void> {
+  invalidateMyMembership();
   if (!supabase) return;
   await supabase.auth.signOut({ scope: 'local' });
 }

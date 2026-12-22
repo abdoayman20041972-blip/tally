@@ -11,6 +11,7 @@ import { connectSync, disconnectAndClearSync } from '../data/sync';
 import { normalSignOutDecision, signOutBlockedMessage } from '../features/poc/sign-out-policy';
 import { refreshPin } from '../features/pin/gate-store';
 import { logError } from '../infra/logger';
+import { invalidateMyMembership } from '../data/repos/membership';
 
 export type SignOutOutcome =
   { status: 'ok' } | { status: 'blocked'; message: string } | { status: 'failed' };
@@ -71,5 +72,6 @@ export async function leaveBlockedAccount(): Promise<void> {
     logError('auth.leaveBlocked', error);
   }
   await localSignOut();
+  invalidateMyMembership();
   refreshPin();
 }

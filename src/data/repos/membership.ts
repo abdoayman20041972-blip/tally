@@ -1,6 +1,7 @@
 /** عضوية المستخدم الحالي (المرحلة 1، بند 6). RLS بتسمح له يقرا صفه هو بس. */
 import { supabase } from '../supabase';
 import { isOwnerMembership } from '../../domain/auth';
+import { createLookupCache } from '../../domain/lookup-cache';
 
 export type MemberRole = 'owner' | 'cashier';
 
@@ -28,9 +29,26 @@ export type MembershipLookup =
 
 /** مهلة فحص العضوية: طلب معلّق ما يخلّيش الشاشة واقفة على «بنتأكد من حسابك». */
 const LOOKUP_TIMEOUT_MS = 10_000;
+/** النتيجة صالحة 60 ثانية: التنقّل بين الشاشات ما يعملش طلب جديد كل مرة. */
+const CACHE_TTL_MS = 60_000;
+const cache = createLookupCache<MembershipLookup>(CACHE_TTL_MS);
+
+/** النتيجة المخزنة لو لسه صالحة — الحرّاس بيبدأوا بيها بدل شاشة انتظار. */
+export function peekMyMembership(): MembershipLookup | null {
+  return cache.peek();
+}
+
+/** إبطال بعد الدخول/الخروج أو بعد أي تغيير في العضوية. */
+export function invalidateMyMembership(): void {
+  cache.invalidate();
+}
 
 /** فحص العضوية بنتيجة مميّزة — ده اللي الحرّاس بيستخدموه. */
 export async function lookupMyMembership(): Promise<MembershipLookup> {
+  return cache.get(runLookup);
+}
+
+async function runLookup(): Promise<MembershipLookup> {
   if (!supabase) return { status: 'error' };
   const query = supabase
     .from('shop_members')

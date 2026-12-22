@@ -7,7 +7,7 @@ import { usePinGate } from '../pin/usePinGate';
 import { LockScreen } from '../pin/LockScreen';
 import { currentUserId } from '../../app/auth-operations';
 import { leaveBlockedAccount } from '../../app/sign-out';
-import { lookupMyMembership } from '../../data/repos/membership';
+import { lookupMyMembership, peekMyMembership } from '../../data/repos/membership';
 import { decideSessionGate } from './session-gate';
 
 /**
@@ -24,7 +24,12 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
   const gate = usePinGate();
   const syncOwner = gate.syncOwner;
   const applyOwnerReset = gate.applyOwnerReset;
-  const [check, setCheck] = useState<MembershipCheck>('checking');
+  const [check, setCheck] = useState<MembershipCheck>(() => {
+    // نتيجة لسه صالحة = مفيش شاشة انتظار عند التنقّل.
+    const cached = peekMyMembership();
+    if (!cached) return 'checking';
+    return cached.status === 'error' ? 'offline' : cached.status === 'ok' ? 'ok' : 'blocked';
+  });
 
   useEffect(() => {
     if (state !== 'signed-in') return;
