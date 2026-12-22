@@ -3,6 +3,8 @@
 -- محتاج مخطط auth موجود (بيتحقق منه auth.users) زي باقي الاختبارات.
 
 begin;
+-- pgTAP متثبّت في extensions (شوف supabase/seed.sql).
+set search_path = public, extensions;
 select plan(10);
 
 -- محلات ومستخدمين للاختبار (rollback في الآخر).

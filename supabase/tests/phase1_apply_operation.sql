@@ -2,6 +2,8 @@
 -- يتشغّل يدويًا (قرار عبده 22 ديسمبر) جوّا transaction ويرجع.
 
 begin;
+-- pgTAP متثبّت في extensions (شوف supabase/seed.sql).
+set search_path = public, extensions;
 select plan(16);
 
 insert into public.shops (id, name) values

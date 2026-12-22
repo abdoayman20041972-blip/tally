@@ -1,5 +1,7 @@
 -- المرحلة 1 (بند 4): decide_review — المالك بس، مرة واحدة، والموافقة بتنفّذ مرة واحدة.
 begin;
+-- pgTAP متثبّت في extensions (شوف supabase/seed.sql).
+set search_path = public, extensions;
 select plan(6);
 
 insert into public.shops (id, name) values ('66666666-6666-4666-8666-666666666666', 'shop-review');
