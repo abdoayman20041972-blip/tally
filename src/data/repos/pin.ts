@@ -1,0 +1,141 @@
+/**
+ * تخزين الـPIN على الجهاز (خطة 8.4): hash بـPBKDF2-SHA256 مع salt عشوائي،
+ * مش نص صريح. القفل بعد المحاولات الغلط بيتحفظ كمان عشان ما يتفاداش بإعادة تحميل.
+ */
+import { normalizeIdle, type AttemptState, type IdleMinutes } from '../../domain/pin';
+
+const PIN_KEY = 'tally.pin.v1';
+const ATTEMPTS_KEY = 'tally.pin_attempts.v1';
+const ITERATIONS = 120_000;
+
+export interface PinRecord {
+  salt: string;
+  hash: string;
+  iterations: number;
+  createdAt: string;
+  idleMinutes: IdleMinutes;
+  /** صاحب الـPIN — الدخول بنفس الحساب هو اللي بيلغيه (خطة 8.4). */
+  userId: string;
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function fromBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function derive(pin: string, salt: Uint8Array, iterations: number): Promise<string> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error('crypto-unavailable');
+  const key = await subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, [
+    'deriveBits',
+  ]);
+  const bits = await subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations },
+    key,
+    256,
+  );
+  return toBase64(new Uint8Array(bits));
+}
+
+export function readPin(): PinRecord | null {
+  try {
+    const raw = localStorage.getItem(PIN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PinRecord>;
+    if (!parsed.salt || !parsed.hash || !parsed.createdAt) return null;
+    return {
+      salt: parsed.salt,
+      hash: parsed.hash,
+      iterations: parsed.iterations ?? ITERATIONS,
+      createdAt: parsed.createdAt,
+      idleMinutes: normalizeIdle(parsed.idleMinutes),
+      userId: typeof parsed.userId === 'string' ? parsed.userId : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPin(): void {
+  try {
+    localStorage.removeItem(PIN_KEY);
+    localStorage.removeItem(ATTEMPTS_KEY);
+  } catch {
+    /* التخزين ممنوع — مفيش PIN محفوظ أصلًا */
+  }
+}
+
+export async function savePin(
+  pin: string,
+  idleMinutes: IdleMinutes,
+  userId: string,
+): Promise<PinRecord> {
+  const salt = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(salt);
+  const hash = await derive(pin, salt, ITERATIONS);
+  const record: PinRecord = {
+    salt: toBase64(salt),
+    hash,
+    iterations: ITERATIONS,
+    createdAt: new Date().toISOString(),
+    idleMinutes,
+    userId,
+  };
+  try {
+    localStorage.setItem(PIN_KEY, JSON.stringify(record));
+    localStorage.removeItem(ATTEMPTS_KEY);
+  } catch {
+    /* التخزين ممنوع — الـPIN ما اتحفظش، والشاشة هتقول للمستخدم */
+  }
+  return record;
+}
+
+export async function verifyPin(pin: string): Promise<boolean> {
+  const record = readPin();
+  if (!record) return false;
+  try {
+    const hash = await derive(pin, fromBase64(record.salt), record.iterations);
+    return hash === record.hash;
+  } catch {
+    return false;
+  }
+}
+
+export function readAttempts(): AttemptState {
+  try {
+    const raw = localStorage.getItem(ATTEMPTS_KEY);
+    if (!raw) return { wrong: 0, lockedUntil: 0 };
+    const parsed = JSON.parse(raw) as Partial<AttemptState>;
+    return { wrong: Number(parsed.wrong ?? 0), lockedUntil: Number(parsed.lockedUntil ?? 0) };
+  } catch {
+    return { wrong: 0, lockedUntil: 0 };
+  }
+}
+
+export function writeAttempts(state: AttemptState): void {
+  try {
+    localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(state));
+  } catch {
+    /* مش مشكلة: القفل هيفضل في الذاكرة للجلسة دي */
+  }
+}
+
+/**
+ * «نسيت الـPIN»: الدخول بنفس الحساب هو اللي بيلغيه (خطة 8.4).
+ * ممنوع نمسحه قبل التحقق — كده أي حد يفتح الجهاز يضغط «نسيت» ويعدّي.
+ */
+export function clearPinIfSameUser(currentUserId: string): boolean {
+  const record = readPin();
+  if (!record) return false;
+  if (record.userId === '' || record.userId !== currentUserId) return false;
+  clearPin();
+  return true;
+}
