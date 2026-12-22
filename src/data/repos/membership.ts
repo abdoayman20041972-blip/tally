@@ -22,13 +22,26 @@ export interface MyMembership {
 export type MembershipLookup =
   { status: 'ok'; membership: MyMembership } | { status: 'none' } | { status: 'error' };
 
+/** مهلة فحص العضوية: طلب معلّق ما يخلّيش الشاشة واقفة على «بنتأكد من حسابك». */
+const LOOKUP_TIMEOUT_MS = 10_000;
+
 /** فحص العضوية بنتيجة مميّزة — ده اللي الحرّاس بيستخدموه. */
 export async function lookupMyMembership(): Promise<MembershipLookup> {
   if (!supabase) return { status: 'error' };
-  const { data, error } = await supabase
+  const query = supabase
     .from('shop_members')
     .select('shop_id, display_name, role, active, removed_at, pin_reset_at')
     .maybeSingle();
+  // المهلة بتتحوّل لـ«الفحص فشل» (فرع الأوفلاين)، مش لانتظار مفتوح
+  // (مراجعة هليوم/المتكيف + ملاحظة ميوز).
+  // العلامة `timedOut` مقصودة: استجابة PostgREST نفسها فيها `status`، فالفحص
+  // بـ`'status' in result` كان هيخلط بينهم.
+  const timeout = new Promise<{ timedOut: true }>((resolve) =>
+    setTimeout(() => resolve({ timedOut: true }), LOOKUP_TIMEOUT_MS),
+  );
+  const result = await Promise.race([query, timeout]);
+  if ('timedOut' in result) return { status: 'error' };
+  const { data, error } = result;
   if (error) return { status: 'error' };
   if (!data) return { status: 'none' };
   return { status: 'ok', membership: data as MyMembership };
