@@ -31,14 +31,12 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
     void (async () => {
       const lookup = await lookupMyMembership();
       if (!alive) return;
-      if (lookup.status === 'error') {
+      const decision = decideSessionGate(lookup);
+      if (decision === 'offline') {
         setCheck('offline');
         return;
       }
-      if (
-        lookup.status === 'none' ||
-        membershipState(lookup.membership.active, lookup.membership.removed_at) !== 'ok'
-      ) {
+      if (decision === 'blocked') {
         setCheck('blocked');
         await signOutLocal();
         return;
