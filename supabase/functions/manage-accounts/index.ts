@@ -57,7 +57,6 @@ function temporaryPassword(): string {
   return out;
 }
 
-
 async function readBody(req: Request): Promise<Record<string, unknown> | null> {
   try {
     const parsed: unknown = await req.json();

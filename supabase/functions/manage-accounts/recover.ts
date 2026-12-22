@@ -41,8 +41,7 @@ async function findUserByEmail(admin: SupabaseLike, email: string): Promise<{ id
     if (error) return null;
     const users = data?.users ?? [];
     const hit = users.find(
-      (user: { id: string; email?: string | null }) =>
-        (user.email ?? '').toLowerCase() === wanted,
+      (user: { id: string; email?: string | null }) => (user.email ?? '').toLowerCase() === wanted,
     );
     if (hit) return { id: hit.id };
     if (users.length < 200) return null;
