@@ -2,7 +2,7 @@
 -- entity_revisions، op_log.id، وحارس طابور العضو الموقوف.
 begin;
 set search_path = public, extensions;
-select plan(8);
+select plan(10);
 
 insert into public.shops (id, name) values
   ('88888888-8888-4888-8888-888888888888', 'shop-gaps');
@@ -92,6 +92,25 @@ select is(
   (public.apply_operation('{"kind":"update_setting","op_id":"99999999-8888-4000-8000-000000000005","key":"shop_name","value":{"v":"x"}}'::jsonb))->>'reason',
   'queue_full',
   'العضو المشال ما بيعديش سقف 20 صف مراجعة'
+);
+
+-- 9. حمولة بلا kind: بترفض missing_kind، والصف بيتعلّم rejected والسجل بيتكتب.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"dddddddd-8888-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation('{"op_id":"99999999-8888-4000-8000-000000000006"}'::jsonb))->>'reason',
+  'missing_kind',
+  'حمولة بلا kind بترفض من غير ما العملية تتعلق'
+);
+
+reset role;
+select is(
+  (
+    select a.status from public.applied_ops a
+    where a.id = '99999999-8888-4000-8000-000000000006'
+  ),
+  'rejected',
+  'صف العملية اللي بلا kind اتعلّم rejected'
 );
 
 select * from finish();

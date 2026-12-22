@@ -23,9 +23,11 @@ begin
   -- (مراجعة 14: 0012 كان بيولّد uuid عشوائي هنا).
   insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
   values (
-    p_op, p_shop, now(), p_user, p_kind, p_kind, p_op,
-    'رفض: ' || coalesce(p_reason, ''), coalesce(p_scope, 'owner'),
-    jsonb_build_object('rejected', true, 'reason', p_reason)
+    p_op, p_shop, now(), p_user,
+    -- النوع ممكن يكون null (رفض قبل قراءة الحمولة) أو نص طويل من حمولة عشوائية.
+    left(coalesce(p_kind, 'unknown'), 64), left(coalesce(p_kind, 'unknown'), 64), p_op,
+    'رفض: ' || coalesce(left(p_reason, 64), ''), coalesce(p_scope, 'owner'),
+    jsonb_build_object('rejected', true, 'reason', left(coalesce(p_reason, ''), 64))
   )
   on conflict (id) do nothing;
 end;
