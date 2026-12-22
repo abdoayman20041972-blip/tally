@@ -22,3 +22,7 @@ sql_paths = ["./seed.sql"]
 
 [auth]
 enabled = true
+
+[functions.manage-accounts]
+# التوكن بيتحقق منه Supabase قبل ما الدالة تشتغل، والدالة بتتحقق من العضوية بنفسها.
+verify_jwt = true
