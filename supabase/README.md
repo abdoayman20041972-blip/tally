@@ -77,3 +77,12 @@ Edge Function (خطة 7.8): `list` و`create` و`set_password` و`reset_pin` و`
 - محليًا: مفعّل من `config.toml` (`[auth.hook.custom_access_token]`).
 - على الحي: Authentication → Hooks → Custom Access Token، ونفس الـURI.
 - الاختبارات: `tests/phase1_access_token_hook.sql` (8 تأكيدات).
+
+## أول مالك (0017)
+
+`select public.bootstrap_owner('اسم المحل', '<auth user id>', 'اسم العرض');` — بتعمل صف `shops` وصف
+`shop_members` بدور `owner` نشط، والـ19 صلاحية الافتراضية بتتكتب من التريجر. النداء idempotent: لو
+الحساب عضو أصلًا بترجّع محله بدل ما تعمل محل تاني. الدالة مش متاحة لـ`anon` ولا `authenticated` —
+بتتندى من SQL Editor في الداشبورد أو من سكربت الإعداد.
+
+بعد 0016 مش محتاج تكتب `app_metadata.shop_id` بالإيد: الهوك بيحسبه من العضوية وقت إصدار التوكن.
