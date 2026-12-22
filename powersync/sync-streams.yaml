@@ -21,7 +21,9 @@ streams:
   members:
     auto_subscribe: true
     queries:
-      - SELECT * FROM shop_members WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (user_id = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+      # صف المستخدم نفسه بينزل حتى لو موقوف (member_active=false) عشان الواجهة تعرف
+      # تفرّق بين «موقوف» و«مشال» — نفس سلوك سياسة RLS في 0013 (مراجعة هليوم، عالي-7).
+      - SELECT * FROM shop_members WHERE user_id = auth.user_id() OR (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL)))
 
   devices:
     auto_subscribe: true
@@ -31,7 +33,8 @@ streams:
   settings:
     auto_subscribe: true
     queries:
-      - SELECT * FROM settings WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+      # الكاشير: الإعدادات الأساسية بس؛ المالك: كل المفاتيح (مراجعة هليوم، عالي-6).
+      - SELECT * FROM settings WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (key IN ('shop_name', 'currency', 'receipt_footer', 'tax_rate') OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
 
   cashier_permissions:
     auto_subscribe: true
