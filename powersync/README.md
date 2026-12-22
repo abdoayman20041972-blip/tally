@@ -1,4 +1,9 @@
-# PowerSync — Sync Streams
+# PowerSync
+
+> **حالة الاستريمات (22 ديسمبر):** `sync-streams.yaml` بقى مفلتر بعضوية نشطة غير مشالة
+> (`removed_at IS NULL`) على كل الجداول، و`settings` بتنزل للكاشير بالمفاتيح الأساسية بس،
+> و`shop_members` بتنزّل صف المستخدم نفسه حتى لو موقوف. الملف ده هو المصدر، وأي وصف
+> أقدم لاستريم مفتوح محفوظ كتاريخ. — Sync Streams
 
 `sync-streams.yaml` بيطابق **النسخة المنشورة فعلاً** على `6b2941174a1ea46d8adc8cb7`: نسخة 5 (a139) بفلتر `shop_id` من `shop_members` عبر `auth.user_id()`، `edition: 3`، stream واحد `poc` على `poc_notes`.
 
