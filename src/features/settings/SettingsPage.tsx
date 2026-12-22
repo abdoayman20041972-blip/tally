@@ -8,7 +8,13 @@ import { t } from '../../i18n/ar';
 import { currentUserId } from '../../app/auth-operations';
 import { signOutGuarded } from '../../app/sign-out';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
-import { clearPin, readPin, savePin } from '../../data/repos/pin';
+import {
+  clearPin,
+  readPin,
+  readIdleOverride,
+  savePin,
+  writeIdleOverride,
+} from '../../data/repos/pin';
 import {
   DEFAULT_IDLE_MINUTES,
   IDLE_OPTIONS,
@@ -27,12 +33,13 @@ export function SettingsPage() {
   const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
   const [idle, setIdle] = useState<IdleMinutes>(
-    () => readPin()?.idleMinutes ?? DEFAULT_IDLE_MINUTES,
+    () => readIdleOverride() ?? readPin()?.idleMinutes ?? DEFAULT_IDLE_MINUTES,
   );
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [roleKnown, setRoleKnown] = useState(false);
+  const [resetAt, setResetAt] = useState<string | null>(null);
   const [signOutBusy, setSignOutBusy] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
@@ -42,6 +49,7 @@ export function SettingsPage() {
       if (lookup.status !== 'ok') return;
       setOwner(isOwner(lookup.membership));
       setRole(lookup.membership.role === 'owner' ? 'owner' : 'cashier');
+      setResetAt(lookup.membership.pin_reset_at);
       setRoleKnown(true);
     });
   }, []);
@@ -78,7 +86,7 @@ export function SettingsPage() {
     setError(null);
     setBusy(true);
     try {
-      const written = await savePin(check.pin, idle, userId);
+      const written = await savePin(check.pin, idle, userId, resetAt);
       gate.refresh();
       // ما نقولش «اتحفظ» غير لما السجل يبقى موجود فعلًا (مراجعة 8، 2.6).
       if (!written || !readPin()) {
@@ -122,7 +130,16 @@ export function SettingsPage() {
         <h3 className="card__title card__title--spaced">{t('settingsIdle')}</h3>
         <div className="row">
           {IDLE_OPTIONS.map((option) => (
-            <Chip key={option} active={idle === option} onClick={() => setIdle(option)}>
+            <Chip
+              key={option}
+              active={idle === option}
+              onClick={() => {
+                setIdle(option);
+                // المدة بتتحفظ فورًا حتى لو الـPIN موجود بالفعل.
+                writeIdleOverride(option);
+                if (gate.hasPin) gate.refresh();
+              }}
+            >
               {t('settingsIdleOption', { minutes: option })}
             </Chip>
           ))}

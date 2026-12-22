@@ -6,6 +6,8 @@ import { normalizeIdle, type AttemptState, type IdleMinutes } from '../../domain
 
 const PIN_KEY = 'tally.pin.v1';
 const ATTEMPTS_KEY = 'tally.pin_attempts.v1';
+/** مدة الخمول المختارة من الإعدادات، مستقلة عن حفظ الـPIN (مراجعة هليوم، متوسط). */
+const IDLE_KEY = 'tally.pin_idle.v1';
 const ITERATIONS = 120_000;
 
 export interface PinRecord {
@@ -16,6 +18,12 @@ export interface PinRecord {
   idleMinutes: IdleMinutes;
   /** صاحب الـPIN — الدخول بنفس الحساب هو اللي بيلغيه (خطة 8.4). */
   userId: string;
+  /**
+   * قيمة `pin_reset_at` وقت إنشاء الـPIN. المقارنة بالقيمة دي بدل مقارنة
+   * ساعة السيرفر بساعة الجهاز (مراجعة هليوم، متوسط): ساعة كاشير متقدمة كانت
+   * تخلّي طلب الإلغاء يفوت.
+   */
+  resetAt?: string | null;
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -64,6 +72,25 @@ export function readPin(): PinRecord | null {
   }
 }
 
+/** مدة الخمول المختارة (مستقلة عن وجود PIN). */
+export function readIdleOverride(): IdleMinutes | null {
+  try {
+    const raw = localStorage.getItem(IDLE_KEY);
+    if (!raw) return null;
+    return normalizeIdle(Number(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function writeIdleOverride(minutes: IdleMinutes): void {
+  try {
+    localStorage.setItem(IDLE_KEY, String(minutes));
+  } catch {
+    /* التخزين ممنوع */
+  }
+}
+
 export function clearPin(): void {
   try {
     localStorage.removeItem(PIN_KEY);
@@ -77,6 +104,7 @@ export async function savePin(
   pin: string,
   idleMinutes: IdleMinutes,
   userId: string,
+  resetAt: string | null = null,
 ): Promise<PinRecord | null> {
   const salt = new Uint8Array(16);
   globalThis.crypto.getRandomValues(salt);
@@ -88,6 +116,7 @@ export async function savePin(
     createdAt: new Date().toISOString(),
     idleMinutes,
     userId,
+    resetAt,
   };
   try {
     localStorage.setItem(PIN_KEY, JSON.stringify(record));

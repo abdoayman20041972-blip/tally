@@ -6,7 +6,14 @@
  * tick لوحدها، فالقفل اليدوي كان بيتأخر لحد 30 ثانية (مراجعة ميوز 8، 2.2)،
  * ومنطق النشاط كان بيفتح الشاشة لوحده (2.1).
  */
-import { readAttempts, readPin, verifyPin, writeAttempts, clearPin } from '../../data/repos/pin';
+import {
+  clearPin,
+  readAttempts,
+  readIdleOverride,
+  readPin,
+  verifyPin,
+  writeAttempts,
+} from '../../data/repos/pin';
 import type { PinRecord } from '../../data/repos/pin';
 import {
   isLocked,
@@ -41,7 +48,8 @@ function compute(): GateSnapshot {
     shouldAskForPin({
       hasPin: true,
       unlockedAt,
-      idleMinutes: record.idleMinutes,
+      // مدة الخمول من الإعدادات لو المستخدم غيّرها بعد إنشاء الـPIN.
+      idleMinutes: readIdleOverride() ?? record.idleMinutes,
       now: Date.now(),
       locked: manualLock,
     });
@@ -145,8 +153,10 @@ export function syncPinOwner(userId: string | null): void {
  * وبنطلب PIN جديد (مراجعة 8، 1.3).
  */
 export function applyOwnerReset(pinResetAt: string | null): void {
-  if (!record || !pinResetAt) return;
-  if (!ownerResetPin(record.createdAt, pinResetAt)) return;
+  if (!record) return;
+  // المقارنة بالقيمة اللي اتخدت وقت إنشاء الـPIN، مش بساعة الجهاز.
+  const changed = (record.resetAt ?? null) !== (pinResetAt ?? null);
+  if (!changed && !ownerResetPin(record.createdAt, pinResetAt)) return;
   clearPin();
   record = null;
   attempts = { wrong: 0, lockedUntil: 0 };
