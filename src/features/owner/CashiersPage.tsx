@@ -31,8 +31,7 @@ export function CashiersPage() {
 
   const load = useCallback(async () => {
     const lookup = await lookupMyMembership();
-    // فشل الفحص مش «مش مالك»: المالك كان بيتطرد للرئيسية لما النت يقطع
-    // (مراجعة هليوم، متوسط). بنفرّق بين الحالتين.
+    // فشل الفحص مش «مش مالك»: المالك كان بيتطرد للرئيسية لما النت يقطع.
     if (lookup.status === 'error') {
       setError(t('cashiersNetwork'));
       setScreen('error');
@@ -174,8 +173,7 @@ export function CashiersPage() {
   if (screen === 'checking') return <p className="muted">{t('cashiersLoading')}</p>;
   // حالة خطأ ما تعرضش فورم إضافة ولا قايمة فاضية كأن مفيش كاشيرين (مراجعة 8، 1.10).
   if (screen === 'error') {
-    // السر بيتعرض هنا كمان: لو إعادة التحميل بعد الإنشاء فشلت، الباسورد ما يضيعش
-    // مع شاشة الخطأ (مراجعة 9، أولوية 2).
+    // السر بيتعرض هنا كمان: لو إعادة التحميل بعد الإنشاء فشلت، الباسورد ما يضيعش.
     return (
       <div className="page">
         <section className="card">
