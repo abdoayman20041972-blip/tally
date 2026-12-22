@@ -11,7 +11,7 @@ export type SessionGate = 'ok' | 'blocked' | 'offline';
 
 export function decideSessionGate(lookup: MembershipLookup): SessionGate {
   if (lookup.status === 'error') return 'offline';
-  if (lookup.status === 'none') return 'blocked';
+  if (lookup.status === 'none' || lookup.status === 'duplicate') return 'blocked';
   return membershipState(lookup.membership.active, lookup.membership.removed_at) === 'ok'
     ? 'ok'
     : 'blocked';

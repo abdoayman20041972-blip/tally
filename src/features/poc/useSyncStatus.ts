@@ -13,7 +13,8 @@ export interface SyncStatusView {
   signedIn: boolean;
   connected: boolean;
   hasSynced: boolean;
-  pendingCount: number;
+  /** عدد المعلّق، أو null لو القراءة فشلت — ما بيتحسبش صفر. */
+  pendingCount: number | null;
   error: string | null;
   /** آخر فشل رفع كان شبكة/سيرفر مؤقت: الشارة ما تبقاش «مشكلة». */
   transient: boolean;
@@ -43,7 +44,7 @@ export function useSyncStatus(): SyncStatusView {
           ...prev,
           connected: status.connected,
           hasSynced: status.hasSynced,
-          pendingCount: pendingCount ?? 0,
+          pendingCount,
           error: status.error,
           transient: readUploadLevel() === 'transient',
         }));

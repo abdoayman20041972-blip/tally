@@ -20,7 +20,11 @@ export interface MyMembership {
  * كتطبيق offline-first (مراجعة 9، 2.3).
  */
 export type MembershipLookup =
-  { status: 'ok'; membership: MyMembership } | { status: 'none' } | { status: 'error' };
+  | { status: 'ok'; membership: MyMembership }
+  | { status: 'none' }
+  /** أكتر من صف عضوية: حالة مرفوضة في القاعدة، وبتتقفل مش بتكمّل. */
+  | { status: 'duplicate' }
+  | { status: 'error' };
 
 /** مهلة فحص العضوية: طلب معلّق ما يخلّيش الشاشة واقفة على «بنتأكد من حسابك». */
 const LOOKUP_TIMEOUT_MS = 10_000;
@@ -42,7 +46,12 @@ export async function lookupMyMembership(): Promise<MembershipLookup> {
   const result = await Promise.race([query, timeout]);
   if ('timedOut' in result) return { status: 'error' };
   const { data, error } = result;
-  if (error) return { status: 'error' };
+  if (error) {
+    // maybeSingle مع صفين = خطأ؛ الحالة دي «مرفوض» مش «أوفلاين» (مراجعة GLM، متوسط-3).
+    const code = (error as { code?: string }).code ?? '';
+    if (code === 'PGRST116') return { status: 'duplicate' };
+    return { status: 'error' };
+  }
   if (!data) return { status: 'none' };
   return { status: 'ok', membership: data as MyMembership };
 }

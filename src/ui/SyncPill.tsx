@@ -5,7 +5,8 @@ export type SyncState =
 
 export interface SyncPillProps {
   state: SyncState;
-  pendingCount?: number;
+  /** null = العدد مش معروف (فشل قراءة الطابور)، مش صفر. */
+  pendingCount?: number | null;
   onClick?: () => void;
 }
 
@@ -24,15 +25,19 @@ const toneByState: Record<SyncState, string> = {
  * النص الظاهر قصير (سطر واحد على 390px)، والوصف الكامل في aria-label وفي التفاصيل.
  */
 export function SyncPill({ state, pendingCount = 0, onClick }: SyncPillProps) {
+  const unknown = pendingCount === null;
+  const count = pendingCount ?? 0;
   const label =
     state === 'online'
       ? t('syncShortOnline')
       : state === 'syncing'
         ? t('syncShortSyncing')
         : state === 'offline'
-          ? pendingCount > 0
-            ? t('syncShortPending', { count: pendingCount })
-            : t('syncShortOffline')
+          ? unknown
+            ? t('syncShortUnknown')
+            : count > 0
+              ? t('syncShortPending', { count })
+              : t('syncShortOffline')
           : state === 'review'
             ? t('syncShortReview', { count: pendingCount })
             : state === 'problem'
@@ -47,9 +52,11 @@ export function SyncPill({ state, pendingCount = 0, onClick }: SyncPillProps) {
       : state === 'syncing'
         ? t('syncInProgress')
         : state === 'offline'
-          ? pendingCount > 0
-            ? t('syncPending', { count: pendingCount })
-            : t('syncOffline')
+          ? unknown
+            ? t('syncUnknown')
+            : count > 0
+              ? t('syncPending', { count })
+              : t('syncOffline')
           : state === 'review'
             ? t('syncReview', { count: pendingCount })
             : state === 'problem'

@@ -115,7 +115,14 @@ export function readAttempts(): AttemptState {
     const raw = localStorage.getItem(ATTEMPTS_KEY);
     if (!raw) return { wrong: 0, lockedUntil: 0 };
     const parsed = JSON.parse(raw) as Partial<AttemptState>;
-    return { wrong: Number(parsed.wrong ?? 0), lockedUntil: Number(parsed.lockedUntil ?? 0) };
+    // عدّاد فاسد (نص غير رقمي) كان بيبقى NaN فيعطّل القفل التصاعدي كله
+    // (مراجعة هليوم، متوسط). أي قيمة مش رقم منتهي بترجع لصفر.
+    const wrong = Number(parsed.wrong ?? 0);
+    const lockedUntil = Number(parsed.lockedUntil ?? 0);
+    return {
+      wrong: Number.isFinite(wrong) && wrong > 0 ? wrong : 0,
+      lockedUntil: Number.isFinite(lockedUntil) && lockedUntil > 0 ? lockedUntil : 0,
+    };
   } catch {
     return { wrong: 0, lockedUntil: 0 };
   }

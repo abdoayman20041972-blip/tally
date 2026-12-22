@@ -6,7 +6,7 @@ import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
 import { SecretCard, type Secret } from './SecretCard';
-import { getMyMembership, isOwner } from '../../data/repos/membership';
+import { isOwner, lookupMyMembership } from '../../data/repos/membership';
 import {
   callManage,
   manageRejectionKey,
@@ -30,8 +30,15 @@ export function CashiersPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const membership = await getMyMembership();
-    if (!isOwner(membership)) {
+    const lookup = await lookupMyMembership();
+    // فشل الفحص مش «مش مالك»: المالك كان بيتطرد للرئيسية لما النت يقطع
+    // (مراجعة هليوم، متوسط). بنفرّق بين الحالتين.
+    if (lookup.status === 'error') {
+      setError(t('cashiersNetwork'));
+      setScreen('error');
+      return;
+    }
+    if (lookup.status !== 'ok' || !isOwner(lookup.membership)) {
       setScreen('denied');
       return;
     }
