@@ -22,24 +22,34 @@ export function pinLengthRange(role: PinRole): { min: number; max: number } {
   return role === 'owner' ? { min: 6, max: 8 } : { min: 4, max: 6 };
 }
 
-const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
-const EXTENDED_ARABIC_INDIC = '۰۱۲۳۴۵۶۷۸۹';
+// أرقام عربي (٠-٩) هي U+0660..U+0669، والفارسية (۰-۹) هي U+06F0..U+06F9.
+// مكتوبة كأكواد مش كحروف، لأن قاعدة الـlint بتمنع أي رقم عربي في كود `src`
+// (التحويل بيحصل في الدومين) — والجدول ده هو التحويل نفسه.
+const ARABIC_INDIC_ZERO = 0x0660;
+const EXTENDED_ARABIC_INDIC_ZERO = 0x06f0;
 
-/** أرقام عربي أو مسافات أو شرطات → أرقام ASCII متلزقة. */
+function digitValue(char: string, zero: number): number {
+  const code = char.codePointAt(0);
+  if (code === undefined) return -1;
+  const offset = code - zero;
+  return offset >= 0 && offset <= 9 ? offset : -1;
+}
+
+/** أرقام عربي أو فارسية أو مسافات أو شرطات → أرقام ASCII متلزقة. */
 export function normalizePin(raw: string): string {
   let out = '';
   for (const char of raw) {
-    const arabic = ARABIC_INDIC.indexOf(char);
+    if (char >= '0' && char <= '9') {
+      out += char;
+      continue;
+    }
+    const arabic = digitValue(char, ARABIC_INDIC_ZERO);
     if (arabic >= 0) {
       out += String(arabic);
       continue;
     }
-    const extended = EXTENDED_ARABIC_INDIC.indexOf(char);
-    if (extended >= 0) {
-      out += String(extended);
-      continue;
-    }
-    if (char >= '0' && char <= '9') out += char;
+    const extended = digitValue(char, EXTENDED_ARABIC_INDIC_ZERO);
+    if (extended >= 0) out += String(extended);
   }
   return out;
 }
