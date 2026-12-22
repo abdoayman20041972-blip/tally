@@ -138,9 +138,9 @@ begin
       perform public.log_rejected_op(v_shop, v_user, v_op_id, v_kind, 'bad_device', 'shared');
     return jsonb_build_object('status', 'rejected', 'reason', 'bad_device');
     end if;
-    -- كود الجهاز شكل واحد محدد (A1، A2، ...) — قبل كده أي كاشير كان يقدر
+    -- كود الجهاز شكل واحد محدد (A1، C1، ...) — قبل كده أي كاشير كان يقدر
     -- يسجّل أجهزة بأي كود وبأي عدد (مراجعة هليوم، عالي-5).
-    if v_code !~ '^A[1-9][0-9]{0,2}$' then
+    if v_code !~ '^[A-Z][1-9][0-9]{0,2}$' then
       perform public.log_rejected_op(v_shop, v_user, v_op_id, v_kind, 'bad_device_code', 'shared');
     return jsonb_build_object('status', 'rejected', 'reason', 'bad_device_code');
     end if;

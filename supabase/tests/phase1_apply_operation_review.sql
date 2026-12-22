@@ -27,11 +27,13 @@ insert into public.devices (id, shop_id, code, name, created_by) values
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"dddddddd-5555-4000-8000-000000000003"}';
 select is(
-  (public.apply_operation('{"kind":"register_device","op_id":"99999999-5555-4000-8000-000000000001","code":"A9","name":"جهاز موقوف","performed_at":"2026-12-22T10:00:00Z"}'::jsonb))->>'status',
+  (public.apply_operation('{"kind":"register_device","op_id":"99999999-5555-4000-8000-000000000001","device_code":"A9","name":"جهاز موقوف","performed_at":"2026-12-22T10:00:00Z"}'::jsonb))->>'status',
   'review',
   'عملية العضو الموقوف بترجع review مش rejected'
 );
 
+-- القراءة كـsuperuser: RLS على review_queue مش بتسمح للكاشير يقرا صفوف المراجعة.
+reset role;
 select is(
   (select count(*)::int from public.review_queue
    where op_id = '99999999-5555-4000-8000-000000000001'
@@ -41,17 +43,18 @@ select is(
 );
 
 -- 2. كود جهاز مش على الشكل المحدد → rejected.
+set local role authenticated;
 set local request.jwt.claims = '{"sub":"dddddddd-5555-4000-8000-000000000002"}';
 select is(
-  (public.apply_operation('{"kind":"register_device","op_id":"99999999-5555-4000-8000-000000000002","code":"X99","name":"جهاز"}'::jsonb))->>'reason',
+  (public.apply_operation('{"kind":"register_device","op_id":"99999999-5555-4000-8000-000000000002","device_code":"X99","name":"جهاز"}'::jsonb))->>'reason',
   'bad_device_code',
   'كود جهاز مش على شكل A<رقم> بيترفض'
 );
 
 -- 3. كاشير بيغيّر اسم جهاز المالك → مرفوض ومفيش تغيير في الجدول.
 select is(
-  (public.apply_operation('{"kind":"rename_device","op_id":"99999999-5555-4000-8000-000000000003","code":"A1","name":"اسم تاني"}'::jsonb))->>'reason',
-  'rejected',
+  (public.apply_operation('{"kind":"rename_device","op_id":"99999999-5555-4000-8000-000000000003","device_code":"A1","name":"اسم تاني"}'::jsonb))->>'reason',
+  'device_not_found',
   'كاشير مش صاحب الجهاز ما بيغيّرش اسمه'
 );
 

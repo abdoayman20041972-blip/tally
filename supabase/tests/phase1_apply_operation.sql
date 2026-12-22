@@ -19,8 +19,11 @@ insert into public.shop_members (id, user_id, shop_id, display_name, role) value
   ('eeeeeeee-0000-4000-8000-000000000002', 'dddddddd-0000-4000-8000-000000000002',
    '44444444-4444-4444-8444-444444444444', 'كاشير', 'cashier');
 
-insert into public.devices (id, shop_id, code, name) values
-  ('ffffffff-0000-4000-8000-000000000001', '44444444-4444-4444-8444-444444444444', 'A1', 'جهاز 1');
+insert into public.devices (id, shop_id, code, name, created_by) values
+  ('ffffffff-0000-4000-8000-000000000001', '44444444-4444-4444-8444-444444444444', 'A1', 'جهاز 1',
+   'dddddddd-0000-4000-8000-000000000001'),
+  ('ffffffff-0000-4000-8000-000000000002', '44444444-4444-4444-8444-444444444444', 'A2', 'جهاز الكاشير',
+   'dddddddd-0000-4000-8000-000000000002');
 
 -- 1. المالك يعدّل صلاحية → applied.
 set local role authenticated;
@@ -62,11 +65,11 @@ select is(
   'الكاشير مرفوض على الصلاحيات'
 );
 
--- 6. الكاشير يغيّر اسم جهاز → applied (النوع ده مش مالك-بس).
+-- 6. الكاشير يغيّر اسم جهازه هو → applied (اسم جهاز المالك مش من حقه، عالي-5).
 select is(
-  (public.apply_operation('{"kind":"rename_device","op_id":"99999999-0000-4000-8000-000000000003","device_code":"A1","name":"جهاز الكاشير"}'::jsonb))->>'status',
+  (public.apply_operation('{"kind":"rename_device","op_id":"99999999-0000-4000-8000-000000000003","device_code":"A2","name":"جهاز الكاشير 2"}'::jsonb))->>'status',
   'applied',
-  'الكاشير يغيّر اسم الجهاز'
+  'الكاشير يغيّر اسم جهازه هو'
 );
 
 -- 7. صف op_log اتكتب لكل عملية مطبقة (بنعدّ بصلاحية السيرفر: الكاشير مش بيشوف سجل المالك).
