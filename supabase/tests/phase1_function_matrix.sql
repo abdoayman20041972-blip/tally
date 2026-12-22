@@ -14,6 +14,9 @@ select is(
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and has_function_privilege('anon', p.oid, 'execute')
+      -- `keepalive_ping` استثناء مقصود من المرحلة 0: anon بيناديها عشان
+      -- التطبيق يعرف إن الشبكة شغالة، وهي بترجع وقت بس.
+      and p.proname <> 'keepalive_ping'
   ),
   '',
   'مفيش دالة في public ينفذها anon'

@@ -1,4 +1,7 @@
 /** ربط مفتاح الصلاحية بمفتاح النص في i18n (19 مفتاح، خطة 7.4). */
+import type { Messages } from '../../i18n/ar';
+
+export type TextKey = keyof Messages;
 const KEYS: Record<string, string> = {
   sale_open: 'permSaleOpen',
   collect_debt: 'permCollectDebt',
@@ -21,6 +24,6 @@ const KEYS: Record<string, string> = {
   monthly_report: 'permMonthlyReport',
 };
 
-export function permissionLabelKey(action: string): string {
-  return KEYS[action] ?? 'permUnknown';
+export function permissionLabelKey(action: string): TextKey {
+  return (KEYS[action] ?? 'permUnknown') as TextKey;
 }
