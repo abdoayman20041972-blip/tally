@@ -1,0 +1,243 @@
+/** شاشة الكاشيرين — للمالك بس (المرحلة 1، بند 6 — خطة 7.8). */
+import { useCallback, useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { Banner } from '../../ui/Banner';
+import { Button } from '../../ui/Button';
+import { Field } from '../../ui/Field';
+import { t } from '../../i18n/ar';
+import { getMyMembership, isOwner } from '../../data/repos/membership';
+import {
+  callManage,
+  manageRejectionKey,
+  type ManageAction,
+  type ManagedMember,
+} from '../../app/manage-accounts';
+import { dropCashier, sortCashiers, statusLabelKey, upsertCashier } from './cashiers';
+
+type ScreenState = 'checking' | 'denied' | 'ready' | 'error';
+
+interface Secret {
+  name: string;
+  password: string;
+}
+
+export function CashiersPage() {
+  const [screen, setScreen] = useState<ScreenState>('checking');
+  const [members, setMembers] = useState<ManagedMember[]>([]);
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [secret, setSecret] = useState<Secret | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [confirming, setConfirming] = useState<ManagedMember | null>(null);
+
+  const load = useCallback(async () => {
+    const membership = await getMyMembership();
+    if (!isOwner(membership)) {
+      setScreen('denied');
+      return;
+    }
+    const result = await callManage('list');
+    if (result.outcome !== 'ok') {
+      setError(
+        result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
+      );
+      setScreen('error');
+      return;
+    }
+    setMembers(sortCashiers(result.data?.members ?? []));
+    setScreen('ready');
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function run(action: ManageAction, payload: Record<string, unknown>): Promise<boolean> {
+    setBusy(action);
+    setError(null);
+    setCopied(false);
+    try {
+      const result = await callManage(action, payload);
+      if (result.outcome === 'ok') return true;
+      setError(
+        result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
+      );
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function addCashier(event: React.FormEvent) {
+    event.preventDefault();
+    const ok = await run('create', { email, display_name: name });
+    if (!ok) return;
+    setEmail('');
+    setName('');
+    await load();
+  }
+
+  async function changePassword(member: ManagedMember) {
+    setBusy(`password-${member.id}`);
+    setError(null);
+    setCopied(false);
+    try {
+      const result = await callManage('set_password', { user_id: member.user_id });
+      if (result.outcome !== 'ok') {
+        setError(
+          result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
+        );
+        return;
+      }
+      setSecret({ name: member.display_name, password: result.data?.password ?? '' });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleMember(member: ManagedMember) {
+    const action: ManageAction = member.status === 'active' ? 'disable' : 'enable';
+    setBusy(`toggle-${member.id}`);
+    setError(null);
+    try {
+      const result = await callManage(action, { user_id: member.user_id });
+      if (result.outcome !== 'ok') {
+        setError(
+          result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
+        );
+        return;
+      }
+      const updated = result.data?.member;
+      if (updated) setMembers((current) => upsertCashier(current, updated));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function removeMember(member: ManagedMember) {
+    setBusy(`remove-${member.id}`);
+    setError(null);
+    try {
+      const result = await callManage('remove', { user_id: member.user_id });
+      if (result.outcome !== 'ok') {
+        setError(
+          result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
+        );
+        return;
+      }
+      setMembers((current) => dropCashier(current, member.id));
+      setConfirming(null);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function copySecret() {
+    if (!secret) return;
+    try {
+      await navigator.clipboard.writeText(secret.password);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  // الكاشير اللي بيفتح الرابط بيرجع للرئيسية — الإخفاء مش كفاية.
+  if (screen === 'denied') return <Navigate to="/" replace />;
+  if (screen === 'checking') return <p className="muted">{t('cashiersLoading')}</p>;
+
+  return (
+    <div className="page">
+      <section className="card">
+        <h1 className="card__title">{t('cashiersTitle')}</h1>
+        <p className="muted">{t('cashiersIntro')}</p>
+        {error ? (
+          <Banner tone="danger" actionLabel={t('cashiersRetry')} onAction={() => void load()}>
+            {error}
+          </Banner>
+        ) : null}
+      </section>
+
+      {secret ? (
+        <section className="card">
+          <h2 className="card__title">{t('cashiersPasswordTitle', { name: secret.name })}</h2>
+          <p className="muted">{t('cashiersPasswordOnce')}</p>
+          <Field label={t('cashiersPassword')} value={secret.password} readOnly numeric />
+          <div className="row">
+            <Button variant="secondary" onClick={() => void copySecret()}>
+              {copied ? t('cashiersCopied') : t('cashiersCopy')}
+            </Button>
+            <Button variant="ghost" onClick={() => setSecret(null)}>
+              {t('cashiersRemoveNo')}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="card">
+        <h2 className="card__title">{t('cashiersAddTitle')}</h2>
+        <form onSubmit={(event) => void addCashier(event)} noValidate>
+          <Field label={t('cashiersName')} value={name} onChange={setName} />
+          <Field label={t('cashiersEmail')} value={email} onChange={setEmail} numeric />
+          <Button type="submit" loading={busy === 'create'}>
+            {t('cashiersAdd')}
+          </Button>
+        </form>
+      </section>
+
+      <section className="card">
+        <h2 className="card__title">{t('cashiersTitle')}</h2>
+        {members.length === 0 ? (
+          <p className="muted">{t('cashiersEmpty')}</p>
+        ) : (
+          <ul className="list">
+            {members.map((member) => (
+              <li key={member.id} className="list__row">
+                <div>
+                  <strong>{member.display_name}</strong>
+                  <p className="muted">{member.email}</p>
+                  <span className="tag">{t(statusLabelKey(member.status))}</span>
+                </div>
+                <div className="row">
+                  <Button
+                    variant="secondary"
+                    loading={busy === `password-${member.id}`}
+                    onClick={() => void changePassword(member)}
+                  >
+                    {t('cashiersSetPassword')}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    loading={busy === `toggle-${member.id}`}
+                    onClick={() => void toggleMember(member)}
+                  >
+                    {member.status === 'active' ? t('cashiersDisable') : t('cashiersEnable')}
+                  </Button>
+                  <Button variant="danger" onClick={() => setConfirming(member)}>
+                    {t('cashiersRemove')}
+                  </Button>
+                </div>
+                {confirming && confirming.id === member.id ? (
+                  <Banner
+                    tone="warning"
+                    title={t('cashiersRemove')}
+                    actionLabel={
+                      busy === `remove-${member.id}` ? t('cashiersLoading') : t('cashiersRemoveYes')
+                    }
+                    onAction={() => void removeMember(member)}
+                    secondaryLabel={t('cashiersRemoveNo')}
+                    onSecondary={() => setConfirming(null)}
+                  >
+                    {t('cashiersRemoveConfirm', { name: member.display_name })}
+                  </Banner>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

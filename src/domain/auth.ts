@@ -40,3 +40,16 @@ export function isSessionExpired(error: unknown): boolean {
         : '';
   return /401|jwt expired|invalid claim|refresh.?token|session.?expired/i.test(text);
 }
+
+/** حقول العضوية اللي بتحدد «مالك نشط» — نفس شرط callerIsOwner في Edge Function. */
+export interface MembershipFlags {
+  role: 'owner' | 'cashier';
+  active: boolean;
+  removed_at: string | null;
+}
+
+/** مالك نشط = owner + active + مش مشال. أي حالة تانية = مش مالك. */
+export function isOwnerMembership(membership: MembershipFlags | null): boolean {
+  if (!membership) return false;
+  return membership.role === 'owner' && membership.active && membership.removed_at === null;
+}

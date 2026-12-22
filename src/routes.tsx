@@ -5,6 +5,7 @@ import { LogsPage } from './features/logs/LogsPage';
 import { NotFoundPage } from './features/home/NotFoundPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireSession } from './features/auth/RequireSession';
+import { CashiersPage } from './features/owner/CashiersPage';
 
 /** مسارات المرحلة 0 + الدخول (المرحلة 1، بند 5). */
 export function AppRoutes() {
@@ -24,6 +25,14 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <PocPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/cashiers"
+        element={
+          <RequireSession>
+            <CashiersPage />
           </RequireSession>
         }
       />
