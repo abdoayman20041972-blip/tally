@@ -51,3 +51,15 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
+
+  # فحص أنواع دالة manage-accounts (Deno): الملفات دي بره eslint وtsc، فأي خطأ
+  # أنواع ما كانش بيتكشف غير وقت النشر (مراجعة هليوم، عالي-10 / مراجعة 13).
+  deno-check:
+    name: manage-accounts types (deno)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v1.x
+      - run: deno check supabase/functions/manage-accounts/index.ts
