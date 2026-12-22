@@ -35,7 +35,11 @@ function digitValue(char: string, zero: number): number {
   return offset >= 0 && offset <= 9 ? offset : -1;
 }
 
-/** أرقام عربي أو فارسية أو مسافات أو شرطات → أرقام ASCII متلزقة. */
+/**
+ * أرقام عربي أو فارسية أو مسافات أو شرطات → أرقام ASCII متلزقة.
+ * أي حرف تاني بيترجّع زي ما هو مع `invalid` عشان `validatePin` يرفضه بدل ما
+ * يشيله بصمت (مراجعة ميوز 8، 2.7).
+ */
 export function normalizePin(raw: string): string {
   let out = '';
   for (const char of raw) {
@@ -56,9 +60,22 @@ export function normalizePin(raw: string): string {
 
 export type PinCheck = { ok: true; pin: string } | { ok: false; reason: PinProblem };
 
+/** حروف غير مسموحة في الـPIN — بترفض بدل ما تتشال بصمت. */
+export function hasInvalidPinChars(raw: string): boolean {
+  for (const char of raw) {
+    if (char >= '0' && char <= '9') continue;
+    if (char === ' ' || char === '-') continue;
+    if (digitValue(char, ARABIC_INDIC_ZERO) >= 0) continue;
+    if (digitValue(char, EXTENDED_ARABIC_INDIC_ZERO) >= 0) continue;
+    return true;
+  }
+  return false;
+}
+
 export function validatePin(raw: string, role: PinRole): PinCheck {
   const pin = normalizePin(raw);
   const { min, max } = pinLengthRange(role);
+  if (hasInvalidPinChars(raw)) return { ok: false, reason: 'not_digits' };
   if (pin === '') return { ok: false, reason: 'empty' };
   if (pin.length < min) return { ok: false, reason: 'too_short' };
   if (pin.length > max) return { ok: false, reason: 'too_long' };

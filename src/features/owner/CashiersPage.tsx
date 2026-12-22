@@ -31,6 +31,7 @@ export function CashiersPage() {
   const [secret, setSecret] = useState<Secret | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState<ManagedMember | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const membership = await getMyMembership();
@@ -72,11 +73,32 @@ export function CashiersPage() {
 
   async function addCashier(event: React.FormEvent) {
     event.preventDefault();
-    const ok = await run('create', { email, display_name: name });
-    if (!ok) return;
-    setEmail('');
-    setName('');
-    await load();
+    setBusy('create');
+    setError(null);
+    setCopied(false);
+    try {
+      // الباسورد بيرجع مرة واحدة في الرد — لازم يتعرض هنا، مش يترمي (مراجعة 8، 1.2).
+      const result = await callManage('create', { email, display_name: name });
+      if (result.outcome !== 'ok') {
+        setError(
+          result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
+        );
+        return;
+      }
+      const created = result.data?.member;
+      const password = result.data?.password ?? '';
+      setEmail('');
+      setName('');
+      if (created && password) setSecret({ name: created.display_name, password });
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function resetPin(member: ManagedMember) {
+    const ok = await run('reset_pin', { user_id: member.user_id });
+    if (ok) setNotice(t('cashiersPinReset', { name: member.display_name }));
   }
 
   async function changePassword(member: ManagedMember) {
@@ -147,6 +169,19 @@ export function CashiersPage() {
   // الكاشير اللي بيفتح الرابط بيرجع للرئيسية — الإخفاء مش كفاية.
   if (screen === 'denied') return <Navigate to="/" replace />;
   if (screen === 'checking') return <p className="muted">{t('cashiersLoading')}</p>;
+  // حالة خطأ ما تعرضش فورم إضافة ولا قايمة فاضية كأن مفيش كاشيرين (مراجعة 8، 1.10).
+  if (screen === 'error') {
+    return (
+      <div className="page">
+        <section className="card">
+          <h1 className="card__title">{t('cashiersTitle')}</h1>
+          <Banner tone="danger" actionLabel={t('cashiersRetry')} onAction={() => void load()}>
+            {error ?? t('cashiersNetwork')}
+          </Banner>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
@@ -157,6 +192,11 @@ export function CashiersPage() {
           <Banner tone="danger" actionLabel={t('cashiersRetry')} onAction={() => void load()}>
             {error}
           </Banner>
+        ) : null}
+        {notice ? (
+          <p className="tag" role="status">
+            {notice}
+          </p>
         ) : null}
       </section>
 
@@ -201,23 +241,38 @@ export function CashiersPage() {
                   <span className="tag">{t(statusLabelKey(member.status))}</span>
                 </div>
                 <div className="row">
-                  <Button
-                    variant="secondary"
-                    loading={busy === `password-${member.id}`}
-                    onClick={() => void changePassword(member)}
-                  >
-                    {t('cashiersSetPassword')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    loading={busy === `toggle-${member.id}`}
-                    onClick={() => void toggleMember(member)}
-                  >
-                    {member.status === 'active' ? t('cashiersDisable') : t('cashiersEnable')}
-                  </Button>
-                  <Button variant="danger" onClick={() => setConfirming(member)}>
-                    {t('cashiersRemove')}
-                  </Button>
+                  {member.role === 'cashier' ? (
+                    <Button
+                      variant="secondary"
+                      loading={busy === `password-${member.id}`}
+                      onClick={() => void changePassword(member)}
+                    >
+                      {t('cashiersSetPassword')}
+                    </Button>
+                  ) : null}
+                  {member.role === 'cashier' ? (
+                    <Button
+                      variant="ghost"
+                      loading={busy === `reset-pin-${member.id}`}
+                      onClick={() => void resetPin(member)}
+                    >
+                      {t('cashiersResetPin')}
+                    </Button>
+                  ) : null}
+                  {member.role === 'cashier' ? (
+                    <Button
+                      variant="ghost"
+                      loading={busy === `toggle-${member.id}`}
+                      onClick={() => void toggleMember(member)}
+                    >
+                      {member.status === 'active' ? t('cashiersDisable') : t('cashiersEnable')}
+                    </Button>
+                  ) : null}
+                  {member.role === 'cashier' ? (
+                    <Button variant="danger" onClick={() => setConfirming(member)}>
+                      {t('cashiersRemove')}
+                    </Button>
+                  ) : null}
                 </div>
                 {confirming && confirming.id === member.id ? (
                   <Banner

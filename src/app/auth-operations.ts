@@ -26,10 +26,6 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   });
   if (error) return { status: 'error', kind: classifySignInError(error) };
 
-  // الدخول بنفس الحساب بيلغي الـPIN المحلي (خطة 8.4) — من غير ما نمسح بيانات معلقة.
-  const userId = await currentUserId();
-  if (userId) clearPinIfSameUser(userId);
-
   // صف العضوية: RLS بتسمح للمستخدم يقرا صفه بس.
   const { data, error: memberError } = await supabase
     .from('shop_members')
@@ -44,6 +40,11 @@ export async function signIn(email: string, password: string): Promise<SignInRes
 
   const row = data as { active: boolean; removed_at: string | null };
   const state = membershipState(row.active, row.removed_at);
+  // مسح الـPIN بعد التأكد من العضوية، مش قبلها (مراجعة 8، 2.3).
+  if (state === 'ok') {
+    const userId = await currentUserId();
+    if (userId) clearPinIfSameUser(userId);
+  }
   if (state !== 'ok') {
     // الحساب الموقوف ما يقعدش داخل: بنخرج محليًا بعد ما نرفع اللي عليه (المزامنة بتتكفل بالرفع).
     await supabase.auth.signOut({ scope: 'local' });

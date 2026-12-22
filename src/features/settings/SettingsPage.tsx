@@ -31,11 +31,13 @@ export function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [roleKnown, setRoleKnown] = useState(false);
 
   useEffect(() => {
     void getMyMembership().then((membership) => {
       setOwner(isOwner(membership));
       setRole(membership?.role === 'owner' ? 'owner' : 'cashier');
+      setRoleKnown(true);
     });
   }, []);
 
@@ -59,8 +61,13 @@ export function SettingsPage() {
     setError(null);
     setBusy(true);
     try {
-      await savePin(check.pin, idle, userId);
+      const written = await savePin(check.pin, idle, userId);
       gate.refresh();
+      // ما نقولش «اتحفظ» غير لما السجل يبقى موجود فعلًا (مراجعة 8، 2.6).
+      if (!written || !readPin()) {
+        setError(t('pinSaveFailed'));
+        return;
+      }
       gate.markUnlocked();
       setPin('');
       setConfirm('');
@@ -73,6 +80,10 @@ export function SettingsPage() {
   function removePin() {
     clearPin();
     gate.refresh();
+    if (readPin()) {
+      setError(t('pinSaveFailed'));
+      return;
+    }
     setPin('');
     setConfirm('');
     setError(null);
@@ -130,7 +141,7 @@ export function SettingsPage() {
             </p>
           ) : null}
           <div className="row">
-            <Button type="submit" loading={busy}>
+            <Button type="submit" loading={busy} disabled={!roleKnown}>
               {gate.hasPin ? t('pinChange') : t('pinCreate')}
             </Button>
             {gate.hasPin ? (

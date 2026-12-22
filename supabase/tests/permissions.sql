@@ -406,15 +406,19 @@ insert into public.review_queue (id, shop_id, op_id, kind, "by", performed_at, r
    'a7000000-0000-4000-8000-000000000002', 'update_setting',
    'a0000000-0000-4000-8000-000000000002', now(), now(), 'server_error', 'pending');
 
+-- poc_notes.shop_id نص، فبنكتب معرّفات المحلات كـuuid نصي عشان العضوية
+-- النشطة تتحقق منها (0018).
 insert into public.poc_notes (id, shop_id, body)
-values ('poc-test-a', 'shop-a', 'a'), ('poc-test-b', 'shop-b', 'b');
+values
+  ('poc-test-a', 'a1111111-1111-4111-8111-111111111111', 'a'),
+  ('poc-test-b', 'b2222222-2222-4222-8222-222222222222', 'b');
 
 -- ---------- قراءة poc_notes: محلها بس ----------
 
 -- 38. عضو بيشوف صفوف محله بس.
 set local role authenticated;
 set local request.jwt.claims =
-  '{"sub":"00000000-0000-0000-0000-0000000000a1","app_metadata":{"shop_id":"shop-a"}}';
+  '{"sub":"a0000000-0000-4000-8000-000000000002","app_metadata":{"shop_id":"a1111111-1111-4111-8111-111111111111"}}';
 select is(
   (select count(*)::int from public.poc_notes where id like 'poc-test-%'),
   1,
@@ -423,7 +427,8 @@ select is(
 
 -- 39. والكتابة لمحل تاني بترفض من سياسة الإدراج.
 select throws_ok(
-  $$ insert into public.poc_notes (id, shop_id, body) values ('poc-test-c', 'shop-b', 'c') $$::text,
+  $$ insert into public.poc_notes (id, shop_id, body)
+     values ('poc-test-c', 'b2222222-2222-4222-8222-222222222222', 'c') $$::text,
   '42501'::char(5),
   null::text,
   'insert with a foreign shop_id is rejected'::text

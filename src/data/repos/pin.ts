@@ -77,7 +77,7 @@ export async function savePin(
   pin: string,
   idleMinutes: IdleMinutes,
   userId: string,
-): Promise<PinRecord> {
+): Promise<PinRecord | null> {
   const salt = new Uint8Array(16);
   globalThis.crypto.getRandomValues(salt);
   const hash = await derive(pin, salt, ITERATIONS);
@@ -93,7 +93,8 @@ export async function savePin(
     localStorage.setItem(PIN_KEY, JSON.stringify(record));
     localStorage.removeItem(ATTEMPTS_KEY);
   } catch {
-    /* التخزين ممنوع — الـPIN ما اتحفظش، والشاشة هتقول للمستخدم */
+    // التخزين ممنوع أو ممتلئ: بنقول للمستخدم إن الحفظ فشل بدل نجاح كاذب.
+    return null;
   }
   return record;
 }
