@@ -3,7 +3,7 @@ import { createLookupCache } from '../../src/domain/lookup-cache';
 
 describe('كاش فحص العضوية (مراجعة 16)', () => {
   it('نداءان متزامنان بينفذوا طلب واحد', async () => {
-    let now = 0;
+    const now = 0;
     const cache = createLookupCache<string>(60_000, () => now);
     const run = vi.fn(async () => 'ok');
     const [a, b] = await Promise.all([cache.get(run), cache.get(run)]);
