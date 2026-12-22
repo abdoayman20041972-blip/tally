@@ -7,7 +7,7 @@ import { usePinGate } from '../pin/usePinGate';
 import { LockScreen } from '../pin/LockScreen';
 import { currentUserId, signOutLocal } from '../../app/auth-operations';
 import { lookupMyMembership } from '../../data/repos/membership';
-import { membershipState } from '../../domain/auth';
+import { decideSessionGate } from './session-gate';
 
 /**
  * حالة فحص العضوية للجلسة المحفوظة (مراجعة 9، 2.3):
@@ -47,7 +47,7 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
       const userId = await currentUserId();
       if (!alive) return;
       syncOwner(userId);
-      applyOwnerReset(lookup.membership.pin_reset_at);
+      applyOwnerReset(lookup.status === 'ok' ? lookup.membership.pin_reset_at : null);
       setCheck('ok');
     })();
     return () => {
