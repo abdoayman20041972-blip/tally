@@ -1,0 +1,24 @@
+# إعدادات Supabase المحلية — موجودة عشان الاختبارات (pgTAP) تشتغل بنفس الشكل
+# على أي جهاز وعلى CI، مش عشان نطبق حاجة على الحي.
+#
+# اللي محتاجينه بالظبط:
+# - قاعدة محلية بتتنزّل عليها الـmigrations (supabase db reset).
+# - auth مفعّل، لأن الاختبارات بتعمل صفوف في auth.users وبتستخدم الدورين
+#   anon/authenticated (الدورين بيتعملوا مع قاعدة Supabase نفسها).
+# - seed.sql بيثبّت إضافة pgtap، لأنها موجودة في صورة Postgres بتاعة Supabase
+#   بس مش مفعّلة. الـseed بيتشغّل محليًا بس، وعمره ما بيوصل للحي.
+#
+# الباقي كله على الـdefault بتاع الـCLI عن قصد: أقل حاجة تتغير، أقل حاجة تتفك.
+
+project_id = "tally"
+
+[db]
+port = 54322
+shadow_port = 54320
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+enabled = true

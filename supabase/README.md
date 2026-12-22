@@ -8,13 +8,17 @@
 | `migrations/0002_poc_notes.sql` | جدول التجربة `poc_notes` + سياساته الثلاثة + منح `authenticated` + إضافته لـpublication `powersync` + منح `SELECT` لدور النسخ                                                           |
 | `migrations/0003`–`0009`        | إصلاحات الجولة 0 (receipt_no، business_date، grants/publication، client_errors، قيود النزاهة، المفاتيح الأجنبية)                                                                        |
 | `tests/permissions.sql`         | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP)                                                                                                                                      |
+| `config.toml`                   | إعدادات Supabase المحلية اللي الاختبارات بتشغّل عليها (db + auth + seed)                                                                                                                 |
+| `seed.sql`                      | محلي بس: بيثبّت إضافة `pgtap` عشان `supabase test db` تشتغل                                                                                                                              |
 
 **الـpublication:** `0006` بتعمل publication اسمها `powersync` لو مش موجودة، وبتضيف الـ25 جدول
 وتمنح `SELECT` لدور النسخ بس. لو الـpublication مش موجودة وما اتعملتش، الملف بيفشل بخطأ واضح
 بدل ما يعدّي بهدوء.
 
-**الصلاحيات:** `authenticated` معاه 4 grants بس (poc_notes select/insert/update + client_errors insert).
-الـ25 جدول التانية مفيهاش أي grant للعميل — تتفتح جدول جدول مع المرحلة اللي محتاجاها ومعاها سياسة RLS.
+**الصلاحيات:** `authenticated` معاه 10 grants: `poc_notes` (select/insert/update)، `client_errors` (insert)،
+و`select` على `shop_members` و`devices` و`settings` و`cashier_permissions` و`op_log` و`review_queue` (0013).
+الـ19 جدول التانية مفيهاش أي grant للعميل — تتفتح جدول جدول مع المرحلة اللي محتاجاها ومعاها سياسة RLS.
+العدد مش مكتوب في اختبار؛ `tests/permissions.sql` بيقيس المصفوفة نفسها جدول جدول وسياسة سياسة.
 دور النسخ (`powersync_*`) هو اللي بياخد `SELECT` على الجداول اللي في الـpublication.
 
 ## المصدر
@@ -44,6 +48,13 @@ supabase test db        # تشغيل supabase/tests
 ```
 
 `supabase test db` محتاج اتصال بقاعدة فيها إضافة `pgtap` (موجودة على Supabase).
+
+محليًا: `supabase start` بيقرا `config.toml`، و`supabase db reset` بينزّل الـmigrations
+وبيشغّل `seed.sql` (اللي بيثبّت `pgtap`)، وبعدها `supabase test db`.
+
+**على CI:** الـworkflow `.github/workflows/ci.yml` فيه job اسمه `Database permissions (pgTAP)`
+بيشغّل نفس التلات خطوات على أي push لفرع `phase1/*` أو `main` وعلى كل PR. الاختبارات دي هي البوابة:
+أي migration بتفتح صلاحية أو سياسة زيادة بتفشل قبل ما حد يعمل `supabase db push`.
 
 ## اللي لسه مش في الريبو
 
