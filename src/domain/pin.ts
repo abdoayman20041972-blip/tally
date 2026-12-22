@@ -22,7 +22,7 @@ export function pinLengthRange(role: PinRole): { min: number; max: number } {
   return role === 'owner' ? { min: 6, max: 8 } : { min: 4, max: 6 };
 }
 
-// أرقام عربي (٠-٩) هي U+0660..U+0669، والفارسية (۰-۹) هي U+06F0..U+06F9.
+// الأرقام العربي هي U+0660..U+0669، والفارسية U+06F0..U+06F9.
 // مكتوبة كأكواد مش كحروف، لأن قاعدة الـlint بتمنع أي رقم عربي في كود `src`
 // (التحويل بيحصل في الدومين) — والجدول ده هو التحويل نفسه.
 const ARABIC_INDIC_ZERO = 0x0660;

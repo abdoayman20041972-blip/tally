@@ -99,9 +99,9 @@ select is(
 
 -- 8. باقي الـclaims ما بتتلمسش (sub وaud مثلاً).
 select is(
-  (public.custom_access_token_hook(
+  ((public.custom_access_token_hook(
     '{"user_id":"dddddddd-2222-4000-8000-000000000002","claims":{"sub":"dddddddd-2222-4000-8000-000000000002","aud":"authenticated","app_metadata":{}}}'::jsonb
-  ) -> 'claims' - 'app_metadata'),
+  ) -> 'claims') - 'app_metadata'),
   '{"sub":"dddddddd-2222-4000-8000-000000000002","aud":"authenticated"}'::jsonb,
   'other claims are preserved'
 );
