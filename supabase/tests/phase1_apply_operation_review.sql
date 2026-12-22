@@ -46,9 +46,9 @@ select is(
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"dddddddd-5555-4000-8000-000000000002"}';
 select is(
-  (public.apply_operation('{"kind":"register_device","op_id":"99999999-5555-4000-8000-000000000002","device_code":"X99","name":"جهاز"}'::jsonb))->>'reason',
+  (public.apply_operation('{"kind":"register_device","op_id":"99999999-5555-4000-8000-000000000002","device_code":"B0","name":"جهاز"}'::jsonb))->>'reason',
   'bad_device_code',
-  'كود جهاز مش على شكل A<رقم> بيترفض'
+  'كود جهاز مش على شكل حرف+رقم بيترفض'
 );
 
 -- 3. كاشير بيغيّر اسم جهاز المالك → مرفوض ومفيش تغيير في الجدول.
