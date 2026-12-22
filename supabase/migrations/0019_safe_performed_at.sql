@@ -69,7 +69,31 @@ begin
   where m.user_id = v_user and m.active and m.removed_at is null;
 
   if v_memberships = 0 then
-    return jsonb_build_object('status', 'rejected', 'reason', 'no_membership');
+    -- عضو موقوف أو مشال: العملية بتتحفظ في review_queue بدل ما تترمي (مراجعة
+    -- هليوم، عالي-2). «مفيش صف عضوية خالص» بس هو اللي بيترفض.
+    select m.shop_id into v_shop
+    from public.shop_members m
+    where m.user_id = v_user
+    order by (m.removed_at is null) desc, m.active desc
+    limit 1;
+    if v_shop is null then
+      return jsonb_build_object('status', 'rejected', 'reason', 'no_membership');
+    end if;
+    insert into public.applied_ops (id, status, at)
+    values (v_op_id, 'review', now())
+    on conflict (id) do nothing;
+    insert into public.review_queue
+      (id, shop_id, op_id, kind, payload, before_snapshot, base_rev, "by",
+       performed_at, received_at, reason, status)
+    values
+      (gen_random_uuid(), v_shop, v_op_id, coalesce(payload->>'kind', 'unknown'),
+       payload, null, null, v_user,
+       public.safe_timestamptz(payload->>'performed_at'), now(),
+       'member_inactive', 'pending')
+    on conflict (op_id) do nothing;
+    return jsonb_build_object(
+      'status', 'review', 'reason', 'member_inactive', 'op_id', v_op_id
+    );
   end if;
   if v_memberships > 1 then
     return jsonb_build_object('status', 'rejected', 'reason', 'duplicate_membership');
@@ -113,6 +137,16 @@ begin
     if v_code is null or v_code = '' or v_name is null or btrim(v_name) = '' then
       perform public.log_rejected_op(v_shop, v_user, v_op_id, v_kind, 'bad_device', 'shared');
     return jsonb_build_object('status', 'rejected', 'reason', 'bad_device');
+    end if;
+    -- كود الجهاز شكل واحد محدد (A1، A2، ...) — قبل كده أي كاشير كان يقدر
+    -- يسجّل أجهزة بأي كود وبأي عدد (مراجعة هليوم، عالي-5).
+    if v_code !~ '^A[1-9][0-9]{0,2}$' then
+      perform public.log_rejected_op(v_shop, v_user, v_op_id, v_kind, 'bad_device_code', 'shared');
+    return jsonb_build_object('status', 'rejected', 'reason', 'bad_device_code');
+    end if;
+    if char_length(btrim(v_name)) > 40 then
+      perform public.log_rejected_op(v_shop, v_user, v_op_id, v_kind, 'device_name_too_long', 'shared');
+    return jsonb_build_object('status', 'rejected', 'reason', 'device_name_too_long');
     end if;
   elsif v_kind = 'update_setting' then
     if v_key is null or v_key = '' then
@@ -158,10 +192,12 @@ begin
       get diagnostics v_rows = row_count;
       v_summary := 'تسجيل جهاز ' || v_code || ': ' || btrim(v_name);
     elsif v_kind = 'rename_device' then
-      -- تغيير اسم جهاز موجود بس — مش بيعمل صف.
+      -- تغيير اسم جهاز موجود بس — مش بيعمل صف، وللمالك أو صاحب الجهاز
+      -- نفسه؛ قبل كده أي كاشير كان يغيّر اسم جهاز المالك (عالي-5).
       update public.devices d
       set name = btrim(v_name)
-      where d.shop_id = v_shop and d.code = v_code;
+      where d.shop_id = v_shop and d.code = v_code
+        and (v_role = 'owner' or d.created_by = v_user);
       get diagnostics v_rows = row_count;
       v_summary := 'اسم الجهاز ' || v_code || ': ' || btrim(v_name);
     else
