@@ -20,6 +20,8 @@ vi.mock('../../src/data/repos/pin', () => ({
   clearPin: () => {
     state.record = null;
   },
+  // المدة من الإعدادات: مفيش تخصيص في الاختبار، فبترجع null.
+  readIdleOverride: () => null,
   verifyPin: () => Promise.resolve(true),
 }));
 
