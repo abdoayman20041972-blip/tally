@@ -5,7 +5,8 @@ import { t } from '../../i18n/ar';
 import { useSession } from './useSession';
 import { usePinGate } from '../pin/usePinGate';
 import { LockScreen } from '../pin/LockScreen';
-import { currentUserId, signOutLocal } from '../../app/auth-operations';
+import { currentUserId } from '../../app/auth-operations';
+import { leaveBlockedAccount } from '../../app/sign-out';
 import { lookupMyMembership } from '../../data/repos/membership';
 import { decideSessionGate } from './session-gate';
 
@@ -38,7 +39,7 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
       }
       if (decision === 'blocked') {
         setCheck('blocked');
-        await signOutLocal();
+        await leaveBlockedAccount();
         return;
       }
       // تزامن الـPIN بعد تأكيد العضوية بس — حساب غير مؤكد ما يمسحش PIN غيره (2.3/2.4).

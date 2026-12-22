@@ -6,6 +6,7 @@ import { Chip } from '../../ui/Chip';
 import { Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
 import { currentUserId } from '../../app/auth-operations';
+import { signOutGuarded } from '../../app/sign-out';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
 import { clearPin, readPin, savePin } from '../../data/repos/pin';
 import {
@@ -32,6 +33,8 @@ export function SettingsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [roleKnown, setRoleKnown] = useState(false);
+  const [signOutBusy, setSignOutBusy] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   useEffect(() => {
     void lookupMyMembership().then((lookup) => {
@@ -42,6 +45,18 @@ export function SettingsPage() {
       setRoleKnown(true);
     });
   }, []);
+
+  async function leave() {
+    setSignOutError(null);
+    setSignOutBusy(true);
+    try {
+      const outcome = await signOutGuarded();
+      if (outcome.status === 'blocked') setSignOutError(outcome.message);
+      if (outcome.status === 'failed') setSignOutError(t('pocSignOutFailed'));
+    } finally {
+      setSignOutBusy(false);
+    }
+  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -158,6 +173,24 @@ export function SettingsPage() {
             ) : null}
           </div>
         </form>
+      </section>
+
+      <section className="card">
+        <h2 className="card__title">{t('settingsSignOut')}</h2>
+        <p className="muted">{t('settingsSignOutHint')}</p>
+        {signOutError ? (
+          <p className="tag tag--warning" role="alert">
+            {signOutError}
+          </p>
+        ) : null}
+        <div className="row">
+          <Button variant="secondary" loading={signOutBusy} onClick={() => void leave()}>
+            {t('settingsSignOutButton')}
+          </Button>
+          <Link className="btn btn--ghost btn--md" to="/poc">
+            <span>{t('settingsSignOutForce')}</span>
+          </Link>
+        </div>
       </section>
 
       {owner ? (
