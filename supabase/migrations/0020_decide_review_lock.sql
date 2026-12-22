@@ -16,6 +16,7 @@ declare
   v_shop uuid;
   v_row public.review_queue%rowtype;
   v_rows int := 0;
+  v_decided int := 0;
 begin
   if v_user is null then
     return jsonb_build_object('status', 'rejected', 'reason', 'no_session');
