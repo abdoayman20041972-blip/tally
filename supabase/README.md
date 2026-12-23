@@ -9,8 +9,8 @@
 | `migrations/0003`–`0009`                | إصلاحات الجولة 0 (receipt_no، business_date، grants/publication، client_errors، قيود النزاهة، المفاتيح الأجنبية)                                                                                         |
 | `migrations/0031_phase2_operations.sql` | عقد عمليات المرحلة 2: أنواع الأصناف والأسعار والعملاء، تحقق واحد في `validate_operation`، تنفيذ واحد في `execute_operation`، وتعارض السعر/حد الدين بيروح مراجعة. تفاصيلها في قسم «عمليات المرحلة 2» تحت. |
 | `tests/permissions.sql`                 | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP)                                                                                                                                                       |
-| `config.toml`                           | إعدادات Supabase المحلية اللي الاختبارات بتشغّل عليها (db + auth + seed)                                                                                                                                 |
-| `seed.sql`                              | محلي بس: بيثبّت إضافة `pgtap` عشان `supabase test db` تشتغل                                                                                                                                              |
+| `config.toml`                           | إعدادات Supabase المحلية اللي الاختبارات بتشغّل عليها (db + auth + seed)                                                                                                                                  |
+| `seed.sql`                              | محلي بس: بيثبّت إضافة `pgtap` عشان `supabase test db` تشتغل                                                                                                                                               |
 
 **الـpublication:** `0006` بتعمل publication اسمها `powersync` لو مش موجودة، وبتضيف الـ25 جدول
 وتمنح `SELECT` لدور النسخ بس. لو الـpublication مش موجودة وما اتعملتش، الملف بيفشل بخطأ واضح
