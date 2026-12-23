@@ -7,7 +7,7 @@ on:
   push:
     # main + كل فروع المرحلة: دفعة على فرع مرحلة لازم تعدّي نفس البوابة،
     # مش بس لما يتفتح PR.
-    branches: [main, 'phase1/**']
+    branches: [main, 'phase1/**', 'phase2/**']
   pull_request:
 
 jobs:
