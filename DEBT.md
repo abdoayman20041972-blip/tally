@@ -264,3 +264,21 @@ WHERE shop_id IN (
 فما اتأثرش. أي كود جاي بيعمل insert ثم `.select()` (أو `Prefer: return=representation`)
 على صف كتبه عضو موقوف هيفشل ويفقد الكتابة. الحل لما يلزم: إما قراءة الصف باستعلام منفصل
 بعد الإدخال، أو توسيع سياسة القراءة بحيث العضو يشوف الصفوف اللي كتبها بنفسه.
+
+## ملاحظة تشغيل: دور `cli_login_postgres` بتاع الـCLI على المشروع الحي (23 ديسمبر)
+
+أول `supabase link` / `supabase db push` على المشروع الحي بينشئ دور login اسمه
+`cli_login_postgres` (بيطبع «Initialising login role...»). الدور عضو في `postgres`
+(يعني صلاحيات عالية) وبيملكش أي جدول أو سكيما، وباسورده بيتكتب في
+`supabase/.temp/pooler-url` — والمسار ده بقى في `.gitignore` (3d631c9) عشان الباسورد
+ما يدخلش الريبو لو حد عمل `git add -A` بعد استخدام الـCLI.
+
+**ما ينفعش يتمسح بـ`postgres`:** `drop role cli_login_postgres;` بترجع
+`42501: Only roles with the CREATEROLE attribute and the ADMIN option on role
+"cli_login_postgres" may drop this role` — اتجربت من الـManagement API ومن SQL Editor
+في الداشبورد (postgres عنده CREATEROLE بس مش admin على الدور ده؛ اللي أنشأه هو اللي
+معه الـadmin). المسح محتاج `supabase_admin` أو superuser.
+
+**أي تشغيل للـCLI بيعيد إنشاؤه** (أو بيجدّد باسورده) لو مش موجود، فمسحه أو تعطيله
+(`alter role cli_login_postgres nologin;`) مش هيدوم. الحالة الحالية: الدور موجود
+و«نايم» — باسورده ماكانش موجود غير في `supabase/.temp` اللي اتمسح.
