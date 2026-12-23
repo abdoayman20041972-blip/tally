@@ -15,11 +15,13 @@ insert into public.shop_members (id, user_id, shop_id, display_name, role) value
    '66666666-6666-4666-8666-666666666666', 'كاشير', 'cashier');
 
 -- عملية مستنية المراجعة (زي ما apply_operation بيسجلها لما يحصل خطأ).
+-- المنفّذ هنا المالك نفسه: من 0029 الموافقة بتعدّي على نفس تحقق apply_operation،
+-- وset_cashier_permission من كاشير بترجع owner_only حتى عند الموافقة.
 insert into public.review_queue (id, shop_id, op_id, kind, payload, "by", performed_at, received_at, reason, status)
 values ('eeeeeeee-1111-4000-8000-000000000001', '66666666-6666-4666-8666-666666666666',
         'ffffffff-1111-4000-8000-000000000001', 'set_cashier_permission',
         '{"kind":"set_cashier_permission","op_id":"ffffffff-1111-4000-8000-000000000001","action":"manage_expenses","allowed":true}'::jsonb,
-        'cccccccc-1111-4000-8000-000000000002', now(), now(), 'server_error', 'pending');
+        'cccccccc-1111-4000-8000-000000000001', now(), now(), 'server_error', 'pending');
 
 -- 1. الكاشير ما يقدرش يقرر.
 set local role authenticated;

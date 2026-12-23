@@ -332,7 +332,7 @@ select ok(
       'public.touch_updated_at()',
       'public.seed_cashier_permissions(uuid)',
       'public.log_rejected_op(uuid, uuid, uuid, text, text, text)',
-      'public.execute_admin_operation(uuid, uuid, text, jsonb)'
+      'public.execute_admin_operation(uuid, uuid, text, text, jsonb, uuid)'
     ]) as f(sig)
     where has_function_privilege('anon', f.sig, 'execute')
   ),
