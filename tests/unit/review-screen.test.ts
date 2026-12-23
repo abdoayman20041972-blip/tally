@@ -11,8 +11,7 @@ import { ar } from '../../src/i18n/ar';
  * والحالة الفاضية نصّها بيقول مفيش حاجة مستنية القرار.
  */
 
-const html = (element: Parameters<typeof renderToStaticMarkup>[0]) =>
-  renderToStaticMarkup(element);
+const html = (element: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(element);
 
 describe('بطاقة المراجعة', () => {
   it('بتعرض النوع واللي عملها والسبب والقيمتين', () => {

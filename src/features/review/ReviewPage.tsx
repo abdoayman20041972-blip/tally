@@ -128,9 +128,7 @@ export function ReviewPage() {
       </section>
 
       {load === 'loading' ? <Loading rows={2} /> : null}
-      {load === 'failed' ? (
-        <ErrorState title={t('reviewLoadFailed')} onRetry={reload} />
-      ) : null}
+      {load === 'failed' ? <ErrorState title={t('reviewLoadFailed')} onRetry={reload} /> : null}
       {load === 'ready' ? (
         <ReviewList
           items={items}

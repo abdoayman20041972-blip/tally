@@ -42,11 +42,17 @@ export function ReviewCard({ item, busy = false, onApprove, onReject }: ReviewCa
         <span>{t('reviewBy')}</span>
         <span className="review-card__who">{item.byName ?? t('reviewUnknownMember')}</span>
         <span aria-hidden="true">·</span>
-        <span className="numeric">{time}</span>
+        <bdi className="numeric" dir="ltr">
+          {time}
+        </bdi>
       </p>
 
       {rows.length > 0 ? (
-        <div className="compare" role="table" aria-label={`${t('reviewBefore')} / ${t('reviewAfter')}`}>
+        <div
+          className="compare"
+          role="table"
+          aria-label={`${t('reviewBefore')} / ${t('reviewAfter')}`}
+        >
           <div className="compare__row compare__row--head" role="row">
             <span role="columnheader" />
             <span role="columnheader">{t('reviewBefore')}</span>

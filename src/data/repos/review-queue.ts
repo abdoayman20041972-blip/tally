@@ -101,7 +101,10 @@ export async function decideReview(
     });
     if (error) {
       logError('review.decide', error);
-      return { ok: false, reason: status === 0 || status === undefined ? 'offline' : 'request_failed' };
+      return {
+        ok: false,
+        reason: status === 0 || status === undefined ? 'offline' : 'request_failed',
+      };
     }
     const reply = (data ?? null) as { status?: string; reason?: string } | null;
     if (reply?.status === 'decided') return { ok: true, reason: '' };
@@ -126,9 +129,7 @@ export interface SettleResult {
  *   اللي كتبه المالك بيتسجل في «فشل رفعه» عشان صاحب المحاولة يشوفه.
  * - `pending` أو صف لسه ما نزلش: مفيش حاجة نعملها.
  */
-export async function settleReviewDecisions(
-  deps: { db?: QueueDb } = {},
-): Promise<SettleResult> {
+export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promise<SettleResult> {
   const db = deps.db ?? (getDb() as unknown as QueueDb);
   const result: SettleResult = { approved: 0, rejected: 0 };
   const ops = await listReviewOps(db);
