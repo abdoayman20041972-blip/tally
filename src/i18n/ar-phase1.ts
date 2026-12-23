@@ -67,8 +67,7 @@ export const arPhase1 = {
   settingsOperations: 'سجل العمليات',
   settingsOperationsHint: 'كل العمليات اللي اتعملت في المحل، مقسومة باسم اللي عملها.',
   operationsTitle: 'سجل العمليات',
-  operationsIntro:
-    'كل عملية بتتسجل باسم اللي عملها. الكاشير بيشوف عملياته هو، والمالك بيشوف الكل.',
+  operationsIntro: 'كل عملية بتتسجل باسم اللي عملها. الكاشير بيشوف عملياته، والمالك الكل.',
   operationsLoading: 'بنحمّل السجل…',
   operationsLoadFailed: 'السجل ما وصلش. جرّب تاني.',
   operationsEmpty: 'مفيش عمليات لسه',
