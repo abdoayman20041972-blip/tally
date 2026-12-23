@@ -1,0 +1,87 @@
+/**
+ * بوابة الكتابة الوحيدة (المرحلة 2، بند 2).
+ *
+ * كل كتابة من التطبيق على جدول متزامن بقت من هنا: عملية واحدة = UUID واحد =
+ * صف واحد في `pending_ops` = نداء `apply_operation` واحد. الكتابة المحلية
+ * (القيمة المتفائلة) وصف العملية بيتكتبوا في **معاملة واحدة**، فمستحيل يوجد
+ * صف متزامن من غير عمليته أو عملية من غير صفوفها.
+ *
+ * ليه ده مهم: قبل كده كل `CrudEntry` كانت عملية مستقلة، فدفعة أسعار لـ20 صنف
+ * كانت 20 عملية (مش ذرية)، و`op_id` مشتق من صف واحد فممكن يتصادم.
+ */
+import { getDb } from './db';
+import { opSpec } from './ops/specs';
+import type { OpTarget, OpTx, OpValues } from './ops/types';
+import { safeTable } from './ops/types';
+import { insertOp, markQueueDirty, type QueueDb } from './repos/pending-ops';
+
+export interface SubmitResult {
+  opId: string;
+  targets: OpTarget[];
+}
+
+export class GateError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+    this.name = 'GateError';
+  }
+}
+
+/** لقطة الصفوف قبل الكتابة — أساس رجوع الصف فورًا لو اترفض. */
+async function snapshot(
+  tx: OpTx,
+  targets: OpTarget[],
+): Promise<Record<string, Record<string, unknown>[]>> {
+  const before: Record<string, Record<string, unknown>[]> = {};
+  for (const target of targets) {
+    if (!safeTable(target.table)) throw new GateError('bad-target-table');
+    // المفتاح بيتسجل حتى لو الصف مش موجود: ده اللي بيفرّق بين «الصف مش موجود
+    // قبل العملية» (تتشال لو اترفضت) و«مفيش لقطة خالص» (صف قديم، ما يتلمسش).
+    before[target.table] = before[target.table] ?? [];
+    const row = await tx.getOptional<Record<string, unknown>>(
+      `SELECT * FROM ${target.table} WHERE id = ?`,
+      [target.id],
+    );
+    if (!row) continue;
+    before[target.table]?.push(row);
+  }
+  return before;
+}
+
+/**
+ * بتسجّل عملية وبتطبق قيمتها المتفائلة محليًا.
+ * بترمي `GateError` لو النوع مش معروف أو الحمولة مش مكتملة — قبل أي كتابة.
+ */
+export async function submitOp(
+  kind: string,
+  values: OpValues,
+  deps: { db?: QueueDb } = {},
+): Promise<SubmitResult> {
+  const spec = opSpec(kind);
+  if (!spec) throw new GateError(`unknown-kind:${kind}`);
+  const payload = spec.payload(values);
+  if (!payload) throw new GateError(`bad-values:${kind}`);
+
+  const db = deps.db ?? (getDb() as unknown as QueueDb);
+  const opId = crypto.randomUUID();
+  const performedAt = new Date().toISOString();
+
+  const targets = await db.writeTransaction(async (tx) => {
+    const rows = await spec.targets(tx, values);
+    const before = await snapshot(tx, rows);
+    await insertOp(tx, {
+      opId,
+      kind,
+      performedAt,
+      payload: { kind, op_id: opId, performed_at: performedAt, ...payload },
+      before,
+      targets: rows,
+    });
+    await spec.apply(tx, values, rows);
+    return rows;
+  });
+
+  // العملية في القاعدة خلاص؛ العلامة بتخلي الـconnector يقراها في أول دورة.
+  markQueueDirty();
+  return { opId, targets };
+}

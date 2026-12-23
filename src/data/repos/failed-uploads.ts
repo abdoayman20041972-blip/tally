@@ -5,6 +5,7 @@
 import { getDb } from '../db';
 import { listFailedUploads, removeFailedUpload, type FailedUpload } from '../failed-uploads';
 import { POC_TABLE } from '../upload-errors';
+import { markOp, markQueueDirty, type QueueDb } from './pending-ops';
 
 /** أسماء الأعمدة والجداول لازم تكون معرّفات بسيطة قبل ما تدخل في SQL. */
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
@@ -35,6 +36,15 @@ export function ignoreFailed(entry: FailedUpload): void {
  * - أي فشل بيرمي، والإدخال بيفضل في القائمة عشان المستخدم يشوفه.
  */
 export async function retryFailed(entry: FailedUpload, deps: { db?: RetryDb } = {}): Promise<void> {
+  // عملية من طابور المرحلة 2: مفيش صف نعيد كتابته — بنرجّع العملية للطابور
+  // وبنشيل الإدخال، والـconnector هيبعتها تاني بنفس `op_id`.
+  if (entry.op === 'OP') {
+    const queue = getDb() as unknown as QueueDb;
+    await markOp(queue, entry.rowId, 'queued', null);
+    markQueueDirty();
+    removeFailedUpload(entry.key);
+    return;
+  }
   if (entry.table !== POC_TABLE) throw new Error('unsupported-table');
   const columns = Object.keys(entry.data).filter(
     (column) => column !== 'id' && IDENTIFIER.test(column),

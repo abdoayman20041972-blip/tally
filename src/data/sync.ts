@@ -9,6 +9,7 @@ import { clearAllUploadAttempts } from './upload-attempts';
 import { clearFailedUploads } from './failed-uploads';
 import { clearSyncIssue } from './sync-errors';
 import { clearDeviceCode } from './repos/device';
+import { clearQueueDirty } from './repos/pending-ops';
 import { SupabaseConnector } from './connector';
 import { getDb } from './db';
 import {
@@ -102,6 +103,8 @@ export function clearSyncLocalState(): void {
   clearFailedUploads();
   clearSyncIssue();
   clearDeviceCode();
+  // الطابور نفسه جوه القاعدة اللي اتمسحت؛ العلامة لازم تختفي معاه.
+  clearQueueDirty();
 }
 
 /**
