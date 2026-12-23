@@ -10,7 +10,11 @@ const invalidateMyMembership = vi.fn();
 vi.mock('../../src/data/supabase', () => ({
   supabase: { auth: { signInWithPassword, signOut, getSession } },
 }));
-vi.mock('../../src/data/repos/membership', () => ({ invalidateMyMembership, lookupMyMembership }));
+vi.mock('../../src/data/repos/membership', () => ({
+  invalidateMyMembership,
+  lookupMyMembership,
+  MEMBERSHIP_WATCHDOG_MS: 15_000,
+}));
 vi.mock('../../src/data/repos/pin', () => ({ clearPinIfSameUser: () => false }));
 vi.mock('../../src/data/sync', () => ({ prepareLocalUser: async () => false }));
 vi.mock('../../src/features/pin/gate-store', () => ({ refreshPin: () => undefined }));

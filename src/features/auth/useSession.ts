@@ -9,9 +9,15 @@ export function useSession(): SessionState {
 
   useEffect(() => {
     let alive = true;
-    void hasSession().then((signedIn) => {
-      if (alive) setState(signedIn ? 'signed-in' : 'signed-out');
-    });
+    // فشل قراءة الجلسة ما بيسيبش الشل على «بنتأكد» للأبد: بنعتبره «مش داخل»
+    // والمسار بيرجّعه لشاشة الدخول، وأي حدث جلسة بعدها بيصحّح الحالة.
+    void hasSession()
+      .then((signedIn) => {
+        if (alive) setState(signedIn ? 'signed-in' : 'signed-out');
+      })
+      .catch(() => {
+        if (alive) setState('signed-out');
+      });
     const stop = watchSession((signedIn) => setState(signedIn ? 'signed-in' : 'signed-out'));
     return () => {
       alive = false;

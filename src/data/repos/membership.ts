@@ -2,6 +2,7 @@
 import { supabase } from '../supabase';
 import { isOwnerMembership } from '../../domain/auth';
 import { createLookupCache } from '../../domain/lookup-cache';
+import { clearOwnerMemory } from '../../infra/owner-memory';
 
 export type MemberRole = 'owner' | 'cashier';
 
@@ -29,6 +30,11 @@ export type MembershipLookup =
 
 /** مهلة فحص العضوية: طلب معلّق ما يخلّيش الشاشة واقفة على «بنتأكد من حسابك». */
 const LOOKUP_TIMEOUT_MS = 10_000;
+/**
+ * مهلة الحرّاس حول الفحص كله (قراءة الجلسة + الاستعلام): المهلة الداخلية بتحمي
+ * الاستعلام بس، وقراءة الجلسة نفسها ممكن تعلّق.
+ */
+export const MEMBERSHIP_WATCHDOG_MS = 15_000;
 /** النتيجة صالحة 60 ثانية: التنقّل بين الشاشات ما يعملش طلب جديد كل مرة. */
 const CACHE_TTL_MS = 60_000;
 /** فشل الفحص ما يفضلش مخزّن 60 ثانية: 5 ثوانٍ بس عشان الإلغاء يبان بسرعة. */
@@ -45,6 +51,17 @@ export function peekMyMembership(): MembershipLookup | null {
 /** إبطال بعد الدخول/الخروج أو بعد أي تغيير في العضوية. */
 export function invalidateMyMembership(): void {
   cache.invalidate();
+  // ذاكرة بوابة المالك تمسح معاها: الحساب الجاي ما يورثش قرار اللي قبله.
+  clearOwnerMemory();
+}
+
+/**
+ * فحص جديد بلا كاش — لإعادة المحاولة اليدوية بعد فشل. كاش الفشل 5 ثوانٍ،
+ * وزرار «حاول تاني» لازم يبقى له معنى من أول ضغطة.
+ */
+export async function recheckMyMembership(): Promise<MembershipLookup> {
+  cache.invalidate();
+  return lookupMyMembership();
 }
 
 /** فحص العضوية بنتيجة مميّزة — ده اللي الحرّاس بيستخدموه. */

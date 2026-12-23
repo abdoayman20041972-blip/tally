@@ -11,8 +11,7 @@ import { startSyncSession } from './data/sync';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { readSchemaMismatch, subscribeSchemaMismatch } from './data/repos/schema-mismatch';
 import { LocalResetCard } from './features/sync-status/LocalResetCard';
-import { useOwnerGate } from './features/auth/useOwnerGate';
-
+import { useSession } from './features/auth/useSession';
 function UpdatePrompt() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
@@ -38,9 +37,12 @@ function Shell() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [schemaMismatch, setSchemaMismatch] = useState<string | null>(() => readSchemaMismatch());
   const sync = useSyncStatus();
-  // تاب «تجربة المزامنة» للمالك بس: جواه أدوات مسح بيانات الجهاز.
-  const { gate: ownerGate } = useOwnerGate();
-  const owner = ownerGate === 'owner';
+  // تاب «تجربة المزامنة» مفتوح لكل دور داخل دلوقتي (قرار 23 ديسمبر): قبول
+  // المرحلة 1 محتاج سطح كتابة على جهاز الكاشير. أدواته الخطرة (المسح القسري،
+  // إعادة تحميل الجهاز، الدخول بإيميل وباسورد) لازم ترجع للمالك قبل الإنتاج —
+  // البند والسبب في DEBT.md، والبوابة وحارسها جاهزين في features/auth/.
+  const session = useSession();
+  const signedIn = session === 'signed-in';
 
   useEffect(() => {
     // جلسة محفوظة = اتصال مزامنة عند الفتح، وبدون كده الشارة تفضل «جاري» للأبد.
@@ -84,7 +86,7 @@ function Shell() {
         <SyncPill
           state={state}
           pendingCount={sync.pendingCount}
-          onClick={owner ? () => navigate('/poc') : undefined}
+          onClick={signedIn ? () => navigate('/poc') : undefined}
         />
       </header>
 
@@ -106,7 +108,7 @@ function Shell() {
         <NavLink className="shell__nav-link" to="/" end>
           {t('navHome')}
         </NavLink>
-        {owner ? (
+        {signedIn ? (
           <NavLink className="shell__nav-link" to="/poc">
             {t('navPoc')}
           </NavLink>

@@ -3,7 +3,13 @@
  * مفيش كود عرض هنا — الشاشة بتستدعي الدالة وبتعرض النتيجة.
  */
 import { supabase } from '../data/supabase';
-import { invalidateMyMembership, lookupMyMembership } from '../data/repos/membership';
+import {
+  invalidateMyMembership,
+  lookupMyMembership,
+  MEMBERSHIP_WATCHDOG_MS,
+  type MembershipLookup,
+} from '../data/repos/membership';
+import { withTimeout } from '../infra/with-timeout';
 import { clearPinIfSameUser } from '../data/repos/pin';
 import { prepareLocalUser } from '../data/sync';
 import { refreshPin } from '../features/pin/gate-store';
@@ -34,7 +40,14 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   invalidateMyMembership();
   // صف العضوية: RLS بتسمح للمستخدم يقرا صفه بس. فشل الفحص أو غياب الصف
   // معناهم مفيش جلسة عايشة (مراجعة 9، 2.3) — زي فرع الموقوف بالظبط.
-  const lookup = await lookupMyMembership();
+  // وعد مرفوض أو مهلة = فحص فشل، زي ما الاستعلام نفسه فشل بالظبط: من غير كده
+  // الاستثناء بيطلع من signIn والشاشة ما بتقولش حاجة.
+  let lookup: MembershipLookup;
+  try {
+    lookup = await withTimeout(lookupMyMembership(), MEMBERSHIP_WATCHDOG_MS, 'signin_gate');
+  } catch {
+    lookup = { status: 'error' };
+  }
   if (lookup.status === 'error') {
     logError('auth.membership', new Error('membership_lookup_failed'));
     await supabase.auth.signOut({ scope: 'local' });

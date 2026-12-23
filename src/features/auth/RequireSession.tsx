@@ -7,7 +7,13 @@ import { usePinGate } from '../pin/usePinGate';
 import { LockScreen } from '../pin/LockScreen';
 import { currentUserId } from '../../app/auth-operations';
 import { leaveBlockedAccount } from '../../app/sign-out';
-import { lookupMyMembership, peekMyMembership } from '../../data/repos/membership';
+import {
+  lookupMyMembership,
+  peekMyMembership,
+  MEMBERSHIP_WATCHDOG_MS,
+  type MembershipLookup,
+} from '../../data/repos/membership';
+import { withTimeout } from '../../infra/with-timeout';
 import { decideSessionGate } from './session-gate';
 
 /**
@@ -36,7 +42,14 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
     if (state !== 'signed-in') return;
     let alive = true;
     void (async () => {
-      const lookup = await lookupMyMembership();
+      // الرفض والمهلة الاتنين «الفحص فشل» (offline) مش انتظار مفتوح: من غير كده
+      // الشاشة تفضل على «بنتأكد من حسابك» ومفيش طريق رجوع منها.
+      let lookup: MembershipLookup;
+      try {
+        lookup = await withTimeout(lookupMyMembership(), MEMBERSHIP_WATCHDOG_MS, 'membership_gate');
+      } catch {
+        lookup = { status: 'error' };
+      }
       if (!alive) return;
       const decision = decideSessionGate(lookup);
       if (decision === 'offline') {
