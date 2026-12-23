@@ -10,6 +10,7 @@
  * كانت 20 عملية (مش ذرية)، و`op_id` مشتق من صف واحد فممكن يتصادم.
  */
 import { getDb } from './db';
+import { PAYLOAD_MAX_BYTES, payloadBytes } from './ops/limits';
 import { opSpec } from './ops/specs';
 import type { OpTarget, OpTx, OpValues } from './ops/types';
 import { safeTable } from './ops/types';
@@ -65,6 +66,9 @@ export async function submitOp(
   const db = deps.db ?? (getDb() as unknown as QueueDb);
   const opId = crypto.randomUUID();
   const performedAt = new Date().toISOString();
+  const full = { kind, op_id: opId, performed_at: performedAt, ...payload };
+  // السيرفر بيرفض أي حمولة أكبر من 32KB (0031) — بنرفضها هنا قبل أي كتابة.
+  if (payloadBytes(full) > PAYLOAD_MAX_BYTES) throw new GateError(`payload-too-large:${kind}`);
 
   const targets = await db.writeTransaction(async (tx) => {
     const rows = await spec.targets(tx, values);
@@ -73,7 +77,7 @@ export async function submitOp(
       opId,
       kind,
       performedAt,
-      payload: { kind, op_id: opId, performed_at: performedAt, ...payload },
+      payload: full,
       before,
       targets: rows,
     });

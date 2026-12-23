@@ -1,10 +1,26 @@
 /**
  * أنواع المرحلة 2 على البوابة: الأصناف والأسعار والعملاء.
- * المفاتيح والحدود من عقد 0031. الأنواع اللي السيرفر بيولّد لها `id` بنفسه
+ * المفاتيح والحدود من عقد 0031 — الأرقام في `limits.ts`، والتحقق هنا بيطابق
+ * `validate_operation` بالحرف. الأنواع اللي السيرفر بيولّد لها `id` بنفسه
  * (إنشاء صنف/عميل، ترتيب، رصيد افتتاحي) مالها صفوف محلية.
  */
-import type { OpSpec, OpValues } from './types';
+import type { OpSpec } from './types';
 import { bool, idsOf, num, text, updateRow } from './helpers';
+import {
+  BASE_PRICE_MIN,
+  BATCH_MAX,
+  BATCH_MIN,
+  CREDIT_LIMIT_MAX,
+  nameOk,
+  noteOk,
+  phoneOk,
+  piastres,
+  PRICE_MAX,
+  PRICE_MIN,
+  SORT_MAX,
+  SORT_MIN,
+  unitOk,
+} from './limits';
 
 /** دفعة أسعار: عملية واحدة، RPC واحد، والدفعة كلها بتنجح أو ترجع كلها. */
 const setPrices: OpSpec = {
@@ -12,14 +28,18 @@ const setPrices: OpSpec = {
   tables: ['products'],
   payload: (values) => {
     const items = Array.isArray(values.items) ? values.items : null;
-    if (!items || items.length === 0 || items.length > 200) return null;
-    const shaped: { product_id: string; price: number; base_price: number | null }[] = [];
+    if (!items || items.length < BATCH_MIN || items.length > BATCH_MAX) return null;
+    const shaped: { product_id: string; price: number; base_price: number }[] = [];
     for (const item of items) {
       const row = (item ?? {}) as Record<string, unknown>;
       const productId = text(row.product_id);
       const price = num(row.price);
-      if (!productId || price === null) return null;
-      shaped.push({ product_id: productId, price, base_price: num(row.base_price) });
+      const base = num(row.base_price);
+      // base_price إلزامي على السيرفر (0 = صنف لسه من غير سعر)، مش null.
+      if (!productId || price === null || base === null) return null;
+      if (!piastres(price, PRICE_MIN, PRICE_MAX)) return null;
+      if (!piastres(base, BASE_PRICE_MIN, PRICE_MAX)) return null;
+      shaped.push({ product_id: productId, price, base_price: base });
     }
     return { items: shaped };
   },
@@ -62,8 +82,9 @@ const setCreditLimit: OpSpec = {
     if (!('credit_limit' in values) || !('base_credit_limit' in values)) return null;
     const limit = values.credit_limit;
     const base = values.base_credit_limit;
-    const okLimit = limit === null || num(limit) !== null;
-    const okBase = base === null || num(base) !== null;
+    // null = «شيل الحد»، و0 = «تنبيه من أول جنيه» — الاتنين مسموحين.
+    const okLimit = limit === null || piastres(limit, 0, CREDIT_LIMIT_MAX);
+    const okBase = base === null || piastres(base, 0, CREDIT_LIMIT_MAX);
     if (!okLimit || !okBase) return null;
     return { customer_id: customerId, credit_limit: limit, base_credit_limit: base };
   },
@@ -94,18 +115,27 @@ const updateProduct: OpSpec = {
     const productId = text(values.product_id);
     if (!productId) return null;
     const payload: Record<string, unknown> = { product_id: productId };
-    if (text(values.name) !== null) payload.name = values.name;
-    if (text(values.unit) !== null) payload.unit = values.unit;
-    if (num(values.sort) !== null) payload.sort = values.sort;
+    if ('name' in values) {
+      if (!nameOk(values.name)) return null;
+      payload.name = values.name;
+    }
+    if ('unit' in values) {
+      if (!unitOk(values.unit)) return null;
+      payload.unit = values.unit;
+    }
+    if ('sort' in values) {
+      if (!piastres(values.sort, SORT_MIN, SORT_MAX)) return null;
+      payload.sort = values.sort;
+    }
     if (Object.keys(payload).length === 1) return null;
     return payload;
   },
   targets: async (_tx, values) => [{ table: 'products', id: String(values.product_id) }],
   apply: async (tx, values, targets) => {
     const columns: Record<string, unknown> = {};
-    if (text(values.name) !== null) columns.name = values.name;
-    if (text(values.unit) !== null) columns.unit = values.unit;
-    if (num(values.sort) !== null) columns.sort = values.sort;
+    for (const key of ['name', 'unit', 'sort']) {
+      if (key in values) columns[key] = values[key];
+    }
     for (const target of targets) await updateRow(tx, target.table, target.id, columns);
   },
 };
@@ -134,9 +164,21 @@ const updateCustomer: OpSpec = {
   payload: (values) => {
     const customerId = text(values.customer_id);
     if (!customerId) return null;
+    // `credit_limit` مش بييجي من هنا خالص: ليه نوع لوحده (`set_credit_limit`)،
+    // والسيرفر بيرفضه بـ`credit_limit_not_allowed`.
+    if ('credit_limit' in values) return null;
     const payload: Record<string, unknown> = { customer_id: customerId };
-    for (const key of ['name', 'phone', 'note']) {
-      if (key in values) payload[key] = values[key];
+    if ('name' in values) {
+      if (!nameOk(values.name)) return null;
+      payload.name = values.name;
+    }
+    if ('phone' in values) {
+      if (!phoneOk(values.phone)) return null;
+      payload.phone = values.phone;
+    }
+    if ('note' in values) {
+      if (!noteOk(values.note)) return null;
+      payload.note = values.note;
     }
     if (Object.keys(payload).length === 1) return null;
     return payload;
@@ -168,22 +210,6 @@ const setCustomerActive: OpSpec = {
   },
 };
 
-/** حمولة بس: السيرفر بيولّد `id`، فمفيش صف محلي يتكتب قبل المزامنة. */
-function payloadOnly(kind: string, keys: string[], required: string[]): OpSpec {
-  return {
-    kind,
-    tables: [],
-    payload: (values: OpValues) => {
-      for (const key of required) if (!(key in values)) return null;
-      const payload: Record<string, unknown> = {};
-      for (const key of keys) if (key in values) payload[key] = values[key];
-      return Object.keys(payload).length > 0 ? payload : null;
-    },
-    targets: async () => [],
-    apply: async () => undefined,
-  };
-}
-
 export const PHASE2_SPECS: OpSpec[] = [
   setPrices,
   setCreditLimit,
@@ -191,12 +217,4 @@ export const PHASE2_SPECS: OpSpec[] = [
   setProductActive,
   updateCustomer,
   setCustomerActive,
-  payloadOnly('create_product', ['name', 'unit', 'price', 'sort'], ['name', 'unit']),
-  payloadOnly('create_customer', ['name', 'phone', 'note'], ['name']),
-  payloadOnly('reorder_products', ['items'], ['items']),
-  payloadOnly(
-    'record_opening_balance',
-    ['customer_id', 'amount', 'business_date', 'note'],
-    ['customer_id', 'amount'],
-  ),
 ];

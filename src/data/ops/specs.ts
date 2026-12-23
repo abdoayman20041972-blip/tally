@@ -3,13 +3,19 @@
  *
  * العقد الملزم في `supabase/migrations/0031_phase2_operations.sql`؛ الملفات هنا
  * مرآة الكلاينت: الحمولة بنفس المفاتيح، والكتابة المتفائلة محليًا، وشكل `current`
- * اللي بيرجع مع `review`.
+ * اللي بيرجع مع `review`. `tests/unit/op-contract-parity.test.ts` بيقارن الأنواع
+ * ومفاتيح كل نوع بأرقام 0031، فاي انحراف بيرجع أحمر على CI.
+ *
+ * نوعين من الـ15 مالهاش OpSpec هنا: `register_device` و`rename_device`. دول ما
+ * بيطلعوش من البوابة — `admin-ops.ts` هو اللي بيبنيهم لما صف جهاز قديم من كلاينت
+ * ما قبل الترقية يتحوّل لعملية.
  */
 import type { OpSpec } from './types';
 import { ADMIN_SPECS } from './specs-admin';
+import { CREATE_SPECS } from './specs-create';
 import { PHASE2_SPECS } from './specs-phase2';
 
-export const OP_SPECS: OpSpec[] = [...ADMIN_SPECS, ...PHASE2_SPECS];
+export const OP_SPECS: OpSpec[] = [...ADMIN_SPECS, ...PHASE2_SPECS, ...CREATE_SPECS];
 
 const BY_KIND = new Map(OP_SPECS.map((spec) => [spec.kind, spec]));
 
