@@ -38,7 +38,7 @@ import { opIdFor } from './repos/upload-op-id';
 import { readInstallId } from './repos/device';
 import { getDb } from './db';
 import { GATE_TABLES } from './ops/specs';
-import { drainPendingOps, type DrainDeps, type OpRpcResult } from './ops-upload';
+import { requestDrain, type DrainDeps, type OpRpcResult } from './ops-upload';
 import {
   hasOpForTarget,
   insertOp,
@@ -147,7 +147,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
 
     if (!queueDirty()) return;
     try {
-      await drainPendingOps(defaultDrainDeps());
+      await requestDrain(defaultDrainDeps());
     } catch (error) {
       if (classifyUploadError(error) === 'transient') markTransientUploadFailure();
       throw error;
