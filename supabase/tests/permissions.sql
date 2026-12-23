@@ -542,24 +542,25 @@ reset role;
 -- ---------- service_role: الصلاحيات اللي دالة manage-accounts محتاجاها ----------
 
 -- 49. service_role (المفتاح الإداري اللي الدالة بتستخدمه) عنده على shop_members
---     بالظبط اللي الدالة بتحتاجه: select/insert/update. مفيش delete — الإزالة
---     update مش حذف (0015). من غير الـgrant ده (0025) كل إجراءات شاشة
---     الكاشيرين بترد 42501 و500.
+--     اللي الدالة بتحتاجه: select/insert/update. من غير الـgrant ده (0025) كل
+--     إجراءات شاشة الكاشيرين بترد 42501 و500.
+--     ملاحظة: قاعدة الاختبار المحلية بتدي service_role كل الصلاحيات افتراضيًا،
+--     والمشروع الحي بيديها Dxtm بس — فالتأكيد هنا على وجود الصلاحيات التلاتة،
+--     مش على نفي الزيادة (دي بتتقاس على الحي بـhas_table_privilege).
 select ok(
   has_table_privilege('service_role', 'public.shop_members', 'select')
   and has_table_privilege('service_role', 'public.shop_members', 'insert')
-  and has_table_privilege('service_role', 'public.shop_members', 'update')
-  and not has_table_privilege('service_role', 'public.shop_members', 'delete'),
-  'service_role: select/insert/update on shop_members, no delete'
+  and has_table_privilege('service_role', 'public.shop_members', 'update'),
+  'service_role can select/insert/update shop_members (manage-accounts)'
 );
 
--- 50. والمنح ما اتسربش لجداول تانية: service_role لسه ما بيقراش بيانات التشغيل.
+-- 50. والإصلاح ما وسّعش صلاحيات الكلاينت: الكتابة على shop_members لسه
+--     للدالة بس — مفيش insert/update/delete لـauthenticated (0013).
 select ok(
-  not has_table_privilege('service_role', 'public.sales', 'select')
-  and not has_table_privilege('service_role', 'public.products', 'select')
-  and not has_table_privilege('service_role', 'public.customers', 'select')
-  and not has_table_privilege('service_role', 'public.poc_notes', 'select'),
-  'service_role still reads no operational tables'
+  not has_table_privilege('authenticated', 'public.shop_members', 'insert')
+  and not has_table_privilege('authenticated', 'public.shop_members', 'update')
+  and not has_table_privilege('authenticated', 'public.shop_members', 'delete'),
+  'client still cannot write shop_members directly'
 );
 
 select * from finish();
