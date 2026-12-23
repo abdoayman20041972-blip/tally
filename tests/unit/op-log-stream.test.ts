@@ -16,7 +16,7 @@ function streamBlock(name: string): string {
   const start = lines.findIndex((line) => line === `  ${name}:`);
   expect(start, `الاستريم ${name} مش موجود`).toBeGreaterThan(-1);
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => /^  \w+:/.test(line));
+  const end = rest.findIndex((line) => /^ {2}\w+:/.test(line));
   return (end === -1 ? rest : rest.slice(0, end)).join('\n');
 }
 
