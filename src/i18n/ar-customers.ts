@@ -26,7 +26,7 @@ export const arCustomers = {
   customerCreditNone: 'بلا حد',
   customerCreditZero: 'تنبيه من أول جنيه',
   customerCreditAmount: 'حد {amount} ج',
-  customerPhone: 'تليفون: {phone}',
+  customerPhoneLabel: 'تليفون',
 
   customerEdit: 'تعديل',
   customerStop: 'إيقاف',

@@ -73,10 +73,11 @@ export function CustomersView(props: CustomersViewProps) {
       ) : null}
       {status === 'ready' && rows.length === 0 && pending.length === 0 ? (
         <section className="card">
-          <EmptyState
-            title={query ? t('customersNoMatch') : t('customersEmptyTitle')}
-            hint={query ? undefined : t('customersEmptyHint')}
-          />
+          {query ? (
+            <EmptyState title={t('customersNoMatch')} />
+          ) : (
+            <EmptyState title={t('customersEmptyTitle')} hint={t('customersEmptyHint')} />
+          )}
         </section>
       ) : null}
       {status === 'ready' && rows.length + pending.length > 0 ? (

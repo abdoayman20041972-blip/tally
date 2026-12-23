@@ -79,7 +79,7 @@ export function CustomerForm({ open, row, busy, onClose, onSave }: CustomerFormP
     >
       <Field label={t('customerName')} value={name} onChange={setName} maxLength={80} />
       <Field
-        label={t('customerPhone')}
+        label={t('customerPhoneLabel')}
         value={phone}
         onChange={setPhone}
         numeric
