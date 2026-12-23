@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Dialog } from '../../src/ui/Dialog';
 import { ErrorState } from '../../src/ui/ErrorState';
@@ -75,12 +76,16 @@ describe('البلاطة والطبقات', () => {
 describe('التنقل والتنبيهات', () => {
   it('المداخل الزيادة في «المزيد» على الموبايل وبتظهر كلها في الشريط', () => {
     const markup = html(
-      createElement(NavBar, {
-        items: [{ to: '/', label: 'الرئيسية' }],
-        more: [{ to: '/logs', label: 'سجل الأخطاء' }],
-        label: 'التنقل',
-        moreLabel: 'المزيد',
-      }),
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(NavBar, {
+          items: [{ to: '/', label: 'الرئيسية' }],
+          more: [{ to: '/logs', label: 'سجل الأخطاء' }],
+          label: 'التنقل',
+          moreLabel: 'المزيد',
+        }),
+      ),
     );
     expect(markup).toContain('navbar__link--extra');
     expect(markup).toContain('navbar__more');
