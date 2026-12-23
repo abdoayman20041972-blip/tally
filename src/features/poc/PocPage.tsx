@@ -117,7 +117,7 @@ export function PocPage() {
   async function addNote() {
     const text = body.trim();
     if (!text) return;
-    if (!info.userId || !info.shopId) {
+    if (!info.userId || !info.shopId || !info.memberActive) {
       // الكتابة من غير جلسة أو من غير shop_id بتعمل صف مرفوض بيعلّق طابور الرفع.
       setMessage(t('pocNeedSignIn'));
       return;
