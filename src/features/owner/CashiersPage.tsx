@@ -255,7 +255,7 @@ export function CashiersPage() {
                       loading={busy === `reset-pin-${member.id}`}
                       onClick={() => void resetPin(member)}
                     >
-                      {t('cashiersResetPin')}
+                      {t('cashiersResetPin', { name: member.display_name })}
                     </Button>
                   ) : null}
                   {member.role === 'cashier' ? (
