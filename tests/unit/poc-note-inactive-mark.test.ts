@@ -43,14 +43,14 @@ describe('علامة الكتابة والحساب مش نشط', () => {
   });
 
   it('بتقبل boolean كمان (صف لسه في الذاكرة من رد PostgREST)', () => {
-    expect(writtenWhileInactive({ written_while_inactive: true as unknown as number })).toBe(true);
-    expect(writtenWhileInactive({ written_while_inactive: false as unknown as number })).toBe(false);
+    const asBoolean = (value: boolean) => ({ written_while_inactive: value as unknown as number });
+    expect(writtenWhileInactive(asBoolean(true))).toBe(true);
+    expect(writtenWhileInactive(asBoolean(false))).toBe(false);
   });
 
   it('القيمة المش معروفة مش علامة', () => {
-    expect(writtenWhileInactive({ written_while_inactive: undefined as unknown as number })).toBe(
-      false,
-    );
+    const missing = { written_while_inactive: undefined as unknown as number };
+    expect(writtenWhileInactive(missing)).toBe(false);
   });
 
   it('صف عليه علامة بيظهر بنقطة واحدة، والصف العادي من غيرها', () => {

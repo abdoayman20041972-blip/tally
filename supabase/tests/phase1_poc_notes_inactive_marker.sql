@@ -7,7 +7,7 @@
 begin;
 -- pgTAP متثبّت في extensions (شوف supabase/seed.sql).
 set search_path = public, extensions;
-select plan(8);
+select plan(10);
 
 insert into public.shops (id, name) values
   ('99999999-9999-4999-8999-999999999998', 'shop-poc-marker');
