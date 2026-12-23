@@ -6,6 +6,8 @@ dist-ssr/
 *.local
 
 # Environment & secrets
+# supabase/.temp بيتكتب بـ`supabase link` وبيكون فيه رابط الـpooler بكلمة سر دور الـCLI
+supabase/.temp/
 .env
 .env.*
 !.env.example
