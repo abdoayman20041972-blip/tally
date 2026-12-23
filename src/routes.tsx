@@ -10,6 +10,7 @@ import { CashiersPage } from './features/owner/CashiersPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { OperationsPage } from './features/operations/OperationsPage';
 import { PricesPendingPage, ProductsPendingPage } from './features/phase2/pending-pages';
+import { ReviewPage } from './features/review/ReviewPage';
 import { UiGalleryPage } from './features/ui-gallery/UiGalleryPage';
 
 /** مسارات المرحلة 0 + الدخول (المرحلة 1، بند 5). */
@@ -93,6 +94,16 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <PricesPendingPage />
+          </RequireSession>
+        }
+      />
+      {/* مراجعة العمليات (بند 9): قرار المالك على اللي راح review. الحارس جوه
+          الصفحة نفسها — المالك بس، والكاشير بيرجع للرئيسية. */}
+      <Route
+        path="/review"
+        element={
+          <RequireSession>
+            <ReviewPage />
           </RequireSession>
         }
       />
