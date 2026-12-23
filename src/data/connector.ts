@@ -33,10 +33,19 @@ import {
 import { attemptKey, bumpUploadAttempt, clearUploadAttempt } from './upload-attempts';
 import { markTransientUploadFailure, markUploadOk, markUploadProblem } from './sync-signal';
 import { recordFailedUpload } from './failed-uploads';
-import { buildAdminPayload, interpretApplyResult, isAdminTable, mergeAdminData } from './admin-ops';
+import { adminKindFor, buildAdminPayload, mergeAdminData } from './admin-ops';
 import { opIdFor } from './repos/upload-op-id';
 import { readInstallId } from './repos/device';
 import { getDb } from './db';
+import { GATE_TABLES } from './ops/specs';
+import { drainPendingOps, type DrainDeps, type OpRpcResult } from './ops-upload';
+import {
+  hasOpForTarget,
+  insertOp,
+  markQueueDirty,
+  queueDirty,
+  type QueueDb,
+} from './repos/pending-ops';
 
 /** بعد كام محاولة مؤقتة الصف يتحول لقائمة «فشل رفعه» والطابور يكمّل. */
 const MAX_UPLOAD_ATTEMPTS = 5;
@@ -75,110 +84,115 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     return { endpoint: config.powerSyncUrl, token: session.access_token, expiresAt };
   }
 
+  /**
+   * دورة الرفع (المرحلة 2، بند 2):
+   * 1. صفوف `ps_crud` اللي وصلت: `poc_notes` زي ما هي، وجداول البوابة صداها
+   *    بيتساب (العملية هي اللي بترفع)، وأي صف إداري قديم من كلاينت ما قبل
+   *    الترقية بيتحوّل لعملية بنفس `op_id` المشتق فمش بيضيع.
+   * 2. بعدين طابور `pending_ops` بيتفرّغ: عملية = نداء واحد.
+   */
   async uploadData(database: AbstractPowerSyncDatabase): Promise<void> {
     const transaction = await database.getNextCrudTransaction();
-    if (!transaction) return;
 
-    for (const op of transaction.crud) {
-      const rejection = rejectUploadOp(op);
-      if (rejection) {
-        // مفيش مخرج تاني: الصف بيتحول لقائمة «فشل رفعه» والطابور بيكمّل،
-        // بدل ما الطابور يقف للأبد والمستخدم يتحبس من غير مسار.
-        recordFailedUpload({
-          op: op.op,
-          table: op.table,
-          rowId: op.id,
-          data: op.opData ?? {},
-          message: rejection,
-          attempts: 0,
-        });
-        recordSyncIssue(rejection);
-        markUploadProblem();
-        continue;
-      }
-      const key = attemptKey(op.table, op.id);
-      try {
-        // الكتابة الإدارية بتمر بنفس تصنيف الأخطاء والعدّاد والـdead-letter
-        // (مراجعة هليوم، حرج-3): قبل كده كانت بره الـtry فخطأ RPC واحد كان
-        // بيعلّق رأس الطابور للأبد.
-        if (isAdminTable(op.table)) {
-          await this.uploadAdminOp(op);
+    if (transaction) {
+      for (const op of transaction.crud) {
+        if (GATE_TABLES.has(op.table)) {
+          await this.settleGateEcho(op);
           continue;
         }
-        await this.uploadOp(op);
-        clearUploadAttempt(key);
-        // نجح: الشارة ترجع طبيعية مهما كان فشل قبل كده.
-        markUploadOk();
-      } catch (error) {
-        const message = (error as { message?: string }).message ?? 'خطأ رفع';
-        const kind = classifyUploadError(error);
-        // المؤقت (شبكة/مهلة/429/5xx/401/403) بيتعاد من غير ما يحرق عدّاد المحاولات،
-        // ومن غير ما يتسجل في سجل الأخطاء: النت بيرجع لوحده، والسجل كان بيتملي
-        // بـ`Failed to fetch` على كل تقطيعة شبكة والعمليات بتنجح بعدها.
-        if (kind === 'transient') {
-          markTransientUploadFailure();
-          throw error;
+        const rejection = rejectUploadOp(op);
+        if (rejection) {
+          recordFailedUpload({
+            op: op.op,
+            table: op.table,
+            rowId: op.id,
+            data: op.opData ?? {},
+            message: rejection,
+            attempts: 0,
+          });
+          recordSyncIssue(rejection);
+          markUploadProblem();
+          continue;
         }
-        logError('sync.upload', error);
-        const attempts = bumpUploadAttempt(key);
-        // المش معروف بيتحسب، وبعد الحد بيروح dead-letter — مفيش صف بيعلّق الطابور للأبد.
-        if (decideUploadFailure(kind, attempts, MAX_UPLOAD_ATTEMPTS) === 'retry') throw error;
-        recordFailedUpload({
-          op: op.op,
-          table: op.table,
-          rowId: op.id,
-          data: op.opData ?? {},
-          message,
-          attempts,
-        });
-        clearUploadAttempt(key);
-        recordSyncIssue(`${op.op} ${op.table} ${op.id}: ${message} (${attempts} محاولة)`);
-        markUploadProblem();
+        const key = attemptKey(op.table, op.id);
+        try {
+          await this.uploadOp(op);
+          clearUploadAttempt(key);
+          markUploadOk();
+        } catch (error) {
+          const message = (error as { message?: string }).message ?? 'خطأ رفع';
+          const kind = classifyUploadError(error);
+          if (kind === 'transient') {
+            markTransientUploadFailure();
+            throw error;
+          }
+          logError('sync.upload', error);
+          const attempts = bumpUploadAttempt(key);
+          if (decideUploadFailure(kind, attempts, MAX_UPLOAD_ATTEMPTS) === 'retry') throw error;
+          recordFailedUpload({
+            op: op.op,
+            table: op.table,
+            rowId: op.id,
+            data: op.opData ?? {},
+            message,
+            attempts,
+          });
+          clearUploadAttempt(key);
+          recordSyncIssue(`${op.op} ${op.table} ${op.id}: ${message} (${attempts} محاولة)`);
+          markUploadProblem();
+        }
       }
+      await transaction.complete();
     }
 
-    await transaction.complete();
+    if (!queueDirty()) return;
+    try {
+      await drainPendingOps(defaultDrainDeps());
+    } catch (error) {
+      if (classifyUploadError(error) === 'transient') markTransientUploadFailure();
+      throw error;
+    }
   }
 
   /**
-   * كتابة إدارية: بتتحول لحمولة `apply_operation` وتتنادى RPC واحد.
-   * `rejected` رفض نهائي (رسالة + سبب، من غير إعادة)، و`review` مقبولة للمالك،
-   * وأي رد غير متوقع بيتعاد — نفس تصنيف المرحلة 0.
+   * صف متزامن على جدول بوابة: لو فيه عملية لمسته، ده صداها (العملية هي اللي
+   * هترفعه). لو مفيش، يبقى صف قديم من كلاينت قبل الترقية — بيتحوّل لعملية
+   * بنفس `op_id` المشتق بدل ما يتساب أو يترفع مرتين.
    */
-  private async uploadAdminOp(op: CrudEntry): Promise<void> {
-    if (!supabase) throw new Error('supabase-not-configured');
-    const key = attemptKey(op.table, op.id);
+  private async settleGateEcho(op: CrudEntry): Promise<void> {
+    const db = getDb() as unknown as QueueDb;
+    if (await hasOpForTarget(db, op.table, op.id)) return;
+
+    const kind = adminKindFor(op.table, op.op);
     const opId = await opIdFor(readInstallId(), op.table, op.clientId);
-    // الصف كامل من القاعدة المحلية + الأعمدة المتغيّرة فوقه (PATCH بيبعت المتغيّر بس).
     let localRow: Record<string, unknown> | null = null;
     try {
-      localRow = await getDb().get<Record<string, unknown>>(
+      localRow = await db.getOptional<Record<string, unknown>>(
         `select * from ${op.table} where id = ?`,
         [op.id],
       );
     } catch {
       localRow = null;
     }
-    // وقت التنفيذ المحلي مش وقت الرفع (مراجعة هليوم، عالي-4): بناخده من صف
-    // القاعدة المحلية، وnew Date() احتياطي لما الصف مش موجود.
     const performedAt =
       (typeof localRow?.updated_at === 'string' && localRow.updated_at) ||
       (typeof localRow?.created_at === 'string' && localRow.created_at) ||
       new Date().toISOString();
-    const payload = buildAdminPayload(
-      {
-        table: op.table,
-        id: op.id,
-        op: op.op,
-        opData: mergeAdminData(op.opData, localRow),
-        // الأعمدة اللي اتغيّرت فعلًا: صلاحية سجل العمليات بترفض أي عمود تاني
-        // على shop_members (شوف buildAdminPayload).
-        changed: Object.keys(op.opData ?? {}),
-      },
-      opId,
-      performedAt,
-    );
-    if (!payload) {
+    const payload = kind
+      ? buildAdminPayload(
+          {
+            table: op.table,
+            id: op.id,
+            op: op.op,
+            opData: mergeAdminData(op.opData, localRow),
+            changed: Object.keys(op.opData ?? {}),
+          },
+          opId,
+          performedAt,
+        )
+      : null;
+
+    if (!kind || !payload) {
       const message = `bad-admin-payload:${op.table}:${op.id}`;
       recordFailedUpload({
         op: op.op,
@@ -193,29 +207,18 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       return;
     }
 
-    const { data, error, status } = await supabase.rpc('apply_operation', { payload });
-    if (error) throw withStatus(error, status);
-
-    const { outcome, reason } = interpretApplyResult((data ?? null) as { status?: string } | null);
-    if (outcome === 'rejected') {
-      recordFailedUpload({
-        op: op.op,
-        table: op.table,
-        rowId: op.id,
-        data: op.opData ?? {},
-        message: reason,
-        attempts: 0,
+    await db.writeTransaction(async (tx) => {
+      await insertOp(tx, {
+        opId,
+        kind,
+        performedAt,
+        payload,
+        // مفيش لقطة: الكتابة حصلت في نسخة قديمة. الرفض ما بيرجّعش صف مش معروف.
+        before: {},
+        targets: [{ table: op.table, id: op.id }],
       });
-      recordSyncIssue(`rejected ${op.table}:${op.id}: ${reason}`);
-      markUploadProblem();
-      return;
-    }
-    if (outcome === 'retry') {
-      throw Object.assign(new Error(`apply-operation-${reason}`), { status: 500 });
-    }
-    // applied أو review: العملية اتقبلت على السيرفر (review مستنية المالك) — الطابور بيكمّل.
-    clearUploadAttempt(key);
-    markUploadOk();
+    });
+    markQueueDirty();
   }
 
   private async uploadOp(op: CrudEntry): Promise<void> {
@@ -243,4 +246,16 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       .upsert({ id: op.id, ...data }, { onConflict: 'id', ignoreDuplicates: false });
     if (error) throw withStatus(error, status);
   }
+}
+
+/** اعتماديات الطابور في الإنتاج: `apply_operation` على Supabase. */
+export function defaultDrainDeps(): DrainDeps {
+  return {
+    db: getDb() as unknown as QueueDb,
+    call: async (payload: Record<string, unknown>): Promise<OpRpcResult> => {
+      if (!supabase) throw new Error('supabase-not-configured');
+      const { data, error, status } = await supabase.rpc('apply_operation', { payload });
+      return { data: data ?? null, error: error ?? null, status };
+    },
+  };
 }

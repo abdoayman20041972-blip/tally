@@ -157,6 +157,28 @@ const reviewQueue = new Table({
   created_at: column.text,
 });
 
+/**
+ * طابور العمليات (المرحلة 2، بند 2) — **محلي بس**.
+ * العملية الواحدة صف واحد هنا، وبتتبعت `apply_operation` مرة واحدة، والصفوف
+ * المتزامنة اللي اتكتبت معاها هي القيمة المتفائلة بس (الـconnector بيسيبها).
+ * `before_json` لقطة الصفوف قبل الكتابة، و`targets` الجداول/الصفوف اللي اتلمست.
+ */
+const pendingOps = new Table(
+  {
+    op_id: column.text,
+    kind: column.text,
+    performed_at: column.text,
+    payload: column.text,
+    before_json: column.text,
+    targets: column.text,
+    status: column.text,
+    attempts: column.integer,
+    last_error: column.text,
+    created_at: column.text,
+  },
+  { localOnly: true },
+);
+
 /** عداد الفواتير محلي على الجهاز، بيفضل بعد disconnectAndClear({ clearLocal: false }). */
 const localReceiptCounter = new Table(
   {
@@ -181,4 +203,5 @@ export const AppSchema = new Schema({
   review_queue: reviewQueue,
   poc_notes: pocNotes,
   local_receipt_counter: localReceiptCounter,
+  pending_ops: pendingOps,
 });

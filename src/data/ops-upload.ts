@@ -1,0 +1,160 @@
+/**
+ * رفع طابور العمليات (المرحلة 2، بند 2).
+ *
+ * العملية الواحدة بتتبعت `apply_operation` مرة واحدة. الرد بيحدد المصير:
+ * - `applied` → الصف خلص، والقيمة المتفائلة بقت حقيقة.
+ * - `rejected` → الصفوف بترجع فورًا (`reconcileOp`)، والسبب بيتسجل في
+ *   «فشل رفعه» وفي سجل الأخطاء، والشارة بتبقى «مشكلة».
+ * - `review` → القيمة الحقيقية بترجع من `current`، والعملية بتفضل `review`
+ *   (شارة «مستنية موافقة المالك»، والحقل مقفول لحد الحسم)، والطابور بيكمّل.
+ * - أي حاجة تانية → إعادة محاولة بنفس `op_id` (السيرفر بيمنع التنفيذ المزدوج).
+ *
+ * الخطأ المؤقت (شبكة/5xx/401/403/408/429) ما بيحرقش محاولات وما بيوقفش
+ * العملية: بيطلع استثناء للـconnector يعيد الدورة بعد شوية.
+ */
+import { classifyUploadError } from './upload-errors';
+import { markUploadOk, markUploadProblem } from './sync-signal';
+import { recordFailedUpload } from './failed-uploads';
+import { recordSyncIssue } from './sync-errors';
+import { logError } from '../infra/logger';
+import { reconcileOp } from './ops/reconcile';
+import { readReply, type ApplyReply } from './ops/types';
+import {
+  bumpAttempt,
+  clearQueueDirty,
+  countQueued,
+  listQueued,
+  markOp,
+  pruneOps,
+  type PendingOp,
+  type QueueDb,
+  type QueueTx,
+} from './repos/pending-ops';
+
+const MAX_OP_ATTEMPTS = 5;
+
+export interface OpRpcResult {
+  data?: unknown;
+  error?: unknown;
+  status?: number;
+}
+
+export interface DrainDeps {
+  db: QueueDb;
+  /** نداء `apply_operation` — بيتحقن في الاختبارات. */
+  call: (payload: Record<string, unknown>) => Promise<OpRpcResult>;
+}
+
+export interface DrainResult {
+  applied: number;
+  rejected: number;
+  review: number;
+  failed: number;
+  remaining: number;
+}
+
+/** صف «فشل رفعه» للعملية: مفتاحه `op_id`، والسبب كود الرفض. */
+function recordOpFailure(op: PendingOp, message: string, attempts: number): void {
+  const first = op.targets[0];
+  recordFailedUpload({
+    op: 'OP',
+    table: first?.table ?? 'pending_ops',
+    rowId: op.opId,
+    data: { kind: op.kind, op_id: op.opId },
+    message,
+    attempts,
+  });
+  recordSyncIssue(`${op.kind} ${op.opId}: ${message}`);
+  markUploadProblem();
+}
+
+/** المصالحة وحالة العملية في معاملة واحدة: مفيش صف رجع من غير ما يتعلم. */
+async function settle(
+  db: QueueDb,
+  op: PendingOp,
+  status: 'done' | 'rejected' | 'review',
+  reason: string,
+  current: Record<string, unknown> | null,
+): Promise<void> {
+  await db.writeTransaction(async (tx: QueueTx) => {
+    if (status !== 'done') await reconcileOp(tx, op, current);
+    await markOp(tx, op.opId, status, reason || null);
+  });
+}
+
+export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
+  const result: DrainResult = { applied: 0, rejected: 0, review: 0, failed: 0, remaining: 0 };
+  const ops = await listQueued(deps.db);
+
+  for (const op of ops) {
+    if (op.attempts >= MAX_OP_ATTEMPTS) {
+      await markOp(deps.db, op.opId, 'failed', 'max-attempts');
+      recordOpFailure(op, op.lastError ?? 'max-attempts', op.attempts);
+      result.failed += 1;
+      continue;
+    }
+
+    let reply: OpRpcResult;
+    try {
+      reply = await deps.call(op.payload);
+    } catch (error) {
+      // الشبكة وقعت في نص النداء: نفس تصنيف الـconnector.
+      const kind = classifyUploadError(error);
+      if (kind === 'transient') throw error;
+      const attempts = await bumpAttempt(deps.db, op.opId, String((error as Error).message));
+      if (attempts < MAX_OP_ATTEMPTS) throw error;
+      await markOp(deps.db, op.opId, 'failed', 'max-attempts');
+      recordOpFailure(op, String((error as Error).message), attempts);
+      result.failed += 1;
+      continue;
+    }
+
+    if (reply.error) {
+      const kind = classifyUploadError({ ...(reply.error as object), status: reply.status });
+      if (kind === 'transient') {
+        throw Object.assign(new Error('op-transient'), { status: reply.status });
+      }
+      const message = (reply.error as { message?: string }).message ?? 'op-error';
+      const attempts = await bumpAttempt(deps.db, op.opId, message);
+      if (kind === 'permanent' || attempts >= MAX_OP_ATTEMPTS) {
+        await markOp(deps.db, op.opId, 'failed', message);
+        recordOpFailure(op, message, attempts);
+        result.failed += 1;
+        continue;
+      }
+      throw Object.assign(new Error(message), { status: reply.status });
+    }
+
+    const { outcome, reason } = readReply((reply.data ?? null) as ApplyReply | null);
+    if (outcome === 'applied') {
+      await markOp(deps.db, op.opId, 'done', null);
+      markUploadOk();
+      result.applied += 1;
+      continue;
+    }
+    if (outcome === 'rejected') {
+      await settle(deps.db, op, 'rejected', reason, null);
+      recordOpFailure(op, reason || 'rejected', op.attempts);
+      result.rejected += 1;
+      continue;
+    }
+    if (outcome === 'review') {
+      const current = ((reply.data ?? {}) as ApplyReply).current ?? null;
+      await settle(deps.db, op, 'review', reason, current);
+      // مش فشل: العملية اتحفظت للمالك، والطابور بيكمّل.
+      markUploadOk();
+      result.review += 1;
+      continue;
+    }
+
+    // رد غير متوقع: إعادة بنفس op_id.
+    logError('sync.operation', new Error(`unexpected-reply:${reason}`));
+    throw Object.assign(new Error(`unexpected-reply:${reason}`), { status: 500 });
+  }
+
+  const remaining = await countQueued(deps.db);
+  result.remaining = remaining;
+  if (remaining === 0) clearQueueDirty();
+  await pruneOps(deps.db);
+  return result;
+}
