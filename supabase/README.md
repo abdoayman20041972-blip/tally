@@ -2,14 +2,15 @@
 
 ## الملفات
 
-| الملف                           | إيه اللي فيه                                                                                                                                                                            |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `migrations/0001_schema.sql`    | الـ25 جدول بتاعة الخطة (5.2) + الفهارس (5.3) + صف ودالة `keepalive_ping()` (7.6) + تفعيل RLS وforce على كل جدول + سحب كل الصلاحيات من `anon` و`authenticated` + استثناء `client_errors` |
-| `migrations/0002_poc_notes.sql` | جدول التجربة `poc_notes` + سياساته الثلاثة + منح `authenticated` + إضافته لـpublication `powersync` + منح `SELECT` لدور النسخ                                                           |
-| `migrations/0003`–`0009`        | إصلاحات الجولة 0 (receipt_no، business_date، grants/publication، client_errors، قيود النزاهة، المفاتيح الأجنبية)                                                                        |
-| `tests/permissions.sql`         | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP)                                                                                                                                      |
-| `config.toml`                   | إعدادات Supabase المحلية اللي الاختبارات بتشغّل عليها (db + auth + seed)                                                                                                                 |
-| `seed.sql`                      | محلي بس: بيثبّت إضافة `pgtap` عشان `supabase test db` تشتغل                                                                                                                              |
+| الملف                                   | إيه اللي فيه                                                                                                                                                                                             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `migrations/0001_schema.sql`            | الـ25 جدول بتاعة الخطة (5.2) + الفهارس (5.3) + صف ودالة `keepalive_ping()` (7.6) + تفعيل RLS وforce على كل جدول + سحب كل الصلاحيات من `anon` و`authenticated` + استثناء `client_errors`                  |
+| `migrations/0002_poc_notes.sql`         | جدول التجربة `poc_notes` + سياساته الثلاثة + منح `authenticated` + إضافته لـpublication `powersync` + منح `SELECT` لدور النسخ                                                                            |
+| `migrations/0003`–`0009`                | إصلاحات الجولة 0 (receipt_no، business_date، grants/publication، client_errors، قيود النزاهة، المفاتيح الأجنبية)                                                                                         |
+| `migrations/0031_phase2_operations.sql` | عقد عمليات المرحلة 2: أنواع الأصناف والأسعار والعملاء، تحقق واحد في `validate_operation`، تنفيذ واحد في `execute_operation`، وتعارض السعر/حد الدين بيروح مراجعة. تفاصيلها في قسم «عمليات المرحلة 2» تحت. |
+| `tests/permissions.sql`                 | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP)                                                                                                                                                       |
+| `config.toml`                           | إعدادات Supabase المحلية اللي الاختبارات بتشغّل عليها (db + auth + seed)                                                                                                                                 |
+| `seed.sql`                              | محلي بس: بيثبّت إضافة `pgtap` عشان `supabase test db` تشتغل                                                                                                                                              |
 
 **الـpublication:** `0006` بتعمل publication اسمها `powersync` لو مش موجودة، وبتضيف الـ25 جدول
 وتمنح `SELECT` لدور النسخ بس. لو الـpublication مش موجودة وما اتعملتش، الملف بيفشل بخطأ واضح
@@ -86,3 +87,36 @@ Edge Function (خطة 7.8): `list` و`create` و`set_password` و`reset_pin` و`
 بتتندى من SQL Editor في الداشبورد أو من سكربت الإعداد.
 
 بعد 0016 مش محتاج تكتب `app_metadata.shop_id` بالإيد: الهوك بيحسبه من العضوية وقت إصدار التوكن.
+
+## عمليات المرحلة 2 (0031)
+
+الأنواع العشرة اللي المرحلة 2 بتكتب بيها، كلها من `apply_operation` (مسار واحد للكتابة)،
+وبنفس التحقق عند الموافقة من المراجعة:
+
+| النوع                    | الحمولة                                                 | الصلاحية           | نطاق السجل |
+| ------------------------ | ------------------------------------------------------- | ------------------ | ---------- |
+| `create_product`         | `name`، `unit`، `price`?، `sort`?                       | `manage_products`  | `owner`    |
+| `update_product`         | `product_id`، وواحد على الأقل من `name`/`unit`/`sort`   | `manage_products`  | `owner`    |
+| `set_product_active`     | `product_id`، `active`                                  | `manage_products`  | `owner`    |
+| `reorder_products`       | `items[]` من `{product_id, sort}`                       | `manage_products`  | `owner`    |
+| `set_prices`             | `items[]` من `{product_id, price, base_price}`          | `daily_prices`     | `shared`   |
+| `create_customer`        | `name`، `phone`?، `note`?                               | `add_customer`     | `shared`   |
+| `update_customer`        | `customer_id`، وواحد على الأقل من `name`/`phone`/`note` | `add_customer`     | `shared`   |
+| `set_customer_active`    | `customer_id`، `active`                                 | `add_customer`     | `shared`   |
+| `set_credit_limit`       | `customer_id`، `credit_limit`، `base_credit_limit`      | `set_credit_limit` | `owner`    |
+| `record_opening_balance` | `customer_id`، `amount`، `business_date`?، `note`?      | مالك بس            | `owner`    |
+
+- **الحدود:** الفلوس بالقروش (`integer`)، السعر 1..10,000,000، حد الدين 0..100,000,000،
+  الرصيد الافتتاحي ±100,000,000 وغير صفر، الوحدة من `kg`/`piece`/`head`، والحمولة كلها
+  32KB بحد أقصى و200 عنصر في الدفعة. مفاتيح الحمولة مغلقة: أي مفتاح زيادة = `bad_payload`.
+- **قفل الوحدة:** تغيير وحدة صنف دخل `sale_lines` أو `waste_logs` أو `stock_count_lines`
+  = `unit_locked`، حتى لو الفاتورة اتلغت.
+- **`credit_limit` بالتلات حالات:** `null` صريح = بلا حد، `0` = تنبيه من أول جنيه، والغياب
+  = `bad_payload`. المقارنة بـ`IS DISTINCT FROM`.
+- **التعارض:** `base_price`/`base_credit_limit` مختلفين عن الحالي = `review`
+  (`price_conflict`/`credit_limit_conflict`) والرد فيه `current`، ومفيش كتابة.
+- **الأثر:** صف `op_log` واحد لكل عملية (ودفعة الأسعار صف واحد بتفاصيلها في `flags.items`)،
+  وصف `entity_revisions` لكل كيان اتغير فعلًا مربوط بـ`op_id`.
+- **أكواد الرفض:** `bad_price`، `price_conflict`، `unit_locked`، `bad_payload`،
+  `credit_limit_not_allowed`، `permission_denied`، `credit_limit_conflict`،
+  `opening_balance_exists`.
