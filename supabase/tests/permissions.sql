@@ -56,7 +56,9 @@ select ok(
 
 -- ---------- الصلاحيات: authenticated — المصفوفة بالكامل، جدول جدول ----------
 
--- 5. المصفوفة الكاملة: 10 صفوف بالظبط. أي grant زيادة على أي جدول بيفشل هنا.
+-- 5. المصفوفة الكاملة: 8 صفوف بالظبط. أي grant زيادة على أي جدول بيفشل هنا.
+-- INSERT/UPDATE على poc_notes مش هنا بقصد: 0026 نقلتهم لمستوى الأعمدة عشان
+-- العمود اللي بيكتبه السيرفر (written_while_inactive) ما يبقاش قابل للكتابة.
 select is(
   (select array_agg((table_name || ':' || privilege_type)::text order by table_name, privilege_type)
    from information_schema.table_privileges
@@ -66,14 +68,12 @@ select is(
     'client_errors:INSERT',
     'devices:SELECT',
     'op_log:SELECT',
-    'poc_notes:INSERT',
     'poc_notes:SELECT',
-    'poc_notes:UPDATE',
     'review_queue:SELECT',
     'settings:SELECT',
     'shop_members:SELECT'
   ]::text[],
-  'authenticated: exactly these 10 table privileges, nothing else'
+  'authenticated: exactly these 8 table privileges, nothing else'
 );
 
 -- 6-11. جداول المرحلة 1: قراءة بس، ومفيش كتابة مباشرة (الكتابة من apply_operation).
@@ -126,12 +126,20 @@ select is(
 );
 
 -- 12-13. الاستثناءان الوحيدان من مرحلة 0 (poc_notes وclient_errors).
+-- 0026: القراءة على كل الأعمدة، والكتابة على الأعمدة الخمسة اللي الكلاينت بيكتبها
+-- بس — `written_while_inactive` مش في القايمة، فالعلامة ما تتزوّرش من الكلاينت.
 select is(
-  (select array_agg(privilege_type::text order by privilege_type)
-   from information_schema.table_privileges
+  (select array_agg((privilege_type || ':' || column_name)::text
+                    order by privilege_type, column_name)
+   from information_schema.column_privileges
    where table_schema = 'public' and grantee = 'authenticated' and table_name = 'poc_notes'),
-  array['INSERT', 'SELECT', 'UPDATE']::text[],
-  'poc_notes: authenticated has SELECT/INSERT/UPDATE only'
+  array[
+    'INSERT:body', 'INSERT:created_at', 'INSERT:created_by', 'INSERT:id', 'INSERT:shop_id',
+    'SELECT:body', 'SELECT:created_at', 'SELECT:created_by', 'SELECT:id', 'SELECT:shop_id',
+    'SELECT:written_while_inactive',
+    'UPDATE:body', 'UPDATE:created_at', 'UPDATE:created_by', 'UPDATE:id', 'UPDATE:shop_id'
+  ]::text[],
+  'poc_notes: authenticated reads every column, writes only the five client columns'
 );
 
 select is(
