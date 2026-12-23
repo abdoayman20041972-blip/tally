@@ -32,4 +32,3 @@ export async function updateRow(
 export function idsOf(targets: OpTarget[], table: string): string[] {
   return targets.filter((target) => target.table === table).map((target) => target.id);
 }
-

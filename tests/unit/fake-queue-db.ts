@@ -79,7 +79,9 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
       const update = sql.match(/^UPDATE (\w+) SET (.+) WHERE id = \?/i);
       if (update) {
         const table = update[1] as string;
-        const columns = [...(update[2] as string).matchAll(/(\w+) = \?/g)].map((m) => m[1] as string);
+        const columns = [...(update[2] as string).matchAll(/(\w+) = \?/g)].map(
+          (m) => m[1] as string,
+        );
         const id = params[params.length - 1];
         const row = rows(table).find((item) => item.id === id);
         if (!row) return { rowsAffected: 0 };

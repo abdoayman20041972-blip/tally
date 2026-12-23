@@ -194,8 +194,9 @@ export const PHASE2_SPECS: OpSpec[] = [
   payloadOnly('create_product', ['name', 'unit', 'price', 'sort'], ['name', 'unit']),
   payloadOnly('create_customer', ['name', 'phone', 'note'], ['name']),
   payloadOnly('reorder_products', ['items'], ['items']),
-  payloadOnly('record_opening_balance', ['customer_id', 'amount', 'business_date', 'note'], [
-    'customer_id',
-    'amount',
-  ]),
+  payloadOnly(
+    'record_opening_balance',
+    ['customer_id', 'amount', 'business_date', 'note'],
+    ['customer_id', 'amount'],
+  ),
 ];

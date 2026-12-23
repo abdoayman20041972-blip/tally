@@ -37,10 +37,12 @@ describe('بوابة الكتابة', () => {
     const op = queue[0] as Record<string, unknown>;
     expect(op.op_id).toBe(result.opId);
     expect(op.status).toBe('queued');
-    expect(op.targets).toBe(JSON.stringify([
-      { table: 'products', id: 'p1' },
-      { table: 'products', id: 'p2' },
-    ]));
+    expect(op.targets).toBe(
+      JSON.stringify([
+        { table: 'products', id: 'p1' },
+        { table: 'products', id: 'p2' },
+      ]),
+    );
     const payload = JSON.parse(String(op.payload)) as Record<string, unknown>;
     expect(payload.kind).toBe('set_prices');
     expect(payload.op_id).toBe(result.opId);

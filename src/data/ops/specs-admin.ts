@@ -43,7 +43,9 @@ const setMemberLogAccess: OpSpec = {
   targets: async (_tx, values) => [{ table: 'shop_members', id: String(values.member_id) }],
   apply: async (tx, values, targets) => {
     for (const target of targets) {
-      await updateRow(tx, target.table, target.id, { can_view_all_logs: values.allowed === true ? 1 : 0 });
+      await updateRow(tx, target.table, target.id, {
+        can_view_all_logs: values.allowed === true ? 1 : 0,
+      });
     }
   },
 };
@@ -58,9 +60,10 @@ const updateSetting: OpSpec = {
     return { key, value };
   },
   targets: async (tx, values) => {
-    const row = await tx.getOptional<{ id: string }>('SELECT id FROM settings WHERE key = ? LIMIT 1', [
-      values.key,
-    ]);
+    const row = await tx.getOptional<{ id: string }>(
+      'SELECT id FROM settings WHERE key = ? LIMIT 1',
+      [values.key],
+    );
     return row ? [{ table: 'settings', id: row.id }] : [];
   },
   apply: async (tx, values, targets) => {
@@ -70,8 +73,4 @@ const updateSetting: OpSpec = {
   },
 };
 
-export const ADMIN_SPECS: OpSpec[] = [
-  setCashierPermission,
-  setMemberLogAccess,
-  updateSetting,
-];
+export const ADMIN_SPECS: OpSpec[] = [setCashierPermission, setMemberLogAccess, updateSetting];

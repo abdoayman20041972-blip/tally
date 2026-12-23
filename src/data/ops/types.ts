@@ -34,11 +34,7 @@ export interface OpSpec {
   /** الكتابة المتفائلة. نوع بدون صفوف = مفيش كتابة محلية. */
   apply(tx: OpTx, values: OpValues, targets: OpTarget[]): Promise<void>;
   /** تطبيق `current` اللي السيرفر بيرجّعه مع `review` (شكله مختلف لكل نوع). */
-  restoreCurrent?(
-    tx: OpTx,
-    current: Record<string, unknown>,
-    targets: OpTarget[],
-  ): Promise<void>;
+  restoreCurrent?(tx: OpTx, current: Record<string, unknown>, targets: OpTarget[]): Promise<void>;
 }
 
 /** رد `apply_operation` زي ما 0031 بيرجّعه. */
