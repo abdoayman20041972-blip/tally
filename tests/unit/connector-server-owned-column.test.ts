@@ -6,10 +6,19 @@ import type { AbstractPowerSyncDatabase, CrudEntry } from '@powersync/web';
  * والكلاينت مالوش صلاحية عليه. الصف المحلي فيه العمود للعرض، فلو اترفع زي ما هو
  * الـinsert يترفض بـ42501 والكتابة تضيع — لازم يتشال قبل الرفع.
  */
-const upsert = vi.fn(() => Promise.resolve({ error: null, status: 201 }));
-const update = vi.fn(() => ({
-  eq: () => ({ select: () => Promise.resolve({ data: [{ id: 'note-1' }], error: null }) }),
-}));
+const sent: Record<string, unknown>[] = [];
+
+const upsert = vi.fn((payload: Record<string, unknown>) => {
+  sent.push(payload);
+  return Promise.resolve({ error: null, status: 201 });
+});
+
+const update = vi.fn((payload: Record<string, unknown>) => {
+  sent.push(payload);
+  return {
+    eq: () => ({ select: () => Promise.resolve({ data: [{ id: 'note-1' }], error: null }) }),
+  };
+});
 
 vi.mock('../../src/data/supabase', () => ({
   supabase: { from: () => ({ upsert, update }) },
@@ -37,6 +46,7 @@ const row = {
 describe('رفع poc_notes من غير عمود العلامة', () => {
   beforeEach(() => {
     localStorage.clear();
+    sent.length = 0;
     upsert.mockClear();
     update.mockClear();
   });
@@ -48,9 +58,8 @@ describe('رفع poc_notes من غير عمود العلامة', () => {
     await new SupabaseConnector().uploadData(db);
 
     expect(upsert).toHaveBeenCalledTimes(1);
-    const payload = upsert.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(payload).not.toHaveProperty('written_while_inactive');
-    expect(payload).toMatchObject({ id: 'note-1', body: 'نص', shop_id: 'shop-1' });
+    expect(sent[0]).not.toHaveProperty('written_while_inactive');
+    expect(sent[0]).toMatchObject({ id: 'note-1', body: 'نص', shop_id: 'shop-1' });
     expect(complete).toHaveBeenCalledTimes(1);
   });
 
@@ -65,7 +74,6 @@ describe('رفع poc_notes من غير عمود العلامة', () => {
 
     await new SupabaseConnector().uploadData(db);
 
-    const payload = update.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(payload).toEqual({ body: 'نص معدّل' });
+    expect(sent[0]).toEqual({ body: 'نص معدّل' });
   });
 });
