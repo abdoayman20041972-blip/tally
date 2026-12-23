@@ -155,10 +155,13 @@ describe('رفع الطابور', () => {
     expect(JSON.parse(String(after.payload))).toEqual(first);
 
     // ورجوع النت: نفس العملية بتتبعت تاني بنفس المعرّف.
-    const call = vi.fn(async () => ({ data: { status: 'applied' } }));
+    const sent: Record<string, unknown>[] = [];
+    const call = vi.fn(async (payload: Record<string, unknown>) => {
+      sent.push(payload);
+      return { data: { status: 'applied' } };
+    });
     await drainPendingOps({ db, call });
-    const sent = call.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(sent.op_id).toBe(first.op_id);
+    expect(sent[0]?.op_id).toBe(first.op_id);
   });
 
   it('حد المحاولات: العملية بتروح «فشل رفعه» بدل ما تعلّق الطابور', async () => {

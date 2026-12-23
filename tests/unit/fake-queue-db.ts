@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import type { QueueDb, QueueTx } from '../../src/data/repos/pending-ops';
 import type { OpTarget, OpTx } from '../../src/data/ops/types';
 
