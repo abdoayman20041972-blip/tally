@@ -29,6 +29,9 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   });
   if (error) return { status: 'error', kind: classifySignInError(error) };
 
+  // كاش العضوية بيتلغى قبل أي فحص في الدخول: من غير كده حساب تاني على نفس
+  // الجهاز كان ياخد نتيجة الحساب السابق لمدة الكاش (مراجعة 17).
+  invalidateMyMembership();
   // صف العضوية: RLS بتسمح للمستخدم يقرا صفه بس. فشل الفحص أو غياب الصف
   // معناهم مفيش جلسة عايشة (مراجعة 9، 2.3) — زي فرع الموقوف بالظبط.
   const lookup = await lookupMyMembership();

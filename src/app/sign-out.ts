@@ -41,6 +41,8 @@ export async function signOutGuarded(): Promise<SignOutOutcome> {
     return { status: 'failed' };
   }
   if (!(await localSignOut())) return { status: 'failed' };
+  // الكاش بيتلغى بعد نجاح الخروج: الحساب الجاي ما يشوفش نتيجة اللي قبله.
+  invalidateMyMembership();
   refreshPin();
   return { status: 'ok' };
 }

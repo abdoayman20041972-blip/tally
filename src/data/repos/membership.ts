@@ -31,7 +31,11 @@ export type MembershipLookup =
 const LOOKUP_TIMEOUT_MS = 10_000;
 /** النتيجة صالحة 60 ثانية: التنقّل بين الشاشات ما يعملش طلب جديد كل مرة. */
 const CACHE_TTL_MS = 60_000;
-const cache = createLookupCache<MembershipLookup>(CACHE_TTL_MS);
+/** فشل الفحص ما يفضلش مخزّن 60 ثانية: 5 ثوانٍ بس عشان الإلغاء يبان بسرعة. */
+const ERROR_TTL_MS = 5_000;
+const cache = createLookupCache<MembershipLookup>(CACHE_TTL_MS, Date.now, (result) =>
+  result.status === 'error' ? ERROR_TTL_MS : CACHE_TTL_MS,
+);
 
 /** النتيجة المخزنة لو لسه صالحة — الحرّاس بيبدأوا بيها بدل شاشة انتظار. */
 export function peekMyMembership(): MembershipLookup | null {

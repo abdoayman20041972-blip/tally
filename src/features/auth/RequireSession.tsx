@@ -28,7 +28,8 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
     // نتيجة لسه صالحة = مفيش شاشة انتظار عند التنقّل.
     const cached = peekMyMembership();
     if (!cached) return 'checking';
-    return cached.status === 'error' ? 'offline' : cached.status === 'ok' ? 'ok' : 'blocked';
+    // نفس قرار البوابة، مش تعيين يدوي: صف موقوف بيرجع status 'ok' مع active=false.
+    return decideSessionGate(cached);
   });
 
   useEffect(() => {

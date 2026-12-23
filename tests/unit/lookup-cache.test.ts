@@ -35,6 +35,36 @@ describe('كاش فحص العضوية (مراجعة 16)', () => {
     expect(cache.peek()).toBeNull();
   });
 
+  it('طلب شغال وقت الإبطال ما بيكتبش نتيجة قديمة', async () => {
+    const cache = createLookupCache<string>(60_000);
+    let release: (value: string) => void = () => {};
+    const slow = cache.get(
+      () =>
+        new Promise<string>((resolve) => {
+          release = resolve;
+        }),
+    );
+    cache.invalidate();
+    release('قديمة');
+    await slow;
+    expect(cache.peek()).toBeNull();
+  });
+
+  it('مهلة الخطأ أقصر من مهلة النجاح', async () => {
+    let now = 0;
+    const cache = createLookupCache<string>(
+      60_000,
+      () => now,
+      (value) => (value === 'error' ? 5_000 : 60_000),
+    );
+    await cache.get(async () => 'error');
+    now = 6_000;
+    expect(cache.peek()).toBeNull();
+    await cache.get(async () => 'ok');
+    now = 30_000;
+    expect(cache.peek()).toBe('ok');
+  });
+
   it('invalidate بيجبر طلب جديد', async () => {
     const cache = createLookupCache<string>(60_000);
     const run = vi.fn(async () => 'ok');
