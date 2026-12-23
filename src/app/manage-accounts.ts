@@ -2,6 +2,7 @@
  * نداء Edge Function إدارة الحسابات (المرحلة 1، بند 6 — خطة 7.8).
  * المفتاح الإداري مش هنا: الدالة بتتحقق من توكن الجلسة بنفسها.
  */
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from '../data/supabase';
 import type { Messages } from '../i18n/ar';
 
@@ -44,7 +45,32 @@ export function interpretManageResponse(
   if (data?.status === 'rejected') {
     return { outcome: 'rejected', reason: data.reason ?? 'unknown', data };
   }
+  // الدالة بترد 500 بجسم {status:'error', reason} لما الحاجة نفسها واقعة. السبب
+  // وصل فعلًا، فما ينفعش يتحوّل لـ«مفيش نت»: لازم يبان للمالك بنصه.
+  if (data?.status === 'error') {
+    return { outcome: 'rejected', reason: data.reason ?? 'server_error', data };
+  }
   return { outcome: 'retry', reason: 'unknown-response', data: null };
+}
+
+function asManageResponse(data: unknown): ManageResponse | null {
+  return data && typeof data === 'object' ? (data as ManageResponse) : null;
+}
+
+/**
+ * جسم الرد اللي جوّه FunctionsHttpError. `functions.invoke` بيرمي جسم أي رد
+ * مش 2xx ويرجّع `data = null` + `error` بس، والجسم الحقيقي في `error.context`.
+ * من غير قراءته، 401 (الجلسة انتهت) و500 (خطأ سيرفر) كانوا بيظهروا كـ«مفيش نت».
+ */
+export async function readErrorBody(error: unknown): Promise<ManageResponse | null> {
+  if (!(error instanceof FunctionsHttpError)) return null;
+  const response = error.context as Response | undefined;
+  if (!response || typeof response.json !== 'function') return null;
+  try {
+    return asManageResponse(await response.json());
+  } catch {
+    return null;
+  }
 }
 
 /** أكواد رفض الدالة — النص العربي في i18n. */
@@ -76,6 +102,6 @@ export async function callManage(
   const { data, error } = await supabase.functions.invoke('manage-accounts', {
     body: { action, ...payload },
   });
-  const parsed = data && typeof data === 'object' ? (data as ManageResponse) : null;
-  return interpretManageResponse(parsed, error !== null);
+  const parsed = asManageResponse(data) ?? (await readErrorBody(error));
+  return interpretManageResponse(parsed, error !== null && parsed === null);
 }

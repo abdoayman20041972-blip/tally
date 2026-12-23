@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import {
   dropCashier,
   sortCashiers,
@@ -8,6 +9,7 @@ import {
 import {
   interpretManageResponse,
   manageRejectionKey,
+  readErrorBody,
   type ManagedMember,
 } from '../../src/app/manage-accounts';
 import { isOwnerMembership } from '../../src/domain/auth';
@@ -67,7 +69,16 @@ describe('قراءة رد إدارة الحسابات', () => {
   it('فشل الشبكة أو رد غير متوقع = إعادة محاولة، مش رفض', () => {
     expect(interpretManageResponse(null, true).outcome).toBe('retry');
     expect(interpretManageResponse(null, false).outcome).toBe('retry');
-    expect(interpretManageResponse({ status: 'error' }, false).outcome).toBe('retry');
+    expect(interpretManageResponse({}, false).outcome).toBe('retry');
+  });
+
+  it('500 من الدالة = خطأ سيرفر بنصه، مش «مفيش نت»', () => {
+    expect(interpretManageResponse({ status: 'error', reason: 'server_error' }, false)).toEqual({
+      outcome: 'rejected',
+      reason: 'server_error',
+      data: { status: 'error', reason: 'server_error' },
+    });
+    expect(interpretManageResponse({ status: 'error' }, false).reason).toBe('server_error');
   });
 
   it('كل كود رفض ليه نص عربي، والمجهول بيرجع لنص عام', () => {
@@ -75,6 +86,46 @@ describe('قراءة رد إدارة الحسابات', () => {
     expect(manageRejectionKey('target_not_cashier')).toBe('manageRejectTargetNotCashier');
     expect(manageRejectionKey('duplicate_email')).toBe('manageRejectDuplicateEmail');
     expect(manageRejectionKey('something_new')).toBe('manageRejectUnknown');
+  });
+});
+
+describe('ردود 4xx/5xx: السبب من الدالة، مش «مفيش نت»', () => {
+  it('جسم 500 بيتقرا من FunctionsHttpError وبيوصل بنصه', async () => {
+    const response = new Response(JSON.stringify({ status: 'error', reason: 'server_error' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const body = await readErrorBody(new FunctionsHttpError(response));
+    expect(body).toEqual({ status: 'error', reason: 'server_error' });
+    expect(interpretManageResponse(body, false)).toEqual({
+      outcome: 'rejected',
+      reason: 'server_error',
+      data: body,
+    });
+    expect(manageRejectionKey('server_error')).toBe('manageRejectServerError');
+  });
+
+  it('401 بيرجّع no_session بدل الشبكة', async () => {
+    const response = new Response(JSON.stringify({ status: 'rejected', reason: 'no_session' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const body = await readErrorBody(new FunctionsHttpError(response));
+    expect(interpretManageResponse(body, false)).toEqual({
+      outcome: 'rejected',
+      reason: 'no_session',
+      data: body,
+    });
+    expect(manageRejectionKey('no_session')).toBe('manageRejectNoSession');
+  });
+
+  it('جسم مش JSON أو خطأ شبكة = إعادة محاولة', async () => {
+    expect(
+      await readErrorBody(new FunctionsHttpError(new Response('<html>', { status: 502 }))),
+    ).toBeNull();
+    expect(await readErrorBody(new FunctionsFetchError(new TypeError('offline')))).toBeNull();
+    expect(await readErrorBody(new Error('not a functions error'))).toBeNull();
+    expect(interpretManageResponse(null, true).outcome).toBe('retry');
   });
 });
 

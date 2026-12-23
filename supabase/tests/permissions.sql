@@ -11,7 +11,7 @@
 begin;
 -- pgTAP متثبّت في extensions (شوف supabase/seed.sql).
 set search_path = public, extensions;
-select plan(48);
+select plan(50);
 
 -- ---------- RLS وحدود الجداول ----------
 
@@ -538,6 +538,29 @@ select is(
   'member removed while still active sees no shop data'
 );
 reset role;
+
+-- ---------- service_role: الصلاحيات اللي دالة manage-accounts محتاجاها ----------
+
+-- 49. service_role (المفتاح الإداري اللي الدالة بتستخدمه) عنده على shop_members
+--     بالظبط اللي الدالة بتحتاجه: select/insert/update. مفيش delete — الإزالة
+--     update مش حذف (0015). من غير الـgrant ده (0025) كل إجراءات شاشة
+--     الكاشيرين بترد 42501 و500.
+select ok(
+  has_table_privilege('service_role', 'public.shop_members', 'select')
+  and has_table_privilege('service_role', 'public.shop_members', 'insert')
+  and has_table_privilege('service_role', 'public.shop_members', 'update')
+  and not has_table_privilege('service_role', 'public.shop_members', 'delete'),
+  'service_role: select/insert/update on shop_members, no delete'
+);
+
+-- 50. والمنح ما اتسربش لجداول تانية: service_role لسه ما بيقراش بيانات التشغيل.
+select ok(
+  not has_table_privilege('service_role', 'public.sales', 'select')
+  and not has_table_privilege('service_role', 'public.products', 'select')
+  and not has_table_privilege('service_role', 'public.customers', 'select')
+  and not has_table_privilege('service_role', 'public.poc_notes', 'select'),
+  'service_role still reads no operational tables'
+);
 
 select * from finish();
 rollback;
