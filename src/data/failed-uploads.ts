@@ -81,6 +81,19 @@ export function removeFailedUpload(key: string): void {
   write(listFailedUploads().filter((item) => item.key !== key));
 }
 
+/**
+ * بيرجّع صفوف «فشل رفعه» اللي كانت موجودة قبل مسح محلي.
+ * الخروج من حساب موقوف بيمسح بيانات الجهاز، والقايمة دي سجل الشغل اللي اترفض —
+ * فبتتاخد نسخة قبل المسح وتترجع بعده. اللي اتسجل بعد النسخة بيفضل زي ما هو.
+ */
+export function restoreFailedUploads(entries: FailedUpload[]): void {
+  if (entries.length === 0) return;
+  const byKey = new Map<string, FailedUpload>();
+  for (const entry of entries) byKey.set(entry.key, entry);
+  for (const entry of listFailedUploads()) byKey.set(entry.key, entry);
+  write([...byKey.values()].sort((a, b) => b.at.localeCompare(a.at)));
+}
+
 /** بتمسح القائمة كلها (بيتندى لما بيانات الجهاز تتمسح). */
 export function clearFailedUploads(): void {
   // إزالة المفتاح مش كتابة []: بعد المسح القسري ما يفضلش أثر للقايمة.

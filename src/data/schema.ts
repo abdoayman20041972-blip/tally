@@ -36,6 +36,8 @@ const pocNotes = new Table({
   body: column.text,
   created_by: column.text,
   created_at: column.text,
+  /** 1 = اتكتبت والحساب مش نشط. السيرفر بيحسبها (0026) والكلاينت بيقراها بس. */
+  written_while_inactive: column.integer,
 });
 
 /** أجهزة المحل (خطة 5.2) — كود الجهاز واسمه. */

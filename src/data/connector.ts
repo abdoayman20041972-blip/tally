@@ -7,6 +7,7 @@
  * - أي جدول غير poc_notes، وأي DELETE (ممنوع، خطة 5.1): الصف بيروح قائمة «فشل رفعه»
  *   والطابور بيكمّل — المستخدم بيقرر «حاول تاني» أو «تجاهل». مفيش قفل للطابور.
  * - نوع العملية بيتنفّذ زي ما هو: PUT = upsert، PATCH = update للأعمدة المتغيرة بس.
+ * - أعمدة بيكتبها السيرفر (`written_while_inactive`، 0026) بتتشال قبل الرفع.
  * - خطأ تحقق دائم (البيانات نفسها غلط) بيروح «فشل رفعه» فوراً. الشبكة و5xx و401/403/408/429
  *   بيتعادوا من غير ما يحرقوا عدّاد المحاولات. 42501/42P01/23503 (صلاحيات/جدول ناقص/مفتاح
  *   أجنبي) بيتحسبوا بحد 5 محاولات وبعدها «فشل رفعه» — شوف upload-errors.ts.
@@ -41,6 +42,19 @@ import { getDb } from './db';
 const MAX_UPLOAD_ATTEMPTS = 5;
 
 export { isPermanentUploadError };
+
+/**
+ * أعمدة السيرفر هو اللي بيكتبها: `written_while_inactive` (0026) بتتحسب في
+ * BEFORE INSERT، والكلاينت مالوش صلاحية عليها. الصف المحلي فيه العمود (للعرض)،
+ * فرفعه زي ما هو بيخلي الإدخال يترفض بـ42501 والكتابة تضيع — بنشيله قبل الرفع.
+ */
+const SERVER_OWNED_COLUMNS = ['written_while_inactive'];
+
+function withoutServerOwnedColumns(data: Record<string, unknown>): Record<string, unknown> {
+  const copy = { ...data };
+  for (const column of SERVER_OWNED_COLUMNS) delete copy[column];
+  return copy;
+}
 
 /** postgrest-js بيرجّع status على الرد مش على الخطأ — بنلزقه عشان التصنيف يشتغل. */
 function withStatus(error: unknown, status: number | undefined): unknown {
@@ -198,7 +212,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
 
   private async uploadOp(op: CrudEntry): Promise<void> {
     if (!supabase) throw new Error('supabase-not-configured');
-    const data = op.opData ?? {};
+    const data = withoutServerOwnedColumns(op.opData ?? {});
 
     if (op.op === UpdateType.PATCH) {
       // select('id') عشان نعرف إذا التحديث مسّ صف فعلاً: صفر صفوف = الصف مش موجود

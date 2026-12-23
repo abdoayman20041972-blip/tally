@@ -1,4 +1,6 @@
--- المرحلة 1 (بند 8): poc_notes بعضوية نشطة فعلية، مش بالـclaim لوحده.
+-- المرحلة 1 (بند 8): poc_notes بعضوية فعلية، مش بالـclaim لوحده.
+-- القراءة لسه للعضوية النشطة بس (0018)، والكتابة بقت لكل عضو ليه صف في المحل
+-- مع علامة على الكتابة (0026).
 begin;
 -- pgTAP متثبّت في extensions (شوف supabase/seed.sql).
 set search_path = public, extensions;
@@ -49,13 +51,12 @@ select is(
   'disabled member with a valid claim reads nothing'
 );
 
--- 4. والكتابة مرفوضة عليه.
-select throws_ok(
+-- 4. والكتابة مسموحة له بعد 0026: الكتابة ما تضيعش، وبتتحفظ بعلامة إنها اتكتبت
+--    والحساب مش نشط (التأكيدات الكاملة في phase1_poc_notes_inactive_marker.sql).
+select lives_ok(
   $$ insert into public.poc_notes (id, shop_id, body)
      values ('poc-member-3', '99999999-9999-4999-8999-999999999999', 'c') $$::text,
-  '42501'::char(5),
-  null::text,
-  'disabled member cannot write poc_notes'::text
+  'disabled member can still write poc_notes (0026)'
 );
 reset role;
 

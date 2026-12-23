@@ -105,6 +105,7 @@ export const ar = {
   pocAddNote: 'أضف',
   pocNotesEmpty: 'مفيش نصوص لسه',
   pocNoteFailed: 'النص ما اتسجلش — جرّب تاني.',
+  pocNoteInactiveMark: 'اتكتبت والحساب موقوف أو مشال',
   pocNotesCount: '{count} نص محفوظ',
   pocGateTitle: 'بوابة الصلاحيات',
   pocGateHint: 'بدون حساب: مفيش أي صف. بحساب مالك: صفوفه بس.',

@@ -12,6 +12,7 @@ import { normalSignOutDecision, signOutBlockedMessage } from '../features/poc/si
 import { refreshPin } from '../features/pin/gate-store';
 import { logError } from '../infra/logger';
 import { invalidateMyMembership } from '../data/repos/membership';
+import { listFailedUploads, restoreFailedUploads } from '../data/failed-uploads';
 
 export type SignOutOutcome =
   { status: 'ok' } | { status: 'blocked'; message: string } | { status: 'failed' };
@@ -52,6 +53,9 @@ export async function signOutGuarded(): Promise<SignOutOutcome> {
  * على السيرفر)، والبيانات المحلية بتتمسح — الحساب مش هيقدر يفتح التطبيق تاني.
  */
 export async function leaveBlockedAccount(): Promise<void> {
+  // «فشل رفعه» سجل الشغل اللي اترفض فعلاً، ولازم يفضل على الجهاز بعد المسح
+  // المحلي: الحساب بيتشال، والصفوف دي مش هتترفع تاني لوحدها (قرار عبده، بند 20).
+  const refused = listFailedUploads();
   // محاولة رفع واحدة قبل المسح: عمليات الحساب الموقوف بتروح `review_queue`،
   // ومسحها من غير محاولة = ضياع صامت لشغل أوفلاين (مراجعة 12، حرج-6 مقابل عالي-3).
   const pending = await readPendingUploadCount();
@@ -73,6 +77,8 @@ export async function leaveBlockedAccount(): Promise<void> {
     // لأن الجلسة بتتشال في `localSignOut` تحت.
     logError('auth.leaveBlocked', error);
   }
+  // القايمة بترجع بعد المسح: حتى لو المسح شال بيانات الجهاز كلها، اللي اترفض يفضل.
+  restoreFailedUploads(refused);
   await localSignOut();
   invalidateMyMembership();
   refreshPin();
