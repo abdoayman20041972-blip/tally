@@ -25,7 +25,13 @@ export function LoginPage() {
     try {
       const result = await signIn(email, password);
       if (result.status === 'blocked') {
-        setError(result.membership === 'removed' ? t('authRemoved') : t('authDisabled'));
+        setError(
+          result.membership === 'removed'
+            ? t('authRemoved')
+            : result.membership === 'duplicate'
+              ? t('authDuplicate')
+              : t('authDisabled'),
+        );
         return;
       }
       if (result.status === 'error') {

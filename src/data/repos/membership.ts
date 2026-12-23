@@ -54,9 +54,17 @@ export async function lookupMyMembership(): Promise<MembershipLookup> {
 
 async function runLookup(): Promise<MembershipLookup> {
   if (!supabase) return { status: 'error' };
+  // الصف المطلوب هو صف المستخدم نفسه، والفلتر ده مش زيادة: سياسة القراءة
+  // بتسمح للمالك يقرا صفوف محله كلها، فمن غير الفلتر maybeSingle بترجّع
+  // PGRST116 (أكتر من صف) أول ما المحل يبقى فيه كاشير — والحارس بيقراها
+  // «حساب مرفوض». بالتالي المالك كان بيتقفل برسالة «مشاله المالك».
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) return { status: 'error' };
   const query = supabase
     .from('shop_members')
     .select('shop_id, display_name, role, active, removed_at, pin_reset_at')
+    .eq('user_id', userId)
     .maybeSingle();
   // المهلة بتتحوّل لـ«الفحص فشل» (فرع الأوفلاين)، مش لانتظار مفتوح
   // (مراجعة هليوم/المتكيف + ملاحظة ميوز).
@@ -69,7 +77,8 @@ async function runLookup(): Promise<MembershipLookup> {
   if ('timedOut' in result) return { status: 'error' };
   const { data, error } = result;
   if (error) {
-    // maybeSingle مع صفين = خطأ؛ الحالة دي «مرفوض» مش «أوفلاين» (مراجعة GLM، متوسط-3).
+    // بعد الفلتر، «أكتر من صف» معناها حساب واحد في أكتر من محل — وهي حالة
+    // مرفوضة في apply_operation (مراجعة GLM، متوسط-3)، مش «أوفلاين».
     const code = (error as { code?: string }).code ?? '';
     if (code === 'PGRST116') return { status: 'duplicate' };
     return { status: 'error' };

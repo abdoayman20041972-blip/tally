@@ -42,7 +42,12 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   }
   if (lookup.status === 'none' || lookup.status === 'duplicate') {
     await supabase.auth.signOut({ scope: 'local' });
-    return { status: 'blocked', membership: 'removed' };
+    // «مفيش صف» و«صفوف في أكتر من محل» حالتين مختلفتين عن «اتشال»: لكل واحدة
+    // رسالتها، عشان أي فشل في شكل الاستعلام ما يلبسش تاني نص «مشاله المالك».
+    return {
+      status: 'blocked',
+      membership: lookup.status === 'duplicate' ? 'duplicate' : 'removed',
+    };
   }
 
   const row = lookup.membership;

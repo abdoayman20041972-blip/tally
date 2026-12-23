@@ -1,7 +1,7 @@
 /**
  * قواعد الدخول (المرحلة 1، بند 5) — دوال نقية عشان تتختبر من غير شبكة.
  */
-export type MembershipState = 'ok' | 'disabled' | 'removed';
+export type MembershipState = 'ok' | 'disabled' | 'removed' | 'duplicate';
 
 export function validateEmail(value: string): boolean {
   const email = value.trim();
