@@ -54,12 +54,18 @@ describe('البلاطة والطبقات', () => {
   });
 
   it('الورقة والحوار ما بيرسموش حاجة وهم مقفولين', () => {
-    expect(html(createElement(Sheet, { open: false, title: 'س', onClose: () => {} }))).toBe('');
-    expect(html(createElement(Dialog, { open: false, title: 'س', onClose: () => {} }))).toBe('');
+    expect(html(createElement(Sheet, { open: false, title: 'س', onClose: () => {} }, null))).toBe(
+      '',
+    );
+    expect(html(createElement(Dialog, { open: false, title: 'س', onClose: () => {} }, null))).toBe(
+      '',
+    );
   });
 
   it('المفتوح بيبقى dialog معلن بعنوانه', () => {
-    const markup = html(createElement(Dialog, { open: true, title: 'متأكد؟', onClose: () => {} }));
+    const markup = html(
+      createElement(Dialog, { open: true, title: 'متأكد؟', onClose: () => {} }, null),
+    );
     expect(markup).toContain('role="dialog"');
     expect(markup).toContain('aria-modal="true"');
     expect(markup).toContain('aria-labelledby');
