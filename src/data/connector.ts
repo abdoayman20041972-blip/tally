@@ -166,7 +166,15 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       (typeof localRow?.created_at === 'string' && localRow.created_at) ||
       new Date().toISOString();
     const payload = buildAdminPayload(
-      { table: op.table, id: op.id, op: op.op, opData: mergeAdminData(op.opData, localRow) },
+      {
+        table: op.table,
+        id: op.id,
+        op: op.op,
+        opData: mergeAdminData(op.opData, localRow),
+        // الأعمدة اللي اتغيّرت فعلًا: صلاحية سجل العمليات بترفض أي عمود تاني
+        // على shop_members (شوف buildAdminPayload).
+        changed: Object.keys(op.opData ?? {}),
+      },
       opId,
       performedAt,
     );

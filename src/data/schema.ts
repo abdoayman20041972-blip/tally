@@ -17,6 +17,8 @@ const shopMembers = new Table({
   active: column.integer,
   pin_reset_at: column.text,
   removed_at: column.text,
+  /** 1 = الكاشير ده يشوف سجلات باقي الكاشيرين (0028). المالك دايمًا شايف الكل. */
+  can_view_all_logs: column.integer,
 });
 
 const products = new Table({

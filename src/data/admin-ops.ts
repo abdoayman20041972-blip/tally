@@ -7,11 +7,17 @@ export const ADMIN_TABLE_KIND: Record<string, string> = {
   devices: 'rename_device',
   settings: 'update_setting',
   cashier_permissions: 'set_cashier_permission',
+  shop_members: 'set_member_log_access',
 };
 
-/** PUT على `devices` = جهاز جديد (register)، وPATCH = تغيير اسم جهاز موجود. */
+/**
+ * PUT على `devices` = جهاز جديد (register)، وPATCH = تغيير اسم جهاز موجود.
+ * `shop_members` بيتكتب بـPATCH بس (صلاحية سجل العمليات لكاشير موجود)؛ أي PUT
+ * عليه بيرجع null فيروح «فشل رفعه» بدل ما يتحوّل لعملية غلط.
+ */
 export function adminKindFor(table: string, op: string): string | null {
   if (table === 'devices') return op === 'PUT' ? 'register_device' : 'rename_device';
+  if (table === 'shop_members') return op === 'PATCH' ? 'set_member_log_access' : null;
   return ADMIN_TABLE_KIND[table] ?? null;
 }
 
@@ -35,6 +41,11 @@ export interface AdminOpInput {
   id: string;
   op: string;
   opData: Record<string, unknown> | null | undefined;
+  /**
+   * الأعمدة اللي اتغيّرت فعلًا (PATCH). بتفرّق بين تعديل صلاحية سجل العمليات
+   * وأي كتابة تانية على `shop_members`.
+   */
+  changed?: string[];
 }
 
 /** قيمة الإعداد محليًا نص (jsonb على السيرفر) — بنحللها، وأي نص غلط بيترفض هنا. */
@@ -76,6 +87,24 @@ export function buildAdminPayload(
     return { kind, op_id: opId, key, value, performed_at: performedAt };
   }
 
+  if (kind === 'set_member_log_access') {
+    // العمود الوحيد المسموح هو `can_view_all_logs`. أي عمود تاني في نفس العملية
+    // معناه إن حد كتب على `shop_members` من مسار تاني — بنرفض بدل ما نضيّع الكتابة
+    // بصمت (الصف كله بيتبعت من القاعدة المحلية في PATCH).
+    const changed = input.changed ?? Object.keys(data);
+    const extra = changed.filter((column) => column !== 'can_view_all_logs');
+    if (extra.length > 0) return null;
+    const memberId = typeof data.id === 'string' ? data.id : input.id;
+    if (!memberId) return null;
+    return {
+      kind,
+      op_id: opId,
+      member_id: memberId,
+      allowed: data.can_view_all_logs === 1 || data.can_view_all_logs === true,
+      performed_at: performedAt,
+    };
+  }
+
   const action = typeof data.action === 'string' ? data.action : '';
   if (!action) return null;
   return {
@@ -101,6 +130,8 @@ export const REJECTION_KEYS: Record<string, string> = {
   unknown_action: 'rejectUnknownAction',
   missing_action: 'rejectMissingAction',
   unknown_kind: 'rejectUnknownKind',
+  bad_member: 'rejectBadMember',
+  member_not_found: 'rejectMemberNotFound',
   no_membership: 'rejectNoMembership',
   duplicate_membership: 'rejectDuplicateMembership',
   already_applied: 'rejectAlreadyApplied',

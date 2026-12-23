@@ -1,0 +1,80 @@
+/**
+ * سجل العمليات (خطة 5.2) — قراءة من القاعدة المحلية، والكتابة الوحيدة فيه
+ * صلاحية رؤية السجل لكل كاشير (قرار 23 ديسمبر، 0028).
+ */
+import { getDb } from '../db';
+import { supabase } from '../supabase';
+import type { OperationRow } from '../../domain/op-log-group';
+
+export interface MemberLogAccessRow {
+  id: string;
+  displayName: string;
+  canViewAllLogs: boolean;
+}
+
+/**
+ * محل الحساب الحالي من صف العضوية المتزامن. مش بنسأل الشبكة: الصف بينزل
+ * للجهاز حتى لو العضو موقوف، فالشاشة بتشتغل أوفلاين زي باقي الشاشات.
+ */
+export async function currentShopId(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user.id;
+  if (!userId) return null;
+  const row = await getDb().get<{ shop_id: string }>(
+    'SELECT shop_id FROM shop_members WHERE user_id = ? LIMIT 1',
+    [userId],
+  );
+  return row?.shop_id ?? null;
+}
+
+/**
+ * عمليات المحل زي ما هي على الجهاز، ومعاها اسم اللي عملها من
+ * `shop_members.display_name` عن طريق `op_log.by`.
+ *
+ * الفلتر بالمحل مش زيادة: القاعدة المحلية ممكن يكون فيها صفوف محل تاني من حساب
+ * سابق على نفس الجهاز (نفس باج النصوص في 1ed52fe)، والاستريم مفلتر بس القراءة
+ * المحلية هي اللي بتحمي العرض.
+ */
+export async function listOperations(shopId: string): Promise<OperationRow[]> {
+  return getDb().getAll<OperationRow>(
+    `SELECT o.id, o.at, o."by", o.kind, o.summary, m.display_name AS by_name
+       FROM op_log o
+       LEFT JOIN shop_members m ON m.user_id = o."by" AND m.shop_id = o.shop_id
+      WHERE o.shop_id = ?
+      ORDER BY o.at DESC`,
+    [shopId],
+  );
+}
+
+/** كاشيرين المحل النشطين — قايمة الصلاحية في شاشة صلاحيات الكاشير. */
+export async function listMembersForLogAccess(shopId: string): Promise<MemberLogAccessRow[]> {
+  const rows = await getDb().getAll<{
+    id: string;
+    display_name: string;
+    can_view_all_logs: number | boolean;
+  }>(
+    `SELECT id, display_name, can_view_all_logs
+       FROM shop_members
+      WHERE shop_id = ? AND role = 'cashier' AND active = 1 AND removed_at IS NULL
+      ORDER BY display_name`,
+    [shopId],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    displayName: row.display_name,
+    canViewAllLogs: Boolean(row.can_view_all_logs),
+  }));
+}
+
+/**
+ * التعديل محليًا زي باقي الجداول الإدارية؛ الرفع بيحوّله `apply_operation`
+ * نوع `set_member_log_access` (شوف `admin-ops.ts`). مفيش كتابة مباشرة من
+ * الكلاينت على `shop_members` — الصلاحية الوحيدة اللي بتمر من هنا.
+ */
+export async function setMemberLogAccess(memberId: string, allowed: boolean): Promise<void> {
+  await getDb().execute('UPDATE shop_members SET can_view_all_logs = ? WHERE id = ?', [
+    allowed ? 1 : 0,
+    memberId,
+  ]);
+}

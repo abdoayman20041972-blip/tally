@@ -7,6 +7,11 @@ import {
   setPermission,
   type PermissionRow,
 } from '../../data/repos/cashier-permissions';
+import {
+  listMembersForLogAccess,
+  setMemberLogAccess,
+  type MemberLogAccessRow,
+} from '../../data/repos/op-log';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
 import { permissionLabelKey } from './permission-text';
 
@@ -15,6 +20,7 @@ type Screen = 'checking' | 'denied' | 'ready';
 export function PermissionsPage() {
   const [screen, setScreen] = useState<Screen>('checking');
   const [rows, setRows] = useState<PermissionRow[]>([]);
+  const [members, setMembers] = useState<MemberLogAccessRow[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,9 +34,14 @@ export function PermissionsPage() {
         return;
       }
       try {
-        const list = await listPermissions();
+        // المفاتيح الـ19 عامة على المحل، وصلاحية سجل العمليات لكل كاشير لوحده.
+        const [list, cashiers] = await Promise.all([
+          listPermissions(),
+          listMembersForLogAccess(lookup.membership.shop_id),
+        ]);
         if (!alive) return;
         setRows(list);
+        setMembers(cashiers);
         setScreen('ready');
       } catch {
         if (!alive) return;
@@ -51,6 +62,23 @@ export function PermissionsPage() {
       setRows((prev) =>
         prev.map((item) =>
           item.action === row.action ? { ...item, allowed: !item.allowed } : item,
+        ),
+      );
+    } catch {
+      setError(t('permissionsSaveFailed'));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleLogAccess(member: MemberLogAccessRow) {
+    setError(null);
+    setBusy(`log-${member.id}`);
+    try {
+      await setMemberLogAccess(member.id, !member.canViewAllLogs);
+      setMembers((prev) =>
+        prev.map((item) =>
+          item.id === member.id ? { ...item, canViewAllLogs: !item.canViewAllLogs } : item,
         ),
       );
     } catch {
@@ -89,6 +117,35 @@ export function PermissionsPage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* صلاحية سجل العمليات: لكل كاشير لوحده، مش مفتاح عام على المحل. */}
+      <section className="card">
+        <h2 className="card__title">{t('permissionsLogAccessTitle')}</h2>
+        <p className="muted">{t('permissionsLogAccessHint')}</p>
+        {members.length === 0 ? (
+          <p className="muted">{t('permissionsLogAccessEmpty')}</p>
+        ) : (
+          <ul className="list">
+            {members.map((member) => {
+              const allowed = member.canViewAllLogs;
+              return (
+                <li className="list__row" key={member.id}>
+                  <span>{member.displayName}</span>
+                  <button
+                    type="button"
+                    className={`btn btn--sm ${allowed ? 'btn--secondary' : 'btn--ghost'}`}
+                    aria-pressed={allowed}
+                    disabled={busy === `log-${member.id}`}
+                    onClick={() => void toggleLogAccess(member)}
+                  >
+                    {allowed ? t('permissionAllowed') : t('permissionDenied')}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
     </div>
   );

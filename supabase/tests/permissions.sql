@@ -398,7 +398,8 @@ insert into public.settings (id, shop_id, key, value) values
   ('a4000000-0000-4000-8000-000000000001', 'a1111111-1111-4111-8111-111111111111',
    'currency', '{"code":"EGP"}'::jsonb);
 
--- سجل عمليات: صف مشترك (بيتشاف لكل عضو) وصف للمالك بس.
+-- سجل عمليات: صف مشترك وصف للمالك. الاتنين مش لصالح الكاشير (قرار 23 ديسمبر،
+-- 0028): الكاشير بيشوف عملياته هو بس، والمالك بيشوف الكل.
 insert into public.op_log (id, shop_id, at, "by", kind, scope) values
   ('a5000000-0000-4000-8000-000000000001', 'a1111111-1111-4111-8111-111111111111',
    now(), 'a0000000-0000-4000-8000-000000000001', 'test', 'shared'),
@@ -504,7 +505,8 @@ select is(
 reset role;
 
 -- 45. الضابط الموجب: الكاشير النشط بيشوف بيانات محله (من غير الصفوف المقيّدة
---     بالمالك). من غيره الاختبارات السالبة فوق هتعدّي لو RLS باظت خالص.
+--     بالمالك، ومن غير سجل العمليات المشترك بعد 0028). من غيره الاختبارات
+--     السالبة فوق هتعدّي لو RLS باظت خالص.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"a0000000-0000-4000-8000-000000000002"}';
 select is(
@@ -513,8 +515,8 @@ select is(
      (select count(*) from public.settings),
      (select count(*) from public.op_log),
      (select count(*) from public.review_queue))),
-  '1/1/1/1',
-  'active cashier sees own shop devices, settings, shared op_log and own review rows'
+  '1/1/0/1',
+  'active cashier sees own shop devices, settings, own op_log rows only and own review rows'
 );
 
 -- 46. والـ19 صلاحية الافتراضية اللي seed_cashier_permissions كتبها للمحل.

@@ -8,6 +8,7 @@ import { RequireSession } from './features/auth/RequireSession';
 import { PermissionsPage } from './features/owner/PermissionsPage';
 import { CashiersPage } from './features/owner/CashiersPage';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { OperationsPage } from './features/operations/OperationsPage';
 
 /** مسارات المرحلة 0 + الدخول (المرحلة 1، بند 5). */
 export function AppRoutes() {
@@ -38,6 +39,16 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <SettingsPage />
+          </RequireSession>
+        }
+      />
+      {/* سجل العمليات: متاح لكل دور من الإعدادات، واللي بيشوفه محكوم بالصلاحية
+          على السيرفر (0028) — الكاشير صفوفه هو، والمالك أو الممنوح الكل. */}
+      <Route
+        path="/operations"
+        element={
+          <RequireSession>
+            <OperationsPage />
           </RequireSession>
         }
       />

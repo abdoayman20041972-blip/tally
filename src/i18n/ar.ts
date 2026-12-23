@@ -166,6 +166,8 @@ export const ar = {
   failedIgnoreCancel: 'إلغاء',
   rejectOwnerOnly: 'التعديل ده للمالك بس.',
   rejectBadAllowed: 'قيمة الصلاحية لازم تكون تشغيل أو إيقاف.',
+  rejectBadMember: 'الكاشير المطلوب مش محدد صح.',
+  rejectMemberNotFound: 'الكاشير ده مش موجود في المحل أو مش نشط.',
   rejectBadSetting: 'اسم الإعداد ناقص.',
   rejectBadSettingValue: 'قيمة الإعداد لازم تكون كائن JSON.',
   rejectBadDevice: 'كود الجهاز أو اسمه ناقص.',

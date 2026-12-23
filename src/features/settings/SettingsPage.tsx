@@ -212,6 +212,14 @@ export function SettingsPage() {
         </div>
       </section>
 
+      <section className="card">
+        <h2 className="card__title">{t('settingsOperations')}</h2>
+        <p className="muted">{t('settingsOperationsHint')}</p>
+        <Link className="btn btn--secondary btn--md" to="/operations">
+          <span>{t('settingsOperations')}</span>
+        </Link>
+      </section>
+
       {owner ? (
         <section className="card">
           <h2 className="card__title">{t('settingsPermissions')}</h2>

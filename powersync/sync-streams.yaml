@@ -23,7 +23,9 @@ streams:
     queries:
       # صف المستخدم نفسه بينزل حتى لو موقوف (member_active=false) عشان الواجهة تعرف
       # تفرّق بين «موقوف» و«مشال» — نفس سلوك سياسة RLS في 0013 (مراجعة هليوم، عالي-7).
-      - SELECT * FROM shop_members WHERE user_id = auth.user_id() OR (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL)))
+      # والكاشير الممنوح صلاحية سجل العمليات بينزله كمان صفوف زمايله، عشان اسم
+      # القسم في الشاشة يبقى من `display_name` (0028).
+      - SELECT * FROM shop_members WHERE user_id = auth.user_id() OR (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND can_view_all_logs = true AND active = true AND removed_at IS NULL)))
 
   devices:
     auto_subscribe: true
@@ -41,11 +43,13 @@ streams:
     queries:
       - SELECT * FROM cashier_permissions WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
 
-  # سجل العمليات: الكاشير بيشوف المشترك وعملياته، والمالك بيشوف الكل.
+  # سجل العمليات (0028): الكاشير عملياته بس، والمالك أو الكاشير الممنوح بيشوف الكل.
+  # الشرط هنا هو نفسه اللي في سياسة op_log_select — نفس الصف ونفس الشرط، عشان
+  # جهاز الكاشير ما ينزّلش صفوف زمايله خالص لو مش ممنوح.
   op_log:
     auto_subscribe: true
     queries:
-      - SELECT * FROM op_log WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (scope = 'shared' OR "by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+      - SELECT * FROM op_log WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ("by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND can_view_all_logs = true AND active = true AND removed_at IS NULL))
 
   # المراجعة: عمليات المستخدم نفسه، أو كل عمليات المحل لو مالك.
   review_queue:
