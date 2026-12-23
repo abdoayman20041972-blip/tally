@@ -5,6 +5,7 @@ import { ReviewList } from '../../src/features/review/ReviewList';
 import { SAMPLE_REVIEW_ITEMS } from '../../src/features/review/review-sample';
 import { NAV_MORE, visibleNav } from '../../src/app/nav-items';
 import { ar } from '../../src/i18n/ar';
+import { formatOperationTime } from '../../src/features/operations/operation-time';
 
 /**
  * شاشة المراجعة (بند 9): بطاقة فيها مين عملها وامتى والسبب وقبل/بعد،
@@ -26,6 +27,7 @@ describe('بطاقة المراجعة', () => {
     expect(markup).toContain(ar.reviewKindSetPrices);
     expect(markup).toContain(ar.rejectPriceConflict);
     expect(markup).toContain('محمود');
+    expect(markup).toContain(formatOperationTime(SAMPLE_REVIEW_ITEMS[0]!.performedAt));
     // المقارنة: القيمة الحقيقية 125 ج والجديدة 130 ج، والاسم من القيمة الحقيقية.
     expect(markup).toContain('لحمة بقري');
     expect(markup).toContain('125');

@@ -26,6 +26,11 @@
   color: var(--text);
 }
 
+.review-card__time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .compare {
   display: grid;
   gap: var(--space-1);
