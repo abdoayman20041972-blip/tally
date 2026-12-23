@@ -2,17 +2,17 @@
 
 ## الملفات
 
-| الملف | إيه اللي فيه |
-| --- | --- |
-| `migrations/0001_schema.sql` | الـ25 جدول بتاعة الخطة (5.2) + الفهارس (5.3) + صف ودالة `keepalive_ping()` (7.6) + تفعيل RLS وforce على كل جدول + سحب كل الصلاحيات من `anon` و`authenticated` + استثناء `client_errors` |
-| `migrations/0002_poc_notes.sql` | جدول التجربة `poc_notes` + سياساته الثلاثة + منح `authenticated` + إضافته لـpublication `powersync` + منح `SELECT` لدور النسخ |
-| `migrations/0003`–`0009` | إصلاحات الجولة 0 (receipt_no، business_date، grants/publication، client_errors، قيود النزاهة، المفاتيح الأجنبية) |
-| `migrations/0030_phase2_read_policies.sql` | قراءة المرحلة ٢: `SELECT` + سياسة RLS لـ`products` و`customers` و`customer_ledger` (شرط `is_active_member`) و`entity_revisions` (شرط `is_shop_owner`)، ومنح `select` بس للعميل |
-| `migrations/0031_phase2_operations.sql` | عقد عمليات المرحلة 2: أنواع الأصناف والأسعار والعملاء، تحقق واحد في `validate_operation`، تنفيذ واحد في `execute_operation`، وتعارض السعر/حد الدين بيروح مراجعة. تفاصيلها في قسم «عمليات المرحلة 2» تحت. |
-| `tests/permissions.sql` | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP) |
-| `tests/phase2_reads.sql` | قراءة المرحلة ٢: كاشير بيقرا محلّه وصفر من محل تاني وصفر `entity_revisions`؛ المالك بيقرا مراجعات محلّه؛ `anon` مرفوض (pgTAP) |
-| `config.toml` | إعدادات Supabase المحلية اللي الاختبارات بتشغّل عليها (db + auth + seed) |
-| `seed.sql` | محلي بس: بيثبّت إضافة `pgtap` عشان `supabase test db` تشتغل |
+| الملف                                      | إيه اللي فيه                                                                                                                                                                                             |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `migrations/0001_schema.sql`               | الـ25 جدول بتاعة الخطة (5.2) + الفهارس (5.3) + صف ودالة `keepalive_ping()` (7.6) + تفعيل RLS وforce على كل جدول + سحب كل الصلاحيات من `anon` و`authenticated` + استثناء `client_errors`                  |
+| `migrations/0002_poc_notes.sql`            | جدول التجربة `poc_notes` + سياساته الثلاثة + منح `authenticated` + إضافته لـpublication `powersync` + منح `SELECT` لدور النسخ                                                                            |
+| `migrations/0003`–`0009`                   | إصلاحات الجولة 0 (receipt_no، business_date، grants/publication، client_errors، قيود النزاهة، المفاتيح الأجنبية)                                                                                         |
+| `migrations/0030_phase2_read_policies.sql` | قراءة المرحلة ٢: `SELECT` + سياسة RLS لـ`products` و`customers` و`customer_ledger` (شرط `is_active_member`) و`entity_revisions` (شرط `is_shop_owner`)، ومنح `select` بس للعميل                           |
+| `migrations/0031_phase2_operations.sql`    | عقد عمليات المرحلة 2: أنواع الأصناف والأسعار والعملاء، تحقق واحد في `validate_operation`، تنفيذ واحد في `execute_operation`، وتعارض السعر/حد الدين بيروح مراجعة. تفاصيلها في قسم «عمليات المرحلة 2» تحت. |
+| `tests/permissions.sql`                    | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP)                                                                                                                                                       |
+| `tests/phase2_reads.sql`                   | قراءة المرحلة ٢: كاشير بيقرا محلّه وصفر من محل تاني وصفر `entity_revisions`؛ المالك بيقرا مراجعات محلّه؛ `anon` مرفوض (pgTAP)                                                                              |
+| `config.toml`                              | إعدادات Supabase المحلية اللي الاختبارات بتشغّل عليها (db + auth + seed)                                                                                                                                  |
+| `seed.sql`                                 | محلي بس: بيثبّت إضافة `pgtap` عشان `supabase test db` تشتغل                                                                                                                                               |
 
 **الـpublication:** `0006` بتعمل publication اسمها `powersync` لو مش موجودة، وبتضيف الـ25 جدول
 وتمنح `SELECT` لدور النسخ بس. لو الـpublication مش موجودة وما اتعملتش، الملف بيفشل بخطأ واضح
