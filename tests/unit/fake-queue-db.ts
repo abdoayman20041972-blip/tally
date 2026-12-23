@@ -99,7 +99,8 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
           .slice(0, Number(params[0] ?? 50)) as T[];
       }
       if (/SELECT targets FROM pending_ops/i.test(sql)) {
-        return rows(QUEUE) as T[];
+        const needle = String(params[0] ?? '');
+        return rows(QUEUE).filter((row) => String(row.targets).includes(needle)) as T[];
       }
       const byColumn = sql.match(/SELECT id FROM (\w+) WHERE (\w+) = \? LIMIT 1/i);
       if (byColumn) {
@@ -113,6 +114,11 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
     async getOptional<T>(sql: string, params: unknown[]): Promise<T | null> {
       if (/count\(\*\) AS n FROM pending_ops WHERE status = 'queued'/i.test(sql)) {
         const n = rows(QUEUE).filter((row) => row.status === 'queued').length;
+        return { n } as T;
+      }
+      if (/count\(\*\) AS n FROM pending_ops WHERE targets LIKE/i.test(sql)) {
+        const needle = String(params[0] ?? '');
+        const n = rows(QUEUE).filter((row) => String(row.targets).includes(needle)).length;
         return { n } as T;
       }
       if (/coalesce\(attempts, 0\) AS attempts/i.test(sql)) {
