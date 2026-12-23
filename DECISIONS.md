@@ -144,3 +144,5 @@
 - **سقف طابور العضو الموقوف بقى تحت قفل استشاري لكل عضو (0024).** `pg_advisory_xact_lock(hashtext('member_inactive_queue:' || user))` قبل العدّ والإدخال، فنداءان متزامنان ما بيتخطوش الـ20 صف.
 - **`rev` في `entity_revisions` بقى تحت قفل استشاري لكل كيان (0024).** `pg_advisory_xact_lock(hashtext('entity_rev:' || entity))` قبل حساب `max+1`، فما بيتكررش تحت كتابتين متزامنتين.
 - **فحص العضوية بقى بكاش 60 ثانية وطلب واحد مشترك.** `createLookupCache` (دالة نقية مغطاة بـ4 اختبارات) بتخزّن النتيجة لمهلة قصيرة، وبتدمج الطلبات المتزامنة، والحرّاس بيبدأوا من `peek` بدل شاشة انتظار عند التنقّل. الكاش بيتلغى عند الدخول والخروج (`invalidateMyMembership`)، والمهلة القصوى للطلب نفسه 10 ثوانٍ زي ما هي.
+
+- **لغة Sync Streams مفيهاش `IN` بقائمة قيم حرفية (23 ديسمبر).** نشر الـconfig على PowerSync رفض استريم `settings` عند `key IN ('shop_name', 'currency', 'receipt_footer', 'tax_rate')` (`This expression is not supported by PowerSync`)، مع إن `IN (SELECT ...)` شغال. الفلتر اتكتب `key = 'x' OR key = 'y' ...`، والنسخة دي عدّت `powersync validate` على المشروع الحقيقي. الدرس: الـCI بيفحص قاعدة البيانات بس، فمفيش حاجة كانت بتفحص الـYAML نفسه قبل النشر.

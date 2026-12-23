@@ -34,7 +34,7 @@ streams:
     auto_subscribe: true
     queries:
       # الكاشير: الإعدادات الأساسية بس؛ المالك: كل المفاتيح (مراجعة هليوم، عالي-6).
-      - SELECT * FROM settings WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (key IN ('shop_name', 'currency', 'receipt_footer', 'tax_rate') OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+      - SELECT * FROM settings WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ((key = 'shop_name' OR key = 'currency' OR key = 'receipt_footer' OR key = 'tax_rate') OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
 
   cashier_permissions:
     auto_subscribe: true
