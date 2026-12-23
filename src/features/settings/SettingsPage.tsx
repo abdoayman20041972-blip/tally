@@ -204,9 +204,11 @@ export function SettingsPage() {
           <Button variant="secondary" loading={signOutBusy} onClick={() => void leave()}>
             {t('settingsSignOutButton')}
           </Button>
-          <Link className="btn btn--ghost btn--md" to="/poc">
-            <span>{t('settingsSignOutForce')}</span>
-          </Link>
+          {owner ? (
+            <Link className="btn btn--ghost btn--md" to="/poc">
+              <span>{t('settingsSignOutForce')}</span>
+            </Link>
+          ) : null}
         </div>
       </section>
 

@@ -7,7 +7,8 @@ export interface SyncPillProps {
   state: SyncState;
   /** null = العدد مش معروف (فشل قراءة الطابور)، مش صفر. */
   pendingCount?: number | null;
-  onClick?: () => void;
+  /** مفيش onClick = المؤشر للعرض بس (الكاشير ما لوش شاشة تفاصيل مزامنة). */
+  onClick?: (() => void) | undefined;
 }
 
 const toneByState: Record<SyncState, string> = {

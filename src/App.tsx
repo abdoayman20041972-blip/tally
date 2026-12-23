@@ -11,6 +11,7 @@ import { startSyncSession } from './data/sync';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { readSchemaMismatch, subscribeSchemaMismatch } from './data/repos/schema-mismatch';
 import { LocalResetCard } from './features/sync-status/LocalResetCard';
+import { useOwnerGate } from './features/auth/useOwnerGate';
 
 function UpdatePrompt() {
   const {
@@ -37,6 +38,9 @@ function Shell() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [schemaMismatch, setSchemaMismatch] = useState<string | null>(() => readSchemaMismatch());
   const sync = useSyncStatus();
+  // تاب «تجربة المزامنة» للمالك بس: جواه أدوات مسح بيانات الجهاز.
+  const { gate: ownerGate } = useOwnerGate();
+  const owner = ownerGate === 'owner';
 
   useEffect(() => {
     // جلسة محفوظة = اتصال مزامنة عند الفتح، وبدون كده الشارة تفضل «جاري» للأبد.
@@ -77,7 +81,11 @@ function Shell() {
           <span>{t('appName')}</span>
           <span className="shell__phase">{t('phase')}</span>
         </Link>
-        <SyncPill state={state} pendingCount={sync.pendingCount} onClick={() => navigate('/poc')} />
+        <SyncPill
+          state={state}
+          pendingCount={sync.pendingCount}
+          onClick={owner ? () => navigate('/poc') : undefined}
+        />
       </header>
 
       <UpdatePrompt />
@@ -98,9 +106,11 @@ function Shell() {
         <NavLink className="shell__nav-link" to="/" end>
           {t('navHome')}
         </NavLink>
-        <NavLink className="shell__nav-link" to="/poc">
-          {t('navPoc')}
-        </NavLink>
+        {owner ? (
+          <NavLink className="shell__nav-link" to="/poc">
+            {t('navPoc')}
+          </NavLink>
+        ) : null}
         <NavLink className="shell__nav-link" to="/settings">
           {t('settingsTitle')}
         </NavLink>

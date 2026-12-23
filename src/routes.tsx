@@ -5,6 +5,7 @@ import { LogsPage } from './features/logs/LogsPage';
 import { NotFoundPage } from './features/home/NotFoundPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireSession } from './features/auth/RequireSession';
+import { RequireOwner } from './features/auth/RequireOwner';
 import { PermissionsPage } from './features/owner/PermissionsPage';
 import { CashiersPage } from './features/owner/CashiersPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -22,11 +23,14 @@ export function AppRoutes() {
           </RequireSession>
         }
       />
+      {/* أدوات المالك (مسح بيانات الجهاز، بوابة الصلاحيات) — الكاشير ما يدخلش. */}
       <Route
         path="/poc"
         element={
           <RequireSession>
-            <PocPage />
+            <RequireOwner>
+              <PocPage />
+            </RequireOwner>
           </RequireSession>
         }
       />

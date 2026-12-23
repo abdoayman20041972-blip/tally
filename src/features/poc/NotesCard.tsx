@@ -28,7 +28,7 @@ export function NotesCard({
     <section className="card">
       <h2 className="card__title">{t('pocNoteTitle')}</h2>
       <Field
-        label={t('pocNotePlaceholder')}
+        label={t('pocNoteLabel')}
         value={body}
         onChange={onBodyChange}
         placeholder={t('pocNotePlaceholder')}

@@ -5,7 +5,7 @@ import { logError } from '../../infra/logger';
 import { createAnonClient, supabase } from '../../data/supabase';
 import { hasSession } from '../../data/repos/session';
 import { runPermissionGate, type GateProbe, type GateResult } from './gate';
-import { verdictText } from './gate-text';
+import { rowsLabel, verdictText } from './gate-text';
 
 function probeLabel(probe: GateProbe): string {
   const status = probe.status ? ` (${probe.status})` : '';
@@ -13,7 +13,7 @@ function probeLabel(probe: GateProbe): string {
   if (probe.outcome === 'unknown') return `${t('pocGateUnknownTag')}${status}`;
   if (probe.outcome === 'empty') return `${t('pocGateEmpty')}${status}`;
   if (!probe.allowed) return `${t('pocGateBlocked')}${status}`;
-  return `${t('pocGateAllowed')}${status} · ${t('pocGateRows', { count: probe.rows ?? 0 })}`;
+  return `${t('pocGateAllowed')}${status} · ${rowsLabel(probe.rows ?? 0)}`;
 }
 
 /** لون التاج: «مش معروف» و«صفر صفوف» محايد، مش نجاح ولا فشل. */
