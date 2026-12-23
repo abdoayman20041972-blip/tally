@@ -2,8 +2,10 @@
  * كل نص واجهة عربي من هنا (خطة 1 و15.1). مفيش نص عربي مكتوب جوه مكوّن.
  */
 import { arPhase1 } from './ar-phase1';
+import { arPhase2 } from './ar-phase2';
 export const ar = {
   ...arPhase1,
+  ...arPhase2,
   appName: 'Tally',
   tagline: 'بيع ومخزون وديون — أوفلاين أولاً',
   phase: 'المرحلة 1 — الحسابات',

@@ -131,39 +131,9 @@ a:hover {
   padding-block-end: calc(64px + var(--space-6) + env(safe-area-inset-bottom));
 }
 
-.shell__nav {
-  position: fixed;
-  inset-inline: 0;
-  inset-block-end: 0;
-  display: flex;
-  gap: var(--space-2);
-  justify-content: space-around;
-  padding: var(--space-2) var(--space-3);
-  padding-block-end: calc(var(--space-2) + env(safe-area-inset-bottom));
-  background: var(--surface);
-  border-block-start: 1px solid var(--border);
-  min-height: 64px;
-  align-items: center;
-}
-
-.shell__nav-link {
-  min-height: var(--tap-min);
-  display: inline-flex;
-  align-items: center;
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-pill);
-  color: var(--text-muted);
-  font-weight: var(--weight-semibold);
-}
-
-.shell__nav-link.active {
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
 /* ---------- لابتوب ---------- */
 
-@media (min-width: 900px) {
+@media (min-width: 1280px) {
   .shell {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
@@ -172,22 +142,6 @@ a:hover {
   }
 
   /* في RTL العمود الأول على اليمين: الشريط الجانبي يمين (خطة 9.1) */
-  .shell__nav {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    position: sticky;
-    top: 0;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    inline-size: 240px;
-    min-height: 100dvh;
-    padding: var(--space-6) var(--space-3);
-    border-block-start: none;
-    border-inline-end: 1px solid var(--border);
-    background: var(--surface);
-  }
-
   .shell__header {
     grid-column: 2;
     grid-row: 1;
@@ -198,9 +152,5 @@ a:hover {
     grid-row: 2;
     padding: var(--space-6);
     padding-block-end: var(--space-8);
-  }
-
-  .shell__nav-link {
-    justify-content: flex-start;
   }
 }
