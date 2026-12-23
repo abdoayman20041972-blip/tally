@@ -251,3 +251,16 @@ WHERE shop_id IN (
 3. البوابة نفسها جاهزة ومغطاة: `src/features/auth/owner-gate.ts` + `src/features/auth/useOwnerGate.ts` + `src/infra/owner-memory.ts` + `tests/unit/owner-gate-resilience.test.ts` — ما بتعلّقش على «بنتأكد»، وبتاخد آخر قرار نهائي عند الفشل أو المهلة، والقرار النهائي بس بيرقّي أو بينزّل.
 
 **المحفّز:** أول بناء بيتسلّم لكاشير حقيقي، أو أول مرة الصفحة تتحط على جهاز مش بتاع المالك.
+
+## دَين: `Prefer: return=representation` بيفشل لعضو موقوف (23 ديسمبر)
+
+الإدخال في `poc_notes` من عضو موقوف بينجح (201، والعلامة true) لما الطلب يبعت من غير
+`return=representation`. لو الطلب طلب الصف راجع في الرد، Postgres بيطبق سياسة القراءة
+على الصف الجديد في `RETURNING` — والقراءة لسه بتشترط عضوية نشطة — فالبيان كله بيرجع
+42501 «new row violates row-level security policy» والصف ما بيتكتبش. ده اتقاس حي بجلسة
+موقوف حقيقية.
+
+مسار التطبيق الحالي (PowerSync upsert بدون `.select()`) ما بيستخدمش `return=representation`،
+فما اتأثرش. أي كود جاي بيعمل insert ثم `.select()` (أو `Prefer: return=representation`)
+على صف كتبه عضو موقوف هيفشل ويفقد الكتابة. الحل لما يلزم: إما قراءة الصف باستعلام منفصل
+بعد الإدخال، أو توسيع سياسة القراءة بحيث العضو يشوف الصفوف اللي كتبها بنفسه.
