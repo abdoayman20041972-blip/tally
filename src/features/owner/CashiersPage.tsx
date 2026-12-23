@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
-import { Field } from '../../ui/Field';
+import { EmailField, Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
 import { SecretCard, type Secret } from './SecretCard';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
@@ -11,11 +11,18 @@ import {
   callManage,
   manageRejectionKey,
   type ManageAction,
+  type ManageCallResult,
   type ManagedMember,
 } from '../../app/manage-accounts';
-import { dropCashier, sortCashiers, statusLabelKey, upsertCashier } from './cashiers';
+import { validateEmail } from '../../domain/auth';
+import { dropCashier, memberTagKey, sortCashiers, upsertCashier } from './cashiers';
 
 type ScreenState = 'checking' | 'denied' | 'ready' | 'error';
+
+/** نص خطأ النداء: الشبكة أو سبب الرفض — نفس الصياغة في كل الإجراءات. */
+function errorText(result: ManageCallResult): string {
+  return result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason));
+}
 
 export function CashiersPage() {
   const [screen, setScreen] = useState<ScreenState>('checking');
@@ -43,9 +50,7 @@ export function CashiersPage() {
     }
     const result = await callManage('list');
     if (result.outcome !== 'ok') {
-      setError(
-        result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
-      );
+      setError(errorText(result));
       setScreen('error');
       return;
     }
@@ -64,9 +69,7 @@ export function CashiersPage() {
     try {
       const result = await callManage(action, payload);
       if (result.outcome === 'ok') return true;
-      setError(
-        result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
-      );
+      setError(errorText(result));
       return false;
     } finally {
       setBusy(null);
@@ -75,16 +78,19 @@ export function CashiersPage() {
 
   async function addCashier(event: React.FormEvent) {
     event.preventDefault();
-    setBusy('create');
     setError(null);
     setCopied(false);
+    // فحص الإيميل محليًا الأول: الإيميل الغلط ما يستاهلش رحلة سيرفر (خطة 7.8).
+    if (!validateEmail(email)) {
+      setError(t('manageRejectBadEmail'));
+      return;
+    }
+    setBusy('create');
     try {
       // الباسورد بيرجع مرة واحدة في الرد — لازم يتعرض هنا، مش يترمي (مراجعة 8، 1.2).
       const result = await callManage('create', { email, display_name: name });
       if (result.outcome !== 'ok') {
-        setError(
-          result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
-        );
+        setError(errorText(result));
         return;
       }
       const created = result.data?.member;
@@ -110,9 +116,7 @@ export function CashiersPage() {
     try {
       const result = await callManage('set_password', { user_id: member.user_id });
       if (result.outcome !== 'ok') {
-        setError(
-          result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
-        );
+        setError(errorText(result));
         return;
       }
       setSecret({ name: member.display_name, password: result.data?.password ?? '' });
@@ -128,9 +132,7 @@ export function CashiersPage() {
     try {
       const result = await callManage(action, { user_id: member.user_id });
       if (result.outcome !== 'ok') {
-        setError(
-          result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
-        );
+        setError(errorText(result));
         return;
       }
       const updated = result.data?.member;
@@ -146,9 +148,7 @@ export function CashiersPage() {
     try {
       const result = await callManage('remove', { user_id: member.user_id });
       if (result.outcome !== 'ok') {
-        setError(
-          result.outcome === 'retry' ? t('cashiersNetwork') : t(manageRejectionKey(result.reason)),
-        );
+        setError(errorText(result));
         return;
       }
       setMembers((current) => dropCashier(current, member.id));
@@ -219,7 +219,7 @@ export function CashiersPage() {
         <h2 className="card__title">{t('cashiersAddTitle')}</h2>
         <form onSubmit={(event) => void addCashier(event)} noValidate>
           <Field label={t('cashiersName')} value={name} onChange={setName} />
-          <Field label={t('cashiersEmail')} value={email} onChange={setEmail} numeric />
+          <EmailField label={t('cashiersEmail')} value={email} onChange={setEmail} />
           <Button type="submit" loading={busy === 'create'}>
             {t('cashiersAdd')}
           </Button>
@@ -227,7 +227,7 @@ export function CashiersPage() {
       </section>
 
       <section className="card">
-        <h2 className="card__title">{t('cashiersTitle')}</h2>
+        <h2 className="card__title">{t('cashiersListTitle')}</h2>
         {members.length === 0 ? (
           <p className="muted">{t('cashiersEmpty')}</p>
         ) : (
@@ -237,7 +237,7 @@ export function CashiersPage() {
                 <div>
                   <strong>{member.display_name}</strong>
                   <p className="muted">{member.email}</p>
-                  <span className="tag">{t(statusLabelKey(member.status))}</span>
+                  <span className="tag">{t(memberTagKey(member))}</span>
                 </div>
                 <div className="row">
                   {member.role === 'cashier' ? (

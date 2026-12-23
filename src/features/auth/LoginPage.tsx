@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../ui/Button';
-import { Field } from '../../ui/Field';
+import { EmailField, Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
 import { validateEmail } from '../../domain/auth';
 import { signIn } from '../../app/auth-operations';
@@ -52,7 +52,7 @@ export function LoginPage() {
       <h1 className="panel__title">{t('authTitle')}</h1>
       <p className="muted">{t('authSubtitle')}</p>
       <form onSubmit={(event) => void submit(event)} noValidate>
-        <Field label={t('authEmail')} value={email} onChange={setEmail} />
+        <EmailField label={t('authEmail')} value={email} onChange={setEmail} />
         <Field label={t('authPassword')} type="password" value={password} onChange={setPassword} />
         {error ? (
           <p className="tag tag--warning" role="alert">

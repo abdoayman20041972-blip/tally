@@ -34,3 +34,14 @@ export function statusLabelKey(
 export function memberStatusOf(member: ManagedMember): string {
   return typeof member.status === 'string' && member.status !== '' ? member.status : 'disabled';
 }
+
+/** وسم الصف: المالك بدوره، والكاشير بحالته (شغال/موقوف/مشال). */
+export function memberTagKey(
+  member: ManagedMember,
+):
+  | 'cashiersRoleOwner'
+  | 'cashiersStatusActive'
+  | 'cashiersStatusDisabled'
+  | 'cashiersStatusRemoved' {
+  return member.role === 'owner' ? 'cashiersRoleOwner' : statusLabelKey(member.status);
+}

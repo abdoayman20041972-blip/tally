@@ -4,6 +4,7 @@ export const arPhase1 = {
   homeCashiersHint: 'إضافة كاشير، تغيير باسورده، إيقافه وإزالته.',
 
   cashiersTitle: 'الكاشيرين',
+  cashiersListTitle: 'الحسابات',
   cashiersIntro:
     'الحسابات دي بتتفتح من هنا. الكاشير بيدخل بإيميله وبالباسورد اللي بتديهوله، وبعدها يقدر يشتغل أوفلاين.',
   cashiersLoading: 'بيحمّل…',
@@ -20,6 +21,7 @@ export const arPhase1 = {
     'إزالة {name}؟ الحساب بيختفي من القايمة وما يقدرش يدخل، والبيانات القديمة بتفضل زي ما هي.',
   cashiersRemoveYes: 'أيوه، شيله',
   cashiersRemoveNo: 'إلغاء',
+  cashiersRoleOwner: 'المالك',
   cashiersStatusActive: 'شغال',
   cashiersStatusDisabled: 'موقوف',
   cashiersStatusRemoved: 'مشال',

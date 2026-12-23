@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import {
   dropCashier,
+  memberTagKey,
   sortCashiers,
   statusLabelKey,
   upsertCashier,
@@ -46,6 +47,11 @@ describe('قايمة الكاشيرين (بند 6)', () => {
   it('الإزالة بتشيل الصف من القايمة', () => {
     const list = [cashier({ id: '1' }), cashier({ id: '2' })];
     expect(dropCashier(list, '1').map((item) => item.id)).toEqual(['2']);
+  });
+
+  it('وسم المالك دوره، والكاشير حالته', () => {
+    expect(memberTagKey(cashier({ role: 'owner', status: 'active' }))).toBe('cashiersRoleOwner');
+    expect(memberTagKey(cashier({ status: 'disabled' }))).toBe('cashiersStatusDisabled');
   });
 
   it('نص الحالة من الكود', () => {
