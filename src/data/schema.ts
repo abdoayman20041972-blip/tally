@@ -69,9 +69,9 @@ const customerLedger = new Table({
  * سجل المراجعات (خطة 5.2) — السيرفر بس بيكتبه، والمالك بس بينزّله (0030 + قرار
  * الخطة 5). جهاز الكاشير ما بيشوفش منه صف واحد، لا في الجدول ولا في ps_untyped.
  *
- * ملاحظة تنسيق: 0031 بيضيف عمود `op_id` (nullable) بيربط المراجعة بالعملية اللي
- * عملتها. ما بيتضافش للسكيما هنا قبل ما 0031 يدخل الأساس، لأن
- * `tests/unit/schema-parity.test.ts` بيرفض أي عمود محلي مش موجود على السيرفر.
+ * `op_id` (nullable) بيربط المراجعة بالعملية اللي عملتها (0031). اتضاف هنا بعد
+ * ما 0031 دخل، لأن `tests/unit/schema-parity.test.ts` بيرفض أي عمود محلي مش
+ * موجود على السيرفر — وشاشة السجل بتقرا العمود ده.
  */
 const entityRevisions = new Table({
   shop_id: column.text,
@@ -84,6 +84,8 @@ const entityRevisions = new Table({
   by: column.text,
   at: column.text,
   reason: column.text,
+  /** العملية اللي كتبت المراجعة (0031) — للسجل، وnull لأي صف قديم. */
+  op_id: column.text,
   created_at: column.text,
 });
 
