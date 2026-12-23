@@ -11,7 +11,7 @@
 begin;
 -- pgTAP متثبّت في extensions (شوف supabase/seed.sql).
 set search_path = public, extensions;
-select plan(50);
+select plan(54);
 
 -- ---------- RLS وحدود الجداول ----------
 
@@ -66,14 +66,18 @@ select is(
   array[
     'cashier_permissions:SELECT',
     'client_errors:INSERT',
+    'customer_ledger:SELECT',
+    'customers:SELECT',
     'devices:SELECT',
+    'entity_revisions:SELECT',
     'op_log:SELECT',
     'poc_notes:SELECT',
+    'products:SELECT',
     'review_queue:SELECT',
     'settings:SELECT',
     'shop_members:SELECT'
   ]::text[],
-  'authenticated: exactly these 8 table privileges, nothing else'
+  'authenticated: exactly these 12 table privileges, nothing else'
 );
 
 -- 6-11. جداول المرحلة 1: قراءة بس، ومفيش كتابة مباشرة (الكتابة من apply_operation).
@@ -174,9 +178,10 @@ select ok(
 );
 
 -- 16. جداول التشغيل لسه مقفولة: الصلاحيات بتتفتح جدول جدول مع المرحلة.
+--     (customers خرجت من القايمة في 0030 مع المرحلة ٢؛ المتبقي لسه مقفول.)
 select ok(
   not has_table_privilege('authenticated', 'public.sales', 'select')
-  and not has_table_privilege('authenticated', 'public.customers', 'select'),
+  and not has_table_privilege('authenticated', 'public.suppliers', 'select'),
   'operational tables grant nothing to authenticated yet'
 );
 
@@ -224,16 +229,20 @@ select is(
   array[
     'cashier_permissions.cashier_permissions_select:SELECT:authenticated',
     'client_errors.client_errors_insert_own:INSERT:authenticated',
+    'customer_ledger.customer_ledger_select:SELECT:authenticated',
+    'customers.customers_select:SELECT:authenticated',
     'devices.devices_select:SELECT:authenticated',
+    'entity_revisions.entity_revisions_select:SELECT:authenticated',
     'op_log.op_log_select:SELECT:authenticated',
     'poc_notes.poc_notes_read:SELECT:authenticated',
     'poc_notes.poc_notes_update:UPDATE:authenticated',
     'poc_notes.poc_notes_write:INSERT:authenticated',
+    'products.products_select:SELECT:authenticated',
     'review_queue.review_queue_select:SELECT:authenticated',
     'settings.settings_select:SELECT:authenticated',
     'shop_members.shop_members_select:SELECT:authenticated'
   ]::text[],
-  'public holds exactly these 10 policies, nothing else'
+  'public holds exactly these 14 policies, nothing else'
 );
 
 -- 22-31. كل سياسة باسمها: موجودة، على الأمر الصح، وللدور الصح.
@@ -571,6 +580,40 @@ select ok(
   and not has_table_privilege('authenticated', 'public.shop_members', 'update')
   and not has_table_privilege('authenticated', 'public.shop_members', 'delete'),
   'client still cannot write shop_members directly'
+);
+
+-- ---------- المرحلة ٢ (0030): السياسات الأربعة، سياسة سياسة ----------
+
+-- 51. الأصناف.
+select is(
+  (select (cmd || ':' || array_to_string(roles, ','))::text from pg_policies
+   where schemaname = 'public' and tablename = 'products' and policyname = 'products_select'),
+  'SELECT:authenticated',
+  'products_select is SELECT to authenticated'
+);
+
+-- 52. العملاء.
+select is(
+  (select (cmd || ':' || array_to_string(roles, ','))::text from pg_policies
+   where schemaname = 'public' and tablename = 'customers' and policyname = 'customers_select'),
+  'SELECT:authenticated',
+  'customers_select is SELECT to authenticated'
+);
+
+-- 53. دفتر العميل.
+select is(
+  (select (cmd || ':' || array_to_string(roles, ','))::text from pg_policies
+   where schemaname = 'public' and tablename = 'customer_ledger' and policyname = 'customer_ledger_select'),
+  'SELECT:authenticated',
+  'customer_ledger_select is SELECT to authenticated'
+);
+
+-- 54. سجل المراجعات: للمالك بس.
+select is(
+  (select (cmd || ':' || array_to_string(roles, ','))::text from pg_policies
+   where schemaname = 'public' and tablename = 'entity_revisions' and policyname = 'entity_revisions_select'),
+  'SELECT:authenticated',
+  'entity_revisions_select is SELECT to authenticated'
 );
 
 select * from finish();

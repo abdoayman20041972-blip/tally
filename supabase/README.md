@@ -8,6 +8,7 @@
 | `migrations/0002_poc_notes.sql` | جدول التجربة `poc_notes` + سياساته الثلاثة + منح `authenticated` + إضافته لـpublication `powersync` + منح `SELECT` لدور النسخ                                                           |
 | `migrations/0003`–`0009`        | إصلاحات الجولة 0 (receipt_no، business_date، grants/publication، client_errors، قيود النزاهة، المفاتيح الأجنبية)                                                                        |
 | `tests/permissions.sql`         | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP)                                                                                                                                      |
+| `tests/phase2_reads.sql`        | قراءة المرحلة ٢: كاشير بيقرا محلّه وصفر من محل تاني وصفر `entity_revisions`؛ المالك بيقرا مراجعات محلّه؛ `anon` مرفوض (pgTAP)                                                             |
 | `config.toml`                   | إعدادات Supabase المحلية اللي الاختبارات بتشغّل عليها (db + auth + seed)                                                                                                                 |
 | `seed.sql`                      | محلي بس: بيثبّت إضافة `pgtap` عشان `supabase test db` تشتغل                                                                                                                              |
 
@@ -15,9 +16,10 @@
 وتمنح `SELECT` لدور النسخ بس. لو الـpublication مش موجودة وما اتعملتش، الملف بيفشل بخطأ واضح
 بدل ما يعدّي بهدوء.
 
-**الصلاحيات:** `authenticated` معاه 10 grants: `poc_notes` (select/insert/update)، `client_errors` (insert)،
-و`select` على `shop_members` و`devices` و`settings` و`cashier_permissions` و`op_log` و`review_queue` (0013).
-الـ19 جدول التانية مفيهاش أي grant للعميل — تتفتح جدول جدول مع المرحلة اللي محتاجاها ومعاها سياسة RLS.
+**الصلاحيات:** `authenticated` معاه 12 grants: `poc_notes` (select/insert/update)، `client_errors` (insert)،
+و`select` على `shop_members` و`devices` و`settings` و`cashier_permissions` و`op_log` و`review_queue` (0013)،
+و`select` على `products` و`customers` و`customer_ledger` و`entity_revisions` (0030 — المرحلة ٢).
+الـ17 جدول التانية مفيهاش أي grant للعميل — تتفتح جدول جدول مع المرحلة اللي محتاجاها ومعاها سياسة RLS.
 العدد مش مكتوب في اختبار؛ `tests/permissions.sql` بيقيس المصفوفة نفسها جدول جدول وسياسة سياسة.
 دور النسخ (`powersync_*`) هو اللي بياخد `SELECT` على الجداول اللي في الـpublication.
 
