@@ -10,9 +10,9 @@
  * كتابات المصالحة بتتكتب على الجداول المتزامنة زي أي كتابة، والـconnector
  * بيسيب صداها لأن العملية نفسها لسه في `pending_ops` — مفيش رفع تاني.
  */
-import { opSpec } from './ops/specs';
-import type { OpTx, OpTarget } from './ops/types';
-import { safeColumn, safeTable } from './ops/types';
+import { opSpec } from './specs';
+import type { OpTx, OpTarget } from './types';
+import { safeColumn, safeTable } from './types';
 import type { PendingOp } from '../repos/pending-ops';
 
 async function restoreRow(tx: OpTx, target: OpTarget, row: Record<string, unknown>): Promise<void> {
