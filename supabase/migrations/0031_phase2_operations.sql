@@ -562,8 +562,12 @@ begin
     ) then
       return 'opening_balance_exists';
     end if;
-    if not public.is_valid_signed_piastres(p_payload->'amount', 100000000)
-       or (p_payload->>'amount')::bigint = 0 then
+    if not public.is_valid_signed_piastres(p_payload->'amount', 100000000) then
+      return 'bad_payload';
+    end if;
+    -- صفر مرفوض: قيد افتتاحي بقيمة صفر مش قيد. الفحص منفصل عشان التحويل
+    -- ما يتمش على قيمة مش رقم (الـOR في SQL مش مضمون الترتيب).
+    if (p_payload->>'amount')::bigint = 0 then
       return 'bad_payload';
     end if;
     if p_payload ? 'business_date' then
@@ -824,7 +828,7 @@ begin
         );
       end if;
     end loop;
-    v_rows := 0;
+    v_rows := v_changed;
     v_flags := jsonb_build_object('items', v_out, 'count', v_total, 'changed', v_changed);
     v_summary := 'ترتيب الأصناف: ' || v_changed::text || ' من ' || v_total::text;
     v_ref_type := 'reorder_products';
