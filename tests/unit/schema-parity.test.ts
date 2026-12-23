@@ -119,6 +119,37 @@ const TYPE_MAP: Record<string, string> = {
   'double precision': 'real',
 };
 
+/**
+ * `alter table public.x add column [if not exists] name type` — النوع لازم يبقى
+ * من قايمة معروفة، وإلا الكابتشر بياكل «not null default ...» ويطلع نوع غلط.
+ */
+const ALTER_ADD_COLUMN = new RegExp(
+  'alter table (?:if exists )?public\\.(\\w+)\\s+add column (?:if not exists )?(\\w+)\\s+(' +
+    [
+      'character varying',
+      'double precision',
+      'timestamptz',
+      'timestamp',
+      'boolean',
+      'varchar',
+      'text',
+      'uuid',
+      'jsonb',
+      'json',
+      'numeric',
+      'integer',
+      'bigint',
+      'smallint',
+      'serial',
+      'bigserial',
+      'real',
+      'date',
+      'time',
+    ].join('|') +
+    ')',
+  'gi',
+);
+
 function migrationFiles(): string[] {
   // الترتيب مهم: migrations بتتطبق بالاسم، والقراءة بترتيب عشوائي كانت بتخلي
   // النتيجة غير متوقعة لو نفس الجدول اتعدّل في أكتر من ملف.
@@ -146,6 +177,14 @@ function readSqlTables(): Map<string, SqlTable> {
       }
       tables.set(match[1] as string, { name: match[1] as string, columns });
     }
+    // الأعمدة اللي بتتضاف بعد إنشاء الجدول (0026 مثلاً) لازم تتحسب برضه،
+    // وإلا العمود المحلي يبان «مش موجود على السيرفر» والاختبار يكذب.
+    for (const match of sql.matchAll(ALTER_ADD_COLUMN)) {
+      const table = tables.get(match[1] as string);
+      if (!table) continue;
+      const type = (match[3] ?? '').trim().toLowerCase();
+      table.columns.set(match[2] as string, TYPE_MAP[type] ?? type);
+    }
   }
   return tables;
 }
@@ -159,7 +198,9 @@ describe('مطابقة المخطط المحلي للـmigrations', () => {
     expect(sql.size).toBe(26);
     expect(sql.has('poc_notes')).toBe(true);
     // تأكيد إن القارئ شاف الأعمدة فعلاً مش رجّع جداول فاضية.
-    expect(sql.get('poc_notes')?.columns.size).toBe(5);
+    // 5 في 0002 + `written_while_inactive` اللي اتضاف في 0026.
+    expect(sql.get('poc_notes')?.columns.size).toBe(6);
+    expect(sql.get('poc_notes')?.columns.get('written_while_inactive')).toBe('integer');
     expect(sql.get('sales')?.columns.get('receipt_no')).toBe('text');
   });
 

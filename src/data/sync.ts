@@ -11,6 +11,11 @@ import { clearSyncIssue } from './sync-errors';
 import { clearDeviceCode } from './repos/device';
 import { SupabaseConnector } from './connector';
 import { getDb } from './db';
+import {
+  clearSchemaMismatch,
+  isSchemaMismatchError,
+  markSchemaMismatch,
+} from './repos/schema-mismatch';
 import { supabase } from './supabase';
 
 let started = false;
@@ -25,8 +30,14 @@ export async function connectSync(): Promise<void> {
 
   const attempt = db
     .connect(new SupabaseConnector())
+    .then(() => {
+      // اتصل = مفيش عدم تطابق؛ العلم القديم لازم يختفي وإلا الكارت يفضل ظاهر.
+      clearSchemaMismatch();
+    })
     .catch((error: unknown) => {
       logError('sync.connect', error);
+      // عدم تطابق المخطط مالوش حل غير التصفير — لازم يوصل للواجهة مش يتبلع.
+      if (isSchemaMismatchError(error)) markSchemaMismatch(String(error));
       throw error;
     })
     .finally(() => {
@@ -186,8 +197,29 @@ export function startSyncSession(): void {
 
   client.auth.onAuthStateChange((event, session) => {
     if (session) {
-      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
-        later(() => void connectSync().catch(() => undefined));
+      // SIGNED_IN جوه نفس الـSPA معناها حساب (ممكن) مختلف: نجهّز بياناته
+      // المحلية قبل الاتصال، وإلا صفوف الحساب السابق تفضل في SQLite
+      // (مراجعة هليوم، حرج-4).
+      if (event === 'SIGNED_IN') {
+        const userId = session.user.id;
+        later(
+          () =>
+            void prepareLocalUser(userId)
+              .then(() => connectSync())
+              .catch((error) => logError('sync.prepareUser', error)),
+        );
+        return;
+      }
+      if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
+        // نفس الحساب عادةً، بس لو الحساب اتغيّر (إعادة تحميل بحساب تاني)
+        // التجهيز لازم يسبق الاتصال برضه (مراجعة 12).
+        const userId = session.user.id;
+        later(
+          () =>
+            void prepareLocalUser(userId)
+              .then(() => connectSync())
+              .catch((error) => logError('sync.prepareUser', error)),
+        );
       }
       return;
     }

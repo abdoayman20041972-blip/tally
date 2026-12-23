@@ -4,6 +4,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { t } from '../../i18n/ar';
 import type { PocNote } from '../../data/repos/poc-notes';
 import { formatNoteTime } from './note-time';
+import { writtenWhileInactive } from './note-marker';
 
 export interface NotesCardProps {
   notes: PocNote[];
@@ -28,7 +29,7 @@ export function NotesCard({
     <section className="card">
       <h2 className="card__title">{t('pocNoteTitle')}</h2>
       <Field
-        label={t('pocNotePlaceholder')}
+        label={t('pocNoteLabel')}
         value={body}
         onChange={onBodyChange}
         placeholder={t('pocNotePlaceholder')}
@@ -46,6 +47,16 @@ export function NotesCard({
             <li className="list__row" key={note.id}>
               <span className="list__body">{note.body}</span>
               <span className="muted numeric list__time">
+                {/* النقطة الحمراء جنب التوقيت من ناحية الكلام: النص اتكتب
+                    والحساب مش نشط (0026). بتيجي من العمود المتزامن، مش محسوبة هنا. */}
+                {writtenWhileInactive(note) ? (
+                  <span
+                    className="list__inactive-dot"
+                    role="img"
+                    aria-label={t('pocNoteInactiveMark')}
+                    title={t('pocNoteInactiveMark')}
+                  />
+                ) : null}
                 {formatNoteTime(note.created_at) ?? note.created_at}
               </span>
             </li>

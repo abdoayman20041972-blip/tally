@@ -11,7 +11,8 @@ export interface SyncStateInput {
   signedIn: boolean;
   online: boolean;
   connected: boolean;
-  pendingCount: number;
+  /** null = العدد مش معروف: ما نعلنش «متزامنة» على شك. */
+  pendingCount: number | null;
   error: string | null;
   /** آخر فشل رفع كان شبكة/سيرفر مؤقت (مش محتاج تدخّل). */
   transient: boolean;
@@ -24,5 +25,6 @@ export function resolveSyncState(view: SyncStateInput): SyncState {
   if (view.error && !view.transient) return 'problem';
   // فيه عمليات مستنية الرفع = «بتزامن» مش «متزامنة»، حتى لو الاتصال قايم.
   if (view.connected && view.pendingCount === 0) return 'online';
+  // عدد مجهول: «بتزامن» أصدق من «متزامنة».
   return 'syncing';
 }

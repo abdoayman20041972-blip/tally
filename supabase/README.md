@@ -8,13 +8,17 @@
 | `migrations/0002_poc_notes.sql` | جدول التجربة `poc_notes` + سياساته الثلاثة + منح `authenticated` + إضافته لـpublication `powersync` + منح `SELECT` لدور النسخ                                                           |
 | `migrations/0003`–`0009`        | إصلاحات الجولة 0 (receipt_no، business_date، grants/publication، client_errors، قيود النزاهة، المفاتيح الأجنبية)                                                                        |
 | `tests/permissions.sql`         | اختبارات بوابة الصلاحيات على مستوى القاعدة (pgTAP)                                                                                                                                      |
+| `config.toml`                   | إعدادات Supabase المحلية اللي الاختبارات بتشغّل عليها (db + auth + seed)                                                                                                                 |
+| `seed.sql`                      | محلي بس: بيثبّت إضافة `pgtap` عشان `supabase test db` تشتغل                                                                                                                              |
 
 **الـpublication:** `0006` بتعمل publication اسمها `powersync` لو مش موجودة، وبتضيف الـ25 جدول
 وتمنح `SELECT` لدور النسخ بس. لو الـpublication مش موجودة وما اتعملتش، الملف بيفشل بخطأ واضح
 بدل ما يعدّي بهدوء.
 
-**الصلاحيات:** `authenticated` معاه 4 grants بس (poc_notes select/insert/update + client_errors insert).
-الـ25 جدول التانية مفيهاش أي grant للعميل — تتفتح جدول جدول مع المرحلة اللي محتاجاها ومعاها سياسة RLS.
+**الصلاحيات:** `authenticated` معاه 10 grants: `poc_notes` (select/insert/update)، `client_errors` (insert)،
+و`select` على `shop_members` و`devices` و`settings` و`cashier_permissions` و`op_log` و`review_queue` (0013).
+الـ19 جدول التانية مفيهاش أي grant للعميل — تتفتح جدول جدول مع المرحلة اللي محتاجاها ومعاها سياسة RLS.
+العدد مش مكتوب في اختبار؛ `tests/permissions.sql` بيقيس المصفوفة نفسها جدول جدول وسياسة سياسة.
 دور النسخ (`powersync_*`) هو اللي بياخد `SELECT` على الجداول اللي في الـpublication.
 
 ## المصدر
@@ -45,6 +49,40 @@ supabase test db        # تشغيل supabase/tests
 
 `supabase test db` محتاج اتصال بقاعدة فيها إضافة `pgtap` (موجودة على Supabase).
 
-## اللي لسه مش في الريبو
+محليًا: `supabase start` بيقرا `config.toml`، و`supabase db reset` بينزّل الـmigrations
+وبيشغّل `seed.sql` (اللي بيثبّت `pgtap`)، وبعدها `supabase test db`.
 
-`supabase/functions/manage-accounts/` — Edge Function إدارة الحسابات (خطة 7.8) شغل المرحلة 1، لسه مش مكتوبة.
+**على CI:** الـworkflow `.github/workflows/ci.yml` فيه job اسمه `Database permissions (pgTAP)`
+بيشغّل نفس التلات خطوات على أي push لفرع `phase1/*` أو `main` وعلى كل PR. الاختبارات دي هي البوابة:
+أي migration بتفتح صلاحية أو سياسة زيادة بتفشل قبل ما حد يعمل `supabase db push`.
+
+## إدارة الحسابات (`functions/manage-accounts`)
+
+Edge Function (خطة 7.8): `list` و`create` و`set_password` و`reset_pin` و`disable`/`enable` و`remove`.
+المفتاح الإداري (`SUPABASE_SERVICE_ROLE_KEY`) من بيئة الدالة بس، فمفيش RLS بتحمي المسار ده — الحماية كلها
+جوّا الدالة: بتتحقق من توكن صاحب الطلب، وبتجيب عضويته، وبتقرر بـ`decide()` في `logic.ts` (ملف نقي بيتغطى
+بـvitest) قبل أي كتابة. صاحب الطلب لازم يكون `owner` نشط في نفس المحل، والهدف كاشير في نفس المحل.
+
+الباسورد المبدئي بيتولّد على السيرفر (16 حرف) وبيترجع مرة واحدة في الرد، و`remove` بيظبط `active = false`
+و`removed_at` مع بعض. الدالة مش بتشتغل في الاختبارات المحلية (محتاجة Deno)، واللي بيتغطى آليًا هو المنطق
+النقي في `logic.ts`.
+
+## Access Token Hook (0016)
+
+`public.custom_access_token_hook` بيحسب `app_metadata.shop_id` و`shop_role` و`member_active` من
+`shop_members` وقت إصدار التوكن: عضو واحد غير مشال → المحل والدور بتاعه، ومفيش عضوية أو أكتر من
+واحدة → الـclaims بتتشال خالص (وأي قيمة قديمة متسجلة بالإيد بتتمسح). الـRLS على `poc_notes` والاستريمات
+بتعتمد على القيم دي، فالـhook هو اللي بيمنع claim متزوّر يفتح محل تاني.
+
+- محليًا: مفعّل من `config.toml` (`[auth.hook.custom_access_token]`).
+- على الحي: Authentication → Hooks → Custom Access Token، ونفس الـURI.
+- الاختبارات: `tests/phase1_access_token_hook.sql` (8 تأكيدات).
+
+## أول مالك (0017)
+
+`select public.bootstrap_owner('اسم المحل', '<auth user id>', 'اسم العرض');` — بتعمل صف `shops` وصف
+`shop_members` بدور `owner` نشط، والـ19 صلاحية الافتراضية بتتكتب من التريجر. النداء idempotent: لو
+الحساب عضو أصلًا بترجّع محله بدل ما تعمل محل تاني. الدالة مش متاحة لـ`anon` ولا `authenticated` —
+بتتندى من SQL Editor في الداشبورد أو من سكربت الإعداد.
+
+بعد 0016 مش محتاج تكتب `app_metadata.shop_id` بالإيد: الهوك بيحسبه من العضوية وقت إصدار التوكن.

@@ -36,4 +36,4 @@ exception when duplicate_object then null; end $$;
 do $$ begin
   alter table public.review_queue
     add constraint review_queue_op_id_key unique (op_id);
-exception when duplicate_object then null; end $$;
+exception when duplicate_object or duplicate_table then null; end $$;

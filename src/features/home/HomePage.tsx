@@ -5,6 +5,7 @@ import { ContrastPanel } from './ContrastPanel';
 import { EnvPanel } from './EnvPanel';
 import { Checklist } from './Checklist';
 import { InstallCard } from './InstallCard';
+import { PinPrompt } from '../pin/PinPrompt';
 
 const themes: ThemePreference[] = ['light', 'dark', 'system'];
 const sizes: FontSizePreference[] = ['small', 'medium', 'large'];
@@ -34,6 +35,7 @@ export function HomePage() {
         <p className="muted">{t('homeIntro')}</p>
       </section>
 
+      <PinPrompt />
       <InstallCard />
 
       <section className="card">

@@ -31,3 +31,8 @@ export function Field({ label, error, onChange, numeric = false, id, ...rest }: 
     </label>
   );
 }
+
+/** مدخل إيميل: كيبورد إيميل + تعبئة تلقائية + LTR (خطة 10.3). */
+export function EmailField(rest: Omit<FieldProps, 'numeric' | 'type'>) {
+  return <Field type="email" inputMode="email" autoComplete="email" dir="ltr" {...rest} />;
+}

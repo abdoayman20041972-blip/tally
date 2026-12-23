@@ -1,16 +1,58 @@
-# Tally sync streams — PHASE 0 (PoC only)
-# Full section 7.2 config is deferred to phase 1: PowerSync sync streams do not
-# support LIKE, EXISTS subqueries or permission subqueries.
+# Tally sync streams — PHASE 1 (accounts & login)
+# لغة Sync Streams بتدعم الفلترة بـsubqueries (`IN (SELECT ...)`) و`auth.user_id()`،
+# وده اللي مستخدم هنا. اللي مش مدعوم: `LIKE` و`EXISTS` — بنستخدم `IN (SELECT ...)`
+# بدالهم. الفلترة الكاملة حسب الدور (streams لكل صلاحية) لسه في بند 10 بعد الهوك.
 #
-# فلتر المحل (22 ديسمبر): النسخ المباشر (logical replication) مش بيطبق RLS،
-# فالعزل لازم يكون جوه الاستريم نفسه. المنشور على اللايف هو ده بالظبط:
-# نسخة 5 (a139)، الساعة 00:18 بتوقيت القاهرة.
-# الرجوع لو حصلت مشكلة: النسخة 4 (b8eb) كانت `SELECT * FROM poc_notes`.
+# فلترة المحل (22 ديسمبر): النسخ المباشر (logical replication) مش بيطبق RLS،
+# فالعزل لازم يكون جوه الاستريم نفسه.
+# أنواع shop_id: كل الجداول هنا uuid — من غير CAST. الجدول الوحيد اللي نوعه text
+# هو poc_notes (استريم المرحلة 0) وده اللي بياخد CAST.
 config:
   edition: 3
 
 streams:
+  # المرحلة 0 — بيتشال في آخر المرحلة 1 (بند 13).
   poc:
     auto_subscribe: true
     queries:
-      - SELECT * FROM poc_notes WHERE shop_id IN (SELECT CAST(shop_id AS TEXT) FROM shop_members WHERE user_id = auth.user_id() AND active = true)
+      - SELECT * FROM poc_notes WHERE shop_id IN (SELECT CAST(shop_id AS TEXT) FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  # المرحلة 1 — عضوية المحل والأجهزة والإعدادات والصلاحيات.
+  members:
+    auto_subscribe: true
+    queries:
+      # صف المستخدم نفسه بينزل حتى لو موقوف (member_active=false) عشان الواجهة تعرف
+      # تفرّق بين «موقوف» و«مشال» — نفس سلوك سياسة RLS في 0013 (مراجعة هليوم، عالي-7).
+      # والكاشير الممنوح صلاحية سجل العمليات بينزله كمان صفوف زمايله، عشان اسم
+      # القسم في الشاشة يبقى من `display_name` (0028).
+      - SELECT * FROM shop_members WHERE user_id = auth.user_id() OR (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND can_view_all_logs = true AND active = true AND removed_at IS NULL)))
+
+  devices:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM devices WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  settings:
+    auto_subscribe: true
+    queries:
+      # الكاشير: الإعدادات الأساسية بس؛ المالك: كل المفاتيح (مراجعة هليوم، عالي-6).
+      - SELECT * FROM settings WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ((key = 'shop_name' OR key = 'currency' OR key = 'receipt_footer' OR key = 'tax_rate') OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+
+  cashier_permissions:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM cashier_permissions WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  # سجل العمليات (0028): الكاشير عملياته بس، والمالك أو الكاشير الممنوح بيشوف الكل.
+  # الشرط هنا هو نفسه اللي في سياسة op_log_select — نفس الصف ونفس الشرط، عشان
+  # جهاز الكاشير ما ينزّلش صفوف زمايله خالص لو مش ممنوح.
+  op_log:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM op_log WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ("by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND can_view_all_logs = true AND active = true AND removed_at IS NULL))
+
+  # المراجعة: عمليات المستخدم نفسه، أو كل عمليات المحل لو مالك.
+  review_queue:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM review_queue WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ("by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))

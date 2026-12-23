@@ -8,6 +8,12 @@ export interface PocNote {
   id: string;
   body: string;
   created_at: string;
+  /**
+   * 1 = النص اتكتب والحساب مش نشط (0 = عادي).
+   * العمود بيتحسب على السيرفر في BEFORE INSERT (0026) وبيوصل من المزامنة،
+   * فالمالك بيشوف العلامة على جهازه من غير أي استعلام زيادة.
+   */
+  written_while_inactive: number;
 }
 
 /**
@@ -25,7 +31,7 @@ export async function listNotes(shopId: string, limit = 50): Promise<PocNote[]> 
   // مش داخل بمحل؟ مفيش صفوف تتعرض (ومافيش استعلام أصلاً).
   if (!shopId) return [];
   return getDb().getAll<PocNote>(
-    'SELECT id, body, created_at FROM poc_notes WHERE shop_id = ? ORDER BY created_at DESC LIMIT ?',
+    'SELECT id, body, created_at, written_while_inactive FROM poc_notes WHERE shop_id = ? ORDER BY created_at DESC LIMIT ?',
     [shopId, limit],
   );
 }

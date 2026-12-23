@@ -221,6 +221,35 @@
   gap: var(--space-2);
 }
 
+/* ---------- صندوق جوه سطر (تأكيد/فورم) ---------- */
+
+/* عيب 23 ديسمبر: التأكيد كان عنصر جوه `.list__row` (flex بلا wrap)، فاتزنق
+   عمود بعرض كلمة وطلع الصف بره الشاشة على 390px. الصندوق هنا بياخد سطر كامل
+   تحت الصف اللي هو له (`.list__row--wrap`)، ونصه بيتلف سطرين/تلاتة على الأكثر. */
+.inline-panel {
+  flex-basis: 100%;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--warning);
+  background: var(--warning-soft);
+  color: var(--text);
+}
+
+.inline-panel__text {
+  /* مسافة واحدة قبل الكلمة الطويلة تحمي من التمدد بره الصندوق، مش تقطّع كل كلمة. */
+  overflow-wrap: break-word;
+}
+
+.inline-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* ---------- حقول ---------- */
 
 .field {
@@ -250,4 +279,14 @@
 .field__error {
   color: var(--danger);
   font-size: var(--text-helper);
+}
+
+/* مفتاح اختياري (إظهار الباسورد) — هدف لمس كامل زي باقي الحقول. */
+.field__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  font-size: var(--text-helper);
+  color: var(--text);
 }

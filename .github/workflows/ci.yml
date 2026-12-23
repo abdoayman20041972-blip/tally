@@ -5,9 +5,10 @@ permissions:
 
 on:
   push:
-    branches: [main]
+    # main + كل فروع المرحلة: دفعة على فرع مرحلة لازم تعدّي نفس البوابة،
+    # مش بس لما يتفتح PR.
+    branches: [main, 'phase1/**']
   pull_request:
-    branches: [main]
 
 jobs:
   verify:
@@ -24,3 +25,41 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+
+  db:
+    # بوابة قاعدة البيانات (خطة 7.3): كل ملفات supabase/tests بتشتغل على قاعدة
+    # محلية بتتبني من الـmigrations نفسها اللي هتتطبق على الحي. أي migration
+    # بتفتح صلاحية أو بتغيّر سياسة من غير ما الاختبارات تعرفها بتفشل هنا،
+    # قبل ما حد يعمل supabase db push.
+    name: Database permissions (pgTAP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with:
+          version: 3.7.0
+      - name: Show CLI version
+        run: supabase --version
+      - name: Start local Supabase
+        # الخدمات اللي مالهاش لازمة للاختبارات مقفولة: بتقلل وقت السحب والتشغيل.
+        run: supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgrest,kong
+      - name: Apply migrations and seed
+        run: supabase db reset
+      - name: Run pgTAP suites
+        run: supabase test db
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
+
+  # فحص أنواع دالة manage-accounts (Deno): الملفات دي بره eslint وtsc، فأي خطأ
+  # أنواع ما كانش بيتكشف غير وقت النشر (مراجعة هليوم، عالي-10 / مراجعة 13).
+  deno-check:
+    name: manage-accounts types (deno)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v1.46.3
+      - run: deno check supabase/functions/manage-accounts/index.ts

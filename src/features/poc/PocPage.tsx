@@ -13,12 +13,13 @@ import {
 } from '../../data/sync';
 import { addNote as addNoteRow, listNotes, type PocNote } from '../../data/repos/poc-notes';
 import { readCounter, setCounter as writeCounter } from '../../data/repos/receipt-counter';
-import { readPendingUploadCount } from '../../data/repos/sync-status';
-import { normalSignOutDecision, signOutBlockedMessage } from './sign-out-policy';
 import { failedUploadCount } from '../../data/failed-uploads';
 import { readDeviceCode } from '../../data/repos/device';
 import { cairoBusinessDate } from '../../infra/clock';
 import { logError } from '../../infra/logger';
+import { signOutGuarded } from '../../app/sign-out';
+import { readPendingUploadCount } from '../../data/repos/sync-status';
+import { normalSignOutDecision, signOutBlockedMessage } from './sign-out-policy';
 import { SyncDetails } from './SyncDetails';
 import { NotesCard } from './NotesCard';
 import { noteComposerState } from './note-composer';
@@ -94,25 +95,14 @@ export function PocPage() {
   }
 
   async function signOut() {
-    // خطة 8.5: الخروج متوقف لحد ما العمليات المعلقة تترفع.
-    const pending = await readPendingUploadCount();
-    // العدد المش معروف بيمنع الخروج: لو فيه عمليات معلّقة والخروج مشي، الطابور
-    // بيتمسح وبيضيع بصمت. المخرج هو «المسح القسري» في تفاصيل المزامنة.
-    const blocked = signOutBlockedMessage(normalSignOutDecision(pending), pending);
-    if (blocked) {
-      setMessage(blocked);
+    // مسار الخروج واحد مع الإعدادات وحارس المسارات (مراجعة موحّدة، حرج-6):
+    // حارس المعلّق + فصل ومسح + فحص نتيجة signOut في مكان واحد.
+    const outcome = await signOutGuarded();
+    if (outcome.status === 'blocked') {
+      setMessage(outcome.message);
       return;
     }
-    try {
-      // signOut بيرجّع { error } ومش بيرمي استثناء — من غير الفحص ده بنعلن نجاح
-      // والجلسة لسه قايمة على الجهاز.
-      const { error } = (await supabase?.auth.signOut({ scope: 'local' })) ?? { error: null };
-      if (error) throw error;
-      // فصل ومسح: بيانات المزامنة تتشال من الجهاز، والعداد المحلي بيفضل (خطة 8.5).
-      await disconnectAndClearSync({ clearLocal: false });
-    } catch (error) {
-      // مفيش رسالة نجاح إلا لما المسح ينجح فعلًا.
-      logError('poc.signOut', error);
+    if (outcome.status === 'failed') {
       setMessage(t('pocSignOutFailed'));
       return;
     }
@@ -127,7 +117,7 @@ export function PocPage() {
   async function addNote() {
     const text = body.trim();
     if (!text) return;
-    if (!info.userId || !info.shopId) {
+    if (!info.userId || !info.shopId || !info.memberActive) {
       // الكتابة من غير جلسة أو من غير shop_id بتعمل صف مرفوض بيعلّق طابور الرفع.
       setMessage(t('pocNeedSignIn'));
       return;

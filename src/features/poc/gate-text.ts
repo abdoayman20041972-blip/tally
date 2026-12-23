@@ -10,6 +10,20 @@ import type { GateResult } from './gate';
  * بيوصف حالة واحدة بس (anon مرفوض + العضو مسموح بصفر صفوف) ومش من حقه
  * يغطي فشل عام زي anon مسموح.
  */
+/**
+ * جمع «صف» في العربية: صفر / واحد / مثنى / 3-10 / 11-99 / 100 وأضعافها.
+ * «{count} صف» اللي كانت معروضة كانت غلط في كل عدد إلا 100 وأضعافها.
+ */
+export function rowsLabel(count: number): string {
+  if (count === 0) return t('pocGateRowsZero');
+  if (count === 1) return t('pocGateRowsOne');
+  if (count === 2) return t('pocGateRowsTwo');
+  const remainder = count % 100;
+  if (remainder >= 3 && remainder <= 10) return t('pocGateRowsFew', { count });
+  if (remainder >= 11 && remainder <= 99) return t('pocGateRowsMany', { count });
+  return t('pocGateRowsOther', { count });
+}
+
 export function verdictText(gate: GateResult): string {
   if (gate.verdict === 'pass') return t('pocGatePass');
   if (gate.verdict === 'unknown') return t('pocGateUnknown');

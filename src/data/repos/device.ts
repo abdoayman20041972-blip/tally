@@ -3,6 +3,13 @@
  * وفي المرحلة 1 بيتولد من صف `devices` بعد أول دخول.
  */
 const STORAGE_KEY = 'tally.device_code.v1';
+/**
+ * معرّف التثبيت: UUID عشوائي ثابت للجهاز، ومش بيتغير مع كود العرض ولا مع
+ * المسح القسري. ده اللي `op_id` بيشتق منه (مراجعة هليوم، عالي-4): كود العرض
+ * عشوائي 4 خانات بس وكان بيتولد من جديد بعد المسح، فأي تصادم كان يخلّي
+ * عملية جديدة تتحسب «already_applied» وتضيع بصمت.
+ */
+const INSTALL_KEY = 'tally.install_id.v1';
 const CODE = /^[A-Za-z0-9-]{2,16}$/;
 
 function generate(): string {
@@ -17,6 +24,33 @@ export function clearDeviceCode(): void {
   } catch {
     /* التخزين ممكن يكون ممنوع */
   }
+}
+
+/** بيرجّع كود الجهاز زي ما هو بعد المسح (بيتحقق من الشكل قبل الحفظ). */
+export function saveDeviceCode(code: string): void {
+  if (!CODE.test(code)) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, code);
+  } catch {
+    /* التخزين ممكن يكون ممنوع */
+  }
+}
+
+/** معرّف التثبيت — بيتولد مرة واحدة وبيفضل. */
+export function readInstallId(): string {
+  try {
+    const stored = localStorage.getItem(INSTALL_KEY);
+    if (stored && /^[0-9a-f-]{36}$/i.test(stored)) return stored;
+  } catch {
+    /* التخزين ممكن يكون ممنوع — بنولّد معرّف للجلسة دي */
+  }
+  const id = crypto.randomUUID();
+  try {
+    localStorage.setItem(INSTALL_KEY, id);
+  } catch {
+    /* ignore */
+  }
+  return id;
 }
 
 export function readDeviceCode(): string {
