@@ -67,7 +67,7 @@ export const arPhase1 = {
   settingsSignOut: 'الخروج من الحساب',
   settingsSignOutHint: 'الخروج بيتوقف لو فيه عمليات لسه ما اترفعتش، عشان مفيش شغل يضيع.',
   settingsSignOutButton: 'اخرج من الحساب',
-  settingsSignOutForce: 'المسح القسري في تفاصيل المزامنة',
+  settingsSignOutForce: 'مسح بيانات الجهاز في تفاصيل المزامنة',
   cashiersPassword: 'الباسورد',
   cashiersPasswordTitle: 'الباسورد المبدئي لـ{name}',
   cashiersPasswordOnce: 'الباسورد ده بيظهر مرة واحدة بس. انسخه واديهوله دلوقتي — مش هيتعرض تاني.',

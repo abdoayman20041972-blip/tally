@@ -21,9 +21,9 @@ describe('المصطلح: الفعل الواحد اسم واحد', () => {
     expect(ar.localResetAction).not.toContain('مسح');
   });
 
-  it('مفيش نص ظاهر لسه بيقول «مسح قسري» أو «خروج محلي»', () => {
+  it('مفيش نص ظاهر لسه بيقول «مسح قسري» (ولا «المسح القسري») أو «خروج محلي»', () => {
     const offenders = Object.entries(ar).filter(
-      ([, text]) => typeof text === 'string' && /مسح قسري|خروج محلي/.test(text),
+      ([, text]) => typeof text === 'string' && /القسري|مسح قسري|خروج محلي/.test(text),
     );
     expect(offenders).toEqual([]);
   });
