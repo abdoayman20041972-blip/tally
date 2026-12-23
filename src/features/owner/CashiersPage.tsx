@@ -6,6 +6,9 @@ import { Button } from '../../ui/Button';
 import { EmailField, Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
 import { SecretCard, type Secret } from './SecretCard';
+import { CashiersList } from './CashiersList';
+import { PasswordFields } from './PasswordFields';
+import { passwordProblemText, usePasswordDraft } from './password-draft';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
 import {
   callManage,
@@ -15,7 +18,8 @@ import {
   type ManagedMember,
 } from '../../app/manage-accounts';
 import { validateEmail } from '../../domain/auth';
-import { dropCashier, memberTagKey, sortCashiers, upsertCashier } from './cashiers';
+import { passwordPayload, validateTypedPassword } from '../../domain/password';
+import { dropCashier, sortCashiers, upsertCashier } from './cashiers';
 
 type ScreenState = 'checking' | 'denied' | 'ready' | 'error';
 
@@ -33,8 +37,8 @@ export function CashiersPage() {
   const [error, setError] = useState<string | null>(null);
   const [secret, setSecret] = useState<Secret | null>(null);
   const [copied, setCopied] = useState(false);
-  const [confirming, setConfirming] = useState<ManagedMember | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const draft = usePasswordDraft();
 
   const load = useCallback(async () => {
     const lookup = await lookupMyMembership();
@@ -85,19 +89,34 @@ export function CashiersPage() {
       setError(t('manageRejectBadEmail'));
       return;
     }
+    // الباسورد المكتوب بيتفحص بنفس القاعدة اللي على السيرفر قبل أي نداء.
+    if (draft.mode === 'typed') {
+      const found = validateTypedPassword(draft.password, draft.confirmation);
+      if (found) {
+        draft.setProblem(found);
+        return;
+      }
+    }
+    draft.setProblem(null);
     setBusy('create');
     try {
       // الباسورد بيرجع مرة واحدة في الرد — لازم يتعرض هنا، مش يترمي (مراجعة 8، 1.2).
-      const result = await callManage('create', { email, display_name: name });
+      const result = await callManage('create', {
+        email,
+        display_name: name,
+        ...passwordPayload(draft.mode, draft.password),
+      });
       if (result.outcome !== 'ok') {
         setError(errorText(result));
         return;
       }
       const created = result.data?.member;
-      const password = result.data?.password ?? '';
+      const createdPassword = result.data?.password ?? '';
       setEmail('');
       setName('');
-      if (created && password) setSecret({ name: created.display_name, password });
+      draft.reset();
+      if (created && createdPassword)
+        setSecret({ name: created.display_name, password: createdPassword });
       await load();
     } finally {
       setBusy(null);
@@ -109,12 +128,12 @@ export function CashiersPage() {
     if (ok) setNotice(t('cashiersPinReset', { name: member.display_name }));
   }
 
-  async function changePassword(member: ManagedMember) {
+  async function changePassword(member: ManagedMember, payload: { password?: string }) {
     setBusy(`password-${member.id}`);
     setError(null);
     setCopied(false);
     try {
-      const result = await callManage('set_password', { user_id: member.user_id });
+      const result = await callManage('set_password', { user_id: member.user_id, ...payload });
       if (result.outcome !== 'ok') {
         setError(errorText(result));
         return;
@@ -152,7 +171,6 @@ export function CashiersPage() {
         return;
       }
       setMembers((current) => dropCashier(current, member.id));
-      setConfirming(null);
     } finally {
       setBusy(null);
     }
@@ -220,6 +238,12 @@ export function CashiersPage() {
         <form onSubmit={(event) => void addCashier(event)} noValidate>
           <Field label={t('cashiersName')} value={name} onChange={setName} />
           <EmailField label={t('cashiersEmail')} value={email} onChange={setEmail} />
+          <PasswordFields draft={draft} />
+          {draft.problem ? (
+            <p className="field__error" role="alert">
+              {passwordProblemText(draft.problem)}
+            </p>
+          ) : null}
           <Button type="submit" loading={busy === 'create'}>
             {t('cashiersAdd')}
           </Button>
@@ -231,65 +255,14 @@ export function CashiersPage() {
         {members.length === 0 ? (
           <p className="muted">{t('cashiersEmpty')}</p>
         ) : (
-          <ul className="list">
-            {members.map((member) => (
-              <li key={member.id} className="list__row">
-                <div>
-                  <strong>{member.display_name}</strong>
-                  <p className="muted">{member.email}</p>
-                  <span className="tag">{t(memberTagKey(member))}</span>
-                </div>
-                <div className="row">
-                  {member.role === 'cashier' ? (
-                    <Button
-                      variant="secondary"
-                      loading={busy === `password-${member.id}`}
-                      onClick={() => void changePassword(member)}
-                    >
-                      {t('cashiersSetPassword')}
-                    </Button>
-                  ) : null}
-                  {member.role === 'cashier' ? (
-                    <Button
-                      variant="ghost"
-                      loading={busy === `reset-pin-${member.id}`}
-                      onClick={() => void resetPin(member)}
-                    >
-                      {t('cashiersResetPin', { name: member.display_name })}
-                    </Button>
-                  ) : null}
-                  {member.role === 'cashier' ? (
-                    <Button
-                      variant="ghost"
-                      loading={busy === `toggle-${member.id}`}
-                      onClick={() => void toggleMember(member)}
-                    >
-                      {member.status === 'active' ? t('cashiersDisable') : t('cashiersEnable')}
-                    </Button>
-                  ) : null}
-                  {member.role === 'cashier' ? (
-                    <Button variant="danger" onClick={() => setConfirming(member)}>
-                      {t('cashiersRemove')}
-                    </Button>
-                  ) : null}
-                </div>
-                {confirming && confirming.id === member.id ? (
-                  <Banner
-                    tone="warning"
-                    title={t('cashiersRemove')}
-                    actionLabel={
-                      busy === `remove-${member.id}` ? t('cashiersLoading') : t('cashiersRemoveYes')
-                    }
-                    onAction={() => void removeMember(member)}
-                    secondaryLabel={t('cashiersRemoveNo')}
-                    onSecondary={() => setConfirming(null)}
-                  >
-                    {t('cashiersRemoveConfirm', { name: member.display_name })}
-                  </Banner>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+          <CashiersList
+            members={members}
+            busy={busy}
+            onRemove={(member) => void removeMember(member)}
+            onChangePassword={(member, payload) => void changePassword(member, payload)}
+            onResetPin={(member) => void resetPin(member)}
+            onToggle={(member) => void toggleMember(member)}
+          />
         )}
       </section>
     </div>

@@ -86,6 +86,7 @@ export async function recoverExisting(
   email: string,
   displayName: string,
   caller: { user_id: string; shop_id: string },
+  wantedPassword: string | null = null,
 ): Promise<Response | null> {
   const existing = await findUserByEmail(admin, email);
   if (!existing) return null;
@@ -103,7 +104,8 @@ export async function recoverExisting(
     removed_at: string | null;
   }[];
   const sameShop = memberships.find((row) => row.shop_id === caller.shop_id);
-  const password = temporaryPassword();
+  // نفس باسورد المالك لو كتبه، وإلا واحد مولّد (مراجعة 23 ديسمبر).
+  const password = wantedPassword ?? temporaryPassword();
 
   if (sameShop) {
     // عضو نشط بالفعل: مفيش استرجاع، ده تكرار حقيقي.

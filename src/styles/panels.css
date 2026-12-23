@@ -30,6 +30,17 @@
   border-block-end: 1px solid var(--border);
 }
 
+.list__row--wrap {
+  /* صف فيه صندوق جوه السطر (تأكيد/فورم): يلف بدل ما يزق نفسه بره الشاشة. */
+  flex-wrap: wrap;
+}
+
+.list__member {
+  /* نص الحساب هو اللي ياخد المساحة ويقصّر — الإيميل الطويل كان يوسّع الصف. */
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .list__body {
   /* النص هو اللي ياخد المساحة: يقصّر/يلتف، مش الوقت. */
   min-width: 0;

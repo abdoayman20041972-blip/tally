@@ -32,6 +32,7 @@ export type Rejection =
   | 'target_is_self'
   | 'bad_email'
   | 'bad_name'
+  | 'bad_password'
   | 'duplicate_email'
   | 'orphan_user'
   | 'not_configured'
@@ -114,6 +115,28 @@ export function removalPatch(now: string): { active: false; removed_at: string }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_NAME = 60;
+
+/** أقل طول للباسورد المكتوب — نفس MIN_PASSWORD_LENGTH في src/domain/password.ts. */
+export const MIN_PASSWORD = 8;
+/** أقصى طول مقبول: ما يخلّيش الدالة تقبل أي نص مهما كان طوله. */
+export const MAX_PASSWORD = 72;
+
+export type PasswordParse =
+  { ok: true; password: string | null } | { ok: false; reason: Rejection };
+
+/**
+ * الباسورد اللي المالك كتبه (اختياري). غيابه معناه «ولّد واحد» — مش خطأ.
+ * القاعدة (8 حروف على الأقل) بتتفرض هنا كمان، مش في الواجهة بس: أي حد بيقدر
+ * ينادي الدالة مباشرة بالتوكن بتاعه.
+ */
+export function parsePassword(input: { password?: unknown }): PasswordParse {
+  if (input.password === undefined || input.password === null) return { ok: true, password: null };
+  if (typeof input.password !== 'string') return { ok: false, reason: 'bad_password' };
+  const password = input.password;
+  if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD)
+    return { ok: false, reason: 'bad_password' };
+  return { ok: true, password };
+}
 
 export type CreateParse =
   { ok: true; email: string; display_name: string } | { ok: false; reason: Rejection };

@@ -81,6 +81,7 @@ export const MANAGE_REJECTION_KEYS: Record<string, keyof Messages> = {
   target_is_self: 'manageRejectTargetIsSelf',
   bad_email: 'manageRejectBadEmail',
   bad_name: 'manageRejectBadName',
+  bad_password: 'manageRejectBadPassword',
   duplicate_email: 'manageRejectDuplicateEmail',
   orphan_user: 'manageRejectOrphanUser',
   no_session: 'manageRejectNoSession',

@@ -15,6 +15,7 @@ import {
   isAction,
   needsTarget,
   parseCreate,
+  parsePassword,
   removalPatch,
   toPublicMember,
   type Member,
@@ -146,8 +147,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (action === 'create') {
     const parsed = parseCreate(body);
     if (!parsed.ok) return rejected(parsed.reason);
+    // المالك ممكن يكتب الباسورد بنفسه؛ لو بعت حاجة أقل من القاعدة بترفض هنا.
+    const wanted = parsePassword(body);
+    if (!wanted.ok) return rejected(wanted.reason);
 
-    const password = temporaryPassword();
+    const password = wanted.password ?? temporaryPassword();
     const { data: created, error: createError } = await admin.auth.admin.createUser({
       email: parsed.email,
       password,
@@ -160,7 +164,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
         /already registered|already been registered/i.test(createError.message);
       if (!emailTaken) return serverError();
       // الإيميل محجوز: فيه مسار استرجاع واحد بدل الفخ الدائم (عالي-1).
-      const recovered = await recoverExisting(admin, parsed.email, parsed.display_name, caller);
+      const recovered = await recoverExisting(
+        admin,
+        parsed.email,
+        parsed.display_name,
+        caller,
+        wanted.password,
+      );
       if (!recovered) return rejected('duplicate_email');
       return recovered;
     }
@@ -221,7 +231,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const now = new Date().toISOString();
 
   if (action === 'set_password') {
-    const password = temporaryPassword();
+    const wanted = parsePassword(body);
+    if (!wanted.ok) return rejected(wanted.reason);
+    const password = wanted.password ?? temporaryPassword();
     const { error } = await admin.auth.admin.updateUserById(target.user_id, { password });
     if (error) return serverError();
     return json({ status: 'ok', user_id: target.user_id, password });
