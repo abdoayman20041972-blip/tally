@@ -1,0 +1,211 @@
+/* مكتبة المرحلة 2: حالات التحميل والخطأ، وشريط التنقل (خطة 9.5 و9.1). */
+/* ---------- تنبيهات ---------- */
+
+.toast-host {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: calc(72px + env(safe-area-inset-bottom));
+  z-index: 50;
+  display: grid;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+  justify-items: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  max-inline-size: 560px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  pointer-events: auto;
+}
+
+.toast--success {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.toast--warning {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.toast--danger {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.toast__text {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.toast__action {
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.toast__close {
+  min-inline-size: var(--tap-min);
+  min-block-size: var(--tap-min);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ---------- تحميل ---------- */
+
+.skeleton {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.skeleton__card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.skeleton__line {
+  block-size: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  animation: skeleton-pulse 1200ms ease-in-out infinite;
+}
+
+.skeleton__line--title {
+  block-size: 16px;
+  inline-size: 60%;
+}
+
+.skeleton__line--short {
+  inline-size: 40%;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- خطأ ---------- */
+
+.error-state {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-lg);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.error-state__title {
+  font-weight: var(--weight-semibold);
+}
+
+.error-state__hint {
+  color: var(--text);
+  font-size: var(--text-helper);
+}
+
+/* ---------- التنقل ---------- */
+
+.navbar {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: var(--space-1);
+  min-block-size: 64px;
+  padding: var(--space-2) var(--space-2);
+  padding-block-end: calc(var(--space-2) + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-block-start: 1px solid var(--border);
+}
+
+.navbar__link,
+.navbar__more {
+  min-block-size: var(--tap-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.navbar__link.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* المداخل الزيادة على الموبايل بتتجمع في «المزيد». */
+.navbar__link--extra {
+  display: none;
+}
+
+.navbar__more-link {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
+@media (min-width: 1280px) {
+  .navbar {
+    position: sticky;
+    inset-block-start: 0;
+    inset-block-end: auto;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    inline-size: 240px;
+    min-block-size: 100dvh;
+    padding: var(--space-6) var(--space-3);
+    border-block-start: none;
+    border-inline-end: 1px solid var(--border);
+  }
+
+  .navbar__link--extra {
+    display: inline-flex;
+  }
+
+  .navbar__link,
+  .navbar__more {
+    justify-content: flex-start;
+    font-size: var(--text-body);
+  }
+
+  .navbar__more {
+    display: none;
+  }
+}

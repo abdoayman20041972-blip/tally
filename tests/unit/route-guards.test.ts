@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
+import { NAV_MORE, isVisible } from '../../src/app/nav-items';
 
 /**
  * قرار 23 ديسمبر: تاب «تجربة المزامنة» ومساره مفتوحين لكل دور داخل مؤقتًا،
@@ -20,8 +21,12 @@ describe('تاب «تجربة المزامنة»: مفتوح مؤقتًا، وا
     expect(routes).not.toMatch(/<RequireOwner>/);
   });
 
-  it('تاب /poc في الشريط السفلي بيظهر مع أي جلسة، مش للمالك بس', () => {
-    expect(app).toMatch(/\{signedIn \? \(\s*<NavLink[^>]*to="\/poc"[\s\S]*?\) : null\}/);
+  it('تاب /poc في التنقل بيظهر مع أي جلسة، مش للمالك بس', () => {
+    // التنقل اتنقل من App.tsx لـapp/nav-items.ts في بند 5 من المرحلة 2،
+    // والقاعدة نفسها: المدخل ده محكوم بالجلسة، مش بالدور.
+    const poc = NAV_MORE.find((item) => item.to === '/poc');
+    expect(poc?.visibility).toEqual({ kind: 'session' });
+    expect(poc && isVisible(poc, { signedIn: true, role: 'cashier', permissions: {} })).toBe(true);
     expect(app).not.toMatch(/ownerGate === 'owner'/);
   });
 

@@ -1,0 +1,62 @@
+/**
+ * مداخل التنقل ومين بيشوفها (خطة 9.1، بند 5 من المرحلة 2).
+ *
+ * «الأصناف» للمالك بس، و«الأسعار» حسب `daily_prices` — ده كمان البند المؤجل 13
+ * (المالك يقفل الصلاحية → المدخل يختفي من جهاز الكاشير بعد المزامنة).
+ * القاعدة كلها في دالة نقية عشان تتختبر من غير شاشة.
+ */
+import type { Messages } from '../i18n/ar';
+import { t } from '../i18n/ar';
+import { canDo, type PermissionKey, type PermissionMap, type Role } from '../domain/permissions';
+
+export type NavVisibility =
+  { kind: 'session' } | { kind: 'owner' } | { kind: 'permission'; permission: PermissionKey };
+
+export interface NavItemSpec {
+  to: string;
+  labelKey: keyof Messages;
+  visibility: NavVisibility;
+}
+
+export interface NavLinkItem {
+  to: string;
+  label: string;
+}
+
+/** المداخل اللي بتظهر في الشريط السفلي على الموبايل. */
+export const NAV_PRIMARY: NavItemSpec[] = [
+  { to: '/', labelKey: 'navHome', visibility: { kind: 'session' } },
+  { to: '/products', labelKey: 'navProducts', visibility: { kind: 'owner' } },
+  {
+    to: '/prices',
+    labelKey: 'navPrices',
+    visibility: { kind: 'permission', permission: 'daily_prices' },
+  },
+  { to: '/settings', labelKey: 'settingsTitle', visibility: { kind: 'session' } },
+];
+
+/** الباقي: «المزيد» على الموبايل، والشريط الجانبي كامل على اللابتوب. */
+export const NAV_MORE: NavItemSpec[] = [
+  { to: '/operations', labelKey: 'settingsOperations', visibility: { kind: 'session' } },
+  { to: '/poc', labelKey: 'navPoc', visibility: { kind: 'session' } },
+  { to: '/logs', labelKey: 'logsTitle', visibility: { kind: 'session' } },
+];
+
+export interface NavInput {
+  signedIn: boolean;
+  role: Role | null;
+  permissions: PermissionMap;
+}
+
+export function isVisible(spec: NavItemSpec, input: NavInput): boolean {
+  if (!input.signedIn) return false;
+  if (spec.visibility.kind === 'session') return true;
+  if (spec.visibility.kind === 'owner') return input.role === 'owner';
+  return canDo(input.role, input.permissions, spec.visibility.permission);
+}
+
+export function visibleNav(specs: NavItemSpec[], input: NavInput): NavLinkItem[] {
+  return specs
+    .filter((spec) => isVisible(spec, input))
+    .map((spec) => ({ to: spec.to, label: t(spec.labelKey) }));
+}

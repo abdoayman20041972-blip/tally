@@ -1,0 +1,78 @@
+/**
+ * صلاحيات الدور الحالي في الواجهة: الدور من العضوية، والمفاتيح من
+ * `cashier_permissions` في القاعدة المحلية (الاستريم بينزّل صفوف المحل بس).
+ *
+ * فشل القراءة ما بيفتحش شاشات: الحالة بتطلع `error`، والكاشير بيفضل ممنوع
+ * لحد ما الصلاحيات توصل. المالك مش متأثر لأن المفاتيح مش بتحكم عليه.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { listPermissions } from '../../data/repos/cashier-permissions';
+import { isOwner, lookupMyMembership } from '../../data/repos/membership';
+import { canDo, type PermissionKey, type PermissionMap, type Role } from '../../domain/permissions';
+import { useSession } from '../auth/useSession';
+
+export type PermissionsStatus = 'loading' | 'ready' | 'error';
+
+export interface PermissionsState {
+  status: PermissionsStatus;
+  role: Role | null;
+  permissions: PermissionMap;
+  can: (action: PermissionKey) => boolean;
+  reload: () => void;
+}
+
+interface Loaded {
+  status: PermissionsStatus;
+  role: Role | null;
+  permissions: PermissionMap;
+}
+
+const EMPTY: Loaded = { status: 'loading', role: null, permissions: {} };
+
+/** قراءة المفاتيح، وفشلها بيتحوّل لـ`null` بدل ما يرمي جوه الـeffect. */
+async function readPermissions(): Promise<PermissionMap | null> {
+  try {
+    const rows = await listPermissions();
+    const map: PermissionMap = {};
+    for (const row of rows) map[row.action] = row.allowed;
+    return map;
+  } catch {
+    return null;
+  }
+}
+
+export function usePermissions(): PermissionsState {
+  const session = useSession();
+  const [loaded, setLoaded] = useState<Loaded>(EMPTY);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const [membership, permissions] = await Promise.all([
+        lookupMyMembership(),
+        readPermissions(),
+      ]);
+      if (!alive) return;
+      const ok = membership.status === 'ok' && permissions !== null;
+      const role: Role | null =
+        membership.status === 'ok' ? (isOwner(membership.membership) ? 'owner' : 'cashier') : null;
+      setLoaded({
+        status: ok ? 'ready' : 'error',
+        role,
+        permissions: permissions ?? {},
+      });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [attempt, session]);
+
+  const can = useCallback(
+    (action: PermissionKey) => canDo(loaded.role, loaded.permissions, action),
+    [loaded.role, loaded.permissions],
+  );
+  const reload = useCallback(() => setAttempt((current) => current + 1), []);
+
+  return { ...loaded, can, reload };
+}
