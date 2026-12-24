@@ -29,16 +29,32 @@ export async function appHead(dir, ref = 'main') {
   return stdout.trim();
 }
 
-export async function resolveAppCommit(dir, migrationFile) {
-  const { stdout } = await run(
-    'git',
-    ['-C', dir, 'log', '-1', '--format=%H%x1f%cI%x1f%s', '--', `${MIGRATIONS_DIR}/${migrationFile}`],
-    { quiet: true },
-  );
+export async function resolveAppCommit(dir, migrationFile, atCommit = null) {
+  const args = atCommit
+    ? ['-C', dir, 'show', '-s', '--format=%H%x1f%cI%x1f%s', atCommit]
+    : ['-C', dir, 'log', '-1', '--format=%H%x1f%cI%x1f%s', '--', `${MIGRATIONS_DIR}/${migrationFile}`];
+  const { stdout } = await run('git', args, { quiet: true });
   const line = stdout.trim();
   if (!line) return null;
   const [commit, committedAt, subject] = line.split('\x1f');
   return { commit, committedAt, subject };
+}
+
+// الكوميت اللي الاستعادة هتـcheckout عليه: لازم يحتوي **كل** الترحيلات المطبقة،
+// مش بس آخر ملف لمسه. مع فروع ترحيلات متوازية، آخر كوميت لمس ملف الرأس ممكن
+// تنقصه ملفات مطبقة اتدمجت بعده.
+export async function resolveAppCommitForLedger(dir, appliedNames, { limit = 200 } = {}) {
+  const { stdout } = await run(
+    'git',
+    ['-C', dir, 'log', `-${limit}`, '--format=%H', '--', `${MIGRATIONS_DIR}/`],
+    { quiet: true },
+  );
+  const commits = stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+  for (const commit of commits) {
+    const files = await migrationFilesAt(dir, commit);
+    if (appliedNames.every((n) => files.includes(n))) return commit;
+  }
+  return null;
 }
 
 export async function migrationFilesAt(dir, commit) {

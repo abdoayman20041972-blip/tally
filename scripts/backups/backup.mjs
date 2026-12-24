@@ -23,7 +23,7 @@ import {
   migrationFileFor,
   tableFacts,
 } from './lib/manifest.mjs';
-import { appHead, ensureAppRepo, migrationFilesAt, resolveAppCommit } from './lib/git.mjs';
+import { appHead, ensureAppRepo, migrationFilesAt, resolveAppCommit, resolveAppCommitForLedger } from './lib/git.mjs';
 import { gh } from './lib/gh.mjs';
 
 const args = new Set(process.argv.slice(2));
@@ -66,14 +66,17 @@ async function buildManifest(cfg, session, startedAt, dumpPath) {
     throw new Error(`no migration file in the app tree matches ledger head ${head.version}_${head.name}`);
   }
 
-  const app = await resolveAppCommit(cfg.appRepoDir, migrationHead);
+  const appliedNames = ledger.map((r) => `${r.version}_${r.name}.sql`);
+  const commitSha = await resolveAppCommitForLedger(cfg.appRepoDir, appliedNames);
+  if (!commitSha) {
+    throw new Error(
+      `no app commit contains every applied migration (${appliedNames.length}): the schema has no restorable app commit`,
+    );
+  }
+  const app = await resolveAppCommit(cfg.appRepoDir, migrationHead, commitSha);
   if (!app) throw new Error(`no commit in the app repo adds ${migrationHead}: the schema has no app commit`);
 
-  // كل ترحيل مطبق لازم يكون موجود في شجرة الكوميت اللي الاستعادة هتـcheckout
-  // عليه. الفحص على أسماء الـledger نفسها (مش على ملفات الكوميت)، وإلا بيدور
-  // على حاجة هو لسه عاملها.
   const filesAtCommit = await migrationFilesAt(cfg.appRepoDir, app.commit);
-  const appliedNames = ledger.map((r) => `${r.version}_${r.name}.sql`);
   const missing = appliedNames.filter((n) => !filesAtCommit.includes(n));
   if (missing.length) {
     throw new Error(
@@ -241,7 +244,6 @@ async function main() {
         `app commit: ${manifest.app.commit}`,
         `tables: ${manifest.tables.length}`,
       ].join('\n'),
-      targetCommitish: cfg.appRef,
     });
     log(`backup: release ${release.id} (${name})`);
     for (const [file, type] of [

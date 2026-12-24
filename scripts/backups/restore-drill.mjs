@@ -182,15 +182,19 @@ async function main() {
   log(`drill: restore ${manifest.backup.tag} -> ${redactDbUrl(TARGET)}${NO_REPLICA ? ' (no-replica)' : ''}`);
 
   const cap = NO_REPLICA ? { ok: false, reason: '--no-replica' } : await capabilityCheck();
-  let disableTriggers = [];
   if (!cap.ok) {
-    disableTriggers = await listSeedTriggers();
-    if (!disableTriggers.length) throw new Error(`cannot set session_replication_role and found no seed triggers: ${cap.reason}`);
     log('drill: session_replication_role is not permitted; using the named fallback (disable seed triggers)');
   }
 
   await applyMigrations(manifest);
   await emptyPublicTables();
+
+  // التريجرز بتتقرا بعد الترحيلات: قبلها مفيش جداول أصلاً.
+  let disableTriggers = [];
+  if (!cap.ok) {
+    disableTriggers = await listSeedTriggers();
+    log(`drill: fallback will disable ${disableTriggers.length} public trigger(s) during the load`);
+  }
   await restoreData(path.resolve(DUMP), { disableTriggers });
 
   const result = await compareTarget({ manifest, targetUrl: TARGET });
