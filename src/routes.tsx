@@ -13,6 +13,8 @@ import { PricesPage } from './features/prices/PricesPage';
 import { ProductsPage } from './features/products/ProductsPage';
 import { ReviewPage } from './features/review/ReviewPage';
 import { UiGalleryPage } from './features/ui-gallery/UiGalleryPage';
+import { CustomersPage } from './features/customers/CustomersPage';
+import { CustomersPreviewPage } from './features/customers/CustomersPreviewPage';
 
 /** مسارات المرحلة 0 + الدخول (المرحلة 1، بند 5). */
 export function AppRoutes() {
@@ -108,6 +110,18 @@ export function AppRoutes() {
           </RequireSession>
         }
       />
+      {/* العملاء: للدورين (القراءة والإضافة حسب add_customer)، وحد الدين
+          والرصيد الافتتاحي للمالك بس جوه الشاشة. */}
+      <Route
+        path="/customers"
+        element={
+          <RequireSession>
+            <CustomersPage />
+          </RequireSession>
+        }
+      />
+      {/* معرض شاشة العملاء للمطورين: نفس مكوّن العرض ببيانات ثابتة. */}
+      <Route path="/customers-preview" element={<CustomersPreviewPage />} />
       {/* معرض مكتبة الواجهة للمطورين: مفيش بيانات محل ومفيش جلسة مطلوبة. */}
       <Route path="/ui" element={<UiGalleryPage />} />
       <Route path="*" element={<NotFoundPage />} />

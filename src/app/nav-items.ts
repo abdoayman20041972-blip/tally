@@ -27,6 +27,7 @@ export interface NavLinkItem {
 export const NAV_PRIMARY: NavItemSpec[] = [
   { to: '/', labelKey: 'navHome', visibility: { kind: 'session' } },
   { to: '/products', labelKey: 'navProducts', visibility: { kind: 'owner' } },
+  { to: '/customers', labelKey: 'navCustomers', visibility: { kind: 'session' } },
   {
     to: '/prices',
     labelKey: 'navPrices',

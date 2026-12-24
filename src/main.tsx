@@ -12,6 +12,7 @@ import './styles/ui-kit.css';
 import './styles/ui-kit-states.css';
 import './styles/phase2-screens.css';
 import './styles/review.css';
+import './styles/customers.css';
 
 initUiPrefs();
 // تخزين دائم: من غير كده المتصفح ممكن يمسح بيانات أوفلاين تحت ضغط المساحة.
