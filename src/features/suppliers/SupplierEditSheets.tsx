@@ -55,7 +55,7 @@ export function PurchaseEditSheet({
     const wantsRefund = piastres < row.total ? settle : null;
     onSave({
       total: piastres,
-      settle: wantsRefund,
+      settle: wantsRefund ?? undefined,
       reason: reason.trim() === '' ? null : reason.trim(),
     });
   }
