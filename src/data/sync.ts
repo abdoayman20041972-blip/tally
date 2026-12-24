@@ -38,7 +38,8 @@ export async function connectSync(): Promise<void> {
       // فيه عمليات في الطابور من جلسة سابقة (اتكتبت أوفلاين، أو تطبيق اتقفل
       // قبل الرفع)؟ الاتصال لحظة الإرسال: من غير النداء ده مفيش حاجة بتنادي
       // `uploadData` لو مفيش `CrudEntry`، والعملية تفضل مستنية كتابة تانية.
-      resumePendingOps();
+      // النداء بيقرا `pending_ops` نفسها، فالعلامة لو ضاعت الشغل ما يضيعش.
+      void resumePendingOps();
     })
     .catch((error: unknown) => {
       logError('sync.connect', error);
@@ -188,7 +189,9 @@ export function startSyncSession(): void {
   started = true;
   // رجوع الشبكة: نفس سبب الاستئناف عند الاتصال — عملية بحمولة بس مالهاش
   // `CrudEntry`، فمفيش حاجة بتنادي الرفع لما النت يرجع.
-  window.addEventListener('online', () => resumePendingOps());
+  window.addEventListener('online', () => {
+    void resumePendingOps();
+  });
   const client = supabase;
 
   // الاتصال بيتأجل بره كولباك الـauth: supabase-js بيمنع نداء auth جوه الكولباك نفسه.

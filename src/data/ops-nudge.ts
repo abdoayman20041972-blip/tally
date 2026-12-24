@@ -20,7 +20,12 @@ import { isSyncConfigured } from '../infra/config';
 import { logError } from '../infra/logger';
 import { defaultDrainDeps } from './connector';
 import { requestDrain } from './ops-upload';
-import { queueDirty } from './repos/pending-ops';
+import {
+  clearQueueDirty,
+  markQueueDirty,
+  pendingOpCount,
+  queueDirty,
+} from './repos/pending-ops';
 
 /** الشرط النقي: إعدادات موجودة ونت شغال. */
 export function shouldNudge(configured: boolean, online: boolean): boolean {
@@ -51,10 +56,40 @@ export function nudgeUpload(): void {
  * `create_customer`، `reorder_products`، `record_opening_balance`) مالهاش صف
  * محلي ولا `CrudEntry`، فلو اتكتبت أوفلاين الإشارة بتتخطى — ومفيش حاجة بعد كده
  * بتنادي `uploadData` لما النت يرجع أو التطبيق يتقفل ويتفتح، فالعملية تفضل في
- * `pending_ops` لحد أول كتابة تانية. الدالة دي بتقرا علامة الطابور وبتفرّغه.
+ * `pending_ops` لحد أول كتابة تانية.
+ *
+ * والمصدر هو `pending_ops` نفسها، مش علامة `queueDirty` (مراجعة جيمناي المتكيف،
+ * 24 ديسمبر): العلامة في localStorage، وأي فقد ليها (تخزين ممنوع، مسح بيانات
+ * الموقع، استثناء في الكتابة) كان بيخلي الشغل المستني ما يرجعش خالص، والصفوف
+ * موجودة في القاعدة. العلامة فضلت اختصارًا للـconnector، والقراءة من القاعدة
+ * هي اللي بتحسم. القاعدة مش مقروءة (مخطط قديم، مسح، أول فتح)؟ العلامة ترجع.
  */
-export function resumePendingOps(deps: { dirty?: () => boolean; nudge?: () => void } = {}): void {
-  const dirty = deps.dirty ?? queueDirty;
-  if (!dirty()) return;
+export interface ResumeDeps {
+  /** عدد الصفوف المستنية في `pending_ops` — المصدر الحقيقي. */
+  count?: () => Promise<number>;
+  /** العلامة: احتياطي لو قراءة القاعدة فشلت. */
+  dirty?: () => boolean;
+  nudge?: () => void;
+}
+
+export async function resumePendingOps(deps: ResumeDeps = {}): Promise<void> {
+  let queued: number | null = null;
+  try {
+    queued = await (deps.count ?? pendingOpCount)();
+  } catch {
+    queued = null;
+  }
+
+  if (queued === null) {
+    if ((deps.dirty ?? queueDirty)()) (deps.nudge ?? nudgeUpload)();
+    return;
+  }
+  if (queued === 0) {
+    // مفيش شغل: العلامة القديمة تتشال عشان ما تفضلش تنادي تفريغ فاضي كل دورة.
+    clearQueueDirty();
+    return;
+  }
+  // فيه شغل مستني: العلامة تتكتب تاني (لو كانت ضايعة) والتفريغ يبدأ فورًا.
+  markQueueDirty();
   (deps.nudge ?? nudgeUpload)();
 }

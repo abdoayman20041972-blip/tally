@@ -40,6 +40,8 @@ import { getDb } from './db';
 import { GATE_TABLES } from './ops/specs';
 import { requestDrain, type DrainDeps, type OpRpcResult } from './ops-upload';
 import {
+  clearQueueDirty,
+  countQueued,
   hasOpForTarget,
   insertOp,
   markQueueDirty,
@@ -145,13 +147,34 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       await transaction.complete();
     }
 
-    if (!queueDirty()) return;
+    if (!(await this.hasQueuedWork(database))) return;
     try {
       await requestDrain(defaultDrainDeps());
     } catch (error) {
       if (classifyUploadError(error) === 'transient') markTransientUploadFailure();
       throw error;
     }
+  }
+
+  /**
+   * فيه شغل في الطابور؟ المصدر `pending_ops`، والعلامة احتياط.
+   *
+   * العلامة لوحدها كانت نقطة فشل واحدة: ضياعها (تخزين ممنوع، مسح بيانات
+   * الموقع، استثناء في الكتابة) كان بيوقف تفريغ صفوف موجودة في القاعدة.
+   * القاعدة مش مقروءة (مخطط قديم، مسح، أول فتح)؟ العلامة هي اللي بتحكم.
+   */
+  private async hasQueuedWork(database: AbstractPowerSyncDatabase): Promise<boolean> {
+    let queued: number | null = null;
+    try {
+      queued = await countQueued(database as unknown as QueueDb);
+    } catch {
+      queued = null;
+    }
+    if (queued === 0) {
+      clearQueueDirty();
+      return false;
+    }
+    return queued === null ? queueDirty() : true;
   }
 
   /**
