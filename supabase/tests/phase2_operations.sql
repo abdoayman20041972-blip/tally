@@ -199,7 +199,7 @@ select is(
   (select string_agg(p.name || '=' || p.sort, ',' order by p.name)
    from public.products p where p.id in ('66666666-0000-4000-8000-000000000001',
                                         '66666666-0000-4000-8000-000000000002')),
-  'فرخة=1,لحمة بلدي=2',
+  'فرخة=1,لحمة=2',
   'الترتيب الجديد اتكتب للصنفين'
 );
 
@@ -430,7 +430,7 @@ select is(
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000011"}';
 select is(
-  (public.apply_operation('{"kind":"update_product","op_id":"a1000000-0000-4000-8000-000000000030","product_id":"66666666-0000-4000-8000-000000000001","name":"لحمة بلدي"}'::jsonb))->>'status',
+  (public.apply_operation('{"kind":"update_product","op_id":"a1000000-0000-4000-8000-000000000030","product_id":"66666666-0000-4000-8000-000000000001","name":"لحمة"}'::jsonb))->>'status',
   'applied',
   'تعديل بنفس القيمة → applied'
 );
