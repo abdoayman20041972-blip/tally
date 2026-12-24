@@ -96,19 +96,10 @@ begin
   end if;
 
   -- أول مرة: نفس المسار بالحرف (بيحط الصف في applied_ops ويكمل التحقق والتنفيذ).
-  begin
-    return public.apply_operation_0031(payload);
-  exception when unique_violation then
-    -- سباق رصيدين افتتاحيين لنفس العميل: الفهرس الفريد بيرفض التاني. بدل صف
-    -- مراجعة بـserver_error، رد مفهوم (ميوز جولة 2، متوسط-جديد-3).
-    if payload->>'kind' = 'record_opening_balance' then
-      update public.applied_ops set status = 'rejected' where id = v_op;
-      return jsonb_build_object(
-        'status', 'rejected', 'reason', 'opening_balance_exists', 'op_id', v_op
-      );
-    end if;
-    raise;
-  end;
+  -- ملحوظة: سباق الرصيدين الافتتاحيين بيوصل لصف مراجعة بسبب معالج `exception
+  -- when others` جوه 0031 (أقرب معالج بيمسك الاستثناء)، وده مقصود: المالك بيشوفه
+  -- ويحسمه. معالج خارجي هنا كان هيكون كود ميت ومضلّل (مراجعة ميوز، جولة 3).
+  return public.apply_operation_0031(payload);
 end;
 $$;
 
