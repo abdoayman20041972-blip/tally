@@ -50,9 +50,7 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         }
         return { rowsAffected: 1 };
       }
-      if (
-        /UPDATE pending_ops\s+SET id = \?, op_id = \?, payload = \?/i.test(sql)
-      ) {
+      if (/UPDATE pending_ops\s+SET id = \?, op_id = \?, payload = \?/i.test(sql)) {
         const [nextId, nextOpId, payload, oldOpId] = params;
         const row = rows(QUEUE).find((item) => item.op_id === oldOpId);
         if (!row) return { rowsAffected: 0 };

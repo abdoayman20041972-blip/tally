@@ -35,7 +35,9 @@ describe('تاب «تجربة المزامنة»: للمالك بس', () => {
   });
 
   it('شارة المزامنة ما بتنقلش الكاشير لمسار /poc', () => {
-    expect(app).toMatch(/onClick=\{signedIn && permissions\.role === 'owner' \? \(\) => navigate\('\/poc'\) : undefined\}/);
+    expect(app).toMatch(
+      /onClick=\{signedIn && permissions\.role === 'owner' \? \(\) => navigate\('\/poc'\) : undefined\}/,
+    );
   });
 
   it('رابط «مسح بيانات الجهاز» في الإعدادات لسه للمالك بس', () => {

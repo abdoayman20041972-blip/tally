@@ -122,9 +122,7 @@ describe('إعادة محاولة عملية رفضها السيرفر', () => {
       message: 'قديم',
       attempts: 1,
     });
-    await expect(retryFailed(stale, retryDeps(db))).rejects.toThrow(
-      'op-not-retryable',
-    );
+    await expect(retryFailed(stale, retryDeps(db))).rejects.toThrow('op-not-retryable');
     expect(db.store.pending_ops?.[0]?.status).toBe('done');
   });
 
@@ -138,8 +136,6 @@ describe('إعادة محاولة عملية رفضها السيرفر', () => {
       message: 'قديم',
       attempts: 1,
     });
-    await expect(retryFailed(missing, retryDeps(db))).rejects.toThrow(
-      'op-not-found',
-    );
+    await expect(retryFailed(missing, retryDeps(db))).rejects.toThrow('op-not-found');
   });
 });
