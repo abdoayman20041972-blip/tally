@@ -92,7 +92,8 @@ describe('إعادة محاولة صف فاشل', () => {
     const entry = listFailedUploads()[0];
     const sent: Record<string, unknown>[] = [];
     await retryFailed(entry!, {
-      db,
+      // الطابور أوسع من واجهة إعادة المحاولة؛ الكاست هنا شكلي زي باقي الاختبارات.
+      db: db as unknown as RetryDb,
       nudge: () => {
         void requestDrain({
           db,
