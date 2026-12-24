@@ -3,12 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  listCancellableOpeningBalanceIds,
   listCustomers,
   listLockedCustomerIds,
-  listOpeningBalanceCustomerIds,
   listPendingCustomerCreates,
 } from '../../src/data/repos/customers';
+import {
+  listCancellableOpeningBalanceIds,
+  listOpeningBalanceCustomerIds,
+} from '../../src/data/repos/customer-opening';
 import { insertOp, listQueued, type QueueDb, type QueueTx } from '../../src/data/repos/pending-ops';
 
 /**

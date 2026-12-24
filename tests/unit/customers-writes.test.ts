@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeDb, type FakeStore } from './fake-queue-db';
 import {
-  cancelOpeningBalance,
   createCustomer,
-  recordOpeningBalance,
   setCreditLimit,
   setCustomerActive,
   updateCustomer,
 } from '../../src/data/repos/customers';
+import { cancelOpeningBalance, recordOpeningBalance } from '../../src/data/repos/customer-opening';
 
 /**
  * كتابات شاشة العملاء (بند 8) كلها من البوابة: عملية واحدة لكل فعل، والحمولة

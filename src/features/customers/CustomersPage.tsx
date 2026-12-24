@@ -13,13 +13,12 @@ import { toastStore } from '../../ui/toast-store';
 import { usePermissions } from '../permissions/usePermissions';
 import { filterCustomers, type CustomerRow, type SortMode } from '../../domain/customers';
 import {
-  cancelOpeningBalance,
   createCustomer,
-  recordOpeningBalance,
   setCreditLimit,
   setCustomerActive,
   updateCustomer,
 } from '../../data/repos/customers';
+import { cancelOpeningBalance, recordOpeningBalance } from '../../data/repos/customer-opening';
 import { CustomersView } from './CustomersView';
 import { CustomerForm, type CustomerFormValues } from './CustomerForm';
 import { CreditLimitSheet } from './CreditLimitSheet';

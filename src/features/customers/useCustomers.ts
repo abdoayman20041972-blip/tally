@@ -9,13 +9,15 @@ import { currentShopId } from '../../data/repos/op-log';
 import {
   listCustomers,
   listLockedCustomerIds,
-  listCancellableOpeningBalanceIds,
-  listOpeningBalanceCustomerIds,
   listPendingCustomerCreates,
-  listPendingOpeningBalanceCancelIds,
-  listPendingOpeningBalanceIds,
   type PendingCustomer,
 } from '../../data/repos/customers';
+import {
+  listCancellableOpeningBalanceIds,
+  listOpeningBalanceCustomerIds,
+  listPendingOpeningBalanceCancelIds,
+  listPendingOpeningBalanceIds,
+} from '../../data/repos/customer-opening';
 import type { CustomerRow } from '../../domain/customers';
 
 export type CustomersStatus = 'loading' | 'ready' | 'error';
