@@ -88,7 +88,13 @@ function store(): Store {
   return {
     pending_ops: [reviewOp()],
     review_queue: [
-      { op_id: 'op-1', status: 'pending', decision_note: null, reason: 'price_conflict' },
+      {
+        op_id: 'op-1',
+        status: 'pending',
+        decision_note: null,
+        reason: 'price_conflict',
+        before_snapshot: null,
+      },
     ],
     products: [{ id: 'p1', name: 'فراخ', unit: 'kg', price: 13000 }],
   };
@@ -155,5 +161,33 @@ describe('قفل عمليات المراجعة بعد قرار المالك', ()
     });
     expect(missing.pending_ops[0]?.status).toBe('review');
     expect(listFailedUploads()).toHaveLength(0);
+  });
+
+  it('الرفض بيرجّع حقيقة السيرفر من before_snapshot مش لقطة الجهاز القديمة', async () => {
+    // السيناريو اللي رصده المراجعان: الجهاز كان 120 ج، الكاشير غيّر لـ130 أوفلاين،
+    // المالك غيّر على اللابتوب لـ125، فالعملية دخلت مراجعة والسيرفر رجّع 125
+    // واتصالحت بيه. رفض المالك لازم يرجّع 125 (حقيقة السيرفر) مش 120.
+    const data = store();
+    data.products[0]!.price = 12500;
+    data.review_queue[0]!.status = 'rejected';
+    data.review_queue[0]!.decision_note = 'سيبها زي ما هي';
+    data.review_queue[0]!.before_snapshot = JSON.stringify({
+      items: [{ product_id: 'p1', name: 'فراخ', unit: 'kg', price: 12500 }],
+    });
+
+    await settleReviewDecisions({ db: fakeDb(data) });
+
+    expect(data.products[0]?.price).toBe(12500);
+    expect(data.pending_ops[0]?.status).toBe('rejected');
+  });
+
+  it('صف مراجعة من غير لقطة سيرفر بيرجع للقطة الجهاز (السلوك القديم)', async () => {
+    const data = store();
+    data.review_queue[0]!.status = 'rejected';
+    data.review_queue[0]!.before_snapshot = null;
+
+    await settleReviewDecisions({ db: fakeDb(data) });
+
+    expect(data.products[0]?.price).toBe(12000);
   });
 });
