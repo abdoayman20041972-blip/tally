@@ -152,7 +152,8 @@ select is(
 select is(
   (select array_agg(n order by array_position(array['owner','sup','exp','prod','none'], role))
      from seen where tbl = 'expense_categories'),
-  array[1, 0, 1, 0, 0],
+  -- 5 فئات بذر + «صيانة» في المحلين المفتوحين.
+  array[6, 0, 6, 0, 0],
   'expense_categories: مالك ومصروفات بس'
 );
 select is(

@@ -7,7 +7,6 @@
  * `supplier_payments` — مفيش عمود رصيد على السيرفر.
  */
 import { getDb } from '../db';
-import { submitOp } from '../write-gate';
 import { listQueued, type QueueDb, type QueueTx } from './pending-ops';
 import type { LedgerRow, PaymentRow, PurchaseRow, SupplierRow } from '../../domain/suppliers';
 

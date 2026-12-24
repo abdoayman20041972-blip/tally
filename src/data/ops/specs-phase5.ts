@@ -7,6 +7,7 @@
  * و`tests/unit/op-contract-parity.test.ts` بيقارن الأنواع ومفاتيحها بالملفات دي.
  */
 import type { OpSpec } from './types';
+import { BASE_REV_MAX } from './limits';
 import { PHASE5_EXPENSES_SPECS } from './specs-phase5-expenses';
 import { PHASE5_MONEY_SPECS } from './specs-phase5-money';
 import { PHASE5_PAYMENT_SPECS } from './specs-phase5-payments';

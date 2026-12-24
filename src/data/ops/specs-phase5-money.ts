@@ -21,7 +21,6 @@ import {
 } from './limits';
 import {
   optionalAmount,
-  optionalDate,
   optionalName,
   optionalNote,
   optionalPhone,

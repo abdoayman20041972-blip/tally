@@ -34,7 +34,19 @@ export interface SupplierStatementListsProps {
 }
 
 export function SupplierStatementLists(props: SupplierStatementListsProps) {
-  const { ledger, purchases, payments, canManage, busy } = props;
+  const {
+    ledger,
+    purchases,
+    payments,
+    canManage,
+    busy,
+    voidingPurchase,
+    voidingPayment,
+    onVoidPurchase: setVoidingPurchase,
+    onVoidPayment: setVoidingPayment,
+    onVoidPurchaseSettle,
+    onVoidPaymentConfirm,
+  } = props;
 
   return (
     <>
@@ -88,14 +100,11 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
                       <Button
                         variant="danger"
                         loading={busy}
-                        onClick={() => void run(() => voidPurchase(row.id, row.rev, 'refund'))}
+                        onClick={() => onVoidPurchaseSettle(row, 'refund')}
                       >
                         {t('voidPurchaseRefund')}
                       </Button>
-                      <Button
-                        loading={busy}
-                        onClick={() => void run(() => voidPurchase(row.id, row.rev, 'credit'))}
-                      >
+                      <Button loading={busy} onClick={() => onVoidPurchaseSettle(row, 'credit')}>
                         {t('voidPurchaseCredit')}
                       </Button>
                       <Button variant="ghost" onClick={() => setVoidingPurchase(null)}>
@@ -133,7 +142,7 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
                     confirmLabel={t('paymentVoidConfirm')}
                     cancelLabel={t('suppliersCancel')}
                     busy={busy}
-                    onConfirm={() => void run(() => voidSupplierPayment(row.id, row.rev))}
+                    onConfirm={() => onVoidPaymentConfirm(row)}
                     onCancel={() => setVoidingPayment(null)}
                   >
                     {t('paymentVoidBody')}
