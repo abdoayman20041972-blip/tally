@@ -8,9 +8,10 @@
 1. **مفتاح age**: `age-keygen -o tally-age.key` → المفتاح العام (`age1…`) بيتحفظ
    كسر `AGE_PUBLIC_KEY`. المفتاح الخاص **مش** بيدخل GitHub: نسخة مع صاحب المشروع
    offline، ونسخة في مكان تاني (docs/secrets-rotation.md).
-2. **الأدوار**: `provision-backup-role.sql` بيتنفذ بدور إداري على المشروع الحي
-   (`PW` و`PING_PW` من `openssl rand -hex 32`). بيعمل باسورد `backup_role` و
-   `ping_role` وبيدخل التوكنات هاش.
+2. **الأدوار**: `provision-backup-role.sql` بيتنفذ بدور إداري على المشروع الحي،
+   بأربع قيم من `openssl rand -hex 32` (`pw`, `ping_pw`, `ping_token`,
+   `ping_token_ps`). بيعمل باسورد الدورين وبيدخل التوكنين هاش. الأمر كامل في أول
+   الملف.
 3. **الأسرار على ريبو `tally` العام** (Settings → Secrets and variables → Actions):
 
 | السر | إيه ده | مين بيستخدمه |
@@ -18,7 +19,7 @@
 | `SUPABASE_DB_URL` | اتصال `backup_role` (Session mode + sslmode=require) | backup |
 | `SUPABASE_PROJECT_REF` | مرجع المشروع | backup (بيتسجل في المانيفست) |
 | `AGE_PUBLIC_KEY` | المفتاح العام | backup (التشفير) |
-| `BACKUP_TOKEN` | توكن يكتب Releases في `tally-backups` ويقرا Issues | backup + prune + deadman |
+| `BACKUP_TOKEN` | توكن صاحب المشروع بصلاحيتين على `tally-backups` بس: **Contents: Read and write** (Releases والوسوم) و**Issues: Read and write** (issue التنبيه والـdeadman). مفيش صلاحية على أي ريبو تاني | backup + prune + deadman |
 | `HEALTHCHECK_URL` | رابط البينج | ping |
 | `PING_DB_URL` | اتصال `ping_role` | keepalive + deadman |
 | `PING_TOKEN` | التوكن الخام اللي بيتقارن بالهاش | keepalive |
