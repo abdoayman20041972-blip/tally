@@ -129,7 +129,7 @@ function recordOpFailure(op: PendingOp, message: string, attempts: number): void
 async function settle(
   db: QueueDb,
   op: PendingOp,
-  status: 'done' | 'rejected' | 'review',
+  status: 'done' | 'rejected' | 'review' | 'failed',
   reason: string,
   current: Record<string, unknown> | null,
 ): Promise<void> {
@@ -145,7 +145,8 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
 
   for (const op of ops) {
     if (op.attempts >= MAX_OP_ATTEMPTS) {
-      await markOp(deps.db, op.opId, 'failed', 'max-attempts');
+      // فشل نهائي = مصالحة زي الرفض: القيمة المتفائلة ما تفضلش حقيقة على الجهاز.
+      await settle(deps.db, op, 'failed', op.lastError ?? 'max-attempts', null);
       recordOpFailure(op, op.lastError ?? 'max-attempts', op.attempts);
       result.failed += 1;
       continue;
@@ -160,7 +161,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       if (kind === 'transient') throw error;
       const attempts = await bumpAttempt(deps.db, op.opId, String((error as Error).message));
       if (attempts < MAX_OP_ATTEMPTS) throw error;
-      await markOp(deps.db, op.opId, 'failed', 'max-attempts');
+      await settle(deps.db, op, 'failed', 'max-attempts', null);
       recordOpFailure(op, String((error as Error).message), attempts);
       result.failed += 1;
       continue;
@@ -174,7 +175,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       const message = (reply.error as { message?: string }).message ?? 'op-error';
       const attempts = await bumpAttempt(deps.db, op.opId, message);
       if (kind === 'permanent' || attempts >= MAX_OP_ATTEMPTS) {
-        await markOp(deps.db, op.opId, 'failed', message);
+        await settle(deps.db, op, 'failed', message, null);
         recordOpFailure(op, message, attempts);
         result.failed += 1;
         continue;

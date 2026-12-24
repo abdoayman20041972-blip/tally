@@ -180,4 +180,37 @@ describe('رفع الطابور', () => {
     expect(listFailedUploads()).toHaveLength(1);
     clearQueueDirty();
   });
+
+  it('الفشل النهائي بيرجّع القيمة المتفائلة زي الرفض (مراجعة ميوز ١، حرج-١)', async () => {
+    const db = fakeDb(store());
+    // البوابة بتكتب 13000 على p1 متفائلًا، واللقطة بتسجّل 12000.
+    const op = await queuedBatch(db);
+    expect(db.store.products?.find((row) => row.id === 'p1')?.price).toBe(13000);
+    op.attempts = 5;
+
+    const call = vi.fn(async () => ({ data: { status: 'applied' } }));
+    await drainPendingOps({ db, call });
+
+    // العملية فشلت نهائيًا: السعر الكاذب ما يفضلش حقيقة على الجهاز.
+    expect(db.store.pending_ops?.[0]?.status).toBe('failed');
+    expect(db.store.products?.find((row) => row.id === 'p1')?.price).toBe(12000);
+    clearQueueDirty();
+  });
+
+  it('خطأ دائم من السيرفر بيرجّع القيمة برضه', async () => {
+    const db = fakeDb(store());
+    await queuedBatch(db);
+
+    const call = vi.fn(async () => ({
+      // 23514 = خطأ تحقق دائم (مش مؤقت ولا محسوب بمحاولات).
+      error: { message: 'bad payload', code: '23514' },
+      status: 400,
+    }));
+    const result = await drainPendingOps({ db, call });
+
+    expect(result.failed).toBe(1);
+    expect(db.store.pending_ops?.[0]?.status).toBe('failed');
+    expect(db.store.products?.find((row) => row.id === 'p1')?.price).toBe(12000);
+    clearQueueDirty();
+  });
 });
