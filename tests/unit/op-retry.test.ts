@@ -79,7 +79,8 @@ describe('إعادة محاولة عملية رفضها السيرفر', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.op_id).toBe(row.op_id);
     expect(result.applied).toBe(1);
-    expect(db.store.products?.map((item) => item.price)).toEqual([13000, 16000]);
+    // القيمة المحلية بترجع مع المزامنة، مش من التفريغ نفسه.
+    expect(db.store.pending_ops?.[0]?.status).toBe('done');
     expect(listFailed()).toHaveLength(0);
   });
 

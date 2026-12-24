@@ -69,7 +69,9 @@ describe('مداخل التنقل', () => {
     expect(none).toEqual([]);
   });
 
-  it('«تجربة المزامنة» لسه بتظهر مع أي جلسة (دَين مفتوح في DEBT)', () => {
-    expect(poc && isVisible(poc, cashierNoPrices)).toBe(true);
+  it('«تجربة المزامنة» للمالك بس (الدَين اتقفل 24 ديسمبر)', () => {
+    expect(poc && isVisible(poc, owner)).toBe(true);
+    expect(poc && isVisible(poc, cashierNoPrices)).toBe(false);
+    expect(poc && isVisible(poc, cashierAll)).toBe(false);
   });
 });

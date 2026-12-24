@@ -5,7 +5,7 @@
 import { getDb } from '../db';
 import { listFailedUploads, removeFailedUpload, type FailedUpload } from '../failed-uploads';
 import { POC_TABLE } from '../upload-errors';
-import { markQueueDirty, requeueOp, type QueueDb } from './pending-ops';
+import { markQueueDirty, type QueueDb, type QueueTx } from './pending-ops';
 import { nudgeUpload } from '../ops-nudge';
 
 /** أسماء الأعمدة والجداول لازم تكون معرّفات بسيطة قبل ما تدخل في SQL. */
@@ -27,6 +27,78 @@ export function listFailed(): FailedUpload[] {
 
 export function ignoreFailed(entry: FailedUpload): void {
   removeFailedUpload(entry.key);
+}
+
+/** نتيجة إعادة المحاولة: المعرّف اللي هتتبعت بيه، أو السبب اللي منعها. */
+export type RequeueOutcome = 'reissued' | 'requeued' | 'missing' | 'not-retryable';
+
+export interface RequeueResult {
+  outcome: RequeueOutcome;
+  /** المعرّف اللي هتتبعت بيه المحاولة الجاية (جديد لو الأصلية اترفضت). */
+  opId: string;
+}
+
+interface QueueRow {
+  id: string;
+  op_id: string;
+  payload: string | null;
+  status: string;
+}
+
+function payloadOf(raw: string | null): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return (parsed ?? {}) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * إعادة محاولة عملية من «حاول تاني».
+ *
+ * عدّاد المحاولات لازم يتصفّر: من غيره العملية بترجع `queued` و`attempts` لسه
+ * 5، فالدورة الجاية بترجّعها `failed` فورًا من غير ما تتبعت — «حاول تاني» كان
+ * مفيش أثر ليه (مراجعة ميوز 1، عالي-4).
+ *
+ * و`op_id` كمان (مراجعة جيمناي المتكيف، 24 ديسمبر): السيرفر بيسجّل المعرّف في
+ * `applied_ops` **قبل** التحقق، فالرفض بيسجّله `rejected` وبيرجع `already_rejected`
+ * لأي إعادة بنفس المعرّف — أي إن العملية المرفوضة كانت مستحيل تتبعت تاني.
+ * الرفض معناه إن مفيش حاجة اتكتبت على السيرفر، فمعرّف جديد آمن ومش تنفيذ مزدوج.
+ *
+ * الحالة `failed` (استنفدت المحاولات والشبكة قطعت الرد) مختلفة: مش عارفين
+ * السيرفر نفّذ ولا لأ، فبترجع **بنفس** المعرّف والسيرفر هو اللي يمنع التكرار.
+ * العملية اللي خلصت (`done`) أو المستنية موافقة (`review`) ما بتترجعش خالص.
+ */
+export async function requeueOp(db: QueueTx, opId: string): Promise<RequeueResult> {
+  const row = await db.getOptional<QueueRow>(`SELECT * FROM pending_ops WHERE id = ?`, [opId]);
+  if (!row) return { outcome: 'missing', opId };
+
+  const status = row.status ?? 'queued';
+  if (status === 'queued') return { outcome: 'requeued', opId };
+  // `done`/`review`: مفيش محاولة جديدة. معرّف جديد لعملية اتنفّذت = تنفيذ مزدوج.
+  if (status !== 'rejected' && status !== 'failed') return { outcome: 'not-retryable', opId };
+
+  const fresh = status === 'rejected';
+  const nextId = fresh ? crypto.randomUUID() : opId;
+  const payload = payloadOf(row.payload);
+  if (fresh) payload.op_id = nextId;
+
+  if (fresh) {
+    await db.execute(
+      `UPDATE pending_ops
+          SET id = ?, op_id = ?, payload = ?, status = 'queued', last_error = NULL, attempts = 0
+        WHERE op_id = ?`,
+      [nextId, nextId, JSON.stringify(payload), opId],
+    );
+  } else {
+    await db.execute(
+      `UPDATE pending_ops SET status = 'queued', last_error = NULL, attempts = 0 WHERE op_id = ?`,
+      [opId],
+    );
+  }
+  return { outcome: fresh ? 'reissued' : 'requeued', opId: nextId };
 }
 
 /**
