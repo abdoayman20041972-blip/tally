@@ -6,7 +6,7 @@
 -- الإضافة بس. والرفض نهائي (مش مراجعة) لأن ده مش مفتاح ناقص يتفتح بقرار.
 begin;
 set search_path = public, extensions;
-select plan(15);
+select plan(18);
 
 insert into public.shops (id, name) values
   ('33333333-3333-4333-8333-333333333333', 'shop-scope');
@@ -43,6 +43,13 @@ select is(
   (public.apply_operation('{"kind":"create_product","op_id":"a3000000-0000-4000-8000-000000000001","name":"بصل","unit":"kg"}'::jsonb))->>'reason',
   'owner_only',
   'كاشير بـmanage_products ما يضيفش صنف'
+);
+
+-- 1ب. والحالة نفسها: رفض نهائي، مش صف مراجعة.
+select is(
+  (public.apply_operation('{"kind":"create_product","op_id":"a3000000-0000-4000-8000-000000000001","name":"بصل","unit":"kg"}'::jsonb))->>'status',
+  'rejected',
+  'إعادة نفس العملية بترجّع الحالة المخزنة rejected، مش review'
 );
 
 -- 2. تعديل صنف.
@@ -156,7 +163,34 @@ select is(
   'كاشير من غير add_customer: مراجعة، لأن ده مفتاح بيتفتح بقرار المالك'
 );
 
+-- ---------- مراجعة قديمة سببها permission_pending ----------
+-- صف اتزرع كأنه اتعمل قبل 0034 وقت ما الكاشير كان معاه المفتاح. المالك
+-- بيوافق عليه، والقرار بيتحقق بسلطته هو (مش بمفاتيح الكاشير الحالية).
 reset role;
+insert into public.review_queue
+  (id, shop_id, op_id, kind, payload, before_snapshot, base_rev, "by",
+   performed_at, received_at, reason, status)
+values
+  (gen_random_uuid(), '33333333-3333-4333-8333-333333333333',
+   'a3000000-0000-4000-8000-000000000020', 'update_customer',
+   '{"kind":"update_customer","op_id":"a3000000-0000-4000-8000-000000000020","customer_id":"dddd0000-0000-4000-8000-000000000001","name":"أحمد محمد"}'::jsonb,
+   null, null, 'aaaa0000-0000-4000-8000-000000000002',
+   now(), now(), 'permission_pending', 'pending');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"aaaa0000-0000-4000-8000-000000000001"}';
+select is(
+  (public.decide_review('a3000000-0000-4000-8000-000000000020', 'approve', null))->>'status',
+  'decided',
+  'مراجعة permission_pending قديمة: المالك بيوافق فبتتنفّذ'
+);
+
+reset role;
+select is(
+  (select c.name from public.customers c where c.id = 'dddd0000-0000-4000-8000-000000000001'),
+  'أحمد محمد',
+  'القرار نفّذ العملية القديمة بسلطة المالك'
+);
 
 select * from finish();
 rollback;
