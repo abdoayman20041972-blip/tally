@@ -180,7 +180,13 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
     // لـbefore_json كان هيكتب قيمة أقدم من الاتنين (ميوز جولة 1 و2).
     // بنرجّع اللقطة بس لو الصف المحلي لسه عليها. لو اختلف، فيه قيمة أحدث نزلت
     // بالمزامنة (أو المصالحة ما حصلتش)، والقرار الآمن إننا منكتبش فوقه.
-    const stillMatches = hasSnapshot ? await localMatches(db, op.kind, op.targets, snapshot) : true;
+    // المرجع: اللقطة لو موجودة، وإلا حمولة العملية نفسها (اللي العملية كتبته).
+    const stillMatches = await localMatches(
+      db,
+      op.kind,
+      op.targets,
+      hasSnapshot ? snapshot : op.payload,
+    );
     await db.writeTransaction(async (tx: QueueTx) => {
       if (stillMatches) await reconcileOp(tx, op, hasSnapshot ? snapshot : null);
       await markOp(tx, op.opId, 'rejected', reason);
