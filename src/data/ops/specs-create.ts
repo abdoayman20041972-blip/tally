@@ -116,7 +116,7 @@ const recordOpeningBalance: OpSpec = {
  * مفيش صف محلي بيتلمس: القيد الافتتاحي نفسه بيوصل الجهاز بالمزامنة (السيرفر
  * بيولّد `id`)، فإلغاؤه بيوصل بنفس الطريق. القيمة المتفائلة هنا كانت هتكون
  * حذف صف متزامن محليًا قبل ما السيرفر يحذفه — والفرق بينهم مش مستحق.
- * الشاشة بتخفي الزرار طول ما العملية في الطابور (`listPendingOpeningBalanceCancelIds`).
+ * الشاشة بتخفي الزرار طول ما العملية في الطابور (`listBlockedOpeningCancelCustomerIds`).
  */
 const cancelOpeningBalance: OpSpec = {
   kind: 'cancel_opening_balance',

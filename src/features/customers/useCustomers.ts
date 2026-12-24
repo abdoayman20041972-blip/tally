@@ -15,7 +15,7 @@ import {
 import {
   listCancellableOpeningBalances,
   listOpeningBalanceCustomerIds,
-  listPendingOpeningBalanceCancelIds,
+  listBlockedOpeningCancelCustomerIds,
   listPendingOpeningBalanceIds,
   type OpeningCancelTarget,
 } from '../../data/repos/customer-opening';
@@ -33,7 +33,7 @@ export interface CustomersData {
   openingPendingIds: string[];
   /** إلغاء رصيدهم الافتتاحي مسموح دلوقتي (قيد افتتاحي وبس في الدفتر) + القيد بعينه. */
   openingCancelTargets: OpeningCancelTarget[];
-  /** عليهم إلغاء في الطابور لسه ما اترفعش. */
+  /** عليهم إلغاء سابق لسه ما نزلش على الجهاز (في الطابور أو الحذف ما وصلش). */
   openingCancelPendingIds: string[];
   shopId: string | null;
 }
@@ -77,7 +77,7 @@ export function useCustomers() {
         listOpeningBalanceCustomerIds(shopId),
         listPendingOpeningBalanceIds(),
         listCancellableOpeningBalances(shopId),
-        listPendingOpeningBalanceCancelIds(),
+        listBlockedOpeningCancelCustomerIds(),
       ]);
       setData({
         status: 'ready',

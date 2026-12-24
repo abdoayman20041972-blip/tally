@@ -8,6 +8,7 @@ import {
   listPendingCustomerCreates,
 } from '../../src/data/repos/customers';
 import {
+  listBlockedOpeningCancelCustomerIds,
   listCancellableOpeningBalances,
   listOpeningBalanceCustomerIds,
 } from '../../src/data/repos/customer-opening';
@@ -258,6 +259,32 @@ describe('قراءات شاشة العملاء على المخطط المحلي'
     await expect(listCancellableOpeningBalances(SHOP, localDb(db))).resolves.toEqual([
       { customerId: 'c4', ledgerId: 'l5' },
     ]);
+  });
+
+  it('الزر ما بيرجعش يظهر بعد إلغاء ناجح قبل ما الحذف ينزل بالمزامنة', async () => {
+    const db = emptyDb();
+    seedCustomers(db);
+    const queue = localDb(db);
+
+    await insertOp(queue, {
+      opId: 'op-cancel',
+      kind: 'cancel_opening_balance',
+      performedAt: '2026-12-24T09:00:00Z',
+      payload: { customer_id: 'c1', ledger_id: 'l1' },
+      before: {},
+      targets: [],
+    });
+
+    // في الطابور: ممنوع.
+    await expect(listBlockedOpeningCancelCustomerIds(queue)).resolves.toEqual(['c1']);
+
+    // السيرفر نفّذ (done) بس القيد لسه على الجهاز: ممنوع برضه.
+    db.prepare("UPDATE pending_ops SET status = 'done' WHERE op_id = 'op-cancel'").run();
+    await expect(listBlockedOpeningCancelCustomerIds(queue)).resolves.toEqual(['c1']);
+
+    // الحذف نزل بالمزامنة: القيد مش موجود، فمفيش داعي نمنع.
+    db.prepare("DELETE FROM customer_ledger WHERE id = 'l1'").run();
+    await expect(listBlockedOpeningCancelCustomerIds(queue)).resolves.toEqual([]);
   });
 
   it('العميل المستني الرفع والحقل المقفول بيقروا من الطابور', async () => {

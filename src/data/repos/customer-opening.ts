@@ -65,11 +65,43 @@ export async function listPendingOpeningBalanceIds(db?: QueueTx): Promise<string
 }
 
 /**
- * عملاء عليهم `cancel_opening_balance` لسه في الطابور — الزرار بيتخفي زيهم،
- * وإلا المالك يدوس تاني أوفلاين ويبعت إلغاء مكرر يترفض بعدين.
+ * عملاء إلغاؤهم مش مسموح دلوقتي لأن فيه إلغاء سابق لسه ما نزلش على الجهاز:
+ *
+ * - `queued` / `review` / `failed`: العملية نفسها مستنية.
+ * - `done`: السيرفر نفّذها، بس الحذف لسه ما وصلش بالمزامنة والقيد لسه في
+ *   القاعدة المحلية. من غير الحالة دي الزرار كان بيرجع يظهر في الفترة دي
+ *   ودوسة تانية بتبعت إلغاء على قيد اتشال (مراجعة ميوز، جولة 5، متوسط-2).
+ *   ولو اتشال بالمزامنة، العميل بيخرج من `listCancellableOpeningBalances` أصلًا.
  */
-export async function listPendingOpeningBalanceCancelIds(db?: QueueTx): Promise<string[]> {
-  return pendingCustomerIdsOfKind('cancel_opening_balance', db);
+export async function listBlockedOpeningCancelCustomerIds(db?: QueueTx): Promise<string[]> {
+  const queue = db ?? (getDb() as unknown as QueueDb);
+  const rows = await queue.getAll<{ payload: string; status: string }>(
+    `SELECT payload, status FROM pending_ops WHERE kind = 'cancel_opening_balance'`,
+    [],
+  );
+  const blocked = new Set<string>();
+  for (const row of rows) {
+    let payload: { customer_id?: unknown; ledger_id?: unknown } | null = null;
+    try {
+      payload = JSON.parse(row.payload) as { customer_id?: unknown; ledger_id?: unknown };
+    } catch {
+      continue;
+    }
+    const customerId = payload?.customer_id;
+    if (typeof customerId !== 'string') continue;
+    if (row.status !== 'done') {
+      blocked.add(customerId);
+      continue;
+    }
+    const ledgerId = payload?.ledger_id;
+    if (typeof ledgerId !== 'string') continue;
+    const still = await queue.getOptional<{ id: string }>(
+      'SELECT id FROM customer_ledger WHERE id = ?',
+      [ledgerId],
+    );
+    if (still) blocked.add(customerId);
+  }
+  return [...blocked];
 }
 
 /** عميل مسموح بإلغاء رصيده الافتتاحي، والقيد اللي هيتشال بعينه. */
