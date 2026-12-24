@@ -144,46 +144,6 @@ export async function insertOp(
   );
 }
 
-/** حجز عملية ورا عملية تانية على نفس الفاتورة (بند 5). */
-export async function markBlocked(db: QueueTx, opId: string, blockedBy: string): Promise<void> {
-  await db.execute(
-    `UPDATE pending_ops SET status = 'blocked', blocked_by = ?, blocked_at = ? WHERE op_id = ?`,
-    [blockedBy, new Date().toISOString(), opId],
-  );
-}
-
-/** فك الحجز: العملية ترجع queued (بعد قرار المالك). */
-export async function releaseBlocked(db: QueueTx, opId: string): Promise<void> {
-  await db.execute(
-    `UPDATE pending_ops SET status = 'queued', blocked_by = NULL, blocked_at = NULL WHERE op_id = ?`,
-    [opId],
-  );
-}
-
-/** عمليات الفاتورة الواحدة كلها بترتيب الإنشاء. */
-export async function listOpsForSale(db: QueueTx, saleId: string): Promise<PendingOp[]> {
-  const rows = await db.getAll<OpRow>(
-    `SELECT * FROM pending_ops WHERE payload LIKE ? ORDER BY created_at, op_id`,
-    [`%"sale_id":"${saleId}"%`],
-  );
-  return rows.map(parseOp).filter((op) => op.payload.sale_id === saleId);
-}
-
-/** بيعدّل حمولة عملية لسه ما اترفعتش (إعادة تأسيس base_rev بعد القرار). */
-export async function patchPayload(
-  db: QueueTx,
-  opId: string,
-  patch: Record<string, unknown>,
-): Promise<void> {
-  const row = await db.getOptional<OpRow>('SELECT * FROM pending_ops WHERE op_id = ?', [opId]);
-  if (!row) return;
-  const payload = { ...parseJson<Record<string, unknown>>(row.payload, {}), ...patch };
-  await db.execute('UPDATE pending_ops SET payload = ? WHERE op_id = ?', [
-    JSON.stringify(payload),
-    opId,
-  ]);
-}
-
 export async function listQueued(db: QueueTx, limit = 50): Promise<PendingOp[]> {
   // الترتيب بـ`op_id` مش بـ`rowid`: جداول PowerSync المحلية بتتعمل `WITHOUT
   // ROWID`، فـ`rowid` مش موجود والاستعلام بيرمي «no such column: rowid».
@@ -290,60 +250,4 @@ export async function listReviewTargets(
     }
   }
   return [...ids];
-}
-
-/**
- * حد أقصى للاحتفاظ: الصفوف المحسومة بتتشال بعد أسبوع.
- *
- * `failed` مستثناة: صاحبها لسه ما قررش («حاول تاني»/«تجاهل»)، ومسحها بيخلي
- * «حاول تاني» يعدّل صفر صف بصمت (مراجعة ميوز 1، عالي-4).
- */
-export async function pruneOps(db: QueueTx): Promise<void> {
-  const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  await db.execute(
-    `DELETE FROM pending_ops WHERE status IN ('done', 'rejected') AND created_at < ?`,
-    [cutoff],
-  );
-}
-
-function defaultDb(): QueueDb {
-  return getDb() as unknown as QueueDb;
-}
-
-/** نسخة مع قاعدة الجهاز الحقيقية — للاستخدام من الواجهة والشاشات. */
-export async function listPendingReviews(): Promise<PendingOp[]> {
-  return listReviewOps(defaultDb());
-}
-
-/** حقل بيتحكم فيه قرار معلّق؟ الشاشة بتقفله لحد ما المالك يحسم. */
-export async function isFieldLocked(table: string, id: string): Promise<boolean> {
-  const ops = await listReviewOps(defaultDb());
-  return ops.some((op) => op.targets.some((target) => target.table === table && target.id === id));
-}
-
-export async function pendingOpCount(): Promise<number> {
-  return countQueued(defaultDb());
-}
-
-/**
- * عدد العمليات المستنية الرفع، مع تسامح مع مخطط أقدم من المرحلة 2.
- *
- * الجهاز اللي عليه بناء قديم (قبل `pending_ops`) مالهوش طابور عمليات أصلًا،
- * فغياب الجدول معناه صفر عمليات مش «مش عارف». أي فشل تاني بيطلع للنداء اللي
- * فوقه عشان يقرر (الخروج والتصفير بيقفلوا عند «مش عارف»).
- */
-export async function pendingOpCountOrMissing(): Promise<number> {
-  try {
-    // الحارس (خروج/تصفير) بيعدّ كل ما لسه له تسوية على الجهاز: المستني الرفع،
-    // والمستني قرار المالك (تسوية القرار بتحصل هنا)، والفاشل اللي ليه «حاول تاني»
-    // (مراجعة ميوز، متوسط-1).
-    const row = await defaultDb().getOptional<{ n: number }>(
-      `SELECT count(*) AS n FROM pending_ops WHERE status IN ('queued', 'review', 'failed')`,
-      [],
-    );
-    return row?.n ?? 0;
-  } catch (error) {
-    if (/no such table/i.test(String((error as { message?: string })?.message ?? ''))) return 0;
-    throw error;
-  }
 }

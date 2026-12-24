@@ -28,7 +28,7 @@ export class SaleError extends Error {
   }
 }
 
-interface Context {
+export interface Context {
   shopId: string;
   userId: string;
   deviceCode: string;
@@ -249,62 +249,6 @@ export async function finalizeSale(input: FinalizeInput): Promise<{ total: numbe
   return { total };
 }
 
-/** تحصيل دين: قيد واحد بمعرّف من الجهاز (التحصيل المزدوج مقفول بالفهرس). */
-export async function collectDebt(input: {
-  customerId: string;
-  amount: number;
-  note?: string | null;
-}): Promise<void> {
-  const { shopId, userId } = await context();
-  await submitOp('collect_debt', {
-    collection_id: crypto.randomUUID(),
-    customer_id: input.customerId,
-    amount: input.amount,
-    business_date: businessDate(new Date()),
-    shop_id: shopId,
-    user_id: userId,
-    ...(input.note ? { note: input.note } : {}),
-  });
-}
-
-/** تصحيح الرصيد الافتتاحي: المبلغ = الفرق، وفي حدود القيد الافتتاحي. */
-export async function adjustBalance(input: {
-  customerId: string;
-  amount: number;
-  reason: string;
-}): Promise<void> {
-  const { shopId, userId } = await context();
-  const opening = await openingBalance(input.customerId);
-  if (!opening) throw new SaleError('adjust_without_opening_balance');
-  const adjusted = await adjustedTotal(input.customerId);
-  if (Math.abs(input.amount) > Math.abs(opening.amount)) throw new SaleError('adjust_exceeds_opening');
-  if (Math.abs(adjusted + input.amount) > Math.abs(opening.amount)) {
-    throw new SaleError('adjust_exceeds_opening');
-  }
-  await submitOp('adjust_customer_balance', {
-    adjustment_id: crypto.randomUUID(),
-    customer_id: input.customerId,
-    amount: input.amount,
-    reason: input.reason.trim(),
-    business_date: businessDate(new Date()),
-    shop_id: shopId,
-    user_id: userId,
-  });
-}
-
-/** إلغاء تحصيل: قيد عكسي مربوط بـ`reversed_ref_id` (بند 10). */
-export async function voidCollection(input: { entryId: string; reason: string }): Promise<void> {
-  const { shopId, userId, deviceCode } = await context();
-  await submitOp('void_collection', {
-    collection_entry_id: input.entryId,
-    reason: input.reason.trim(),
-    business_date: businessDate(new Date()),
-    device_code: deviceCode,
-    shop_id: shopId,
-    user_id: userId,
-  });
-}
-
 /** آخر تسلسل معروف لليوم (لعرضه في الشاشة قبل الفتح). */
 export async function peekNextSeq(): Promise<{ deviceCode: string; date: string; seq: number }> {
   const deviceCode = readDeviceCode();
@@ -312,4 +256,3 @@ export async function peekNextSeq(): Promise<{ deviceCode: string; date: string;
   return { deviceCode, date, seq: nextSeq(await nextSeqFor(deviceCode, date)) };
 }
 
-export { listPayments };

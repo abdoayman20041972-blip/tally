@@ -15,13 +15,10 @@ import { reconcileOp } from './ops/reconcile';
 import {
   listOpsForSale,
   markBlocked,
-  markOp,
-  parseOp,
   patchPayload,
   releaseBlocked,
-  type QueueDb,
-  type QueueTx,
-} from './repos/pending-ops';
+} from './repos/op-blocking';
+import { markOp, parseOp, type QueueDb, type QueueTx } from './repos/pending-ops';
 
 interface QueueRow {
   op_id: string;

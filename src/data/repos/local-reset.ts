@@ -13,7 +13,7 @@ import {
 } from '../../domain/local-reset';
 import { clearSyncLocalState } from '../sync';
 import { countPendingWork } from './sync-status';
-import { pendingOpCountOrMissing } from './pending-ops';
+import { pendingOpCountOrMissing } from './op-queries';
 
 /**
  * عدد صفوف الطابور غير المرفوع من الطابورين، أو 'unknown' لو القراءة فشلت.

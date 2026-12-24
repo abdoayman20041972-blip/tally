@@ -21,7 +21,6 @@ import { listCustomers } from '../../data/repos/customers';
 import type { CustomerRow } from '../../domain/customers';
 import {
   addLine,
-  collectDebt,
   finalizeSale,
   openNewSale,
   setSaleCustomer,
@@ -29,9 +28,8 @@ import {
   takeOverSale,
   updateLine,
   voidOpenSale,
-  adjustBalance,
-  voidCollection,
 } from '../../app/sale-ops';
+import { adjustBalance, collectDebt, voidCollection } from '../../app/collect-ops';
 
 export interface SaleSource {
   listProducts(): Promise<ProductRow[]>;

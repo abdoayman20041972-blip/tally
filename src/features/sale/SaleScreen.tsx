@@ -1,11 +1,11 @@
 /**
- * شاشة البيع (المرحلة 3، بند 6).
+ * شاشة البيع (المرحلة 3، بند 6): الحالة والكتابة، والتكوين من الخطة.
  *
- * التكوين ملزم من الخطة: على 1280 عمود إدخال + عمود فاتورة، وعلى 390 شريط
- * أصناف + بطاقة إدخال + لوحة أرقام + شريط ملخص ثابت تحت بيفتح ورقة الفاتورة.
+ * على 1280: عمود إدخال + عمود فاتورة. على 390: نفس العمودين متراكمين، وشريط
+ * ملخص ثابت تحت بيفتح ورقة فيها الأسطر والملاحظة والدفع.
  *
- * الحساب كله في `domain/sale.ts` (السطر والإجمالي والتحويل)، والكتابة من
- * `sale-source` (بوابة الكتابة). الشاشة بتنظّم الحالة والتفاعل بس.
+ * الحساب في `domain/sale.ts`، والكتابة من `sale-source` (بوابة الكتابة)،
+ * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../ui/Button';
@@ -13,33 +13,26 @@ import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
-import { Numpad } from '../../ui/Numpad';
 import { Sheet } from '../../ui/Sheet';
-import { EMPTY_NUMPAD, press, reset, type NumpadState } from '../../ui/numpad-state';
+import { EMPTY_NUMPAD, press, reset, type NumpadKey, type NumpadState } from '../../ui/numpad-state';
 import { t } from '../../i18n/ar';
 import { formatMoney } from '../../domain/money';
 import { parseMoneyInput } from '../../domain/amount-input';
-import {
-  formatQty,
-  gramsForAmount,
-  parseQtyInput,
-  saleTotals,
-  type Unit,
-} from '../../domain/sale';
+import { gramsForAmount, parseQtyInput, saleTotals, type Unit } from '../../domain/sale';
 import type { CustomerRow } from '../../domain/customers';
 import { PaymentSheet } from './PaymentSheet';
+import { SaleEntryColumn, type SaleMode } from './SaleEntryColumn';
+import { SaleInvoiceColumn } from './SaleInvoiceColumn';
 import type { SaleSource } from './sale-source';
 import type { SaleLineRow, SaleRow } from '../../data/repos/sales';
 import type { ProductRow } from '../../data/repos/products';
+import { errorCodeKey } from './sale-errors';
 
-type Mode = 'weight' | 'amount';
 type Status = 'loading' | 'ready' | 'error';
-
 const UNDO_MS = 5000;
 
 export interface SaleScreenProps {
   source: SaleSource;
-  /** يُمرَّر في المعرض ببيانات ثابتة. */
   onFinished?: (saleId: string) => void;
 }
 
@@ -52,7 +45,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const [sale, setSale] = useState<SaleRow | null>(null);
   const [lines, setLines] = useState<SaleLineRow[]>([]);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
-  const [mode, setMode] = useState<Mode>('weight');
+  const [mode, setMode] = useState<SaleMode>('weight');
   const [numpad, setNumpad] = useState<NumpadState>(EMPTY_NUMPAD);
   const [selected, setSelected] = useState<ProductRow | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -121,7 +114,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     [lines],
   );
   const locked = saleId !== null && underReview.includes(saleId);
-  const headProducts = products.filter((product) => product.unit === 'head');
+  const headProduct = products.find((product) => product.unit === 'head') ?? null;
 
   const refreshLines = useCallback(
     async (id: string) => {
@@ -240,11 +233,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     );
   }
 
-  const entryLabel =
-    mode === 'weight'
-      ? `${t('saleEntryLabel')} (${selected?.unit === 'kg' ? 'كجم' : 'عدد'})`
-      : t('saleAmountLabel');
-
   return (
     <div className="sale">
       <header className="sale__top">
@@ -284,148 +272,39 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
         <EmptyState title={t('saleEmptyTitle')} hint={t('saleEmptyHint')} />
       ) : (
         <div className="sale__body">
-          <section className="sale__entry">
-            <div className="sale__strip" aria-label={t('saleProductStrip')}>
-              {products.length === 0 ? (
-                <span className="sale__strip-empty">{t('saleNoProducts')}</span>
-              ) : (
-                products
-                  .filter((product) => product.unit !== 'head')
-                  .map((product) => (
-                    <button
-                      key={product.id}
-                      type="button"
-                      className={`sale__chip ${selected?.id === product.id ? 'sale__chip--active' : ''}`.trim()}
-                      onClick={() => setSelected(product)}
-                    >
-                      {product.name}
-                    </button>
-                  ))
-              )}
-              {headProducts.length > 0 ? (
-                <button
-                  type="button"
-                  className="sale__chip sale__chip--head"
-                  onClick={() => setSelected(headProducts[0] ?? null)}
-                >
-                  {t('saleAddHead')}
-                </button>
-              ) : null}
-            </div>
-
-            <div className="sale__mode" role="group">
-              <button
-                type="button"
-                className={mode === 'weight' ? 'is-active' : ''}
-                onClick={() => setMode('weight')}
-              >
-                {t('saleByWeight')}
-              </button>
-              <button
-                type="button"
-                className={mode === 'amount' ? 'is-active' : ''}
-                onClick={() => setMode('amount')}
-              >
-                {t('saleByAmount')}
-              </button>
-            </div>
-
-            <div className="sale__entry-card">
-              <span className="sale__entry-name">{selected?.name ?? '—'}</span>
-              <span className="sale__entry-price">
-                <MoneyText piastres={selected?.price ?? 0} suffix="/ كجم" />
-              </span>
-              <span className="sale__entry-label">{entryLabel}</span>
-              <output className="sale__entry-value">
-                <bdi dir="ltr">{numpad.text || '0'}</bdi>
-              </output>
-            </div>
-
-            <Numpad
-              state={numpad}
-              onPress={(key) => setNumpad((state) => press(state, key))}
-              onEnter={() => void handleAdd()}
-              enterLabel={t('saleAddLine')}
-              disabled={busy || locked || !selected}
-            />
-          </section>
-
-          <section className="sale__invoice" aria-label={t('saleLines')}>
-            {locked ? <p className="sale__locked">{t('saleLockedHint')}</p> : null}
-            {liveLines.length === 0 ? (
-              <p className="sale__lines-empty">{t('saleLinesEmpty')}</p>
-            ) : (
-              <ul className="sale__lines">
-                {liveLines.map((line) => (
-                  <li key={line.id} className="sale__line">
-                    <span className="sale__line-name">{line.name_snapshot}</span>
-                    <span className="sale__line-qty">
-                      <bdi dir="ltr">
-                        {formatQty(line.unit, line.qty)} × {formatMoney(line.price_snapshot)}
-                      </bdi>
-                    </span>
-                    <MoneyText piastres={line.line_total} />
-                    <button
-                      type="button"
-                      className="sale__line-remove"
-                      onClick={() => void handleRemove(line)}
-                      disabled={busy || locked}
-                      aria-label={`${t('saleRemove')} ${line.name_snapshot}`}
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {undo ? (
-              <div className="sale__undo" role="status">
-                <span>{undo.name}</span>
-                <Button variant="ghost" onClick={() => void handleUndo()}>
-                  {t('saleUndo')}
-                </Button>
-              </div>
-            ) : null}
-
-            <label className="sale__note">
-              <span>{t('saleNote')}</span>
-              <textarea
-                value={noteDraft}
-                maxLength={500}
-                placeholder={t('saleNotePlaceholder')}
-                onChange={(event) => setNoteDraft(event.target.value)}
-                onBlur={() => void handleSaveNote()}
-                disabled={locked}
-              />
-            </label>
-
-            <div className="sale__total">
-              <span>{t('saleTotal')}</span>
-              <MoneyText piastres={total} strong />
-            </div>
-
-            <div className="sale__actions">
-              <Button variant="ghost" onClick={() => void handleVoid()} disabled={busy || locked}>
-                {t('saleVoid')}
-              </Button>
-              <Button
-                size="lg"
-                onClick={() => setPayOpen(true)}
-                disabled={busy || locked || liveLines.length === 0}
-              >
-                {t('saleFinish')}
-              </Button>
-            </div>
-          </section>
+          <SaleEntryColumn
+            products={products}
+            selected={selected}
+            onSelect={setSelected}
+            mode={mode}
+            onMode={setMode}
+            numpad={numpad}
+            onPress={(key: NumpadKey) => setNumpad((state) => press(state, key))}
+            onAdd={() => void handleAdd()}
+            busy={busy}
+            locked={locked}
+            headProduct={headProduct}
+          />
+          <SaleInvoiceColumn
+            lines={liveLines}
+            locked={locked}
+            busy={busy}
+            undo={undo}
+            onRemove={(line) => void handleRemove(line)}
+            onUndo={() => void handleUndo()}
+            note={noteDraft}
+            onNote={setNoteDraft}
+            onSaveNote={() => void handleSaveNote()}
+            total={total}
+            onVoid={() => void handleVoid()}
+            onPay={() => setPayOpen(true)}
+          />
         </div>
       )}
 
       <div className="sale__bar">
         <button type="button" className="sale__bar-button" onClick={() => setSheetOpen(true)}>
-          <span>
-            {t('saleSummaryBar', { count: liveLines.length, total: formatMoney(total) })}
-          </span>
+          <span>{t('saleSummaryBar', { count: liveLines.length, total: formatMoney(total) })}</span>
         </button>
       </div>
 
@@ -483,34 +362,3 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     </div>
   );
 }
-
-/** كود الخطأ ← مفتاح نص: أي كود مش معروف بيرجع رسالة عامة. */
-function errorCodeKey(error: unknown): Parameters<typeof t>[0] {
-  const code = (error as { code?: string; message?: string })?.code ?? '';
-  const table: Record<string, Parameters<typeof t>[0]> = {
-    'device_not_sale': 'saleErrDevice',
-    'sale_not_found': 'saleErrNotFound',
-    'sale_not_open': 'saleErrNotOpen',
-    'not_sale_owner': 'saleErrNotOwner',
-    'payment_exceeds_total': 'saleErrPayment',
-    'credit_without_customer': 'saleErrCreditCustomer',
-    'lines_empty': 'saleErrEmpty',
-    'too_many_lines': 'saleErrTooMany',
-    'line_qty_out_of_range': 'saleErrQty',
-    'line_price_out_of_range': 'saleErrPrice',
-    'unit_mismatch': 'saleErrUnit',
-    'duplicate_line': 'saleErrDuplicate',
-    'receipt_conflict': 'saleErrReceipt',
-    'day_seq_conflict': 'saleErrDaySeq',
-    'sale_rev_conflict': 'saleErrRevConflict',
-    'owner_changed': 'saleErrOwnerChanged',
-    'lines_diverged': 'saleErrLinesDiverged',
-    'total_mismatch': 'saleErrTotal',
-    'rows_mismatch': 'saleErrRows',
-    'permission_denied': 'saleErrPermission',
-    'permission_pending': 'saleErrPending',
-    'no_session': 'saleErrPermission',
-  };
-  return table[code] ?? 'saleErrPermission';
-}
-

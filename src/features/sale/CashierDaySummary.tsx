@@ -11,7 +11,7 @@ import { t } from '../../i18n/ar';
 import { currentShopId } from '../../data/repos/op-log';
 import { listLedgerForDay } from '../../data/repos/customer-ledger';
 import { listPaymentsForDay, listSalesForDay } from '../../data/repos/sales';
-import { pendingOpCountOrMissing } from '../../data/repos/pending-ops';
+import { pendingOpCountOrMissing } from '../../data/repos/op-queries';
 import { businessDate, daySummary, type DaySummary } from '../../domain/report';
 
 const EMPTY: DaySummary = {

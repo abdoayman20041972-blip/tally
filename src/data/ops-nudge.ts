@@ -20,7 +20,8 @@ import { isSyncConfigured } from '../infra/config';
 import { logError } from '../infra/logger';
 import { defaultDrainDeps } from './connector';
 import { requestDrain } from './ops-upload';
-import { clearQueueDirty, markQueueDirty, pendingOpCount, queueDirty } from './repos/pending-ops';
+import { clearQueueDirty, markQueueDirty, queueDirty } from './repos/pending-ops';
+import { pendingOpCount } from './repos/op-queries';
 
 /** الشرط النقي: إعدادات موجودة ونت شغال. */
 export function shouldNudge(configured: boolean, online: boolean): boolean {
