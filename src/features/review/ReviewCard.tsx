@@ -42,7 +42,7 @@ export function ReviewCard({ item, busy = false, onApprove, onReject }: ReviewCa
         <span>{t('reviewBy')}</span>
         <span className="review-card__who">{item.byName ?? t('reviewUnknownMember')}</span>
         <span aria-hidden="true">·</span>
-        <bdi className="numeric" dir="ltr">
+        <bdi className="review-card__time" dir="auto">
           {time}
         </bdi>
       </p>

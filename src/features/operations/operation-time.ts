@@ -1,13 +1,13 @@
 /**
- * وقت العملية في سجل العمليات: تاريخ ووقت بتوقيت الجهاز.
+ * وقت العملية في سجل العمليات: يوم وشهر بالاسم وبعدهم الوقت بتوقيت الجهاز.
  *
- * `at` متخزن ISO بتوقيت UTC، والعرض لازم يتحوّل لتوقيت الجهاز زي وقت النصوص
- * (note-time.ts). الأرقام لاتينية (`nu-latn`) زي باقي الشاشات.
+ * أرقام اليوم والساعة والدقايق بتتلف بعوازل اتجاه لحد ما علامة bidi تانية
+ * ما تعكسش ترتيبها جنب النص العربي.
  */
 const FORMAT = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
-  day: '2-digit',
-  month: '2-digit',
-  hour: '2-digit',
+  day: 'numeric',
+  month: 'long',
+  hour: 'numeric',
   minute: '2-digit',
   hour12: true,
 });
@@ -15,5 +15,16 @@ const FORMAT = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
 export function formatOperationTime(iso: string): string | null {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return null;
-  return FORMAT.format(at);
+
+  const parts = FORMAT.formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes): string | undefined =>
+    parts.find((item) => item.type === type)?.value;
+  const day = part('day');
+  const month = part('month');
+  const hour = part('hour');
+  const minute = part('minute');
+  const dayPeriod = part('dayPeriod');
+  if (!day || !month || !hour || !minute || !dayPeriod) return null;
+
+  return `\u2066${day}\u2069 ${month} · \u2066${hour}:${minute}\u2069 ${dayPeriod}`;
 }

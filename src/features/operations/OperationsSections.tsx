@@ -27,9 +27,9 @@ export function OperationsSections({ sections }: OperationsSectionsProps) {
             {section.rows.map((row) => (
               <li className="list__row" key={row.id}>
                 <span className="list__body">{row.summary ?? t('operationsNoSummary')}</span>
-                <span className="muted numeric list__time">
+                <bdi className="muted list__time" dir="auto">
                   {formatOperationTime(row.at) ?? row.at}
-                </span>
+                </bdi>
               </li>
             ))}
           </ul>
