@@ -80,6 +80,7 @@ export function CustomersPreviewPage() {
         pending={PENDING}
         lockedIds={['c2']}
         openingDoneIds={['c1']}
+        openingPendingIds={['c2']}
         query=""
         sort="owed"
         status="ready"
