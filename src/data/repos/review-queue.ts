@@ -224,11 +224,12 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
     // لقطة السيرفر وقت التعارض، وبنفس شكل `current` اللي النوع بيفهمه. الأنواع
     // اللي مالهاش `restoreCurrent` (أو صف مراجعة من غير لقطة) بترجع لـ`before_json`.
     const snapshot = parseJson(decision.before_snapshot);
-    const usable =
-      snapshot && opSpec(op.kind)?.restoreCurrent && (await localStillMatches(db, op, snapshot));
-    const serverTruth = usable ? snapshot : null;
+    const hasSnapshot = Boolean(snapshot && opSpec(op.kind)?.restoreCurrent);
+    const usable = hasSnapshot && (await localStillMatches(db, op, snapshot));
     await db.writeTransaction(async (tx: QueueTx) => {
-      await reconcileOp(tx, op, serverTruth);
+      // لقطة موجودة لكن الصف المحلي اتحرك بعدها: منلمسش الصف خالص. الرجوع
+      // لـbefore_json هنا كان هيكتب قيمة أقدم من الاتنين.
+      if (!hasSnapshot || usable) await reconcileOp(tx, op, usable ? snapshot : null);
       await markOp(tx, op.opId, 'rejected', reason);
     });
     recordFailedUpload({
