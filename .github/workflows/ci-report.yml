@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   report:
@@ -43,6 +44,27 @@ jobs:
         run: supabase db reset 2>&1 | tee /tmp/db-reset.log || true
       - name: DB tests
         run: supabase test db 2>&1 | tee /tmp/db-test.log || true
+      - name: Publish to issue
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "### ${GITHUB_SHA:0:7}"
+            for f in typecheck lint format test build db-start db-reset db-test; do
+              echo "#### $f"
+              if [ -f "/tmp/$f.log" ]; then
+                picked=$(grep -E "error|Error|FAIL|failed|not ok|✖|Tests " "/tmp/$f.log" | head -40)
+                if [ -n "$picked" ]; then echo "$picked"; else tail -15 "/tmp/$f.log"; fi
+              else
+                echo "(no log)"
+              fi
+            done
+          } > /tmp/comment.md
+          head -c 60000 /tmp/comment.md > /tmp/comment2.md
+          gh issue comment 9 --repo "$GITHUB_REPOSITORY" --body-file /tmp/comment2.md
+
       - name: Publish logs
         if: always()
         continue-on-error: true
