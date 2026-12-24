@@ -59,7 +59,7 @@ export function Harness() {
           <span className="shell__brand">
             <img className="shell__logo" src="/icons/favicon.svg" alt="" width={32} height={32} />
             <span>{t('appName')}</span>
-            <span className="shell__phase">{t('phase')}</span>
+            <span className="shell__phase">{t('tagline')}</span>
           </span>
           <SyncPill state={online ? 'online' : 'offline'} pendingCount={online ? 0 : 3} />
         </header>
