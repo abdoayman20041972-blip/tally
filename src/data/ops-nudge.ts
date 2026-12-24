@@ -20,6 +20,7 @@ import { isSyncConfigured } from '../infra/config';
 import { logError } from '../infra/logger';
 import { defaultDrainDeps } from './connector';
 import { requestDrain } from './ops-upload';
+import { queueDirty } from './repos/pending-ops';
 
 /** الشرط النقي: إعدادات موجودة ونت شغال. */
 export function shouldNudge(configured: boolean, online: boolean): boolean {
@@ -41,4 +42,19 @@ export function nudgeUpload(): void {
   void requestDrain(defaultDrainDeps()).catch((error: unknown) => {
     logError('sync.nudge', error);
   });
+}
+
+/**
+ * استئناف الطابور عند فتح التطبيق أو رجوع الشبكة.
+ *
+ * ليه: الإشارة بعد العملية لوحدها مش كفاية. عملية بحمولة بس (`create_product`،
+ * `create_customer`، `reorder_products`، `record_opening_balance`) مالهاش صف
+ * محلي ولا `CrudEntry`، فلو اتكتبت أوفلاين الإشارة بتتخطى — ومفيش حاجة بعد كده
+ * بتنادي `uploadData` لما النت يرجع أو التطبيق يتقفل ويتفتح، فالعملية تفضل في
+ * `pending_ops` لحد أول كتابة تانية. الدالة دي بتقرا علامة الطابور وبتفرّغه.
+ */
+export function resumePendingOps(deps: { dirty?: () => boolean; nudge?: () => void } = {}): void {
+  const dirty = deps.dirty ?? queueDirty;
+  if (!dirty()) return;
+  (deps.nudge ?? nudgeUpload)();
 }

@@ -10,6 +10,7 @@ import { clearFailedUploads } from './failed-uploads';
 import { clearSyncIssue } from './sync-errors';
 import { clearDeviceCode } from './repos/device';
 import { clearQueueDirty } from './repos/pending-ops';
+import { resumePendingOps } from './ops-nudge';
 import { SupabaseConnector } from './connector';
 import { getDb } from './db';
 import {
@@ -34,6 +35,10 @@ export async function connectSync(): Promise<void> {
     .then(() => {
       // اتصل = مفيش عدم تطابق؛ العلم القديم لازم يختفي وإلا الكارت يفضل ظاهر.
       clearSchemaMismatch();
+      // فيه عمليات في الطابور من جلسة سابقة (اتكتبت أوفلاين، أو تطبيق اتقفل
+      // قبل الرفع)؟ الاتصال لحظة الإرسال: من غير النداء ده مفيش حاجة بتنادي
+      // `uploadData` لو مفيش `CrudEntry`، والعملية تفضل مستنية كتابة تانية.
+      resumePendingOps();
     })
     .catch((error: unknown) => {
       logError('sync.connect', error);
@@ -181,6 +186,9 @@ export async function prepareLocalUser(userId: string): Promise<boolean> {
 export function startSyncSession(): void {
   if (started || !isSyncConfigured() || !supabase) return;
   started = true;
+  // رجوع الشبكة: نفس سبب الاستئناف عند الاتصال — عملية بحمولة بس مالهاش
+  // `CrudEntry`، فمفيش حاجة بتنادي الرفع لما النت يرجع.
+  window.addEventListener('online', () => resumePendingOps());
   const client = supabase;
 
   // الاتصال بيتأجل بره كولباك الـauth: supabase-js بيمنع نداء auth جوه الكولباك نفسه.
