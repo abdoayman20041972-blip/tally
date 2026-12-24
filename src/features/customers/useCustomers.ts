@@ -9,8 +9,10 @@ import { currentShopId } from '../../data/repos/op-log';
 import {
   listCustomers,
   listLockedCustomerIds,
+  listCancellableOpeningBalanceIds,
   listOpeningBalanceCustomerIds,
   listPendingCustomerCreates,
+  listPendingOpeningBalanceCancelIds,
   listPendingOpeningBalanceIds,
   type PendingCustomer,
 } from '../../data/repos/customers';
@@ -26,6 +28,10 @@ export interface CustomersData {
   openingDoneIds: string[];
   /** عليهم قيد افتتاحي في الطابور لسه ما اترفعش. */
   openingPendingIds: string[];
+  /** إلغاء رصيدهم الافتتاحي مسموح دلوقتي (قيد افتتاحي وبس في الدفتر). */
+  openingCancelIds: string[];
+  /** عليهم إلغاء في الطابور لسه ما اترفعش. */
+  openingCancelPendingIds: string[];
   shopId: string | null;
 }
 
@@ -36,6 +42,8 @@ const EMPTY: CustomersData = {
   lockedIds: [],
   openingDoneIds: [],
   openingPendingIds: [],
+  openingCancelIds: [],
+  openingCancelPendingIds: [],
   shopId: null,
 };
 
@@ -51,12 +59,22 @@ export function useCustomers() {
         setData({ ...EMPTY, status: 'ready' });
         return;
       }
-      const [rows, pending, lockedIds, openingDoneIds, openingPendingIds] = await Promise.all([
+      const [
+        rows,
+        pending,
+        lockedIds,
+        openingDoneIds,
+        openingPendingIds,
+        openingCancelIds,
+        openingCancelPendingIds,
+      ] = await Promise.all([
         listCustomers(shopId),
         listPendingCustomerCreates(),
         listLockedCustomerIds(),
         listOpeningBalanceCustomerIds(shopId),
         listPendingOpeningBalanceIds(),
+        listCancellableOpeningBalanceIds(shopId),
+        listPendingOpeningBalanceCancelIds(),
       ]);
       setData({
         status: 'ready',
@@ -65,6 +83,8 @@ export function useCustomers() {
         lockedIds,
         openingDoneIds,
         openingPendingIds,
+        openingCancelIds,
+        openingCancelPendingIds,
         shopId,
       });
     } catch {

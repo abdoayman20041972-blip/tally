@@ -203,6 +203,9 @@ export const ar = {
   rejectPermissionDenied: 'مالكش صلاحية العملية دي.',
   rejectCreditLimitConflict: 'حد الدين اتغيّر على جهاز تاني — مستني موافقة المالك.',
   rejectOpeningBalanceExists: 'الرصيد الافتتاحي للعميل ده اتسجل قبل كده.',
+  rejectOpeningBalanceHasEntries:
+    'مش مسموح بإلغاء الرصيد الافتتاحي بعد ما بقى على العميل قيود تانية. التصحيح بقى قيد تعديل في المرحلة 3.',
+  rejectOpeningBalanceMissing: 'مفيش رصيد افتتاحي على العميل ده يتشال.',
   authTitle: 'تسجيل الدخول',
   authSubtitle: 'ادخل بإيميلك وباسوردك. الدخول مرة واحدة، وبعدها التطبيق بيفتح على طول.',
   authEmail: 'الإيميل',

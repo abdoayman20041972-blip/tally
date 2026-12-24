@@ -20,6 +20,8 @@ export interface CustomersViewProps {
   lockedIds: string[];
   openingDoneIds: string[];
   openingPendingIds: string[];
+  openingCancelIds: string[];
+  openingCancelPendingIds: string[];
   query: string;
   sort: SortMode;
   status: 'loading' | 'ready' | 'error';
@@ -34,6 +36,7 @@ export interface CustomersViewProps {
   onToggle: (row: CustomerRow) => void;
   onCreditLimit: (row: CustomerRow) => void;
   onOpeningBalance: (row: CustomerRow) => void;
+  onCancelOpeningBalance: (row: CustomerRow) => void;
 }
 
 export function CustomersView(props: CustomersViewProps) {
@@ -89,6 +92,8 @@ export function CustomersView(props: CustomersViewProps) {
             lockedIds={props.lockedIds}
             openingDoneIds={props.openingDoneIds}
             openingPendingIds={props.openingPendingIds}
+            openingCancelIds={props.openingCancelIds}
+            openingCancelPendingIds={props.openingCancelPendingIds}
             canManage={canManage}
             canSetLimit={canSetLimit}
             busyId={props.busyId}
@@ -96,6 +101,7 @@ export function CustomersView(props: CustomersViewProps) {
             onToggle={props.onToggle}
             onCreditLimit={props.onCreditLimit}
             onOpeningBalance={props.onOpeningBalance}
+            onCancelOpeningBalance={props.onCancelOpeningBalance}
           />
         </section>
       ) : null}

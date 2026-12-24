@@ -76,17 +76,13 @@ export async function listOpeningBalanceCustomerIds(
   return rows.map((row) => row.customer_id);
 }
 
-/**
- * عملاء عليهم `record_opening_balance` لسه في الطابور (مستني الرفع أو قرار
- * المالك). الزرار بيتخفي زيهم زي اللي اتسجل قيدهم خلاص، وإلا المستخدم يبعت
- * قيد تاني أوفلاين ويرجع بـ`opening_balance_exists` (مراجعة جيمناي هليوم، عالي-9).
- */
-export async function listPendingOpeningBalanceIds(db?: QueueTx): Promise<string[]> {
+/** معرّفات العملاء اللي عليهم عملية من نوع معيّن لسه في الطابور. */
+async function pendingCustomerIdsOfKind(kind: string, db?: QueueTx): Promise<string[]> {
   const queue = db ?? (getDb() as unknown as QueueDb);
   const rows = await queue.getAll<{ payload: string }>(
     `SELECT payload FROM pending_ops
-      WHERE kind = 'record_opening_balance' AND status IN ('queued', 'review')`,
-    [],
+      WHERE kind = ? AND status IN ('queued', 'review')`,
+    [kind],
   );
   const ids = new Set<string>();
   for (const row of rows) {
@@ -99,6 +95,47 @@ export async function listPendingOpeningBalanceIds(db?: QueueTx): Promise<string
     }
   }
   return [...ids];
+}
+
+/**
+ * عملاء عليهم `record_opening_balance` لسه في الطابور (مستني الرفع أو قرار
+ * المالك). الزرار بيتخفي زيهم زي اللي اتسجل قيدهم خلاص، وإلا المستخدم يبعت
+ * قيد تاني أوفلاين ويرجع بـ`opening_balance_exists` (مراجعة جيمناي هليوم، عالي-9).
+ */
+export async function listPendingOpeningBalanceIds(db?: QueueTx): Promise<string[]> {
+  return pendingCustomerIdsOfKind('record_opening_balance', db);
+}
+
+/**
+ * عملاء عليهم `cancel_opening_balance` لسه في الطابور — الزرار بيتخفي زيهم،
+ * وإلا المالك يدوس تاني أوفلاين ويبعت إلغاء مكرر يترفض بعدين.
+ */
+export async function listPendingOpeningBalanceCancelIds(db?: QueueTx): Promise<string[]> {
+  return pendingCustomerIdsOfKind('cancel_opening_balance', db);
+}
+
+/**
+ * العملاء اللي إلغاء رصيدهم الافتتاحي مسموح دلوقتي: قيد افتتاحي واحد وبس في
+ * الدفتر، ومفيش أي قيد تاني.
+ *
+ * ده نفس شرط السيرفر في 0033 (`opening_balance_has_entries`)، بس محسوب على
+ * القاعدة المحلية عشان الزرار ما يظهرش في حالة السيرفر هيرفضها. السيرفر بيفضل
+ * هو الحكم: الحالة ممكن تتغيّر بين القراءة والرفع.
+ */
+export async function listCancellableOpeningBalanceIds(
+  shopId: string,
+  db?: CustomerReadDb,
+): Promise<string[]> {
+  const rows = await readDb(db).getAll<{ customer_id: string }>(
+    `SELECT l.customer_id
+       FROM customer_ledger l
+      WHERE l.shop_id = ?
+      GROUP BY l.customer_id
+     HAVING COUNT(*) = 1
+        AND MAX(CASE WHEN l.reason = 'opening_balance' THEN 1 ELSE 0 END) = 1`,
+    [shopId],
+  );
+  return rows.map((row) => row.customer_id);
 }
 
 /** عميل لسه مستني الرفع: الإنشاء مالوش صف محلي، فالكارت بيتقرا من الطابور. */
@@ -239,5 +276,24 @@ export async function recordOpeningBalance(
   };
   if (input.note !== undefined) values.note = input.note;
   const { opId } = await submitOp('record_opening_balance', values, writeDeps(deps));
+  return opId;
+}
+
+/**
+ * إلغاء الرصيد الافتتاحي (مالك بس): مسح للقيد عشان يتكتب من جديد صح.
+ *
+ * مسموح طول ما العميل مالوش قيود تانية — والسيرفر بيرفض غير كده
+ * (`opening_balance_has_entries`) لأن التصحيح بعد وجود قيود لازم يكون قيد
+ * تعديل في المرحلة 3، مش مسح (قرار المالك، 24 ديسمبر).
+ */
+export async function cancelOpeningBalance(
+  customerId: string,
+  deps: CustomerDeps = {},
+): Promise<string> {
+  const { opId } = await submitOp(
+    'cancel_opening_balance',
+    { customer_id: customerId },
+    writeDeps(deps),
+  );
   return opId;
 }

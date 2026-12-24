@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
+  listCancellableOpeningBalanceIds,
   listCustomers,
   listLockedCustomerIds,
   listOpeningBalanceCustomerIds,
@@ -219,6 +220,40 @@ describe('قراءات شاشة العملاء على المخطط المحلي'
     seedCustomers(db);
 
     await expect(listOpeningBalanceCustomerIds(SHOP, localDb(db))).resolves.toEqual(['c1']);
+  });
+
+  it('إلغاء الرصيد الافتتاحي: القيد الافتتاحي لوحده وبس، وفي نفس المحل', async () => {
+    const db = emptyDb();
+    seedCustomers(db);
+    // c1 عليه قيد افتتاحي + قيد بيع ⇒ ممنوع، وc2 عليه قيد دفع واحد ⇒ ممنوع،
+    // وc3 في محل تاني ⇒ بره النتيجة.
+    await expect(listCancellableOpeningBalanceIds(SHOP, localDb(db))).resolves.toEqual([]);
+
+    db.prepare(
+      `INSERT INTO customers (id, shop_id, name, phone, note, credit_limit, active, created_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run('c4', SHOP, 'Nour', null, null, null, 1, '2026-12-22T09:00:00Z', 'u1');
+    db.prepare(
+      `INSERT INTO customer_ledger
+         (id, shop_id, customer_id, amount, reason, ref_id, reversed_ref_id, business_date, at,
+          note, created_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      'l5',
+      SHOP,
+      'c4',
+      -700,
+      'opening_balance',
+      null,
+      null,
+      '2026-12-22',
+      '2026-12-22T09:10:00Z',
+      null,
+      '2026-12-22T09:10:00Z',
+      'u1',
+    );
+
+    await expect(listCancellableOpeningBalanceIds(SHOP, localDb(db))).resolves.toEqual(['c4']);
   });
 
   it('العميل المستني الرفع والحقل المقفول بيقروا من الطابور', async () => {

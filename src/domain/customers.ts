@@ -45,6 +45,29 @@ export function overLimit(row: CustomerRow): boolean {
   return row.balance > row.creditLimit;
 }
 
+/**
+ * حالة زر «إلغاء الرصيد الافتاحي» في صف العميل.
+ *
+ * الإلغاء مسموح للمالك طول ما القيد الافتتاحي هو القيد الوحيد في الدفتر
+ * (قرار المالك، 24 ديسمبر). الزرار بيظهر في الحالة `ready` بس؛ والحالتين
+ * التانيتين بيشرحوا للمالك ليه مش ظاهر بدل ما يدوس ويرجع له رفض من السيرفر.
+ */
+export type OpeningCancelState = 'none' | 'ready' | 'pending' | 'locked';
+
+export function openingCancelState(input: {
+  /** فيه قيد افتتاحي على العميل خلاص. */
+  done: boolean;
+  /** فيه إلغاء في الطابور لسه ما اترفعش. */
+  pending: boolean;
+  /** القيد الافتتاحي هو القيد الوحيد في الدفتر. */
+  cancellable: boolean;
+}): OpeningCancelState {
+  if (!input.done) return 'none';
+  if (input.pending) return 'pending';
+  if (input.cancellable) return 'ready';
+  return 'locked';
+}
+
 /** أرقام عربية/فارسية ← إنجليزية. مكتوبة بـ\u عشان قاعدة «ممنوع رقم عربي في الكود». */
 function asciiDigits(text: string): string {
   return text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (char) => {

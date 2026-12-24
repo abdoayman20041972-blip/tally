@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeDb, type FakeStore } from './fake-queue-db';
 import {
+  cancelOpeningBalance,
   createCustomer,
   recordOpeningBalance,
   setCreditLimit,
@@ -124,6 +125,40 @@ describe('كتابات العملاء', () => {
         nudge: () => undefined,
       }),
     ).rejects.toThrow('bad-values');
+    expect(db.store.pending_ops ?? []).toHaveLength(0);
+  });
+});
+
+describe('إلغاء الرصيد الافتتاحي', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('حمولة بس: customer_id من غير صف محلي ولا لمس للدفتر', async () => {
+    const db = fakeDb({
+      ...store(),
+      customer_ledger: [
+        { id: 'l1', shop_id: 's1', customer_id: 'c1', amount: 25000, reason: 'opening_balance' },
+      ],
+    });
+    const opId = await cancelOpeningBalance('c1', { db, nudge: () => undefined });
+
+    const op = lastOp(db);
+    expect(op.kind).toBe('cancel_opening_balance');
+    expect(op.op_id).toBe(opId);
+    // مفيش قيمة متفائلة: القيد بيتشال على السيرفر وبينزل بالحذف مع المزامنة.
+    expect(op.targets).toBe('[]');
+    expect(op.before_json).toBe('{}');
+    expect(payloadOf(op)).toEqual({ customer_id: 'c1' });
+    // الدفتر المحلي زي ما هو لحد ما السيرفر ينفّذ.
+    expect(db.store.customer_ledger).toHaveLength(1);
+  });
+
+  it('بدون معرّف عميل العملية ما بتتسجلش أصلاً', async () => {
+    const db = fakeDb(store());
+    await expect(cancelOpeningBalance('', { db, nudge: () => undefined })).rejects.toThrow(
+      /bad-values:cancel_opening_balance/,
+    );
     expect(db.store.pending_ops ?? []).toHaveLength(0);
   });
 });

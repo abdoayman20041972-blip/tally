@@ -6,7 +6,13 @@
 import { Button } from '../../ui/Button';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
-import { balanceSide, creditLimitState, overLimit, type CustomerRow } from '../../domain/customers';
+import {
+  balanceSide,
+  creditLimitState,
+  openingCancelState,
+  overLimit,
+  type CustomerRow,
+} from '../../domain/customers';
 import { balanceSideText, creditLimitText } from './customer-text';
 import type { PendingCustomer } from '../../data/repos/customers';
 
@@ -23,9 +29,15 @@ export interface CustomerListProps {
   onToggle: (row: CustomerRow) => void;
   onCreditLimit: (row: CustomerRow) => void;
   onOpeningBalance: (row: CustomerRow) => void;
+  /** إلغاء الرصيد الافتتاحي (مالك بس، وقيد افتتاحي وبس في الدفتر). */
+  onCancelOpeningBalance: (row: CustomerRow) => void;
   openingDoneIds: string[];
   /** عليهم قيد افتتاحي لسه في الطابور. */
   openingPendingIds: string[];
+  /** إلغاء رصيدهم الافتتاحي مسموح دلوقتي. */
+  openingCancelIds: string[];
+  /** عليهم إلغاء في الطابور لسه. */
+  openingCancelPendingIds: string[];
 }
 
 export function CustomerList({
@@ -39,8 +51,11 @@ export function CustomerList({
   onToggle,
   onCreditLimit,
   onOpeningBalance,
+  onCancelOpeningBalance,
   openingDoneIds,
   openingPendingIds,
+  openingCancelIds,
+  openingCancelPendingIds,
 }: CustomerListProps) {
   return (
     <ul className="list">
@@ -61,6 +76,11 @@ export function CustomerList({
         const locked = lockedIds.includes(row.id);
         const openingDone = openingDoneIds.includes(row.id);
         const openingPending = openingPendingIds.includes(row.id);
+        const cancelState = openingCancelState({
+          done: openingDone,
+          pending: openingCancelPendingIds.includes(row.id),
+          cancellable: openingCancelIds.includes(row.id),
+        });
         return (
           <li className="list__row list__row--wrap" key={row.id}>
             <div className="list__member">
@@ -115,6 +135,21 @@ export function CustomerList({
               ) : null}
               {canSetLimit && openingPending ? (
                 <span className="muted">{t('openingPendingHint')}</span>
+              ) : null}
+              {canSetLimit && cancelState === 'ready' ? (
+                <Button
+                  variant="ghost"
+                  loading={busyId === `opening-cancel-${row.id}`}
+                  onClick={() => onCancelOpeningBalance(row)}
+                >
+                  {t('openingCancel')}
+                </Button>
+              ) : null}
+              {canSetLimit && cancelState === 'pending' ? (
+                <span className="muted">{t('openingCancelPendingHint')}</span>
+              ) : null}
+              {canSetLimit && cancelState === 'locked' ? (
+                <span className="muted">{t('openingCancelLockedHint')}</span>
               ) : null}
             </div>
           </li>

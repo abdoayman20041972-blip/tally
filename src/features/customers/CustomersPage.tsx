@@ -13,6 +13,7 @@ import { toastStore } from '../../ui/toast-store';
 import { usePermissions } from '../permissions/usePermissions';
 import { filterCustomers, type CustomerRow, type SortMode } from '../../domain/customers';
 import {
+  cancelOpeningBalance,
   createCustomer,
   recordOpeningBalance,
   setCreditLimit,
@@ -36,6 +37,7 @@ export function CustomersPage() {
   const [stopping, setStopping] = useState<CustomerRow | null>(null);
   const [limitRow, setLimitRow] = useState<CustomerRow | null>(null);
   const [openingRow, setOpeningRow] = useState<CustomerRow | null>(null);
+  const [cancelling, setCancelling] = useState<CustomerRow | null>(null);
 
   const rows = useMemo(() => filterCustomers(data.rows, query, sort), [data.rows, query, sort]);
 
@@ -86,6 +88,7 @@ export function CustomersPage() {
         onToggle={(row) => setStopping(row)}
         onCreditLimit={(row) => setLimitRow(row)}
         onOpeningBalance={(row) => setOpeningRow(row)}
+        onCancelOpeningBalance={(row) => setCancelling(row)}
       />
 
       <CustomerForm
@@ -172,6 +175,38 @@ export function CustomersPage() {
           );
         }}
       />
+
+      {/* إلغاء الرصيد الافتتاحي: مسح للقيد عشان يتكتب من جديد صح. التأكيد
+          بيقول الحقيقة — مسح مش قيد تصحيح — والشرط (مفيش قيود تانية) مكتوب. */}
+      <Dialog
+        open={cancelling !== null}
+        title={t('openingCancelTitle')}
+        onClose={() => setCancelling(null)}
+        actions={
+          <div className="row">
+            <Button
+              variant="danger"
+              onClick={() => {
+                const row = cancelling;
+                setCancelling(null);
+                if (!row) return;
+                void run(
+                  `opening-cancel-${row.id}`,
+                  () => cancelOpeningBalance(row.id),
+                  t('openingCancelled'),
+                );
+              }}
+            >
+              {t('openingCancelConfirm')}
+            </Button>
+            <Button variant="ghost" onClick={() => setCancelling(null)}>
+              {t('customerCancel')}
+            </Button>
+          </div>
+        }
+      >
+        <p className="muted">{t('openingCancelBody')}</p>
+      </Dialog>
 
       <OpeningBalanceSheet
         open={openingRow !== null}
