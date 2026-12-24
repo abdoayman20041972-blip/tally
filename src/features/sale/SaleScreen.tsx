@@ -12,23 +12,22 @@ import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
-import { MoneyText } from '../../ui/MoneyText';
-import { Sheet } from '../../ui/Sheet';
 import { EMPTY_NUMPAD, press, reset, type NumpadKey, type NumpadState } from '../../ui/numpad-state';
 import { t } from '../../i18n/ar';
-import { formatMoney } from '../../domain/money';
 import { parseMoneyInput } from '../../domain/amount-input';
 import { gramsForAmount, parseQtyInput, saleTotals, type Unit } from '../../domain/sale';
 import type { CustomerRow } from '../../domain/customers';
-import { PaymentSheet } from './PaymentSheet';
+import { SalePayment } from './SalePayment';
+import { useSaleData } from './useSaleData';
 import { SaleEntryColumn, type SaleMode } from './SaleEntryColumn';
 import { SaleInvoiceColumn } from './SaleInvoiceColumn';
+import { SaleTabs } from './SaleTabs';
+import { SaleMobileBar } from './SaleMobileBar';
 import type { SaleSource } from './sale-source';
 import type { SaleLineRow, SaleRow } from '../../data/repos/sales';
 import type { ProductRow } from '../../data/repos/products';
 import { errorCodeKey } from './sale-errors';
 
-type Status = 'loading' | 'ready' | 'error';
 const UNDO_MS = 5000;
 
 export interface SaleScreenProps {
@@ -37,67 +36,21 @@ export interface SaleScreenProps {
 }
 
 export function SaleScreen({ source, onFinished }: SaleScreenProps) {
-  const [status, setStatus] = useState<Status>('loading');
-  const [products, setProducts] = useState<ProductRow[]>([]);
-  const [openSales, setOpenSales] = useState<SaleRow[]>([]);
-  const [underReview, setUnderReview] = useState<string[]>([]);
-  const [saleId, setSaleId] = useState<string | null>(null);
-  const [sale, setSale] = useState<SaleRow | null>(null);
-  const [lines, setLines] = useState<SaleLineRow[]>([]);
-  const [customers, setCustomers] = useState<CustomerRow[]>([]);
-  const [mode, setMode] = useState<SaleMode>('weight');
-  const [numpad, setNumpad] = useState<NumpadState>(EMPTY_NUMPAD);
-  const [selected, setSelected] = useState<ProductRow | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [payOpen, setPayOpen] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [noteDraft, setNoteDraft] = useState('');
-  const [undo, setUndo] = useState<{ lineId: string; name: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const undoTimer = useRef<number | null>(null);
-
-  const reload = useCallback(
-    async (targetId: string | null) => {
-      const [productRows, open, review, customerRows] = await Promise.all([
-        source.listProducts(),
-        source.listOpen(),
-        source.listUnderReview(),
-        source.customers(),
-      ]);
-      setProducts(productRows);
-      setOpenSales(open);
-      setUnderReview(review);
-      setCustomers(customerRows);
-      const id = targetId ?? open[0]?.id ?? null;
-      setSaleId(id);
-      if (id) {
-        const [row, lineRows] = await Promise.all([source.get(id), source.lines(id)]);
-        setSale(row);
-        setLines(lineRows);
-        setNoteDraft(row?.note ?? '');
-      } else {
-        setSale(null);
-        setLines([]);
-      }
-    },
-    [source],
-  );
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        await reload(null);
-        if (alive) setStatus('ready');
-      } catch {
-        if (alive) setStatus('error');
-      }
-    })();
-    return () => {
-      alive = false;
-      if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    };
-  }, [reload]);
+  const data = useSaleData(source);
+  const {
+    status,
+    products,
+    openSales,
+    underReview,
+    customers,
+    saleId,
+    sale,
+    lines,
+    setSaleId,
+    setStatus,
+    reload,
+    refreshLines,
+  } = data;
 
   const liveLines = useMemo(() => lines.filter((line) => line.removed_at === null), [lines]);
   const total = useMemo(
@@ -115,15 +68,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   );
   const locked = saleId !== null && underReview.includes(saleId);
   const headProduct = products.find((product) => product.unit === 'head') ?? null;
-
-  const refreshLines = useCallback(
-    async (id: string) => {
-      const [row, lineRows] = await Promise.all([source.get(id), source.lines(id)]);
-      setSale(row);
-      setLines(lineRows);
-    },
-    [source],
-  );
 
   const handleCreate = useCallback(async () => {
     setBusy(true);
@@ -242,25 +186,10 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
         </Button>
       </header>
 
-      <div className="sale__tabs" role="tablist" aria-label={t('saleTitle')}>
-        {openSales.map((row) => (
-          <button
-            key={row.id}
-            type="button"
-            role="tab"
-            aria-selected={row.id === saleId}
-            className={`sale__tab ${row.id === saleId ? 'sale__tab--active' : ''}`.trim()}
-            onClick={() => {
-              setSaleId(row.id);
-              void refreshLines(row.id);
-            }}
-          >
-            <span className="sale__tab-seq">{row.receipt_no.split('-').slice(-1)[0]}</span>
-            <span className="sale__tab-device">{row.owner_device_code}</span>
-            <MoneyText piastres={row.total} />
-          </button>
-        ))}
-      </div>
+      <SaleTabs sales={openSales} activeId={saleId} onPick={(id) => {
+        setSaleId(id);
+        void refreshLines(id);
+      }} />
 
       {message ? (
         <p className="sale__message" role="status">
@@ -302,40 +231,24 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
         </div>
       )}
 
-      <div className="sale__bar">
-        <button type="button" className="sale__bar-button" onClick={() => setSheetOpen(true)}>
-          <span>{t('saleSummaryBar', { count: liveLines.length, total: formatMoney(total) })}</span>
-        </button>
-      </div>
-
-      <Sheet open={sheetOpen} title={t('saleLines')} onClose={() => setSheetOpen(false)}>
-        <ul className="sale__lines">
-          {liveLines.map((line) => (
-            <li key={line.id} className="sale__line">
-              <span className="sale__line-name">{line.name_snapshot}</span>
-              <MoneyText piastres={line.line_total} />
-            </li>
-          ))}
-        </ul>
-        <label className="sale__note">
-          <span>{t('saleNote')}</span>
-          <textarea
-            value={noteDraft}
-            maxLength={500}
-            onChange={(event) => setNoteDraft(event.target.value)}
-            onBlur={() => void handleSaveNote()}
-          />
-        </label>
-        <Button onClick={() => setPayOpen(true)} disabled={liveLines.length === 0}>
-          {t('saleFinish')}
-        </Button>
-      </Sheet>
+      <SaleMobileBar
+        count={liveLines.length}
+        total={total}
+        open={sheetOpen}
+        onOpen={() => setSheetOpen(true)}
+        onClose={() => setSheetOpen(false)}
+        lines={liveLines}
+        note={noteDraft}
+        onNote={setNoteDraft}
+        onSaveNote={() => void handleSaveNote()}
+        onPay={() => setPayOpen(true)}
+      />
 
       {sale ? (
-        <PaymentSheet
+        <SalePayment
           open={payOpen}
-          total={total}
           sale={sale}
+          total={total}
           customers={customers}
           onClose={() => setPayOpen(false)}
           onConfirm={async (input) => {
