@@ -70,14 +70,21 @@ select is(
     'customers:SELECT',
     'devices:SELECT',
     'entity_revisions:SELECT',
+    'expense_categories:SELECT',
+    'expenses:SELECT',
     'op_log:SELECT',
     'poc_notes:SELECT',
     'products:SELECT',
+    'purchases:SELECT',
     'review_queue:SELECT',
     'settings:SELECT',
-    'shop_members:SELECT'
+    'shop_members:SELECT',
+    'supplier_ledger:SELECT',
+    'supplier_payments:SELECT',
+    'suppliers:SELECT',
+    'waste_logs:SELECT'
   ]::text[],
-  'authenticated: exactly these 12 table privileges, nothing else'
+  'authenticated: exactly these 19 table privileges, nothing else'
 );
 
 -- 6-11. جداول المرحلة 1: قراءة بس، ومفيش كتابة مباشرة (الكتابة من apply_operation).
@@ -233,16 +240,23 @@ select is(
     'customers.customers_select:SELECT:authenticated',
     'devices.devices_select:SELECT:authenticated',
     'entity_revisions.entity_revisions_select:SELECT:authenticated',
+    'expense_categories.expense_categories_select:SELECT:authenticated',
+    'expenses.expenses_select:SELECT:authenticated',
     'op_log.op_log_select:SELECT:authenticated',
     'poc_notes.poc_notes_read:SELECT:authenticated',
     'poc_notes.poc_notes_update:UPDATE:authenticated',
     'poc_notes.poc_notes_write:INSERT:authenticated',
     'products.products_select:SELECT:authenticated',
+    'purchases.purchases_select:SELECT:authenticated',
     'review_queue.review_queue_select:SELECT:authenticated',
     'settings.settings_select:SELECT:authenticated',
-    'shop_members.shop_members_select:SELECT:authenticated'
+    'shop_members.shop_members_select:SELECT:authenticated',
+    'supplier_ledger.supplier_ledger_select:SELECT:authenticated',
+    'supplier_payments.supplier_payments_select:SELECT:authenticated',
+    'suppliers.suppliers_select:SELECT:authenticated',
+    'waste_logs.waste_logs_select:SELECT:authenticated'
   ]::text[],
-  'public holds exactly these 14 policies, nothing else'
+  'public holds exactly these 21 policies, nothing else'
 );
 
 -- 22-31. كل سياسة باسمها: موجودة، على الأمر الصح، وللدور الصح.

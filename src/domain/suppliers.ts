@@ -73,9 +73,7 @@ export function paidNet(payments: { direction: 'out' | 'in'; amount: number }[])
 }
 
 /** صافي الهالك: الهالك الأصلي ناقص التصحيحات. مفيش فلوس في الحساب ده. */
-export function wasteNet(
-  rows: { kind: 'waste' | 'correction'; qty: number }[],
-): number {
+export function wasteNet(rows: { kind: 'waste' | 'correction'; qty: number }[]): number {
   return rows.reduce((sum, row) => sum + (row.kind === 'waste' ? row.qty : -row.qty), 0);
 }
 

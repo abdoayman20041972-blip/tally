@@ -170,9 +170,26 @@ $$;
 revoke all on function public.can_access_shop_area(uuid, text) from public;
 revoke all on function public.can_access_shop_area(uuid, text) from anon, authenticated;
 
+-- الجدولان الجديدان بيتولدوا بعد `revoke all on all tables` في 0001، وSupabase
+-- بيحط عليهم صلاحيات افتراضية كاملة لـanon وauthenticated وقت الإنشاء. من غير
+-- السطرين دول الكاشير عنده INSERT/UPDATE/DELETE مباشر على النقد والفئات —
+-- وده بالظبط اللي حارس `permissions.sql` بيمسكه.
+revoke all on public.supplier_payments, public.expense_categories from anon, authenticated;
+
+-- RLS مفعّل ومفروض على الجدولين زي باقي الجداول (0001 بيعملها للجداول اللي
+-- كانت موجودة وقتها بس).
+alter table public.supplier_payments enable row level security;
+alter table public.supplier_payments force row level security;
+alter table public.expense_categories enable row level security;
+alter table public.expense_categories force row level security;
+
 grant select on public.suppliers, public.purchases, public.supplier_payments,
   public.supplier_ledger, public.expenses, public.expense_categories, public.waste_logs
   to authenticated;
+
+-- السياسات بتتنفّذ بصلاحية السائل، فلازم grant على الدالة نفسها (زي is_active_member
+-- وis_shop_owner في 0001/0012). من غيره أي قراءة بتقع بـpermission denied.
+grant execute on function public.can_access_shop_area(uuid, text) to authenticated;
 
 drop policy if exists suppliers_select on public.suppliers;
 create policy suppliers_select on public.suppliers for select to authenticated

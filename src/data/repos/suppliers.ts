@@ -190,7 +190,9 @@ export async function listLedger(
 }
 
 /** عمليات المرحلة 5 اللي لسه في الطابور: بتظهر «مستنية الرفع». */
-export async function listPendingPhase5Ops(db?: QueueTx): Promise<
+export async function listPendingPhase5Ops(
+  db?: QueueTx,
+): Promise<
   { opId: string; kind: string; performedAt: string; payload: Record<string, unknown> }[]
 > {
   const queue = db ?? (getDb() as unknown as QueueDb);

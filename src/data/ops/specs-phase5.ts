@@ -34,7 +34,8 @@ const createSupplier: OpSpec = {
   payload: (values) => {
     const supplierId = uuid(values.supplier_id);
     const name = text(values.name);
-    if (!supplierId || !name || name.trim().length === 0 || name.trim().length > NAME_MAX) return null;
+    if (!supplierId || !name || name.trim().length === 0 || name.trim().length > NAME_MAX)
+      return null;
     if ('phone' in values && values.phone !== null && !phoneOk(values.phone)) return null;
     if ('note' in values && !optionalNote(values.note)) return null;
     return {
@@ -240,7 +241,8 @@ const recordSupplierPayment: OpSpec = {
     const amount = num(values.amount);
     if (!paymentId || !supplierId || !dateOk(values.business_date)) return null;
     if (amount === null || !piastres(amount, 1, AMOUNT_MAX)) return null;
-    if ('purchase_id' in values && values.purchase_id !== null && !uuid(values.purchase_id)) return null;
+    if ('purchase_id' in values && values.purchase_id !== null && !uuid(values.purchase_id))
+      return null;
     if ('note' in values && !optionalNote(values.note)) return null;
     return {
       payment_id: paymentId,
@@ -298,7 +300,12 @@ const adjustSupplierDebt: OpSpec = {
     const amount = num(values.amount);
     const reason = text(values.reason);
     if (!supplierId || !dateOk(values.business_date)) return null;
-    if (amount === null || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > AMOUNT_MAX) {
+    if (
+      amount === null ||
+      !Number.isInteger(amount) ||
+      amount === 0 ||
+      Math.abs(amount) > AMOUNT_MAX
+    ) {
       return null;
     }
     if (!reason || reason.trim().length === 0 || reason.trim().length > 500) return null;
@@ -321,7 +328,12 @@ const recordSupplierOpeningBalance: OpSpec = {
     const supplierId = uuid(values.supplier_id);
     const amount = num(values.amount);
     if (!entryId || !supplierId || !dateOk(values.business_date)) return null;
-    if (amount === null || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > AMOUNT_MAX) {
+    if (
+      amount === null ||
+      !Number.isInteger(amount) ||
+      amount === 0 ||
+      Math.abs(amount) > AMOUNT_MAX
+    ) {
       return null;
     }
     if ('note' in values && !optionalNote(values.note)) return null;
@@ -415,7 +427,8 @@ const createExpenseCategory: OpSpec = {
   payload: (values) => {
     const categoryId = uuid(values.category_id);
     const name = text(values.name);
-    if (!categoryId || !name || name.trim().length === 0 || name.trim().length > NAME_MAX) return null;
+    if (!categoryId || !name || name.trim().length === 0 || name.trim().length > NAME_MAX)
+      return null;
     return { category_id: categoryId, name: name.trim() };
   },
   targets: async () => [],
@@ -439,9 +452,7 @@ const setExpenseCategoryActive: OpSpec = {
     if (!categoryId || base === null || base < 0 || active === null) return null;
     return { category_id: categoryId, base_rev: base, active };
   },
-  targets: async (_tx, values) => [
-    { table: 'expense_categories', id: String(values.category_id) },
-  ],
+  targets: async (_tx, values) => [{ table: 'expense_categories', id: String(values.category_id) }],
   apply: async (tx, values, targets) => {
     for (const target of targets) {
       await updateRow(tx, target.table, target.id, { active: values.active === true ? 1 : 0 });
