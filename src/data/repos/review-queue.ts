@@ -225,11 +225,12 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
     // اللي مالهاش `restoreCurrent` (أو صف مراجعة من غير لقطة) بترجع لـ`before_json`.
     const snapshot = parseJson(decision.before_snapshot);
     const hasSnapshot = Boolean(snapshot && opSpec(op.kind)?.restoreCurrent);
-    const usable = hasSnapshot && (await localStillMatches(db, op, snapshot));
+    const usable =
+      snapshot !== null && hasSnapshot && (await localStillMatches(db, op, snapshot));
     await db.writeTransaction(async (tx: QueueTx) => {
       // لقطة موجودة لكن الصف المحلي اتحرك بعدها: منلمسش الصف خالص. الرجوع
       // لـbefore_json هنا كان هيكتب قيمة أقدم من الاتنين.
-      if (!hasSnapshot || usable) await reconcileOp(tx, op, usable ? snapshot : null);
+      if (!hasSnapshot || usable) await reconcileOp(tx, op, usable && snapshot ? snapshot : null);
       await markOp(tx, op.opId, 'rejected', reason);
     });
     recordFailedUpload({
