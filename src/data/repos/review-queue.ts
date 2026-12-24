@@ -18,7 +18,7 @@ import { recordFailedUpload } from '../failed-uploads';
 import { markUploadProblem } from '../sync-signal';
 import { reconcileOp } from '../ops/reconcile';
 import { opSpec } from '../ops/specs';
-import { listReviewOps, markOp, type QueueDb, type QueueTx } from './pending-ops';
+import { listReviewOps, markOp, type PendingOp, type QueueDb, type QueueTx } from './pending-ops';
 import type { ReviewItem } from '../../domain/review-ops';
 
 interface ReviewRow {
@@ -116,6 +116,56 @@ export async function decideReview(
   }
 }
 
+/**
+ * الصف المحلي لسه على القيمة اللي اللقطة شافتها؟
+ *
+ * `true` = مفيش حد غيّرها من وقت المراجعة، فإرجاع اللقطة آمن. `false` = فيه قيمة
+ * أحدث نزلت بالمزامنة، فمنرجعش لورا. الأنواع اللي مفيهاش مقارنة = `true`
+ * (سلوك الرفض القديم).
+ */
+async function localStillMatches(
+  db: QueueTx,
+  op: PendingOp,
+  snapshot: Record<string, unknown>,
+): Promise<boolean> {
+  try {
+    if (op.kind === 'set_prices') {
+      const items = Array.isArray(snapshot.items)
+        ? (snapshot.items as Record<string, unknown>[])
+        : [];
+      for (const item of items) {
+        const id = item.product_id;
+        const price = item.price;
+        if (typeof id !== 'string' || typeof price !== 'number') continue;
+        const row = await db.getOptional<{ price: number | null }>(
+          'SELECT price FROM products WHERE id = ?',
+          [id],
+        );
+        if (!row) continue;
+        if (Number(row.price ?? 0) !== Number(price)) return false;
+      }
+      return true;
+    }
+    if (op.kind === 'set_credit_limit' && 'credit_limit' in snapshot) {
+      const target = op.targets[0];
+      if (!target) return true;
+      const row = await db.getOptional<{ credit_limit: number | null }>(
+        'SELECT credit_limit FROM customers WHERE id = ?',
+        [target.id],
+      );
+      if (!row) return true;
+      const local = row.credit_limit === null ? null : Number(row.credit_limit);
+      const snap = snapshot.credit_limit === null ? null : Number(snapshot.credit_limit);
+      return local === snap;
+    }
+    return true;
+  } catch (error) {
+    logError('review.settle.compare', error);
+    // مش عارفين: الأمان إننا ما نكتبش فوق الصف المحلي.
+    return false;
+  }
+}
+
 interface DecisionRow {
   status: string;
   decision_note: string | null;
@@ -167,10 +217,16 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
     }
 
     const reason = decision.decision_note ?? decision.reason ?? 'rejected';
+    // لقطة السيرفر حقيقة وقت التعارض، مش وقت القرار: لو حد غيّر القيمة تاني
+    // (جهاز تاني) بعد ما العملية دخلت المراجعة، الصف المحلي بقى أحدث من اللقطة،
+    // وإرجاع اللقطة بيمسح التغيير الجديد (مراجعة ميوز، عالي-2).
+
     // لقطة السيرفر وقت التعارض، وبنفس شكل `current` اللي النوع بيفهمه. الأنواع
     // اللي مالهاش `restoreCurrent` (أو صف مراجعة من غير لقطة) بترجع لـ`before_json`.
     const snapshot = parseJson(decision.before_snapshot);
-    const serverTruth = snapshot && opSpec(op.kind)?.restoreCurrent ? snapshot : null;
+    const usable =
+      snapshot && opSpec(op.kind)?.restoreCurrent && (await localStillMatches(db, op, snapshot));
+    const serverTruth = usable ? snapshot : null;
     await db.writeTransaction(async (tx: QueueTx) => {
       await reconcileOp(tx, op, serverTruth);
       await markOp(tx, op.opId, 'rejected', reason);

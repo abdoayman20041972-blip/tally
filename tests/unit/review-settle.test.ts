@@ -68,6 +68,10 @@ function fakeDb(store: Store): QueueDb {
       throw new Error(`unhandled getAll: ${sql}`);
     },
     async getOptional<T>(sql: string, params: unknown[]): Promise<T | null> {
+      if (/SELECT price FROM products WHERE id = \?/i.test(sql)) {
+        const row = store.products.find((item) => item.id === params[0]);
+        return (row ? { price: row.price } : null) as T | null;
+      }
       if (/FROM review_queue WHERE op_id = \?/i.test(sql)) {
         const row = store.review_queue.find((item) => item.op_id === params[0]);
         return (row ?? null) as T | null;
@@ -189,5 +193,21 @@ describe('قفل عمليات المراجعة بعد قرار المالك', ()
     await settleReviewDecisions({ db: fakeDb(data) });
 
     expect(data.products[0]?.price).toBe(12000);
+  });
+
+  it('لقطة قديمة ما بتمسحش سعر أحدث نزل بالمزامنة بعد المراجعة', async () => {
+    // المالك غيّر السعر على اللابتوب بعد ما العملية دخلت المراجعة: المحلي 130،
+    // واللقطة 125. الرفض ما يرجعش 125 (مراجعة ميوز، عالي-2).
+    const data = store();
+    data.products[0]!.price = 13000;
+    data.review_queue[0]!.status = 'rejected';
+    data.review_queue[0]!.before_snapshot = JSON.stringify({
+      items: [{ product_id: 'p1', name: 'فراخ', unit: 'kg', price: 12500 }],
+    });
+
+    await settleReviewDecisions({ db: fakeDb(data) });
+
+    expect(data.products[0]?.price).toBe(13000);
+    expect(data.pending_ops[0]?.status).toBe('rejected');
   });
 });
