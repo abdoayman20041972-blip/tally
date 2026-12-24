@@ -35,12 +35,12 @@ select ok(
   'RLS forced on every public table'
 );
 
--- 3. الـ25 جدول بتاعة الخطة + poc_notes.
+-- 3. الـ25 جدول بتاعة الخطة + poc_notes + جداول المرحلة ٣ الأربعة.
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r'),
-  26,
-  '26 tables in public (25 plan tables + poc_notes)'
+  30,
+  '30 tables in public (25 plan + poc_notes + 4 phase-3 sales tables)'
 );
 
 -- ---------- الصلاحيات: anon ممنوع تمامًا ----------
@@ -56,7 +56,7 @@ select ok(
 
 -- ---------- الصلاحيات: authenticated — المصفوفة بالكامل، جدول جدول ----------
 
--- 5. المصفوفة الكاملة: 8 صفوف بالظبط. أي grant زيادة على أي جدول بيفشل هنا.
+-- 5. المصفوفة الكاملة: 16 صف بالظبط. أي grant زيادة على أي جدول بيفشل هنا.
 -- INSERT/UPDATE على poc_notes مش هنا بقصد: 0026 نقلتهم لمستوى الأعمدة عشان
 -- العمود اللي بيكتبه السيرفر (written_while_inactive) ما يبقاش قابل للكتابة.
 select is(
@@ -73,11 +73,15 @@ select is(
     'op_log:SELECT',
     'poc_notes:SELECT',
     'products:SELECT',
+    'review_decisions:SELECT',
     'review_queue:SELECT',
+    'sale_lines:SELECT',
+    'sale_payments:SELECT',
+    'sales:SELECT',
     'settings:SELECT',
     'shop_members:SELECT'
   ]::text[],
-  'authenticated: exactly these 12 table privileges, nothing else'
+  'authenticated: exactly these 16 table privileges, nothing else'
 );
 
 -- 6-11. جداول المرحلة 1: قراءة بس، ومفيش كتابة مباشرة (الكتابة من apply_operation).

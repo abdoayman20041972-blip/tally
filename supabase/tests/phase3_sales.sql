@@ -34,9 +34,26 @@ insert into public.products (id, shop_id, name, unit, price, sort) values
 insert into public.customers (id, shop_id, name, credit_limit) values
   ('f3333333-0000-4000-8000-000000000001', 'a3333333-3333-4333-8333-333333333333', 'أحمد', 50000);
 
--- الحد الافتراضي لصلاحيات الكاشير: sale_open مفتوح، edit_line_price مقفول (0011).
+-- صلاحيات الكاشير: تعديل السعر مقفول (0011)، وفتح الفاتورة مقفول كمان عشان
+-- تأكيد «الكاشير من غير sale_open → مراجعة». المالك مش متأثر (بيتخطى الفحص).
 update public.cashier_permissions set allowed = false
-where shop_id = 'a3333333-3333-4333-8333-333333333333' and action = 'edit_line_price';
+where shop_id = 'a3333333-3333-4333-8333-333333333333'
+  and action in ('edit_line_price', 'sale_open');
+
+-- فاتورة محل تاني (لازم تتكتب قبل ما ندخل دور authenticated: مفيش INSERT grant).
+insert into public.sales (id, shop_id, receipt_no, day_seq, opened_date, status, owner_device_code)
+values ('a2000000-0000-4000-8000-000000000099', 'a3333333-3333-4333-8333-333333333334',
+        'Z9-261225-0001', 1, current_date, 'open', 'Z9');
+
+-- بصمة الأسطر: نفس صيغة 0047 بالظبط، بس متعرّفة هنا عشان الدالة الأصلية
+-- مسحوبة من authenticated (السيرفر بيفضل هو المرجع، والاختبار بيحسب بنفسه).
+create function pg_temp.p3_digest(p_sale uuid) returns text language sql stable as $$
+  select encode(extensions.digest(coalesce(string_agg(
+    l.id::text || '|' || l.qty::text || '|' || l.price_snapshot::text || '|' ||
+    case when l.removed_at is null then '0' else '1' end, E'\n' order by l.id), ''),
+    'sha256'), 'hex')
+  from public.sale_lines l where l.sale_id = p_sale;
+$$;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"b3333333-0000-4000-8000-000000000011"}';
@@ -163,7 +180,7 @@ select is(
     'base_rev', 1,
     'total', 12500,
     'lines_count', 1,
-    'lines_digest', public.sale_lines_digest('a2000000-0000-4000-8000-000000000001'),
+    'lines_digest', pg_temp.p3_digest('a2000000-0000-4000-8000-000000000001'),
     'paid_cash', 12500,
     'on_credit', 0,
     'payment_id', 'a4000000-0000-4000-8000-000000000002',
@@ -197,7 +214,7 @@ select is(
     'base_rev', 2,
     'total', 12500,
     'lines_count', 1,
-    'lines_digest', public.sale_lines_digest('a2000000-0000-4000-8000-000000000001'),
+    'lines_digest', pg_temp.p3_digest('a2000000-0000-4000-8000-000000000001'),
     'paid_cash', 12500,
     'on_credit', 0,
     'payment_id', 'a4000000-0000-4000-8000-000000000003',
@@ -293,10 +310,6 @@ select is(
 );
 
 -- 13. فاتورة محل تاني → sale_not_found.
-insert into public.sales (id, shop_id, receipt_no, day_seq, opened_date, status, owner_device_code)
-values ('a2000000-0000-4000-8000-000000000099', 'a3333333-3333-4333-8333-333333333334',
-        'Z9-261225-0001', 1, current_date, 'open', 'Z9');
-
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'set_sale_note',
@@ -327,9 +340,6 @@ select is(
 );
 
 -- 15. الكاشير من غير صلاحية sale_open → مراجعة (permission_pending).
-update public.cashier_permissions set allowed = false
-where shop_id = 'a3333333-3333-4333-8333-333333333333' and action = 'sale_open';
-
 set local request.jwt.claims = '{"sub":"b3333333-0000-4000-8000-000000000012"}';
 select is(
   (public.apply_operation(jsonb_build_object(

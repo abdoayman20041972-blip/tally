@@ -21,7 +21,7 @@ import {
 } from '../../ui/numpad-state';
 import { t } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
-import { gramsForAmount, parseQtyInput, saleTotals, type Unit } from '../../domain/sale';
+import { gramsForAmount, parseQtyInput, type Unit } from '../../domain/sale';
 import { SalePayment } from './SalePayment';
 import { useSaleData } from './useSaleData';
 import { SaleEntryColumn, type SaleMode } from './SaleEntryColumn';
@@ -46,11 +46,9 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     status,
     products,
     openSales,
-    underReview,
     customers,
     saleId,
     sale,
-    lines,
     setSaleId,
     setStatus,
     reload,
@@ -212,9 +210,9 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
         }}
       />
 
-      {message ? (
+      {message || locked ? (
         <p className="sale__message" role="status">
-          {message}
+          {message ?? t('saleUnderReview')}
         </p>
       ) : null}
 

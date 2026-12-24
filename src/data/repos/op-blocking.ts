@@ -6,7 +6,7 @@
  * على نفس جدول `pending_ops` (الملف ده مقسوم من `pending-ops.ts` عشان قاعدة
  * الـ300 سطر، مش جدول تاني).
  */
-import { parseOp, type PendingOp, type QueueTx } from './pending-ops';
+import { parseJson, parseOp, type PendingOp, type QueueTx } from './pending-ops';
 
 interface OpRow {
   op_id: string;
