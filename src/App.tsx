@@ -99,7 +99,7 @@ function Shell() {
         <Link className="shell__brand" to="/">
           <img className="shell__logo" src="/icons/favicon.svg" alt="" width={32} height={32} />
           <span>{t('appName')}</span>
-          <span className="shell__phase">{t('phase')}</span>
+          <span className="shell__phase">{t('tagline')}</span>
         </Link>
         <SyncPill
           state={state}

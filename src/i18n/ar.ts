@@ -14,7 +14,6 @@ export const ar = {
   ...arCustomers,
   appName: 'Tally',
   tagline: 'بيع ومخزون وديون — أوفلاين أولاً',
-  phase: 'المرحلة 1 — الحسابات',
 
   navHome: 'الرئيسية',
   navPoc: 'تجربة المزامنة',
