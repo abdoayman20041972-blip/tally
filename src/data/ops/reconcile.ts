@@ -15,9 +15,18 @@ import type { OpTx, OpTarget } from './types';
 import { safeColumn, safeTable } from './types';
 import type { PendingOp } from '../repos/pending-ops';
 
-async function restoreRow(tx: OpTx, target: OpTarget, row: Record<string, unknown>): Promise<void> {
+async function restoreRow(
+  tx: OpTx,
+  target: OpTarget,
+  row: Record<string, unknown>,
+  touched: string[] | null,
+): Promise<void> {
   if (!safeTable(target.table)) return;
-  const columns = Object.keys(row).filter(safeColumn);
+  // الأعمدة اللي العملية كتبتها بس. الباقي ممكن يكون اتغيّر على جهاز تاني بعد
+  // اللقطة، والمزامنة مش هتعيد تنزيله، فإرجاعه من اللقطة بيمسح تعديل حقيقي.
+  const columns = Object.keys(row).filter(
+    (column) => safeColumn(column) && (touched === null || touched.includes(column)),
+  );
   if (columns.length === 0) return;
   const assignments = columns.map((column) => `${column} = ?`).join(', ');
   const values = columns.map((column) => {
@@ -48,6 +57,7 @@ export async function reconcileOp(
   current: Record<string, unknown> | null,
 ): Promise<number> {
   const spec = opSpec(op.kind);
+  const touched = spec?.touched?.(op.payload) ?? null;
   let restored = 0;
 
   // 1) `current` لو النوع بيعرف يقراه (أسعار/حد دين).
@@ -63,7 +73,7 @@ export async function reconcileOp(
     if (!(target.table in op.before)) continue;
     const snapshot = op.before[target.table]?.find((row) => row.id === target.id) ?? null;
     if (snapshot) {
-      await restoreRow(tx, target, snapshot);
+      await restoreRow(tx, target, snapshot, touched);
       restored += 1;
       continue;
     }

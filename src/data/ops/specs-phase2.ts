@@ -61,6 +61,7 @@ const setPrices: OpSpec = {
       await updateRow(tx, 'products', target, { price });
     }
   },
+  touched: () => ['price'],
   restoreCurrent: async (tx, current, targets) => {
     const items = Array.isArray(current.items) ? (current.items as Record<string, unknown>[]) : [];
     const prices = new Map(items.map((item) => [text(item.product_id), num(item.price)]));
@@ -96,6 +97,7 @@ const setCreditLimit: OpSpec = {
       });
     }
   },
+  touched: () => ['credit_limit'],
   restoreCurrent: async (tx, current, targets) => {
     const limit = 'credit_limit' in current ? current.credit_limit : undefined;
     if (limit === undefined) return;
@@ -111,6 +113,7 @@ const setCreditLimit: OpSpec = {
 const updateProduct: OpSpec = {
   kind: 'update_product',
   tables: ['products'],
+  touched: (values) => ['name', 'unit', 'sort'].filter((key) => key in values),
   payload: (values) => {
     const productId = text(values.product_id);
     if (!productId) return null;
@@ -143,6 +146,7 @@ const updateProduct: OpSpec = {
 const setProductActive: OpSpec = {
   kind: 'set_product_active',
   tables: ['products'],
+  touched: () => ['active'],
   payload: (values) => {
     const productId = text(values.product_id);
     const active = bool(values.active);
@@ -161,6 +165,7 @@ const setProductActive: OpSpec = {
 const updateCustomer: OpSpec = {
   kind: 'update_customer',
   tables: ['customers'],
+  touched: (values) => ['name', 'phone', 'note'].filter((key) => key in values),
   payload: (values) => {
     const customerId = text(values.customer_id);
     if (!customerId) return null;
@@ -196,6 +201,7 @@ const updateCustomer: OpSpec = {
 const setCustomerActive: OpSpec = {
   kind: 'set_customer_active',
   tables: ['customers'],
+  touched: () => ['active'],
   payload: (values) => {
     const customerId = text(values.customer_id);
     const active = bool(values.active);

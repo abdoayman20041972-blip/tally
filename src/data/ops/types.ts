@@ -35,6 +35,12 @@ export interface OpSpec {
   apply(tx: OpTx, values: OpValues, targets: OpTarget[]): Promise<void>;
   /** تطبيق `current` اللي السيرفر بيرجّعه مع `review` (شكله مختلف لكل نوع). */
   restoreCurrent?(tx: OpTx, current: Record<string, unknown>, targets: OpTarget[]): Promise<void>;
+  /**
+   * الأعمدة اللي النوع ده بيكتبها. المصالحة بترجّع **دي بس** من اللقطة، عشان
+   * عملية مرفوضة ما تمسحش عمود تاني جه بالمزامنة من جهاز تاني (مراجعة ميوز
+   * جولة 1، حرج-2). نوع من غير الدالة دي = كل الأعمدة (سلوك قديم).
+   */
+  touched?(values: OpValues): string[];
 }
 
 /** رد `apply_operation` زي ما 0031 بيرجّعه. */
