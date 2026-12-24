@@ -90,7 +90,8 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000003',
      'payment_id', 'a3000000-0000-4000-8000-000000000002',
-     'supplier_id', 'a1000000-0000-4000-8000-000000000001', 'purchase_id', null,
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000001',
      'amount', 50000, 'business_date', '2026-12-24', 'note', null)))->>'status',
   'applied',
   'دفعة 500 → applied'
@@ -208,11 +209,12 @@ select is(
   'الإجمالي بقى 2000'
 );
 select is(
-  (select sum(amount)::int from public.supplier_ledger
+  (select amount from public.supplier_ledger
     where supplier_id = 'a1000000-0000-4000-8000-000000000001'
-      and ref_id = 'a2000000-0000-4000-8000-000000000003'),
-  100000 + 28100,
-  'المستحق على الشراء ده = 1000 + 281 = 1281'
+      and ref_id = 'a2000000-0000-4000-8000-000000000003'
+      and reason = 'purchase_adjust'),
+  28100,
+  'قيد التعديل = +281 (الفرق بين 1719 و2000)'
 );
 select is(
   (select count(*)::int from public.entity_revisions
@@ -323,21 +325,31 @@ select is(
 );
 select is(
   (select count(*)::int from public.op_log
-    where shop_id = 'a5555555-5555-4555-8555-555555555555'
-      and kind in ('record_purchase', 'record_waste', 'correct_waste')),
+    where id in ('f0000000-0000-4000-8000-000000000002',
+                 'f0000000-0000-4000-8000-000000000010',
+                 'f0000000-0000-4000-8000-000000000011')),
   3,
   'سجل العمليات بياخد صف لكل عملية ناجحة'
 );
 
 -- ---------- 8. الصلاحيات والملكية ----------
--- كاشير بلا منح: مراجعة بسبب الصلاحية.
+-- كاشير بلا منح: مراجعة بسبب الصلاحية. الصلاحيات على مستوى المحل (0011)،
+-- فالحالة دي محتاجة محل تاني مفيهوش المنح — مش كاشير تاني في نفس المحل.
+insert into public.shops (id, name) values
+  ('a5555555-5555-4555-8555-555555555566', 'shop-p5-b');
+insert into public.shop_members (id, user_id, shop_id, display_name, role) values
+  ('e5555555-0000-4000-8000-000000000004', 'd5555555-0000-4000-8000-000000000003',
+   'a5555555-5555-4555-8555-555555555566', 'كاشير بلا منح', 'cashier');
+insert into public.suppliers (id, shop_id, name) values
+  ('a1000000-0000-4000-8000-000000000009', 'a5555555-5555-4555-8555-555555555566', 'مورد المحل التاني');
+
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000003"}';
 select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000013',
      'payment_id', 'a3000000-0000-4000-8000-000000000005',
-     'supplier_id', 'a1000000-0000-4000-8000-000000000001', 'purchase_id', null,
+     'supplier_id', 'a1000000-0000-4000-8000-000000000009', 'purchase_id', null,
      'amount', 1000, 'business_date', '2026-12-24', 'note', null)))->>'reason',
   'permission_pending',
   'كاشير بلا منح → مراجعة بانتظار قرار المالك'

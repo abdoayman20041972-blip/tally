@@ -26,6 +26,9 @@ export interface ExpenseFormProps {
 
 export function ExpenseForm({ open, busy, categories, today, onClose, onSave }: ExpenseFormProps) {
   const active = categories.filter((row) => row.active);
+  // أول فئة نشطة كنص: الاعتماد على المصفوفة نفسها في الـeffect بيعمل لوب،
+  // والاعتماد على `active.length` مش دقيق لو الفئات اتغيرت من غير عدد.
+  const firstActiveId = active[0]?.id ?? '';
   const [categoryId, setCategoryId] = useState('');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(today);
@@ -34,12 +37,12 @@ export function ExpenseForm({ open, busy, categories, today, onClose, onSave }: 
 
   useEffect(() => {
     if (!open) return;
-    setCategoryId(active[0]?.id ?? '');
+    setCategoryId(firstActiveId);
     setAmount('');
     setDate(today);
     setNote('');
     setProblem(null);
-  }, [open, today, active.length]);
+  }, [open, today, firstActiveId]);
 
   function submit() {
     if (!categoryId) {
