@@ -6,6 +6,7 @@ import { LogsPage } from './features/logs/LogsPage';
 import { NotFoundPage } from './features/home/NotFoundPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireSession } from './features/auth/RequireSession';
+import { RequireOwner } from './features/auth/RequireOwner';
 import { PermissionsPage } from './features/owner/PermissionsPage';
 import { CashiersPage } from './features/owner/CashiersPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -48,14 +49,16 @@ export function AppRoutes() {
           </RequireSession>
         }
       />
-      {/* تجربة المزامنة مفتوحة لكل دور داخل دلوقتي (قرار 23 ديسمبر): قبول
-          المرحلة 1 محتاج سطح كتابة على جهاز الكاشير. أدواتها الخطرة لازم ترجع
-          للمالك قبل الإنتاج — البند والسبب في DEBT.md. */}
+      {/* تجربة المزامنة: للمالك بس (24 ديسمبر). كانت مفتوحة لكل دور أثناء
+          قبول المرحلة 1، والدَين في DEBT.md اتقفل قبل الإنتاج: المسح القسري
+          وإعادة تحميل الجهاز والدخول بحساب تاني ما يوصلوش لكاشير. */}
       <Route
         path="/poc"
         element={
           <RequireSession>
-            <PocPage />
+            <RequireOwner>
+              <PocPage />
+            </RequireOwner>
           </RequireSession>
         }
       />

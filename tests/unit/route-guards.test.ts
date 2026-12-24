@@ -3,40 +3,48 @@ import fs from 'node:fs';
 import { NAV_MORE, isVisible } from '../../src/app/nav-items';
 
 /**
- * قرار 23 ديسمبر: تاب «تجربة المزامنة» ومساره مفتوحين لكل دور داخل مؤقتًا،
- * عشان قبول المرحلة 1 محتاج سطح كتابة على جهاز الكاشير.
+ * تاب «تجربة المزامنة» للمالك بس (قرار 24 ديسمبر — قفل دَين 23 ديسمبر).
  *
- * الاختبار بيحرس القرار في الاتجاهين: مفيش حارس مالك على المسار أو التاب دلوقتي،
- * والدَين (إرجاع الحارس قبل الإنتاج) مكتوب في DEBT.md بالخطوات — فمش ممكن يضيع
- * في زحمة تعديلات بعد كده.
+ * كان مفتوح لكل دور أثناء قبول المرحلة 1، والكاشير كان بيقدر يوصل من التاب أو
+ * من المسار للمسح القسري وإعادة تحميل الجهاز والدخول بحساب تاني. الاختبار
+ * بيحرس الإغلاق: مسار محروس بالمالك، وتاب ما يظهرش لأي دور تاني، وشارة
+ * المزامنة ما بتنقلش الكاشير للمسار.
  */
 const routes = fs.readFileSync('src/routes.tsx', 'utf8');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
 const settings = fs.readFileSync('src/features/settings/SettingsPage.tsx', 'utf8');
 const debt = fs.readFileSync('DEBT.md', 'utf8');
 
-describe('تاب «تجربة المزامنة»: مفتوح مؤقتًا، والدَين مسجل', () => {
-  it('مسار /poc ملفوف بـRequireSession بس — مفيش حارس مالك مؤقتًا', () => {
-    expect(routes).toMatch(/path="\/poc"[\s\S]*?<RequireSession>[\s\S]*?<PocPage \/>/);
-    expect(routes).not.toMatch(/<RequireOwner>/);
+const cashier = { signedIn: true, role: 'cashier' as const, permissions: {} };
+const owner = { signedIn: true, role: 'owner' as const, permissions: {} };
+
+describe('تاب «تجربة المزامنة»: للمالك بس', () => {
+  it('مسار /poc ملفوف بـRequireSession وRequireOwner', () => {
+    expect(routes).toMatch(
+      /path="\/poc"[\s\S]*?<RequireSession>[\s\S]*?<RequireOwner>[\s\S]*?<PocPage \/>[\s\S]*?<\/RequireOwner>[\s\S]*?<\/RequireSession>/,
+    );
+    // الحارس متورّد ومستخدم، مش مكتوب في تعليق.
+    expect(routes).toMatch(/import \{ RequireOwner \} from '\.\/features\/auth\/RequireOwner';/);
   });
 
-  it('تاب /poc في التنقل بيظهر مع أي جلسة، مش للمالك بس', () => {
-    // التنقل اتنقل من App.tsx لـapp/nav-items.ts في بند 5 من المرحلة 2،
-    // والقاعدة نفسها: المدخل ده محكوم بالجلسة، مش بالدور.
+  it('تاب /poc ما يظهرش للكاشير، وبيظهر للمالك', () => {
     const poc = NAV_MORE.find((item) => item.to === '/poc');
-    expect(poc?.visibility).toEqual({ kind: 'session' });
-    expect(poc && isVisible(poc, { signedIn: true, role: 'cashier', permissions: {} })).toBe(true);
-    expect(app).not.toMatch(/ownerGate === 'owner'/);
+    expect(poc?.visibility).toEqual({ kind: 'owner' });
+    expect(poc && isVisible(poc, cashier)).toBe(false);
+    expect(poc && isVisible(poc, owner)).toBe(true);
+  });
+
+  it('شارة المزامنة ما بتنقلش الكاشير لمسار /poc', () => {
+    expect(app).toMatch(/onClick=\{signedIn && permissions\.role === 'owner' \? \(\) => navigate\('\/poc'\) : undefined\}/);
   });
 
   it('رابط «مسح بيانات الجهاز» في الإعدادات لسه للمالك بس', () => {
     expect(settings).toMatch(/\{owner \? \(\s*<Link[^>]*to="\/poc"[\s\S]*?\) : null\}/);
   });
 
-  it('الدَين مكتوب: البوابة ترجع على /poc والتاب قبل الإنتاج', () => {
-    expect(debt).toMatch(/تجربة المزامنة/);
+  it('الدَين متسجل مقفول في DEBT.md', () => {
+    expect(debt).toMatch(/تاب «تجربة المزامنة»: اتقفل/);
     expect(debt).toMatch(/RequireOwner/);
-    expect(debt).toMatch(/owner-gate-resilience\.test\.ts/);
+    expect(debt).toMatch(/route-guards\.test\.ts/);
   });
 });

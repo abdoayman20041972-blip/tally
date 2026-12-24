@@ -42,10 +42,9 @@ function Shell() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [schemaMismatch, setSchemaMismatch] = useState<string | null>(() => readSchemaMismatch());
   const sync = useSyncStatus();
-  // تاب «تجربة المزامنة» مفتوح لكل دور داخل دلوقتي (قرار 23 ديسمبر): قبول
-  // المرحلة 1 محتاج سطح كتابة على جهاز الكاشير. أدواته الخطرة (المسح القسري،
-  // إعادة تحميل الجهاز، الدخول بإيميل وباسورد) لازم ترجع للمالك قبل الإنتاج —
-  // البند والسبب في DEBT.md، والبوابة وحارسها جاهزين في features/auth/.
+  // تاب «تجربة المزامنة» للمالك بس (24 ديسمبر): البوابة اترجعت على المسار
+  // والتاب، ودَين DEBT.md اتقفل قبل الإنتاج. الشارة لسه بتوري حالة المزامنة
+  // للكاشير، بس ما بتنقلوش لسطح الاختبار.
   const session = useSession();
   const signedIn = session === 'signed-in';
   // المداخل محكومة بالدور والصلاحية: «الأصناف» للمالك، و«الأسعار» حسب daily_prices.
@@ -104,7 +103,7 @@ function Shell() {
         <SyncPill
           state={state}
           pendingCount={sync.pendingCount}
-          onClick={signedIn ? () => navigate('/poc') : undefined}
+          onClick={signedIn && permissions.role === 'owner' ? () => navigate('/poc') : undefined}
         />
       </header>
 

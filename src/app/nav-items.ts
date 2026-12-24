@@ -42,7 +42,9 @@ export const NAV_MORE: NavItemSpec[] = [
   // مراجعة العمليات (بند 9): قرار المالك بس — الكاشير بيشوف سبب الرفض في
   // «فشل رفعه» على جهازه، مش طابور المراجعة.
   { to: '/review', labelKey: 'reviewTitle', visibility: { kind: 'owner' } },
-  { to: '/poc', labelKey: 'navPoc', visibility: { kind: 'session' } },
+  // «تجربة المزامنة» للمالك بس (24 ديسمبر): سطح اختبار فيه المسح القسري
+  // وإعادة تحميل الجهاز والدخول بحساب تاني — مش شاشة محل للكاشير.
+  { to: '/poc', labelKey: 'navPoc', visibility: { kind: 'owner' } },
   { to: '/logs', labelKey: 'logsTitle', visibility: { kind: 'session' } },
 ];
 
