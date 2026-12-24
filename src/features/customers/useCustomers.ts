@@ -4,6 +4,7 @@
  * (عملية مستنية موافقة المالك).
  */
 import { useCallback, useEffect, useState } from 'react';
+import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { currentShopId } from '../../data/repos/op-log';
 import {
   listCustomers,
@@ -61,6 +62,11 @@ export function useCustomers() {
   useEffect(() => {
     void load();
   }, [load, attempt]);
+
+  // صف نزل بالمزامنة (عميل، قيد افتتاحي، قرار مراجعة) = القايمة تتحدّث.
+  useEffect(() => {
+    return watchSyncChanges(() => setAttempt((current) => current + 1));
+  }, []);
 
   const reload = useCallback(() => setAttempt((current) => current + 1), []);
 

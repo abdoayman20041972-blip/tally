@@ -6,6 +6,7 @@
  * لحد ما ينزل بالمزامنة — والرفع نفسه بيحصل فورًا بإشارة البوابة.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { EmptyState } from '../../ui/EmptyState';
@@ -60,6 +61,13 @@ export function ProductsScreen({ source }: { source: ProductsSource }) {
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  // صف نزل بالمزامنة = القايمة تتحدّث وهي مفتوحة (بند 13/14).
+  useEffect(() => {
+    return watchSyncChanges(() => {
+      void load();
+    });
   }, [load]);
 
   async function submitCreate(values: ProductFormValues) {
