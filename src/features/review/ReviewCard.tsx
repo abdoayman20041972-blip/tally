@@ -7,7 +7,7 @@
  */
 import { Button } from '../../ui/Button';
 import { MoneyText } from '../../ui/MoneyText';
-import { t } from '../../i18n/ar';
+import { t, type Messages } from '../../i18n/ar';
 import { compareReview, type FieldValue, type ReviewItem } from '../../domain/review-ops';
 import { formatOperationTime } from '../operations/operation-time';
 import { kindLabel, reasonLabel } from './review-text';
@@ -59,9 +59,13 @@ export function ReviewCard({ item, busy = false, onApprove, onReject }: ReviewCa
             <span role="columnheader">{t('reviewAfter')}</span>
           </div>
           {rows.map((row, index) => (
-            <div className="compare__row" role="row" key={`${row.label}-${index}`}>
+            <div
+              className="compare__row"
+              role="row"
+              key={`${row.labelKey ?? row.label ?? ''}-${index}`}
+            >
               <span className="compare__label" role="cell">
-                {row.label}
+                {row.labelKey ? t(row.labelKey as keyof Messages) : row.label}
               </span>
               <span className="compare__value" role="cell">
                 <ValueCell value={row.before} />

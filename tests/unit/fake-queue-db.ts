@@ -50,6 +50,17 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         }
         return { rowsAffected: 1 };
       }
+      if (/UPDATE pending_ops SET status = 'queued', last_error = NULL, attempts = 0/i.test(sql)) {
+        const [opId] = params;
+        for (const row of rows(QUEUE)) {
+          if (row.op_id === opId) {
+            row.status = 'queued';
+            row.last_error = null;
+            row.attempts = 0;
+          }
+        }
+        return { rowsAffected: 1 };
+      }
       if (/UPDATE pending_ops SET attempts/i.test(sql)) {
         const [error, opId] = params;
         for (const row of rows(QUEUE)) {
@@ -120,6 +131,10 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         const needle = String(params[0] ?? '');
         const n = rows(QUEUE).filter((row) => String(row.targets).includes(needle)).length;
         return { n } as T;
+      }
+      if (/SELECT op_id FROM pending_ops WHERE op_id = \?/i.test(sql)) {
+        const row = rows(QUEUE).find((item) => item.op_id === params[0]);
+        return (row ? { op_id: row.op_id } : null) as T | null;
       }
       if (/coalesce\(attempts, 0\) AS attempts/i.test(sql)) {
         const row = rows(QUEUE).find((item) => item.op_id === params[0]);

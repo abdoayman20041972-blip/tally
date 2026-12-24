@@ -32,13 +32,19 @@ export type FieldValue =
   | { kind: 'empty' };
 
 export interface ComparisonRow {
-  label: string;
+  /** نص جاهز (اسم صنف/عميل). */
+  label?: string;
+  /** أو مفتاح ترجمة بيتحوّل في الشاشة — مش المفتاح الخام. */
+  labelKey?: string;
   before: FieldValue;
   after: FieldValue;
 }
 
 /** مفاتيح الحمولة اللي مش بيانات الصنف نفسه. */
 const META_KEYS = new Set(['op_id', 'kind', 'performed_at', 'base_price', 'base_credit_limit']);
+
+/** حقول بالقروش: بتتعرض كفلوس مش كنص رقمي (مراجعة ميوز 1، متوسط). */
+const MONEY_KEYS = new Set(['price', 'credit_limit', 'amount']);
 
 /** أسماء الحقول في i18n — أي مفتاح تاني بيتعرض باسمه زي ما هو. */
 const FIELD_KEYS: Record<string, string> = {
@@ -49,6 +55,7 @@ const FIELD_KEYS: Record<string, string> = {
   sort: 'reviewFieldSort',
   credit_limit: 'reviewFieldCreditLimit',
   note: 'reviewFieldNote',
+  amount: 'reviewFieldAmount',
   phone: 'reviewFieldPhone',
 };
 
@@ -160,10 +167,14 @@ function compareGeneric(item: ReviewItem): ComparisonRow[] {
   for (const [key, value] of Object.entries(item.payload)) {
     if (META_KEYS.has(key)) continue;
     if (rows.length >= 6) break;
+    const money = MONEY_KEYS.has(key);
+    const labelKey = FIELD_KEYS[key];
     rows.push({
-      label: FIELD_KEYS[key] ?? key,
-      before: genericValue(item.before ? item.before[key] : undefined),
-      after: genericValue(value),
+      ...(labelKey ? { labelKey } : { label: key }),
+      before: money
+        ? limitValue(item.before ? (item.before[key] ?? null) : null)
+        : genericValue(item.before ? item.before[key] : undefined),
+      after: money ? limitValue(value) : genericValue(value),
     });
   }
   return rows;

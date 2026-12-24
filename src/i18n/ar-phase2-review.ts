@@ -28,6 +28,7 @@ export const arPhase2Review = {
   reviewNoLimit: 'بلا حد',
   reviewNoValue: '—',
   reviewFieldName: 'الاسم',
+  reviewFieldAmount: 'المبلغ (جنيه)',
   reviewFieldUnit: 'الوحدة',
   reviewFieldPrice: 'السعر',
   reviewFieldActive: 'مفعّل',

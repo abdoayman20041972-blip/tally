@@ -82,11 +82,24 @@ describe('مقارنة قبل/بعد', () => {
       }),
     );
     expect(rows).toHaveLength(1);
+    // المفتاح بيتبعت كـ`labelKey` والشاشة بتترجمه؛ المفتاح الخام ما يوصلش للعرض.
     expect(rows[0]).toEqual({
-      label: 'reviewFieldName',
+      labelKey: 'reviewFieldName',
       before: { kind: 'text', text: 'لحمة بقري' },
       after: { kind: 'text', text: 'لحمة' },
     });
+  });
+
+  it('حقول الفلوس بتتعرض كفلوس مش نص بالقروش', () => {
+    const rows = compareReview(
+      item({
+        kind: 'record_opening_balance',
+        payload: { customer_id: 'c1', amount: 50000, note: null },
+        before: { id: 'c1', name: 'أم خالد' },
+      }),
+    );
+    const amount = rows.find((row) => row.labelKey === 'reviewFieldAmount');
+    expect(amount?.after).toEqual({ kind: 'money', piastres: 50000 });
   });
 
   it('نوع مش معروف في القاموس بياخد الاسم العام', () => {

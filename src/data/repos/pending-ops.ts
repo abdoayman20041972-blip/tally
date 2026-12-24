@@ -178,6 +178,26 @@ export async function bumpAttempt(
   return row?.attempts ?? 0;
 }
 
+/**
+ * إرجاع عملية فشلت للطابور من «حاول تاني».
+ *
+ * عدّاد المحاولات لازم يتصفّر: من غيره العملية بترجع `queued` و`attempts` لسه
+ * 5، فالدورة الجاية بترجّعها `failed` فورًا من غير ما تتبعت — «حاول تاني» كان
+ * مفيش أثر ليه (مراجعة ميوز 1، عالي-4).
+ */
+export async function requeueOp(db: QueueTx, opId: string): Promise<boolean> {
+  const row = await db.getOptional<{ op_id: string }>(
+    `SELECT op_id FROM pending_ops WHERE op_id = ?`,
+    [opId],
+  );
+  if (!row) return false;
+  await db.execute(
+    `UPDATE pending_ops SET status = 'queued', last_error = NULL, attempts = 0 WHERE op_id = ?`,
+    [opId],
+  );
+  return true;
+}
+
 /** فيه عملية (بأي حالة) لمست الصف ده؟ ده اللي بيميز صدى الكتابة عن صف قديم. */
 export async function hasOpForTarget(db: QueueTx, table: string, id: string): Promise<boolean> {
   const row = await db.getOptional<{ n: number }>(
@@ -237,11 +257,16 @@ export async function listReviewTargets(
   return [...ids];
 }
 
-/** حد أقصى للاحتفاظ: الصفوف المكتملة بتتشال بعد أسبوع، وآخر 200 بتفضل. */
+/**
+ * حد أقصى للاحتفاظ: الصفوف المحسومة بتتشال بعد أسبوع.
+ *
+ * `failed` مستثناة: صاحبها لسه ما قررش («حاول تاني»/«تجاهل»)، ومسحها بيخلي
+ * «حاول تاني» يعدّل صفر صف بصمت (مراجعة ميوز 1، عالي-4).
+ */
 export async function pruneOps(db: QueueTx): Promise<void> {
   const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   await db.execute(
-    `DELETE FROM pending_ops WHERE status IN ('done', 'rejected', 'failed') AND created_at < ?`,
+    `DELETE FROM pending_ops WHERE status IN ('done', 'rejected') AND created_at < ?`,
     [cutoff],
   );
 }

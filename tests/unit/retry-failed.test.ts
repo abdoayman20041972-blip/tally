@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { recordFailedUpload, listFailedUploads } from '../../src/data/failed-uploads';
 import { retryFailed, type RetryDb } from '../../src/data/repos/failed-uploads';
+import { submitOp } from '../../src/data/write-gate';
+import { drainPendingOps, requestDrain } from '../../src/data/ops-upload';
+import { clearQueueDirty } from '../../src/data/repos/pending-ops';
+import { fakeDb as queueDb, products, type FakeStore } from './fake-queue-db';
 
 function fakeDb(options: { exists: boolean; rowsAffected?: number }) {
   const calls: { sql: string; params: unknown[] }[] = [];
@@ -69,5 +73,40 @@ describe('إعادة محاولة صف فاشل', () => {
     ).rejects.toThrow('retry-empty-payload');
     expect(calls).toHaveLength(0);
     expect(listFailedUploads()).toHaveLength(1);
+  });
+
+  it('«حاول تاني» بيصفّر المحاولات فالعملية بتترفع فعلاً', async () => {
+    localStorage.clear();
+    const store: FakeStore = { products: products.map((row) => ({ ...row })) };
+    const db = queueDb(store);
+    await submitOp(
+      'set_prices',
+      { items: [{ product_id: 'p1', price: 13000, base_price: 12000 }] },
+      { db, nudge: () => undefined },
+    );
+    const queued = db.store.pending_ops?.[0] as Record<string, unknown>;
+    queued.attempts = 5;
+    await drainPendingOps({ db, call: async () => ({ data: { status: 'applied' } }) });
+    expect(db.store.pending_ops?.[0]?.status).toBe('failed');
+
+    const entry = listFailedUploads()[0];
+    const sent: Record<string, unknown>[] = [];
+    await retryFailed(entry!, {
+      db,
+      nudge: () => {
+        void requestDrain({
+          db,
+          call: async (payload: Record<string, unknown>) => {
+            sent.push(payload);
+            return { data: { status: 'applied' } };
+          },
+        });
+      },
+    });
+
+    await expect.poll(() => sent.length).toBe(1);
+    expect(db.store.pending_ops?.[0]?.status).toBe('done');
+    expect(db.store.pending_ops?.[0]?.attempts).toBe(0);
+    clearQueueDirty();
   });
 });
