@@ -6,7 +6,7 @@
 -- مربوط بالعملية.
 begin;
 set search_path = public, extensions;
-select plan(51);
+select plan(52);
 
 insert into public.shops (id, name) values
   ('55555555-5555-4555-8555-555555555555', 'shop-p2');
@@ -67,13 +67,13 @@ select is(
   'الصنف الجديد اتكتب باسم مقصوص وترتيب آخر القايمة'
 );
 
--- 3. الكاشير من غير manage_products → مراجعة بسبب الصلاحية.
+-- 3. الكاشير من غير manage_products → رفض نهائي (مالك بس، 0034).
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000012"}';
 select is(
   (public.apply_operation('{"kind":"create_product","op_id":"a1000000-0000-4000-8000-000000000002","name":"بصل","unit":"kg"}'::jsonb))->>'reason',
-  'permission_pending',
-  'الكاشير من غير manage_products بيروح مراجعة مش رفض نهائي'
+  'owner_only',
+  'الكاشير من غير manage_products مرفوض نهائي (الأصناف مالك بس)'
 );
 
 -- 4. نفس الكاشير بيغيّر سعر (daily_prices مفتوحة) → applied.
@@ -113,19 +113,19 @@ select is(
   'entity_revisions: صف واحد للصنف اللي اتغير ومربوط بالعملية'
 );
 
--- 8. الكاشير يحاول يغيّر اسم صنف من نفس الجهاز → مراجعة بسبب الصلاحية.
+-- 8. الكاشير يحاول يغيّر اسم صنف من نفس الجهاز → رفض نهائي (0034).
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000012"}';
 select is(
   (public.apply_operation('{"kind":"update_product","op_id":"a1000000-0000-4000-8000-000000000004","product_id":"66666666-0000-4000-8000-000000000001","name":"لحمة بلدي"}'::jsonb))->>'reason',
-  'permission_pending',
+  'owner_only',
   'الكاشير بـdaily_prices مرفوض على تغيير الاسم'
 );
 
 -- 9. ونفس الحكاية على الوحدة.
 select is(
   (public.apply_operation('{"kind":"update_product","op_id":"a1000000-0000-4000-8000-000000000005","product_id":"66666666-0000-4000-8000-000000000001","unit":"piece"}'::jsonb))->>'reason',
-  'permission_pending',
+  'owner_only',
   'الكاشير بـdaily_prices مرفوض على تغيير الوحدة'
 );
 
@@ -137,15 +137,26 @@ select is(
   'المالك بيمنح manage_products'
 );
 
--- 11. بعد المنح الكاشير يعدّل اسم صنف → applied.
+-- 11. بعد المنح الكاشير لسه مرفوض: المفتاح اتمنح، والنوع بقى مالك-بس في
+--     0034. الشاشة كانت مالك-بس أصلًا، فده اللي بيمنع السيرفر يبقى أوسع منها.
 set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000012"}';
 select is(
-  (public.apply_operation('{"kind":"update_product","op_id":"a1000000-0000-4000-8000-000000000007","product_id":"66666666-0000-4000-8000-000000000001","name":"لحمة بلدي"}'::jsonb))->>'status',
-  'applied',
-  'الكاشير بصلاحية إدارة الأصناف يعدّل الاسم'
+  (public.apply_operation('{"kind":"update_product","op_id":"a1000000-0000-4000-8000-000000000007","product_id":"66666666-0000-4000-8000-000000000001","name":"لحمة بلدي"}'::jsonb))->>'reason',
+  'owner_only',
+  'الكاشير بصلاحية إدارة الأصناف لسه مرفوض (مالك بس)'
+);
+
+-- 11ب. والمفتاح فضل في الجدول بقيمته اللي المالك حطها.
+reset role;
+select is(
+  (select p.allowed::text from public.cashier_permissions p
+   where p.shop_id = '55555555-5555-4555-8555-555555555555' and p.action = 'manage_products'),
+  'true',
+  'مفتاح manage_products فضل في الجدول بقيمته'
 );
 
 -- 12. تغيير وحدة صنف اتباع → unit_locked (حتى لو الفاتورة لسه مفتوحة).
+set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000011"}';
 select is(
   (public.apply_operation('{"kind":"update_product","op_id":"a1000000-0000-4000-8000-000000000008","product_id":"66666666-0000-4000-8000-000000000003","unit":"kg"}'::jsonb))->>'reason',
   'unit_locked',
@@ -257,7 +268,8 @@ select is(
   'credit_limit في إنشاء العميل مرفوض'
 );
 
--- 23. تعديل بيانات العميل الأساسية → applied، وnull بيمسح الهاتف.
+-- 23. تعديل بيانات العميل الأساسية → applied (مالك، 0034)، وnull بيمسح الهاتف.
+set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000011"}';
 select is(
   (public.apply_operation('{"kind":"update_customer","op_id":"a1000000-0000-4000-8000-000000000019","customer_id":"99999999-0000-4000-8000-000000000001","note":"بيدفع آخر الشهر","phone":null}'::jsonb))->>'status',
   'applied',
@@ -290,12 +302,12 @@ select is(
 
 -- ---------- credit_limit بالتلات حالات ----------
 
--- 26. الكاشير من غير set_credit_limit → مراجعة بسبب الصلاحية.
+-- 26. الكاشير على set_credit_limit → رفض نهائي (مالك بس، 0034).
 set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000012"}';
 select is(
   (public.apply_operation('{"kind":"set_credit_limit","op_id":"a1000000-0000-4000-8000-000000000022","customer_id":"99999999-0000-4000-8000-000000000001","credit_limit":5000,"base_credit_limit":null}'::jsonb))->>'reason',
-  'permission_pending',
-  'الكاشير من غير set_credit_limit مرفوض'
+  'owner_only',
+  'الكاشير مرفوض على حد الدين حتى لو المفتاح مفتوح'
 );
 
 -- 27. غياب `base_credit_limit` = bad_payload (المفتاحين إلزاميين صراحةً).
@@ -431,13 +443,13 @@ select is(
   'مفيش صف مراجعة لتعديل ما غيّرش حاجة'
 );
 
--- 38. المراجعة بسبب الصلاحية اتسجلت في الطابور بسببها.
+-- 38. طلب الأصناف اترفض نهائيًا، فمفيش صف مراجعة ليه (0034).
 reset role;
 select is(
-  (select q.reason from public.review_queue q
+  (select count(*)::int from public.review_queue q
    where q.op_id = 'a1000000-0000-4000-8000-000000000002'),
-  'permission_pending',
-  'طلب الكاشير اللي صلاحيته مقفولة اتسجل في المراجعة بسبب permission_pending'
+  0,
+  'طلب الأصناف مالك-بس: رفض فوري ومن غير صف مراجعة'
 );
 
 -- 39. والرفض على السعر نطاقه مشترك (الكاشير شايفه).
