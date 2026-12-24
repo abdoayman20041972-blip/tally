@@ -446,5 +446,26 @@ select is(
   'رفض السعر نطاقه مشترك'
 );
 
+-- 40. مفتاح إلزامي غايب = bad_payload، مش استثناء ولا تعليق في المراجعة.
+select is(
+  (public.apply_operation('{"kind":"create_customer","op_id":"a1000000-0000-4000-8000-000000000041","phone":"01111111111"}'::jsonb))->>'reason',
+  'bad_payload',
+  'عميل جديد من غير اسم بيترفض بـbad_payload'
+);
+
+-- 41. ونفس الحاجة للصنف.
+select is(
+  (public.apply_operation('{"kind":"create_product","op_id":"a1000000-0000-4000-8000-000000000042","unit":"kg"}'::jsonb))->>'reason',
+  'bad_payload',
+  'صنف جديد من غير اسم بيترفض بـbad_payload'
+);
+
+-- 42. و`active` الغايب في الإيقاف.
+select is(
+  (public.apply_operation('{"kind":"set_product_active","op_id":"a1000000-0000-4000-8000-000000000043","product_id":"66666666-0000-4000-8000-000000000001"}'::jsonb))->>'reason',
+  'bad_payload',
+  'إيقاف صنف من غير active بيترفض بـbad_payload'
+);
+
 select * from finish();
 rollback;

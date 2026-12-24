@@ -346,6 +346,12 @@ begin
         return 'bad_payload';
       end if;
     end if;
+    -- المفتاح الغايب مش «قيمة غلط»: jsonb_typeof(NULL) بيرجع NULL فكل الفحوص
+    -- اللي بعده بتعدي، والـINSERT بعدها بيرمي استثناء والعملية تتعلق في المراجعة
+    -- بـserver_error (مراجعة ميوز 1، عالي-3).
+    if p_kind = 'create_product' and not (p_payload ? 'name') then
+      return 'bad_payload';
+    end if;
     if p_payload ? 'name' then
       if jsonb_typeof(p_payload->'name') <> 'string'
          or char_length(btrim(p_payload->>'name')) = 0
@@ -390,7 +396,7 @@ begin
     ) then
       return 'bad_payload';
     end if;
-    if jsonb_typeof(p_payload->'active') <> 'boolean' then
+    if not (p_payload ? 'active') or jsonb_typeof(p_payload->'active') <> 'boolean' then
       return 'bad_payload';
     end if;
   elsif p_kind = 'reorder_products' then
@@ -457,7 +463,7 @@ begin
       end if;
     end loop;
   elsif p_kind = 'create_customer' then
-    if jsonb_typeof(p_payload->'name') <> 'string'
+    if not (p_payload ? 'name') or jsonb_typeof(p_payload->'name') <> 'string'
        or char_length(btrim(p_payload->>'name')) = 0
        or char_length(btrim(p_payload->>'name')) > 80 then
       return 'bad_payload';
@@ -517,7 +523,7 @@ begin
     ) then
       return 'bad_payload';
     end if;
-    if jsonb_typeof(p_payload->'active') <> 'boolean' then
+    if not (p_payload ? 'active') or jsonb_typeof(p_payload->'active') <> 'boolean' then
       return 'bad_payload';
     end if;
   elsif p_kind = 'set_credit_limit' then
