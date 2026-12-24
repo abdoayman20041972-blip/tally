@@ -17,6 +17,7 @@ import {
   type ProductRow,
 } from '../../data/repos/products';
 import type { ProductUnit } from '../../domain/products';
+import { currentShopId } from '../../data/repos/op-log';
 
 export interface ProductCreateInput {
   name: string;
@@ -44,7 +45,10 @@ export interface ProductsSource {
 
 /** النسخة الحقيقية: القاعدة المحلية + بوابة الكتابة. */
 export const productsSource: ProductsSource = {
-  list: listProducts,
+  async list() {
+    const shopId = await currentShopId();
+    return shopId ? listProducts(shopId) : [];
+  },
   pendingCreates: listPendingProductCreates,
   lockedIds: listLockedProductIds,
   async create(input) {

@@ -10,6 +10,7 @@ import {
   savePrices,
   type ProductRow,
 } from '../../data/repos/products';
+import { currentShopId } from '../../data/repos/op-log';
 
 export interface PricesSource {
   /** الأصناف الشغالة بس — الموقوف مش بيتباع. */
@@ -20,7 +21,10 @@ export interface PricesSource {
 
 export const pricesSource: PricesSource = {
   async list() {
-    const rows = await listProducts();
+    // المحل من الجلسة: صفوف محل تاني ما توصلش لشاشة الأسعار أصلًا.
+    const shopId = await currentShopId();
+    if (!shopId) return [];
+    const rows = await listProducts(shopId);
     return rows.filter((row) => row.active);
   },
   lockedIds: listLockedProductIds,

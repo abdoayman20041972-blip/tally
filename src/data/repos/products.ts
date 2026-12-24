@@ -30,10 +30,24 @@ interface RawProduct {
   active: number | boolean | null;
 }
 
-/** كل الأصناف (الشغالة والموقوفة) بترتيب العرض. */
-export async function listProducts(): Promise<ProductRow[]> {
-  const rows = await getDb().getAll<RawProduct>(
-    'SELECT id, name, unit, price, sort, active FROM products ORDER BY sort, name',
+/** أقل واجهة قراءة محتاجينها (بتخلي الشاشة تتختبر من غير قاعدة حقيقية). */
+export interface ProductReadDb {
+  getAll<T>(sql: string, params: unknown[]): Promise<T[]>;
+}
+
+/**
+ * كل أصناف المحل (الشغالة والموقوفة) بترتيب العرض.
+ *
+ * الفلتر بالمحل مش زيادة: القاعدة المحلية ممكن يكون فيها صفوف محل تاني (حساب
+ * ليه عضوية في أكتر من محل، أو صفوف سابقة على نفس الجهاز). من غير الفلتر
+ * الشاشة بتعرض أصناف محل مش بتاعها، وأي تعديل عليها بيرجع مرفوض من السيرفر
+ * برسالة مش مفهومة — نفس السبب اللي مكتوب في `listCustomers`.
+ */
+export async function listProducts(shopId: string, db?: ProductReadDb): Promise<ProductRow[]> {
+  const read = db ?? (getDb() as unknown as ProductReadDb);
+  const rows = await read.getAll<RawProduct>(
+    'SELECT id, name, unit, price, sort, active FROM products WHERE shop_id = ? ORDER BY sort, name',
+    [shopId],
   );
   return rows.map((row) => ({
     id: row.id,
