@@ -2,11 +2,12 @@
  * شاشة «سجل العمليات» (قرار عبده، 23 ديسمبر): متاحة من الإعدادات لكل دور.
  *
  * اللي بيوصل للجهاز هو اللي بيتعرض: الكاشير صفوفه هو، والمالك (أو الكاشير
- * الممنوح) كل صفوف المحل — الفلتر على السيرفر في 0028، والشاشة بتقرا المحلي بس.
+ * الممنوح) كل صفوف المحل. الفلتر على السيرفر في 0028 (السياسة والاستريم)،
+ * وبنفس الشرط في القراءة المحلية كمان عشان جهاز فضل فيه صفوف حساب سابق.
  */
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n/ar';
-import { currentShopId, listOperations } from '../../data/repos/op-log';
+import { currentLogViewer, listOperations } from '../../data/repos/op-log';
 import { groupOperations, type OperationSection } from '../../domain/op-log-group';
 import { OperationsSections } from './OperationsSections';
 
@@ -18,13 +19,13 @@ export function OperationsPage() {
     let alive = true;
     void (async () => {
       try {
-        const shopId = await currentShopId();
+        const viewer = await currentLogViewer();
         if (!alive) return;
-        if (!shopId) {
+        if (!viewer) {
           setSections([]);
           return;
         }
-        const rows = await listOperations(shopId);
+        const rows = await listOperations(viewer);
         if (!alive) return;
         setSections(groupOperations(rows));
       } catch {

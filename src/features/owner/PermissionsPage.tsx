@@ -13,6 +13,7 @@ import {
   type MemberLogAccessRow,
 } from '../../data/repos/op-log';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
+import { isOwnerOnlyPermission } from '../../domain/permissions';
 import { permissionLabelKey } from './permission-text';
 
 type Screen = 'checking' | 'denied' | 'ready';
@@ -102,20 +103,32 @@ export function PermissionsPage() {
           </p>
         ) : null}
         <ul className="list">
-          {rows.map((row) => (
-            <li className="list__row" key={row.action}>
-              <span>{t(permissionLabelKey(row.action))}</span>
-              <button
-                type="button"
-                className={`btn btn--sm ${row.allowed ? 'btn--secondary' : 'btn--ghost'}`}
-                aria-pressed={row.allowed}
-                disabled={busy === row.action}
-                onClick={() => void toggle(row)}
-              >
-                {row.allowed ? t('permissionAllowed') : t('permissionDenied')}
-              </button>
-            </li>
-          ))}
+          {rows.map((row) => {
+            // مفاتيح مالك-بس (0034): السيرفر بيرفض أنواعها قبل ما يبص على
+            // المفتاح، فالزر بيتقفل بدل ما يوعد بحاجة مش بتتنفذ.
+            const ownerOnly = isOwnerOnlyPermission(row.action);
+            return (
+              <li className="list__row" key={row.action}>
+                <span>
+                  {t(permissionLabelKey(row.action))}
+                  {ownerOnly ? <span className="muted">{t('permissionOwnerOnlyHint')}</span> : null}
+                </span>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${row.allowed ? 'btn--secondary' : 'btn--ghost'}`}
+                  aria-pressed={ownerOnly ? undefined : row.allowed}
+                  disabled={ownerOnly || busy === row.action}
+                  onClick={() => void toggle(row)}
+                >
+                  {ownerOnly
+                    ? t('permissionOwnerOnly')
+                    : row.allowed
+                      ? t('permissionAllowed')
+                      : t('permissionDenied')}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </section>
 
