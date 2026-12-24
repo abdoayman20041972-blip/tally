@@ -272,3 +272,19 @@ export async function isFieldLocked(table: string, id: string): Promise<boolean>
 export async function pendingOpCount(): Promise<number> {
   return countQueued(defaultDb());
 }
+
+/**
+ * عدد العمليات المستنية الرفع، مع تسامح مع مخطط أقدم من المرحلة 2.
+ *
+ * الجهاز اللي عليه بناء قديم (قبل `pending_ops`) مالهوش طابور عمليات أصلًا،
+ * فغياب الجدول معناه صفر عمليات مش «مش عارف». أي فشل تاني بيطلع للنداء اللي
+ * فوقه عشان يقرر (الخروج والتصفير بيقفلوا عند «مش عارف»).
+ */
+export async function pendingOpCountOrMissing(): Promise<number> {
+  try {
+    return await countQueued(defaultDb());
+  } catch (error) {
+    if (/no such table/i.test(String((error as { message?: string })?.message ?? ''))) return 0;
+    throw error;
+  }
+}

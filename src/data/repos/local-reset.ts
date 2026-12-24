@@ -12,15 +12,25 @@ import {
   type PendingCount,
 } from '../../domain/local-reset';
 import { clearSyncLocalState } from '../sync';
+import { countPendingWork } from './sync-status';
+import { pendingOpCountOrMissing } from './pending-ops';
 
-/** عدد صفوف الطابور غير المرفوع، أو 'unknown' لو القراءة نفسها فشلت. */
+/**
+ * عدد صفوف الطابور غير المرفوع من الطابورين، أو 'unknown' لو القراءة فشلت.
+ *
+ * `ps_crud` لوحده مش كفاية: عمليات المرحلة 2 (إنشاء صنف/عميل، ترتيب، رصيد
+ * افتتاحي) مالهاش صف هناك، فالتصفير كان بيعدّي والطابور مليان (مراجعة جيمناي
+ * هليوم، حرج-1).
+ */
 export async function countPendingUploads(): Promise<PendingCount> {
-  try {
-    const row = await getDb().get<{ n: number }>('select count(*) as n from ps_crud');
-    return row?.n ?? 0;
-  } catch {
-    return 'unknown';
-  }
+  const total = await countPendingWork({
+    crud: async () => {
+      const row = await getDb().get<{ n: number }>('select count(*) as n from ps_crud');
+      return row?.n ?? 0;
+    },
+    ops: pendingOpCountOrMissing,
+  });
+  return total === null ? 'unknown' : total;
 }
 
 export type LocalResetResult =
