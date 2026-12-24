@@ -282,11 +282,11 @@ begin
     ) then
       return 'unknown_action';
     end if;
-    if jsonb_typeof(p_payload->'allowed') <> 'boolean' then
+    if not (p_payload ? 'allowed') or jsonb_typeof(p_payload->'allowed') <> 'boolean' then
       return 'bad_allowed';
     end if;
   elsif p_kind = 'set_member_log_access' then
-    if jsonb_typeof(p_payload->'allowed') <> 'boolean' then
+    if not (p_payload ? 'allowed') or jsonb_typeof(p_payload->'allowed') <> 'boolean' then
       return 'bad_allowed';
     end if;
     begin

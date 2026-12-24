@@ -6,7 +6,7 @@
 -- مربوط بالعملية.
 begin;
 set search_path = public, extensions;
-select plan(48);
+select plan(51);
 
 insert into public.shops (id, name) values
   ('55555555-5555-4555-8555-555555555555', 'shop-p2');

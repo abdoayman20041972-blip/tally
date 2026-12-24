@@ -8,6 +8,7 @@ import { bool, text, updateRow } from './helpers';
 const setCashierPermission: OpSpec = {
   kind: 'set_cashier_permission',
   tables: ['cashier_permissions'],
+  touched: () => ['allowed'],
   payload: (values) => {
     const action = text(values.action);
     const allowed = bool(values.allowed);
@@ -34,6 +35,7 @@ const setCashierPermission: OpSpec = {
 const setMemberLogAccess: OpSpec = {
   kind: 'set_member_log_access',
   tables: ['shop_members'],
+  touched: () => ['can_view_all_logs'],
   payload: (values) => {
     const memberId = text(values.member_id);
     const allowed = bool(values.allowed);
@@ -53,6 +55,7 @@ const setMemberLogAccess: OpSpec = {
 const updateSetting: OpSpec = {
   kind: 'update_setting',
   tables: ['settings'],
+  touched: () => ['value'],
   payload: (values) => {
     const key = text(values.key);
     const value = values.value;
