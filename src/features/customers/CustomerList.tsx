@@ -113,6 +113,9 @@ export function CustomerList({
                   {t('openingTitle')}
                 </Button>
               ) : null}
+              {canSetLimit && openingPending ? (
+                <span className="muted">{t('openingPendingHint')}</span>
+              ) : null}
             </div>
           </li>
         );

@@ -16,9 +16,9 @@
 **اتقفل 23 ديسمبر:** `powersync/sync-streams.yaml` بقى بيفلتر بجملة `IN (SELECT ...)`
 مربوطة بعضوية المحل، والفلتر اتنشر مع باقي الاستريمات. النص اللي تحت محفوظ للتاريخ.
 
-**فلتر الـstream على `poc_notes` كان مؤجل.** `powersync/sync-streams.yaml` لسه بينشر
-`SELECT * FROM poc_notes` من غير فلتر محل، فالـRLS الجديدة بتحمي القراءة والكتابة عبر
-PostgREST بس مش بتمنع تنزيل صفوف المحلات التانية على الجهاز.
+**فلتر الـstream على `poc_notes` كان مؤجل.** وقتها كان `powersync/sync-streams.yaml`
+بينشر `SELECT * FROM poc_notes` من غير فلتر محل، فالـRLS كانت بتحمي القراءة والكتابة
+عبر PostgREST بس مش بتمنع تنزيل صفوف المحلات التانية على الجهاز.
 
 - **السبب:** الفلتر محتاج parameter (`shop_id`) متعرّف في إعدادات PowerSync ومربوط
   بالـclaim، وشكل الـstream الجديد — وده شغل المرحلة 1 مع الـAccess Token Hook.
