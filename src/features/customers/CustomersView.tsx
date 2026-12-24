@@ -19,6 +19,7 @@ export interface CustomersViewProps {
   pending: PendingCustomer[];
   lockedIds: string[];
   openingDoneIds: string[];
+  openingPendingIds: string[];
   query: string;
   sort: SortMode;
   status: 'loading' | 'ready' | 'error';
@@ -87,6 +88,7 @@ export function CustomersView(props: CustomersViewProps) {
             pending={pending}
             lockedIds={props.lockedIds}
             openingDoneIds={props.openingDoneIds}
+            openingPendingIds={props.openingPendingIds}
             canManage={canManage}
             canSetLimit={canSetLimit}
             busyId={props.busyId}

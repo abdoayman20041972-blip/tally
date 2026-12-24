@@ -24,6 +24,8 @@ export interface CustomerListProps {
   onCreditLimit: (row: CustomerRow) => void;
   onOpeningBalance: (row: CustomerRow) => void;
   openingDoneIds: string[];
+  /** عليهم قيد افتتاحي لسه في الطابور. */
+  openingPendingIds: string[];
 }
 
 export function CustomerList({
@@ -38,6 +40,7 @@ export function CustomerList({
   onCreditLimit,
   onOpeningBalance,
   openingDoneIds,
+  openingPendingIds,
 }: CustomerListProps) {
   return (
     <ul className="list">
@@ -57,6 +60,7 @@ export function CustomerList({
         const side = balanceSide(row.balance);
         const locked = lockedIds.includes(row.id);
         const openingDone = openingDoneIds.includes(row.id);
+        const openingPending = openingPendingIds.includes(row.id);
         return (
           <li className="list__row list__row--wrap" key={row.id}>
             <div className="list__member">
@@ -104,7 +108,7 @@ export function CustomerList({
                   {t('customersLimitLabel')}
                 </Button>
               ) : null}
-              {canSetLimit && !openingDone ? (
+              {canSetLimit && !openingDone && !openingPending ? (
                 <Button variant="ghost" onClick={() => onOpeningBalance(row)}>
                   {t('openingTitle')}
                 </Button>

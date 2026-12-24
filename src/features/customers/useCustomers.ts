@@ -11,6 +11,7 @@ import {
   listLockedCustomerIds,
   listOpeningBalanceCustomerIds,
   listPendingCustomerCreates,
+  listPendingOpeningBalanceIds,
   type PendingCustomer,
 } from '../../data/repos/customers';
 import type { CustomerRow } from '../../domain/customers';
@@ -23,6 +24,8 @@ export interface CustomersData {
   pending: PendingCustomer[];
   lockedIds: string[];
   openingDoneIds: string[];
+  /** عليهم قيد افتتاحي في الطابور لسه ما اترفعش. */
+  openingPendingIds: string[];
   shopId: string | null;
 }
 
@@ -32,6 +35,7 @@ const EMPTY: CustomersData = {
   pending: [],
   lockedIds: [],
   openingDoneIds: [],
+  openingPendingIds: [],
   shopId: null,
 };
 
@@ -47,13 +51,22 @@ export function useCustomers() {
         setData({ ...EMPTY, status: 'ready' });
         return;
       }
-      const [rows, pending, lockedIds, openingDoneIds] = await Promise.all([
+      const [rows, pending, lockedIds, openingDoneIds, openingPendingIds] = await Promise.all([
         listCustomers(shopId),
         listPendingCustomerCreates(),
         listLockedCustomerIds(),
         listOpeningBalanceCustomerIds(shopId),
+        listPendingOpeningBalanceIds(),
       ]);
-      setData({ status: 'ready', rows, pending, lockedIds, openingDoneIds, shopId });
+      setData({
+        status: 'ready',
+        rows,
+        pending,
+        lockedIds,
+        openingDoneIds,
+        openingPendingIds,
+        shopId,
+      });
     } catch {
       setData((current) => ({ ...current, status: 'error' }));
     }
