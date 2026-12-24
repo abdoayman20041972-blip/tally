@@ -48,7 +48,7 @@ jobs:
       - name: Unit tests (prune rules, naming, manifest)
         run: node --test scripts/backups/test/*.test.mjs
       - name: Install clients
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client age
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client-16 age
       - name: Start Postgres (wal_level=logical for the powersync publication)
         run: |
           docker run -d --name drill-pg -p 5432:5432 \
@@ -96,7 +96,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install clients
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client age
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client-16 age
       - name: Backup
         run: node scripts/backups/backup.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
       - name: Prune
@@ -123,7 +123,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install psql
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
       - name: Supabase ping (daily)
         if: github.event.schedule != '30 5 * * 1,4'
         env:
