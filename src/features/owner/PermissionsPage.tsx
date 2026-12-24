@@ -116,7 +116,7 @@ export function PermissionsPage() {
                 <button
                   type="button"
                   className={`btn btn--sm ${row.allowed ? 'btn--secondary' : 'btn--ghost'}`}
-                  aria-pressed={row.allowed}
+                  aria-pressed={ownerOnly ? undefined : row.allowed}
                   disabled={ownerOnly || busy === row.action}
                   onClick={() => void toggle(row)}
                 >
