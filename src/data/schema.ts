@@ -79,7 +79,6 @@ const entityRevisions = new Table({
   created_at: column.text,
 });
 
-/** جدول تجربة المرحلة 0 بس (PoC) — بيتشال في المرحلة 1. */
 const pocNotes = new Table({
   shop_id: column.text,
   body: column.text,
@@ -206,7 +205,6 @@ const supplierLedger = new Table({
   created_at: column.text,
   created_by: column.text,
 });
-/** المصروفات (المرحلة 5): الفئة بلقطة اسمها، والإلغاء بالسبب. */
 const expenses = new Table({
   shop_id: column.text,
   category: column.text,
