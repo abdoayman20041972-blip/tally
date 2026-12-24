@@ -27,33 +27,6 @@
 -- مسموح، والسيرفر بيرفض برضه لو الشاشة غلطت أو الحالة اتغيّرت بين القراءة
 -- والرفع (جهاز تاني سجّل قيد في الوقت ده).
 
--- رفض عملية بحيث إعادة إرسالها ترجّع السبب الحقيقي: `log_rejected_op` (0023)
--- بيكتب صف `op_log` بمعرّف عشوائي، و`replay_reply` (0032) بتقرا السبب من الصف
--- اللي `id = op_id`، فكانت بترجع `already_rejected` العامة (مراجعة ميوز، جولة 5،
--- عالي-2أ). هنا الصف بياخد معرّف العملية نفسه، زي ما `execute_operation` بتعمل
--- في العمليات الناجحة.
-create or replace function public.mark_rejected_op(
-  p_shop uuid, p_user uuid, p_op uuid, p_kind text, p_reason text, p_scope text
-)
-returns void
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-begin
-  update public.applied_ops set status = 'rejected' where id = p_op;
-  insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
-  values (
-    p_op, p_shop, now(), p_user, coalesce(p_kind, 'unknown'), 'rejected', p_op,
-    p_reason, coalesce(p_scope, 'owner'), jsonb_build_object('reason', p_reason)
-  )
-  on conflict (id) do nothing;
-end;
-$$;
-
-revoke all on function public.mark_rejected_op(uuid, uuid, uuid, text, text, text) from public;
-revoke all on function public.mark_rejected_op(uuid, uuid, uuid, text, text, text) from anon, authenticated;
-
 alter function public.apply_operation(jsonb) rename to apply_operation_0032;
 revoke all on function public.apply_operation_0032(jsonb) from public;
 revoke all on function public.apply_operation_0032(jsonb) from anon, authenticated;
@@ -105,8 +78,9 @@ begin
   end if;
 
   -- إعادة الإرسال بتمر على `replay_reply` الأول زي باقي الأنواع: بترجّع السبب
-  -- الحقيقي لعملية اترفضت، وبتمنع تسريب حالة عملية من محل تاني (مراجعة ميوز،
-  -- جولة 5، عالي-2أ وب). بعدها الإدخال تحت فاضل كحارس سباق.
+  -- الحقيقي لعملية اترفضت (الصف في `op_log` بيتكتب بمعرّف العملية في
+  -- `log_rejected_op`، 0023)، وبتمنع تسريب حالة عملية من محل تاني (مراجعة
+  -- ميوز، جولة 5، عالي-2أ وب). بعدها الإدخال تحت فاضل كحارس سباق.
   v_reply := public.replay_reply(v_op_id);
   if v_reply is not null then
     return v_reply;
@@ -147,7 +121,7 @@ begin
     if v_shop is null then
       update public.applied_ops set status = 'rejected' where id = v_op_id;
     else
-      perform public.mark_rejected_op(v_shop, v_user, v_op_id, v_kind, 'member_inactive', 'owner');
+      perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, 'member_inactive', 'owner');
     end if;
     return jsonb_build_object('status', 'rejected', 'reason', 'member_inactive', 'op_id', v_op_id);
   end if;
@@ -162,13 +136,13 @@ begin
 
   -- مالك بس، زي تسجيل الرصيد الافتتاحي نفسه (0031): الكاشير ما بيلغيش قيد مالك.
   if v_role is distinct from 'owner' then
-    perform public.mark_rejected_op(v_shop, v_user, v_op_id, v_kind, 'owner_only', 'owner');
+    perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, 'owner_only', 'owner');
     return jsonb_build_object('status', 'rejected', 'reason', 'owner_only', 'op_id', v_op_id);
   end if;
 
   -- سقف الحمولة زي 0031 (32KB) — العقد واحد في كل الأنواع (ميوز، جولة 5، منخفض-2).
   if octet_length(payload::text) > 32768 then
-    perform public.mark_rejected_op(v_shop, v_user, v_op_id, v_kind, 'bad_payload', 'owner');
+    perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, 'bad_payload', 'owner');
     return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload', 'op_id', v_op_id);
   end if;
 
@@ -180,7 +154,7 @@ begin
   from jsonb_object_keys(payload) k
   where k <> all (v_allowed_keys);
   if v_extra is not null then
-    perform public.mark_rejected_op(v_shop, v_user, v_op_id, v_kind, 'bad_payload', 'owner');
+    perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, 'bad_payload', 'owner');
     return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload', 'op_id', v_op_id);
   end if;
 
@@ -200,7 +174,7 @@ begin
   from public.customers c
   where c.id = v_customer_id and c.shop_id = v_shop;
   if v_customer.id is null then
-    perform public.mark_rejected_op(v_shop, v_user, v_op_id, v_kind, 'bad_payload', 'owner');
+    perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, 'bad_payload', 'owner');
     return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload', 'op_id', v_op_id);
   end if;
 
@@ -213,7 +187,7 @@ begin
     and l.reason = 'opening_balance';
 
   if v_ledger.id is null then
-    perform public.mark_rejected_op(v_shop, v_user, v_op_id, v_kind, 'opening_balance_missing', 'owner');
+    perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, 'opening_balance_missing', 'owner');
     return jsonb_build_object(
       'status', 'rejected', 'reason', 'opening_balance_missing', 'op_id', v_op_id
     );
@@ -227,7 +201,7 @@ begin
     and l.id <> v_ledger.id;
 
   if v_others > 0 then
-    perform public.mark_rejected_op(v_shop, v_user, v_op_id, v_kind, 'opening_balance_has_entries', 'owner');
+    perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, 'opening_balance_has_entries', 'owner');
     return jsonb_build_object(
       'status', 'rejected', 'reason', 'opening_balance_has_entries', 'op_id', v_op_id
     );
@@ -239,7 +213,7 @@ begin
   if v_rows <> 1 then
     -- القيد اختفى بين القراءة والحذف (أو اتغيّر محلّه): نفس رد «مفيش قيد
     -- افتتاحي»، مش استثناء بيعيد المحاولة على حالة خلصت.
-    perform public.mark_rejected_op(v_shop, v_user, v_op_id, v_kind, 'opening_balance_missing', 'owner');
+    perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, 'opening_balance_missing', 'owner');
     return jsonb_build_object(
       'status', 'rejected', 'reason', 'opening_balance_missing', 'op_id', v_op_id
     );

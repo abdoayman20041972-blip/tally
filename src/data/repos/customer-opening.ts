@@ -68,6 +68,9 @@ export async function listPendingOpeningBalanceIds(db?: QueueTx): Promise<string
  * عملاء إلغاؤهم مش مسموح دلوقتي لأن فيه إلغاء سابق لسه ما نزلش على الجهاز:
  *
  * - `queued` / `review` / `failed`: العملية نفسها مستنية.
+ * - `rejected`: مالهاش لازمة هنا — السيرفر ما نفّذش قطعًا، والقيد لسه مكانه،
+ *   وإلغاء جديد بالـ`ledger_id` آمن. حجبها كان بيخفي الزرار أسبوع (لحد
+ *   `pruneOps`) ونص «مستني الرفع» بيقول حاجة غلط (مراجعة ميوز، متوسط-جديد-1).
  * - `done`: السيرفر نفّذها، بس الحذف لسه ما وصلش بالمزامنة والقيد لسه في
  *   القاعدة المحلية. من غير الحالة دي الزرار كان بيرجع يظهر في الفترة دي
  *   ودوسة تانية بتبعت إلغاء على قيد اتشال (مراجعة ميوز، جولة 5، متوسط-2).
@@ -89,6 +92,7 @@ export async function listBlockedOpeningCancelCustomerIds(db?: QueueTx): Promise
     }
     const customerId = payload?.customer_id;
     if (typeof customerId !== 'string') continue;
+    if (row.status === 'rejected') continue;
     if (row.status !== 'done') {
       blocked.add(customerId);
       continue;

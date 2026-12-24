@@ -285,6 +285,10 @@ describe('قراءات شاشة العملاء على المخطط المحلي'
     // الحذف نزل بالمزامنة: القيد مش موجود، فمفيش داعي نمنع.
     db.prepare("DELETE FROM customer_ledger WHERE id = 'l1'").run();
     await expect(listBlockedOpeningCancelCustomerIds(queue)).resolves.toEqual([]);
+
+    // عملية اترفضت: السيرفر ما نفّذش، فمش منع (وإلا الزرار يختفي أسبوع).
+    db.prepare("UPDATE pending_ops SET status = 'rejected' WHERE op_id = 'op-cancel'").run();
+    await expect(listBlockedOpeningCancelCustomerIds(queue)).resolves.toEqual([]);
   });
 
   it('العميل المستني الرفع والحقل المقفول بيقروا من الطابور', async () => {

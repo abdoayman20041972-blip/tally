@@ -11,8 +11,14 @@ import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
 import { toastStore } from '../../ui/toast-store';
 import { usePermissions } from '../permissions/usePermissions';
-import { filterCustomers, type CustomerRow, type SortMode } from '../../domain/customers';
+import {
+  balanceSide,
+  filterCustomers,
+  type CustomerRow,
+  type SortMode,
+} from '../../domain/customers';
 import { formatMoney } from '../../domain/money';
+import { balanceSideText } from './customer-text';
 import {
   createCustomer,
   setCreditLimit,
@@ -214,6 +220,7 @@ export function CustomersPage() {
           {t('openingCancelBody', {
             name: cancelling?.name ?? '',
             amount: formatMoney(Math.abs(cancelling?.balance ?? 0)),
+            side: balanceSideText(balanceSide(cancelling?.balance ?? 0)),
           })}
         </p>
       </Dialog>
