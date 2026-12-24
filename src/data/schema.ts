@@ -159,7 +159,6 @@ const reviewQueue = new Table({
   created_at: column.text,
 });
 
-
 /**
  * الفواتير (المرحلة 3، بند 3) — قراءة للعضوية النشطة (0053)، والكتابة من
  * `apply_operation` بس. `rev` هو عدّاد السيرفر، والجهاز بيبعته `base_rev`

@@ -4,7 +4,6 @@ import { num, text, updateRow } from './helpers';
 import { NOTE_MAX, piastres, PRICE_MAX, PRICE_MIN, RECEIPT_SHAPE, dateOk } from './limits';
 import { lineTotal } from '../../domain/sale';
 import {
-  AMOUNT_MAX,
   BASE_REV_MAX,
   bumpRev,
   insertRow,
@@ -41,7 +40,10 @@ const openSale: OpSpec = {
       payload.customer_id = values.customer_id;
     }
     if ('note' in values) {
-      if (values.note !== null && (typeof values.note !== 'string' || values.note.length > NOTE_MAX)) {
+      if (
+        values.note !== null &&
+        (typeof values.note !== 'string' || values.note.length > NOTE_MAX)
+      ) {
         return null;
       }
       payload.note = values.note;
@@ -222,20 +224,22 @@ const setSaleCustomer: OpSpec = {
     if (!SALE_DEVICE_SHAPE.test(device) || !piastres(baseRev, 0, BASE_REV_MAX)) return null;
     if (!('customer_id' in values)) return null;
     if (values.customer_id !== null && typeof values.customer_id !== 'string') return null;
-    return { sale_id: saleId, device_code: device, base_rev: baseRev, customer_id: values.customer_id };
+    return {
+      sale_id: saleId,
+      device_code: device,
+      base_rev: baseRev,
+      customer_id: values.customer_id,
+    };
   },
   targets: async (_tx, values) => [saleTarget(text(values.sale_id) ?? '')],
   apply: async (tx, values) => {
     const saleId = text(values.sale_id) ?? '';
-    await updateRow(tx, 'sales', saleId, { customer_id: (values.customer_id ?? null) as string | null });
+    await updateRow(tx, 'sales', saleId, {
+      customer_id: (values.customer_id ?? null) as string | null,
+    });
     await bumpRev(tx, saleId);
   },
   touched: () => ['customer_id'],
 };
 
-export const SALE_LINE_SPECS: OpSpec[] = [
-  openSale,
-  addSaleLine,
-  updateSaleLine,
-  setSaleCustomer,
-];
+export const SALE_LINE_SPECS: OpSpec[] = [openSale, addSaleLine, updateSaleLine, setSaleCustomer];

@@ -73,7 +73,8 @@ export function asciiDigits(value: string): string {
   });
 }
 
-export type QtyParse = { ok: true; qty: number } | { ok: false; problem: 'empty' | 'bad' | 'range' };
+export type QtyParse =
+  { ok: true; qty: number } | { ok: false; problem: 'empty' | 'bad' | 'range' };
 
 /**
  * قراءة كمية من الشاشة.

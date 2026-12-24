@@ -53,7 +53,12 @@ export function SaleMobileBar({
         </ul>
         <label className="sale__note">
           <span>{t('saleNote')}</span>
-          <textarea value={note} maxLength={500} onChange={(event) => onNote(event.target.value)} onBlur={onSaveNote} />
+          <textarea
+            value={note}
+            maxLength={500}
+            onChange={(event) => onNote(event.target.value)}
+            onBlur={onSaveNote}
+          />
         </label>
         <Button onClick={onPay} disabled={lines.length === 0}>
           {t('saleFinish')}

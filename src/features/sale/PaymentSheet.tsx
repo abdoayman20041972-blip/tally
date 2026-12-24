@@ -69,7 +69,8 @@ export function PaymentSheet({
   }, [mode, paidText, total]);
 
   const split = paid === null ? null : paymentSplit(total, paid);
-  const over = customer && split ? overLimit(customer.balance, split.onCredit, customer.creditLimit) : false;
+  const over =
+    customer && split ? overLimit(customer.balance, split.onCredit, customer.creditLimit) : false;
 
   const confirm = async () => {
     if (busy) return;

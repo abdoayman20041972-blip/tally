@@ -15,7 +15,14 @@ export interface SalePaymentProps {
   onConfirm: (result: PaymentResult) => Promise<void>;
 }
 
-export function SalePayment({ open, sale, total, customers, onClose, onConfirm }: SalePaymentProps) {
+export function SalePayment({
+  open,
+  sale,
+  total,
+  customers,
+  onClose,
+  onConfirm,
+}: SalePaymentProps) {
   return (
     <PaymentSheet
       open={open}

@@ -14,7 +14,10 @@ const setSaleNote: OpSpec = {
     if (!saleId || !device || baseRev === null) return null;
     if (!SALE_DEVICE_SHAPE.test(device) || !piastres(baseRev, 0, BASE_REV_MAX)) return null;
     if (!('note' in values)) return null;
-    if (values.note !== null && (typeof values.note !== 'string' || values.note.length > NOTE_MAX)) {
+    if (
+      values.note !== null &&
+      (typeof values.note !== 'string' || values.note.length > NOTE_MAX)
+    ) {
       return null;
     }
     return { sale_id: saleId, device_code: device, base_rev: baseRev, note: values.note };
@@ -79,8 +82,4 @@ const voidOpenSale: OpSpec = {
   touched: () => ['status', 'voided_at', 'voided_by', 'void_reason'],
 };
 
-export const SALE_STATUS_SPECS: OpSpec[] = [
-  setSaleNote,
-  takeOverOpenSale,
-  voidOpenSale,
-];
+export const SALE_STATUS_SPECS: OpSpec[] = [setSaleNote, takeOverOpenSale, voidOpenSale];

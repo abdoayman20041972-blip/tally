@@ -12,12 +12,7 @@
  *   بـ`cascade_of`، والصفوف المحلية بترجع لآخر حالة مؤكدة (`before_json`).
  */
 import { reconcileOp } from './ops/reconcile';
-import {
-  listOpsForSale,
-  markBlocked,
-  patchPayload,
-  releaseBlocked,
-} from './repos/op-blocking';
+import { listOpsForSale, markBlocked, patchPayload, releaseBlocked } from './repos/op-blocking';
 import { markOp, parseOp, type QueueDb, type QueueTx } from './repos/pending-ops';
 
 interface QueueRow {
@@ -138,9 +133,7 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
       }
       if (!saleId) return;
       const later = await listOpsForSale(tx, saleId);
-      const chain = later.filter(
-        (next) => next.status === 'blocked' || next.status === 'queued',
-      );
+      const chain = later.filter((next) => next.status === 'blocked' || next.status === 'queued');
       // بالعكس: آخر عملية هي اللي بتترجع الأول، فكل مصالحة تلاقي لقطتها.
       for (const next of [...chain].reverse()) {
         await reconcileOp(tx, next, null);

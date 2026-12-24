@@ -91,16 +91,16 @@ export function daySummary(input: {
   return {
     salesTotal: finals.reduce((sum, sale) => sum + sale.total, 0),
     salesCount: finals.length,
-    cashTotal: payments
-      .filter((row) => row.amount > 0)
-      .reduce((sum, row) => sum + row.amount, 0),
+    cashTotal: payments.filter((row) => row.amount > 0).reduce((sum, row) => sum + row.amount, 0),
     creditTotal: finals.reduce((sum, sale) => sum + sale.onCredit, 0),
-    cashReturns: payments
-      .filter((row) => row.amount < 0)
-      .reduce((sum, row) => sum + row.amount, 0),
+    cashReturns: payments.filter((row) => row.amount < 0).reduce((sum, row) => sum + row.amount, 0),
     collections:
-      -ledger.filter((row) => row.reason === 'collection').reduce((sum, row) => sum + row.amount, 0) -
-      ledger.filter((row) => row.reason === 'collection_void').reduce((sum, row) => sum + row.amount, 0),
+      -ledger
+        .filter((row) => row.reason === 'collection')
+        .reduce((sum, row) => sum + row.amount, 0) -
+      ledger
+        .filter((row) => row.reason === 'collection_void')
+        .reduce((sum, row) => sum + row.amount, 0),
     openCount: input.sales.filter((sale) => sale.status === 'open').length,
     voidCount: input.sales.filter((sale) => sale.status === 'void').length,
   };

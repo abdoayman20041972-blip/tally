@@ -26,7 +26,14 @@ export interface CollectSheetProps {
   onDone: (message: string) => void;
 }
 
-export function CollectSheet({ open, row, canCollect, canVoid, onClose, onDone }: CollectSheetProps) {
+export function CollectSheet({
+  open,
+  row,
+  canCollect,
+  canVoid,
+  onClose,
+  onDone,
+}: CollectSheetProps) {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);

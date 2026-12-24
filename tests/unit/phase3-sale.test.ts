@@ -19,7 +19,12 @@ import {
 } from '../../src/domain/sale';
 import { nextSeq, parseReceiptNo, receiptNo, RECEIPT_SHAPE } from '../../src/domain/receipt';
 import { change, nextCashShortcut, overLimit, paymentSplit } from '../../src/domain/payment';
-import { businessDate, businessDateSkew, daySummary, isSameBusinessDay } from '../../src/domain/report';
+import {
+  businessDate,
+  businessDateSkew,
+  daySummary,
+  isSameBusinessDay,
+} from '../../src/domain/report';
 import { EMPTY_NUMPAD, press } from '../../src/ui/numpad-state';
 
 describe('حساب السطر (خطة 6.1)', () => {
@@ -104,9 +109,7 @@ describe('قراءة الكمية', () => {
 
 describe('بصمة الأسطر (بند 2)', () => {
   it('SHA-256 للسلسلة الفاضية', () => {
-    expect(sha256Hex('')).toBe(
-      'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    );
+    expect(sha256Hex('')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
   });
 
   it('سطر واحد: L1|1000|1250|0', () => {

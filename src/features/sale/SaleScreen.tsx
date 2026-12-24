@@ -12,7 +12,13 @@ import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
-import { EMPTY_NUMPAD, press, reset, type NumpadKey, type NumpadState } from '../../ui/numpad-state';
+import {
+  EMPTY_NUMPAD,
+  press,
+  reset,
+  type NumpadKey,
+  type NumpadState,
+} from '../../ui/numpad-state';
 import { t } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
 import { gramsForAmount, parseQtyInput, saleTotals, type Unit } from '../../domain/sale';
@@ -186,10 +192,14 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
         </Button>
       </header>
 
-      <SaleTabs sales={openSales} activeId={saleId} onPick={(id) => {
-        setSaleId(id);
-        void refreshLines(id);
-      }} />
+      <SaleTabs
+        sales={openSales}
+        activeId={saleId}
+        onPick={(id) => {
+          setSaleId(id);
+          void refreshLines(id);
+        }}
+      />
 
       {message ? (
         <p className="sale__message" role="status">

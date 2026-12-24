@@ -22,7 +22,10 @@ const collectDebt: OpSpec = {
       business_date: businessDate,
     };
     if ('note' in values) {
-      if (values.note !== null && (typeof values.note !== 'string' || values.note.length > NOTE_MAX)) {
+      if (
+        values.note !== null &&
+        (typeof values.note !== 'string' || values.note.length > NOTE_MAX)
+      ) {
         return null;
       }
       payload.note = values.note;

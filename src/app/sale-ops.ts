@@ -255,4 +255,3 @@ export async function peekNextSeq(): Promise<{ deviceCode: string; date: string;
   const date = businessDate(new Date());
   return { deviceCode, date, seq: nextSeq(await nextSeqFor(deviceCode, date)) };
 }
-

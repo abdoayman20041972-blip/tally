@@ -48,7 +48,8 @@ export async function adjustBalance(input: {
   const opening = await openingBalance(input.customerId);
   if (!opening) throw new SaleError('adjust_without_opening_balance');
   const adjusted = await adjustedTotal(input.customerId);
-  if (Math.abs(input.amount) > Math.abs(opening.amount)) throw new SaleError('adjust_exceeds_opening');
+  if (Math.abs(input.amount) > Math.abs(opening.amount))
+    throw new SaleError('adjust_exceeds_opening');
   if (Math.abs(adjusted + input.amount) > Math.abs(opening.amount)) {
     throw new SaleError('adjust_exceeds_opening');
   }
@@ -82,4 +83,3 @@ export async function peekNextSeq(): Promise<{ deviceCode: string; date: string;
   const date = businessDate(new Date());
   return { deviceCode, date, seq: nextSeq(await nextSeqFor(deviceCode, date)) };
 }
-

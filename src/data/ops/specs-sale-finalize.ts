@@ -125,7 +125,16 @@ const finalizeSale: OpSpec = {
       });
     }
   },
-  touched: () => ['total', 'paid_cash', 'on_credit', 'business_date', 'finalized_at', 'status', 'customer_id', 'over_limit'],
+  touched: () => [
+    'total',
+    'paid_cash',
+    'on_credit',
+    'business_date',
+    'finalized_at',
+    'status',
+    'customer_id',
+    'over_limit',
+  ],
 };
 
 export const FINALIZE_SPECS: OpSpec[] = [finalizeSale];

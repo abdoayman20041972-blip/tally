@@ -3,10 +3,7 @@
  * الأقسام التانية (`specs-sale-lines` و`specs-sale-finalize` و`specs-collect`)
  * بتستورد من هنا، فمفيش نسختين من نفس الكتابة.
  */
-import type { OpSpec, OpTarget, OpTx } from './types';
-import { num, text, updateRow } from './helpers';
-import { NOTE_MAX, piastres, PRICE_MAX, PRICE_MIN, RECEIPT_SHAPE, dateOk } from './limits';
-import { lineTotal } from '../../domain/sale';
+import type { OpTarget, OpTx } from './types';
 
 export const KG_MIN = 1;
 export const KG_MAX = 100000;
@@ -35,9 +32,10 @@ export async function insertRow(
     if (value === undefined) return null;
     return value as string | number | null;
   });
-  await tx.execute(`INSERT OR REPLACE INTO ${table} (${names.join(', ')}) VALUES (${placeholders})`, [
-    ...values,
-  ]);
+  await tx.execute(
+    `INSERT OR REPLACE INTO ${table} (${names.join(', ')}) VALUES (${placeholders})`,
+    [...values],
+  );
 }
 
 /** بيزوّد rev الفاتورة محليًا — نفس اللي السيرفر بيعمله في كل عملية ناجحة. */
@@ -48,4 +46,3 @@ export async function bumpRev(tx: OpTx, saleId: string): Promise<void> {
 export function saleTarget(saleId: string): OpTarget {
   return { table: 'sales', id: saleId };
 }
-
