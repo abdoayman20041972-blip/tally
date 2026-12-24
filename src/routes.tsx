@@ -15,6 +15,10 @@ import { PricesPage } from './features/prices/PricesPage';
 import { ProductsPage } from './features/products/ProductsPage';
 import { ReviewPage } from './features/review/ReviewPage';
 import { CustomersPage } from './features/customers/CustomersPage';
+import { SuppliersPage } from './features/suppliers/SuppliersPage';
+import { SupplierStatementPage } from './features/suppliers/SupplierStatementPage';
+import { ExpensesPage } from './features/expenses/ExpensesPage';
+import { WastePage } from './features/waste/WastePage';
 
 /**
  * معارض التطوير (`/ui` و`/customers-preview`): مسارات للمطورين بس.
@@ -139,6 +143,40 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <CustomersPage />
+          </RequireSession>
+        }
+      />
+      {/* المرحلة 5: الموردين وكشف الحساب، المصروفات، والهالك. القراءة والكتابة
+          محكومة بالصلاحية على السيرفر (0064) وفي المدخل نفسه. */}
+      <Route
+        path="/suppliers"
+        element={
+          <RequireSession>
+            <SuppliersPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/suppliers/:supplierId"
+        element={
+          <RequireSession>
+            <SupplierStatementPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/expenses"
+        element={
+          <RequireSession>
+            <ExpensesPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/waste"
+        element={
+          <RequireSession>
+            <WastePage />
           </RequireSession>
         }
       />

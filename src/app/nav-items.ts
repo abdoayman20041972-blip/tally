@@ -33,6 +33,18 @@ export const NAV_PRIMARY: NavItemSpec[] = [
     labelKey: 'navPrices',
     visibility: { kind: 'permission', permission: 'daily_prices' },
   },
+  // المرحلة 5: الموردين والمصروفات حسب صلاحية الكاشير، والهالك على manage_products
+  // (مفيش manage_waste — قرار مسجل في DECISIONS.md).
+  {
+    to: '/suppliers',
+    labelKey: 'navSuppliers',
+    visibility: { kind: 'permission', permission: 'manage_suppliers_purchases' },
+  },
+  {
+    to: '/expenses',
+    labelKey: 'navExpenses',
+    visibility: { kind: 'permission', permission: 'manage_expenses' },
+  },
   { to: '/settings', labelKey: 'settingsTitle', visibility: { kind: 'session' } },
 ];
 
@@ -45,6 +57,11 @@ export const NAV_MORE: NavItemSpec[] = [
   // «تجربة المزامنة» للمالك بس (24 ديسمبر): سطح اختبار فيه المسح القسري
   // وإعادة تحميل الجهاز والدخول بحساب تاني — مش شاشة محل للكاشير.
   { to: '/poc', labelKey: 'navPoc', visibility: { kind: 'owner' } },
+  {
+    to: '/waste',
+    labelKey: 'navWaste',
+    visibility: { kind: 'permission', permission: 'manage_products' },
+  },
   { to: '/logs', labelKey: 'logsTitle', visibility: { kind: 'session' } },
 ];
 

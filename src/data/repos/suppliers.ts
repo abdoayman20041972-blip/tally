@@ -356,3 +356,62 @@ export async function recordSupplierOpeningBalance(
   );
   return opId;
 }
+
+/** تعديل دفعة = رجوع القديمة + دفعة جديدة (بند 6) — مش تعديل صف. */
+export async function editSupplierPayment(
+  paymentId: string,
+  baseRev: number,
+  amount: number,
+  reason: string | null,
+  deps: SupplierDeps = {},
+): Promise<string> {
+  const { opId } = await submitOp(
+    'edit_supplier_payment',
+    { payment_id: paymentId, base_rev: baseRev, amount, reason },
+    writeDeps(deps),
+  );
+  return opId;
+}
+
+/** إلغاء دفعة: صف رجوع مستقل + قيد مقابل، والرصيد يرجع. */
+export async function voidSupplierPayment(
+  paymentId: string,
+  baseRev: number,
+  reason: string | null = null,
+  deps: SupplierDeps = {},
+): Promise<string> {
+  const { opId } = await submitOp(
+    'void_supplier_payment',
+    { payment_id: paymentId, base_rev: baseRev, reason },
+    writeDeps(deps),
+  );
+  return opId;
+}
+
+export async function editPurchase(
+  purchaseId: string,
+  baseRev: number,
+  changes: {
+    supplierId?: string;
+    total?: number;
+    heads?: number;
+    netGrams?: number;
+    pricePerKg?: number;
+    settle?: 'refund' | 'credit';
+    refundAmount?: number;
+    reason?: string | null;
+  },
+  deps: SupplierDeps = {},
+): Promise<string> {
+  const values: Record<string, unknown> = { purchase_id: purchaseId, base_rev: baseRev };
+  if (changes.supplierId !== undefined) values.supplier_id = changes.supplierId;
+  if (changes.total !== undefined) values.total = changes.total;
+  if (changes.heads !== undefined) values.heads = changes.heads;
+  if (changes.netGrams !== undefined) values.net_grams = changes.netGrams;
+  if (changes.pricePerKg !== undefined) values.price_per_kg = changes.pricePerKg;
+  if (changes.settle !== undefined) values.settle = changes.settle;
+  if (changes.refundAmount !== undefined) values.refund_amount = changes.refundAmount;
+  if (changes.reason !== undefined) values.reason = changes.reason;
+  const { opId } = await submitOp('edit_purchase', values, writeDeps(deps));
+  return opId;
+}
