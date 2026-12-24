@@ -41,12 +41,16 @@ export async function retryFailed(
   deps: { db?: RetryDb; nudge?: () => void } = {},
 ): Promise<void> {
   // عملية من طابور المرحلة 2: مفيش صف نعيد كتابته — بنرجّع العملية للطابور
-  // وبنشيل الإدخال، والـconnector هيبعتها تاني بنفس `op_id`.
+  // وبنشيل الإدخال، والـconnector هيبعتها في الدورة الجاية. العملية اللي
+  // السيرفر رفضها بتاخد `op_id` جديد (المعرّف القديم متسجّل `rejected` عند
+  // السيرفر ومستحيل يتبعت تاني)، واللي فشلت لسبب مش معروف بترجع بمعرّفها.
   if (entry.op === 'OP') {
     const queue = (deps.db ?? getDb()) as unknown as QueueDb;
-    // العملية ممكن تكون اتمسحت مع التنظيف: لازم نقول للمستخدم، مش نعدّل صفر صف.
-    const found = await requeueOp(queue, entry.rowId);
-    if (!found) throw new Error('op-not-found');
+    // العملية ممكن تكون اتمسحت مع التنظيف، أو تكون خلصت خلاص: لازم نقول
+    // للمستخدم، مش نعدّل صفر صف.
+    const result = await requeueOp(queue, entry.rowId);
+    if (result.outcome === 'missing') throw new Error('op-not-found');
+    if (result.outcome === 'not-retryable') throw new Error('op-not-retryable');
     markQueueDirty();
     removeFailedUpload(entry.key);
     // رفع فوري: من غير الإشارة دي العملية بتستنى أول كتابة تانية.

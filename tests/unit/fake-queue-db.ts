@@ -50,6 +50,20 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         }
         return { rowsAffected: 1 };
       }
+      if (
+        /UPDATE pending_ops\s+SET id = \?, op_id = \?, payload = \?/i.test(sql)
+      ) {
+        const [nextId, nextOpId, payload, oldOpId] = params;
+        const row = rows(QUEUE).find((item) => item.op_id === oldOpId);
+        if (!row) return { rowsAffected: 0 };
+        row.id = nextId;
+        row.op_id = nextOpId;
+        row.payload = payload;
+        row.status = 'queued';
+        row.last_error = null;
+        row.attempts = 0;
+        return { rowsAffected: 1 };
+      }
       if (/UPDATE pending_ops SET status = 'queued', last_error = NULL, attempts = 0/i.test(sql)) {
         const [opId] = params;
         for (const row of rows(QUEUE)) {
