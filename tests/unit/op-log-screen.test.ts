@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { OperationsSections } from '../../src/features/operations/OperationsSections';
 import { groupOperations, type OperationRow } from '../../src/domain/op-log-group';
 import { ar } from '../../src/i18n/ar';
+import { formatOperationTime } from '../../src/features/operations/operation-time';
 
 /**
  * شاشة «سجل العمليات»: قسم لكل كاشير باسمه وعملياته، والحالة الفاضية لما
@@ -34,6 +35,13 @@ function render(sections: ReturnType<typeof groupOperations>): string {
 }
 
 describe('عرض سجل العمليات', () => {
+  it('بيظهر اليوم والشهر والوقت بنفس تنسيق العملية', () => {
+    const at = new Date(2026, 11, 24, 22, 40).toISOString();
+    const html = render(groupOperations([{ ...ROWS[0]!, at }]));
+
+    expect(html).toContain(formatOperationTime(at));
+  });
+
   it('الحالة الفاضية: نص واضح وسبب، ومن غير أقسام', () => {
     const html = render([]);
     expect(html).toContain(ar.operationsEmpty);

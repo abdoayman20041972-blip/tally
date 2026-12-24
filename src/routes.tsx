@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { HomePage } from './features/home/HomePage';
 import { PocPage } from './features/poc/PocPage';
@@ -9,6 +10,30 @@ import { PermissionsPage } from './features/owner/PermissionsPage';
 import { CashiersPage } from './features/owner/CashiersPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { OperationsPage } from './features/operations/OperationsPage';
+import { PricesPage } from './features/prices/PricesPage';
+import { ProductsPage } from './features/products/ProductsPage';
+import { ReviewPage } from './features/review/ReviewPage';
+import { CustomersPage } from './features/customers/CustomersPage';
+
+/**
+ * معارض التطوير (`/ui` و`/customers-preview`): مسارات للمطورين بس.
+ *
+ * `import.meta.env.DEV` بيبقى `false` وقت البناء، فالفرع ده بيتشال وموديولات
+ * المعارض ما بتدخلش `dist` خالص (تحميل ديناميكي جوّه فرع ميت). في التطوير
+ * بتفضل شغالة زي ما هي. `scripts/check-dist.mjs` بيتأكد من ده بعد البناء.
+ */
+const DevUiGallery = import.meta.env.DEV
+  ? lazy(() =>
+      import('./features/ui-gallery/UiGalleryPage').then((mod) => ({ default: mod.UiGalleryPage })),
+    )
+  : null;
+const DevCustomersPreview = import.meta.env.DEV
+  ? lazy(() =>
+      import('./features/customers/CustomersPreviewPage').then((mod) => ({
+        default: mod.CustomersPreviewPage,
+      })),
+    )
+  : null;
 
 /** مسارات المرحلة 0 + الدخول (المرحلة 1، بند 5). */
 export function AppRoutes() {
@@ -76,6 +101,65 @@ export function AppRoutes() {
           </RequireSession>
         }
       />
+      {/* مداخل المرحلة 2: «الأصناف» للمالك بس و«الأسعار» حسب daily_prices.
+          الحارس جوه الصفحة نفسها عشان يقرا نفس مصدر التنقل. */}
+      <Route
+        path="/products"
+        element={
+          <RequireSession>
+            <ProductsPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/prices"
+        element={
+          <RequireSession>
+            <PricesPage />
+          </RequireSession>
+        }
+      />
+      {/* مراجعة العمليات (بند 9): قرار المالك على اللي راح review. الحارس جوه
+          الصفحة نفسها — المالك بس، والكاشير بيرجع للرئيسية. */}
+      <Route
+        path="/review"
+        element={
+          <RequireSession>
+            <ReviewPage />
+          </RequireSession>
+        }
+      />
+      {/* العملاء: للدورين (القراءة والإضافة حسب add_customer)، وحد الدين
+          والرصيد الافتتاحي للمالك بس جوه الشاشة. */}
+      <Route
+        path="/customers"
+        element={
+          <RequireSession>
+            <CustomersPage />
+          </RequireSession>
+        }
+      />
+      {/* معارض التطوير: مابتتبنيش في الإنتاج (شوف DevUiGallery فوق). */}
+      {DevCustomersPreview ? (
+        <Route
+          path="/customers-preview"
+          element={
+            <Suspense fallback={null}>
+              <DevCustomersPreview />
+            </Suspense>
+          }
+        />
+      ) : null}
+      {DevUiGallery ? (
+        <Route
+          path="/ui"
+          element={
+            <Suspense fallback={null}>
+              <DevUiGallery />
+            </Suspense>
+          }
+        />
+      ) : null}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

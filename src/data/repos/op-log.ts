@@ -4,6 +4,7 @@
  */
 import { getDb } from '../db';
 import { supabase } from '../supabase';
+import { submitOp } from '../write-gate';
 import type { OperationRow } from '../../domain/op-log-group';
 
 export interface MemberLogAccessRow {
@@ -73,8 +74,5 @@ export async function listMembersForLogAccess(shopId: string): Promise<MemberLog
  * الكلاينت على `shop_members` — الصلاحية الوحيدة اللي بتمر من هنا.
  */
 export async function setMemberLogAccess(memberId: string, allowed: boolean): Promise<void> {
-  await getDb().execute('UPDATE shop_members SET can_view_all_logs = ? WHERE id = ?', [
-    allowed ? 1 : 0,
-    memberId,
-  ]);
+  await submitOp('set_member_log_access', { member_id: memberId, allowed });
 }

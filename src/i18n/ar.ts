@@ -2,8 +2,16 @@
  * كل نص واجهة عربي من هنا (خطة 1 و15.1). مفيش نص عربي مكتوب جوه مكوّن.
  */
 import { arPhase1 } from './ar-phase1';
+import { arPhase2 } from './ar-phase2';
+import { arCustomers } from './ar-customers';
+import { arPhase2Review } from './ar-phase2-review';
+import { arPhase2Screens } from './ar-phase2-screens';
 export const ar = {
   ...arPhase1,
+  ...arPhase2,
+  ...arPhase2Review,
+  ...arPhase2Screens,
+  ...arCustomers,
   appName: 'Tally',
   tagline: 'بيع ومخزون وديون — أوفلاين أولاً',
   phase: 'المرحلة 1 — الحسابات',
@@ -38,6 +46,9 @@ export const ar = {
   syncOffline: 'أوفلاين',
   syncPending: 'أوفلاين · {count} بانتظار المزامنة',
   syncProblem: 'فيه مشكلة · افتح التفاصيل',
+  opPendingApproval: 'مستنية موافقة المالك',
+  opPendingApprovalHint: 'القيمة اللي كتبتها اترجعت لحد ما المالك يحسم، والحقل مقفول مؤقتًا.',
+  opRevertedHint: 'العملية اترفضت والقيمة رجعت زي ما كانت.',
   syncNotConfigured: 'المزامنة مش متظبطة',
   syncSignedOut: 'مش داخل — مفيش جلسة على الجهاز',
   syncShortOnline: 'متزامنة',
@@ -182,6 +193,14 @@ export const ar = {
   rejectBadOpId: 'معرّف العملية غلط.',
   rejectNoSession: 'محتاج تسجيل دخول.',
   rejectUnknown: 'العملية اترفضت. جرّب تاني أو كلّم المالك.',
+  rejectBadPrice: 'السعر مش مقبول. اكتب سعر أكبر من صفر.',
+  rejectPriceConflict: 'السعر اتغيّر على جهاز تاني — الدفعة مستنية موافقة المالك.',
+  rejectUnitLocked: 'الوحدة مش بتتغيّر لصنف اتباع قبل كده.',
+  rejectBadPayload: 'البيانات مش مكتملة. راجع الخانات وجرّب تاني.',
+  rejectCreditLimitNotAllowed: 'حد الدين بيتحدد من نوع العملية بتاعه، مش من تعديل العميل.',
+  rejectPermissionDenied: 'مالكش صلاحية العملية دي.',
+  rejectCreditLimitConflict: 'حد الدين اتغيّر على جهاز تاني — مستني موافقة المالك.',
+  rejectOpeningBalanceExists: 'الرصيد الافتتاحي للعميل ده اتسجل قبل كده.',
   authTitle: 'تسجيل الدخول',
   authSubtitle: 'ادخل بإيميلك وباسوردك. الدخول مرة واحدة، وبعدها التطبيق بيفتح على طول.',
   authEmail: 'الإيميل',

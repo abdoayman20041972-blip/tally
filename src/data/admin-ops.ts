@@ -137,6 +137,15 @@ export const REJECTION_KEYS: Record<string, string> = {
   already_applied: 'rejectAlreadyApplied',
   bad_op_id: 'rejectBadOpId',
   no_session: 'rejectNoSession',
+  // المرحلة 2 (عقد 0031).
+  bad_price: 'rejectBadPrice',
+  price_conflict: 'rejectPriceConflict',
+  unit_locked: 'rejectUnitLocked',
+  bad_payload: 'rejectBadPayload',
+  credit_limit_not_allowed: 'rejectCreditLimitNotAllowed',
+  permission_denied: 'rejectPermissionDenied',
+  credit_limit_conflict: 'rejectCreditLimitConflict',
+  opening_balance_exists: 'rejectOpeningBalanceExists',
 };
 
 export function rejectionKey(reason: string): string {

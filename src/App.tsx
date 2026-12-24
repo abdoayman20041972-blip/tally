@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, BrowserRouter, useNavigate } from 'react-router-dom';
+import { Link, BrowserRouter, useNavigate } from 'react-router-dom';
 import { AppRoutes } from './routes';
 import { SyncPill } from './ui/SyncPill';
 import { resolveSyncState } from './ui/sync-state';
@@ -12,6 +12,11 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { readSchemaMismatch, subscribeSchemaMismatch } from './data/repos/schema-mismatch';
 import { LocalResetCard } from './features/sync-status/LocalResetCard';
 import { useSession } from './features/auth/useSession';
+import { usePermissions } from './features/permissions/usePermissions';
+import { useReviewSettle } from './features/review/useReviewSettle';
+import { NAV_MORE, NAV_PRIMARY, visibleNav } from './app/nav-items';
+import { NavBar } from './ui/NavBar';
+import { ToastHost } from './ui/Toast';
 function UpdatePrompt() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
@@ -43,6 +48,19 @@ function Shell() {
   // البند والسبب في DEBT.md، والبوابة وحارسها جاهزين في features/auth/.
   const session = useSession();
   const signedIn = session === 'signed-in';
+  // المداخل محكومة بالدور والصلاحية: «الأصناف» للمالك، و«الأسعار» حسب daily_prices.
+  const permissions = usePermissions();
+  const navInput = {
+    signedIn,
+    role: permissions.role,
+    permissions: permissions.permissions,
+  };
+  const primary = visibleNav(NAV_PRIMARY, navInput);
+  const more = visibleNav(NAV_MORE, navInput);
+
+  // قرار المالك على عملية كانت `review` بيرجع مع المزامنة: اللي بيقفل عملية
+  // الجهاز (موافقة = done، رفض = رجوع القيمة + سبب في «فشل رفعه») بند 9.
+  useReviewSettle(signedIn);
 
   useEffect(() => {
     // جلسة محفوظة = اتصال مزامنة عند الفتح، وبدون كده الشارة تفضل «جاري» للأبد.
@@ -104,22 +122,8 @@ function Shell() {
         <AppRoutes />
       </main>
 
-      <nav className="shell__nav" aria-label={t('navMore')}>
-        <NavLink className="shell__nav-link" to="/" end>
-          {t('navHome')}
-        </NavLink>
-        {signedIn ? (
-          <NavLink className="shell__nav-link" to="/poc">
-            {t('navPoc')}
-          </NavLink>
-        ) : null}
-        <NavLink className="shell__nav-link" to="/settings">
-          {t('settingsTitle')}
-        </NavLink>
-        <NavLink className="shell__nav-link" to="/logs">
-          {t('logsTitle')}
-        </NavLink>
-      </nav>
+      <NavBar items={primary} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />
+      <ToastHost />
     </div>
   );
 }

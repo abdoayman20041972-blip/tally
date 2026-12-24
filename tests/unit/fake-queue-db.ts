@@ -1,0 +1,179 @@
+import type { QueueDb, QueueTx } from '../../src/data/repos/pending-ops';
+import type { OpTarget, OpTx } from '../../src/data/ops/types';
+
+/**
+ * قاعدة جهاز وهمية: جدول لكل اسم، ومُوزّع SQL صغير بيعرف الاستعلامات اللي
+ * الطابور والبوابة والمصالحة بيستخدموها بس. الهدف اختبار المنطق مش SQLite.
+ */
+export interface FakeStore {
+  [table: string]: Record<string, unknown>[];
+}
+
+const QUEUE = 'pending_ops';
+
+export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
+  function rows(table: string): Record<string, unknown>[] {
+    store[table] = store[table] ?? [];
+    return store[table];
+  }
+
+  const tx: QueueTx = {
+    async execute(sql: string, params: unknown[]) {
+      const insert = sql.match(/INSERT OR IGNORE INTO (\w+)/i);
+      if (insert) {
+        const table = insert[1] as string;
+        const [id, opId, kind, performedAt, payload, before, targets, createdAt] = params;
+        if (!rows(table).some((row) => row.op_id === opId)) {
+          rows(table).push({
+            id,
+            op_id: opId,
+            kind,
+            performed_at: performedAt,
+            payload,
+            before_json: before,
+            targets,
+            status: 'queued',
+            attempts: 0,
+            last_error: null,
+            created_at: createdAt,
+          });
+        }
+        return { rowsAffected: 1 };
+      }
+      if (/UPDATE pending_ops SET status = \?, last_error = \?/i.test(sql)) {
+        const [status, error, opId] = params;
+        for (const row of rows(QUEUE)) {
+          if (row.op_id === opId) {
+            row.status = status;
+            row.last_error = error;
+          }
+        }
+        return { rowsAffected: 1 };
+      }
+      if (/UPDATE pending_ops SET status = 'queued', last_error = NULL, attempts = 0/i.test(sql)) {
+        const [opId] = params;
+        for (const row of rows(QUEUE)) {
+          if (row.op_id === opId) {
+            row.status = 'queued';
+            row.last_error = null;
+            row.attempts = 0;
+          }
+        }
+        return { rowsAffected: 1 };
+      }
+      if (/UPDATE pending_ops SET attempts/i.test(sql)) {
+        const [error, opId] = params;
+        for (const row of rows(QUEUE)) {
+          if (row.op_id === opId) {
+            row.attempts = Number(row.attempts ?? 0) + 1;
+            row.last_error = error;
+          }
+        }
+        return { rowsAffected: 1 };
+      }
+      if (/DELETE FROM pending_ops/i.test(sql)) {
+        const cutoff = String(params[0] ?? '');
+        store[QUEUE] = rows(QUEUE).filter(
+          (row) =>
+            !['done', 'rejected', 'failed'].includes(String(row.status)) ||
+            String(row.created_at) >= cutoff,
+        );
+        return { rowsAffected: 1 };
+      }
+      const del = sql.match(/^DELETE FROM (\w+) WHERE id = \?/i);
+      if (del) {
+        const table = del[1] as string;
+        const [id] = params;
+        store[table] = rows(table).filter((row) => row.id !== id);
+        return { rowsAffected: 1 };
+      }
+      const update = sql.match(/^UPDATE (\w+) SET (.+) WHERE id = \?/i);
+      if (update) {
+        const table = update[1] as string;
+        const columns = [...(update[2] as string).matchAll(/(\w+) = \?/g)].map(
+          (m) => m[1] as string,
+        );
+        const id = params[params.length - 1];
+        const row = rows(table).find((item) => item.id === id);
+        if (!row) return { rowsAffected: 0 };
+        columns.forEach((column, index) => {
+          row[column] = params[index];
+        });
+        return { rowsAffected: 1 };
+      }
+      throw new Error(`unhandled execute: ${sql}`);
+    },
+    async getAll<T>(sql: string, params: unknown[]): Promise<T[]> {
+      if (/FROM pending_ops WHERE status = 'queued'/i.test(sql)) {
+        return rows(QUEUE)
+          .filter((row) => row.status === 'queued')
+          .slice(0, Number(params[0] ?? 50)) as T[];
+      }
+      if (/SELECT targets FROM pending_ops/i.test(sql)) {
+        const needle = String(params[0] ?? '');
+        return rows(QUEUE).filter((row) => String(row.targets).includes(needle)) as T[];
+      }
+      const byColumn = sql.match(/SELECT id FROM (\w+) WHERE (\w+) = \? LIMIT 1/i);
+      if (byColumn) {
+        const row = rows(byColumn[1] as string).find(
+          (item) => item[byColumn[2] as string] === params[0],
+        );
+        return (row ? [{ id: row.id }] : []) as T[];
+      }
+      throw new Error(`unhandled getAll: ${sql}`);
+    },
+    async getOptional<T>(sql: string, params: unknown[]): Promise<T | null> {
+      if (/count\(\*\) AS n FROM pending_ops WHERE status = 'queued'/i.test(sql)) {
+        const n = rows(QUEUE).filter((row) => row.status === 'queued').length;
+        return { n } as T;
+      }
+      if (/count\(\*\) AS n FROM pending_ops WHERE targets LIKE/i.test(sql)) {
+        const needle = String(params[0] ?? '');
+        const n = rows(QUEUE).filter((row) => String(row.targets).includes(needle)).length;
+        return { n } as T;
+      }
+      if (/SELECT op_id FROM pending_ops WHERE op_id = \?/i.test(sql)) {
+        const row = rows(QUEUE).find((item) => item.op_id === params[0]);
+        return (row ? { op_id: row.op_id } : null) as T | null;
+      }
+      if (/coalesce\(attempts, 0\) AS attempts/i.test(sql)) {
+        const row = rows(QUEUE).find((item) => item.op_id === params[0]);
+        return { attempts: Number(row?.attempts ?? 0) } as T;
+      }
+      const byId = sql.match(/^SELECT \* FROM (\w+) WHERE id = \?$/i);
+      if (byId) {
+        const row = rows(byId[1] as string).find((item) => item.id === params[0]);
+        return (row ?? null) as T | null;
+      }
+      throw new Error(`unhandled getOptional: ${sql}`);
+    },
+  };
+
+  return {
+    store,
+    ...tx,
+    async writeTransaction<T>(work: (inner: QueueTx) => Promise<T>): Promise<T> {
+      return work(tx);
+    },
+  };
+}
+
+/** معاملة مصالحة بس (UPDATE/DELETE) — بتتستدعى مباشرة. */
+export function fakeTx(store: FakeStore): OpTx & { store: FakeStore } {
+  const db = fakeDb(store);
+  return {
+    store,
+    execute: db.execute,
+    getAll: db.getAll,
+    getOptional: db.getOptional,
+  };
+}
+
+export const products: Record<string, unknown>[] = [
+  { id: 'p1', name: 'فراخ', unit: 'kg', price: 12000, sort: 1, active: 1 },
+  { id: 'p2', name: 'بط', unit: 'kg', price: 15000, sort: 2, active: 1 },
+];
+
+export function target(table: string, id: string): OpTarget {
+  return { table, id };
+}

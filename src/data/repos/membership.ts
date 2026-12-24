@@ -69,6 +69,49 @@ export async function lookupMyMembership(): Promise<MembershipLookup> {
   return cache.get(runLookup);
 }
 
+/**
+ * العضوية من صف الجهاز المحلي (المرحلة 2، البندان 13 و14).
+ *
+ * `lookupMyMembership` بيسأل السيرفر، فأوفلاين بيرجع `error` — ولو الدور جاي من
+ * هناك بس، إعادة فتح التطبيق من غير نت بتخفي شاشات المرحلة 2 كلها (والكاشير
+ * يبان كأنه مالوش صلاحيات). الصف متزامن ومخزّن على الجهاز، فبنقراه الأول،
+ * والسيرفر بيفضل هو الحكم في حرّاس الجلسة والصلاحيات الحسّاسة.
+ */
+export async function readLocalMembership(): Promise<MyMembership | null> {
+  try {
+    const { getDb } = await import('../db');
+    const row = await getDb().getOptional<{
+      shop_id: string;
+      display_name: string | null;
+      role: string | null;
+      active: number | boolean | null;
+      removed_at: string | null;
+      pin_reset_at: string | null;
+    }>(
+      `SELECT shop_id, display_name, role, active, removed_at, pin_reset_at
+         FROM shop_members WHERE user_id = ? LIMIT 1`,
+      [await currentUserId()],
+    );
+    if (!row || !row.shop_id) return null;
+    return {
+      shop_id: row.shop_id,
+      display_name: row.display_name ?? '',
+      role: row.role === 'owner' ? 'owner' : 'cashier',
+      active: Boolean(row.active),
+      removed_at: row.removed_at ?? null,
+      pin_reset_at: row.pin_reset_at ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function currentUserId(): Promise<string> {
+  if (!supabase) return '';
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? '';
+}
+
 async function runLookup(): Promise<MembershipLookup> {
   if (!supabase) return { status: 'error' };
   // الصف المطلوب هو صف المستخدم نفسه، والفلتر ده مش زيادة: سياسة القراءة

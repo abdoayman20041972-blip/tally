@@ -1,5 +1,6 @@
 /** صلاحيات الكاشير (19 مفتاح، المرحلة 1 بند 6 — خطة 7.4). الـSQL هنا بس. */
 import { getDb } from '../db';
+import { submitOp } from '../write-gate';
 
 export interface PermissionRow {
   action: string;
@@ -19,8 +20,17 @@ export async function listPermissions(): Promise<PermissionRow[]> {
  * (شوف `admin-ops.ts`). مفيش كتابة مباشرة من الكلاينت على الجدول.
  */
 export async function setPermission(action: string, allowed: boolean): Promise<void> {
-  await getDb().execute(
-    'UPDATE cashier_permissions SET allowed = ?, updated_at = ? WHERE action = ?',
-    [allowed ? 1 : 0, new Date().toISOString(), action],
-  );
+  // المرحلة 2، بند 2: الكتابة بقت من بوابة واحدة (عملية = RPC واحد).
+  await submitOp('set_cashier_permission', { action, allowed });
+}
+
+/**
+ * تغيّر في المزامنة = ممكن صلاحية اتقفلت أو اتفتحت.
+ *
+ * المستمع في طبقة البيانات مش في الشاشة (قاعدة 4.3: الواجهة ما بتكلمش قاعدة
+ * الجهاز مباشرة)، وبيخلي إغلاق «أسعار اليوم» يخفي المدخل من غير إعادة تحميل
+ * (البندان 13 و14).
+ */
+export function watchPermissions(listener: () => void): () => void {
+  return getDb().registerListener({ statusChanged: listener });
 }

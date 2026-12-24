@@ -1,0 +1,159 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { settleReviewDecisions } from '../../src/data/repos/review-queue';
+import type { QueueDb, QueueTx } from '../../src/data/repos/pending-ops';
+import { listFailedUploads } from '../../src/data/failed-uploads';
+
+/**
+ * قفل عملية الجهاز بعد قرار المالك (بند 9):
+ * - موافقة → العملية `done` والقيمة بتنزل من السيرفر.
+ * - رفض → الصفوف بترجع من اللقطة، والسبب اللي كتبه المالك في «فشل رفعته».
+ * - لسه معلّقة أو الصف ما نزلش → مفيش تغيير.
+ */
+
+interface Store {
+  pending_ops: Record<string, unknown>[];
+  review_queue: Record<string, unknown>[];
+  products: Record<string, unknown>[];
+}
+
+function reviewOp(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 'op-1',
+    op_id: 'op-1',
+    kind: 'set_prices',
+    performed_at: '2026-12-24T08:00:00.000Z',
+    payload: JSON.stringify({ kind: 'set_prices', op_id: 'op-1' }),
+    before_json: JSON.stringify({
+      products: [{ id: 'p1', name: 'فراخ', unit: 'kg', price: 12000 }],
+    }),
+    targets: JSON.stringify([{ table: 'products', id: 'p1' }]),
+    status: 'review',
+    attempts: 1,
+    last_error: 'price_conflict',
+    created_at: '2026-12-24T08:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function fakeDb(store: Store): QueueDb {
+  const tx: QueueTx = {
+    async execute(sql: string, params: unknown[]) {
+      const update = sql.match(/^UPDATE (\w+) SET (.+) WHERE id = \?/i);
+      if (update) {
+        const table = update[1] as string;
+        const columns = [...(update[2] as string).matchAll(/(\w+) = \?/g)].map((m) => m[1]);
+        const row = (store[table as keyof Store] ?? []).find((item) => item.id === params.at(-1));
+        if (!row) return { rowsAffected: 0 };
+        columns.forEach((column, index) => {
+          if (column) row[column] = params[index];
+        });
+        return { rowsAffected: 1 };
+      }
+      if (/UPDATE pending_ops SET status = \?, last_error = \?/i.test(sql)) {
+        const [status, error, opId] = params;
+        for (const row of store.pending_ops) {
+          if (row.op_id === opId) {
+            row.status = status;
+            row.last_error = error;
+          }
+        }
+        return { rowsAffected: 1 };
+      }
+      throw new Error(`unhandled execute: ${sql}`);
+    },
+    async getAll<T>(sql: string): Promise<T[]> {
+      if (/FROM pending_ops WHERE status = 'review'/i.test(sql)) {
+        return store.pending_ops.filter((row) => row.status === 'review') as T[];
+      }
+      throw new Error(`unhandled getAll: ${sql}`);
+    },
+    async getOptional<T>(sql: string, params: unknown[]): Promise<T | null> {
+      if (/FROM review_queue WHERE op_id = \?/i.test(sql)) {
+        const row = store.review_queue.find((item) => item.op_id === params[0]);
+        return (row ?? null) as T | null;
+      }
+      throw new Error(`unhandled getOptional: ${sql}`);
+    },
+  };
+
+  return {
+    ...tx,
+    async writeTransaction<T>(work: (inner: QueueTx) => Promise<T>): Promise<T> {
+      return work(tx);
+    },
+  };
+}
+
+function store(): Store {
+  return {
+    pending_ops: [reviewOp()],
+    review_queue: [
+      { op_id: 'op-1', status: 'pending', decision_note: null, reason: 'price_conflict' },
+    ],
+    products: [{ id: 'p1', name: 'فراخ', unit: 'kg', price: 13000 }],
+  };
+}
+
+describe('قفل عمليات المراجعة بعد قرار المالك', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('الموافقة بتعلّم العملية done من غير ما تلمس الصف', async () => {
+    const data = store();
+    data.review_queue[0]!.status = 'approved';
+    data.review_queue[0]!.decision_note = 'تمام';
+
+    const result = await settleReviewDecisions({ db: fakeDb(data) });
+
+    expect(result).toEqual({ approved: 1, rejected: 0 });
+    expect(data.pending_ops[0]?.status).toBe('done');
+    // القيمة الجديدة بتنزل من السيرفر، مش بنكتبها من هنا.
+    expect(data.products[0]?.price).toBe(13000);
+    expect(listFailedUploads()).toHaveLength(0);
+  });
+
+  it('الرفض بيرجّع الصف من اللقطة وبيسجّل سبب المالك في «فشل رفعته»', async () => {
+    const data = store();
+    data.review_queue[0]!.status = 'rejected';
+    data.review_queue[0]!.decision_note = 'السعر ده مش صح، راجع معايا';
+
+    const result = await settleReviewDecisions({ db: fakeDb(data) });
+
+    expect(result).toEqual({ approved: 0, rejected: 1 });
+    expect(data.products[0]?.price).toBe(12000);
+    expect(data.pending_ops[0]?.status).toBe('rejected');
+    const failed = listFailedUploads();
+    expect(failed).toHaveLength(1);
+    expect(failed[0]?.rowId).toBe('op-1');
+    expect(failed[0]?.message).toBe('السعر ده مش صح، راجع معايا');
+  });
+
+  it('الرفض من غير ملاحظة بيسجّل كود السبب بدل ما يسيب رسالة فاضية', async () => {
+    const data = store();
+    data.review_queue[0]!.status = 'rejected';
+    data.review_queue[0]!.reason = 'unit_locked';
+
+    await settleReviewDecisions({ db: fakeDb(data) });
+
+    expect(listFailedUploads()[0]?.message).toBe('unit_locked');
+  });
+
+  it('لسه معلّقة أو الصف ما نزلش: مفيش تغيير', async () => {
+    const pending = store();
+    expect(await settleReviewDecisions({ db: fakeDb(pending) })).toEqual({
+      approved: 0,
+      rejected: 0,
+    });
+    expect(pending.pending_ops[0]?.status).toBe('review');
+
+    const missing = store();
+    missing.review_queue = [];
+    expect(await settleReviewDecisions({ db: fakeDb(missing) })).toEqual({
+      approved: 0,
+      rejected: 0,
+    });
+    expect(missing.pending_ops[0]?.status).toBe('review');
+    expect(listFailedUploads()).toHaveLength(0);
+  });
+});

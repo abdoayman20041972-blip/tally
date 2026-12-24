@@ -5,6 +5,8 @@
 import { getDb } from '../db';
 import { listFailedUploads, removeFailedUpload, type FailedUpload } from '../failed-uploads';
 import { POC_TABLE } from '../upload-errors';
+import { markQueueDirty, requeueOp, type QueueDb } from './pending-ops';
+import { nudgeUpload } from '../ops-nudge';
 
 /** أسماء الأعمدة والجداول لازم تكون معرّفات بسيطة قبل ما تدخل في SQL. */
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
@@ -34,7 +36,23 @@ export function ignoreFailed(entry: FailedUpload): void {
  *   مش مضمون في كل نسخة من SQLite/PowerSync).
  * - أي فشل بيرمي، والإدخال بيفضل في القائمة عشان المستخدم يشوفه.
  */
-export async function retryFailed(entry: FailedUpload, deps: { db?: RetryDb } = {}): Promise<void> {
+export async function retryFailed(
+  entry: FailedUpload,
+  deps: { db?: RetryDb; nudge?: () => void } = {},
+): Promise<void> {
+  // عملية من طابور المرحلة 2: مفيش صف نعيد كتابته — بنرجّع العملية للطابور
+  // وبنشيل الإدخال، والـconnector هيبعتها تاني بنفس `op_id`.
+  if (entry.op === 'OP') {
+    const queue = (deps.db ?? getDb()) as unknown as QueueDb;
+    // العملية ممكن تكون اتمسحت مع التنظيف: لازم نقول للمستخدم، مش نعدّل صفر صف.
+    const found = await requeueOp(queue, entry.rowId);
+    if (!found) throw new Error('op-not-found');
+    markQueueDirty();
+    removeFailedUpload(entry.key);
+    // رفع فوري: من غير الإشارة دي العملية بتستنى أول كتابة تانية.
+    (deps.nudge ?? nudgeUpload)();
+    return;
+  }
   if (entry.table !== POC_TABLE) throw new Error('unsupported-table');
   const columns = Object.keys(entry.data).filter(
     (column) => column !== 'id' && IDENTIFIER.test(column),

@@ -32,6 +32,63 @@ const products = new Table({
   created_by: column.text,
 });
 
+/**
+ * العملاء (خطة 5.2) — قراءة للعضوية النشطة (0030). `credit_limit` بالقروش،
+ * و`null` معناها «بلا حد» و`0` معناها «تنبيه من أول جنيه».
+ */
+const customers = new Table({
+  shop_id: column.text,
+  name: column.text,
+  phone: column.text,
+  note: column.text,
+  credit_limit: column.integer,
+  active: column.integer,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/**
+ * دفتر العميل (خطة 5.2) — رصيد العميل = مجموع `amount`. قراءة للعضوية النشطة (0030)،
+ * والكتابة من `record_opening_balance` وغيره في 0031.
+ */
+const customerLedger = new Table({
+  shop_id: column.text,
+  customer_id: column.text,
+  amount: column.integer,
+  reason: column.text,
+  ref_id: column.text,
+  reversed_ref_id: column.text,
+  business_date: column.text,
+  at: column.text,
+  note: column.text,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/**
+ * سجل المراجعات (خطة 5.2) — السيرفر بس بيكتبه، والمالك بس بينزّله (0030 + قرار
+ * الخطة 5). جهاز الكاشير ما بيشوفش منه صف واحد، لا في الجدول ولا في ps_untyped.
+ *
+ * `op_id` (nullable) بيربط المراجعة بالعملية اللي عملتها (0031). اتضاف هنا بعد
+ * ما 0031 دخل، لأن `tests/unit/schema-parity.test.ts` بيرفض أي عمود محلي مش
+ * موجود على السيرفر — وشاشة السجل بتقرا العمود ده.
+ */
+const entityRevisions = new Table({
+  shop_id: column.text,
+  entity_type: column.text,
+  entity_id: column.text,
+  rev: column.integer,
+  before_json: column.text,
+  after_json: column.text,
+  action: column.text,
+  by: column.text,
+  at: column.text,
+  reason: column.text,
+  /** العملية اللي كتبت المراجعة (0031) — للسجل، وnull لأي صف قديم. */
+  op_id: column.text,
+  created_at: column.text,
+});
+
 /** جدول تجربة المرحلة 0 بس (PoC) — بيتشال في المرحلة 1. */
 const pocNotes = new Table({
   shop_id: column.text,
@@ -102,6 +159,28 @@ const reviewQueue = new Table({
   created_at: column.text,
 });
 
+/**
+ * طابور العمليات (المرحلة 2، بند 2) — **محلي بس**.
+ * العملية الواحدة صف واحد هنا، وبتتبعت `apply_operation` مرة واحدة، والصفوف
+ * المتزامنة اللي اتكتبت معاها هي القيمة المتفائلة بس (الـconnector بيسيبها).
+ * `before_json` لقطة الصفوف قبل الكتابة، و`targets` الجداول/الصفوف اللي اتلمست.
+ */
+const pendingOps = new Table(
+  {
+    op_id: column.text,
+    kind: column.text,
+    performed_at: column.text,
+    payload: column.text,
+    before_json: column.text,
+    targets: column.text,
+    status: column.text,
+    attempts: column.integer,
+    last_error: column.text,
+    created_at: column.text,
+  },
+  { localOnly: true },
+);
+
 /** عداد الفواتير محلي على الجهاز، بيفضل بعد disconnectAndClear({ clearLocal: false }). */
 const localReceiptCounter = new Table(
   {
@@ -116,6 +195,9 @@ export const AppSchema = new Schema({
   shops,
   shop_members: shopMembers,
   products,
+  customers,
+  customer_ledger: customerLedger,
+  entity_revisions: entityRevisions,
   devices,
   settings,
   cashier_permissions: cashierPermissions,
@@ -123,4 +205,5 @@ export const AppSchema = new Schema({
   review_queue: reviewQueue,
   poc_notes: pocNotes,
   local_receipt_counter: localReceiptCounter,
+  pending_ops: pendingOps,
 });
