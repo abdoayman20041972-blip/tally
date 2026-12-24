@@ -49,11 +49,12 @@ export function PurchaseEditSheet({
     setProblem(null);
     // الفلوس بترجع نقدًا بس لو الإجمالي قلّ والمستخدم اختار refund.
     const wantsRefund = piastres < row.total ? settle : null;
-    onSave({
+    const payload: { total: number; settle?: 'refund' | 'credit'; reason: string | null } = {
       total: piastres,
-      settle: wantsRefund ?? undefined,
       reason: reason.trim() === '' ? null : reason.trim(),
-    });
+    };
+    if (wantsRefund) payload.settle = wantsRefund;
+    onSave(payload);
   }
 
   return (
