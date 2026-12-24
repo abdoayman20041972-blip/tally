@@ -14,8 +14,9 @@ import { Loading } from '../../ui/Loading';
 import { showToast } from '../../ui/toast-store';
 import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
-import { parsePrice, priceBatch, priceInputValue, type PriceError } from '../../domain/prices';
+import { parsePrice, priceBatch, priceFieldValue, type PriceError } from '../../domain/prices';
 import type { ProductRow } from '../../data/repos/products';
+import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { PriceRow } from './PriceRow';
 import type { PricesSource } from './prices-source';
 
@@ -55,28 +56,47 @@ export function PricesScreen({ source }: { source: PricesSource }) {
   const [failure, setFailure] = useState<string | null>(null);
   const online = useOnline();
 
-  const load = useCallback(async () => {
-    try {
-      const [rows, reviews] = await Promise.all([source.list(), source.lockedIds()]);
-      setProducts(rows);
-      setLocked(reviews);
-      setDrafts(Object.fromEntries(rows.map((row) => [row.id, priceInputValue(row.price)])));
-      setErrors({});
-      setStatus('ready');
-    } catch {
-      setStatus('error');
-    }
-  }, [source]);
+  /**
+   * `keepDrafts` = تحديث من المزامنة مش من المستخدم: الخانات اللي المستخدم
+   * عدّلها بتفضل زي ما هي، والنظيفة بتاخد القيمة الجديدة (مراجعة جيمناي هليوم،
+   * عالي-5). من غير كده أي صف ينزل من السيرفر بيمسح شغل نص مكتوب.
+   */
+  const load = useCallback(
+    async (keepDrafts = false) => {
+      try {
+        const [rows, reviews] = await Promise.all([source.list(), source.lockedIds()]);
+        setProducts(rows);
+        setLocked(reviews);
+        setDrafts((current) => {
+          const next: Record<string, string> = {};
+          for (const row of rows) {
+            const fresh = priceFieldValue(row.price);
+            const draft = keepDrafts ? current[row.id] : undefined;
+            next[row.id] = draft !== undefined && draft !== fresh ? draft : fresh;
+          }
+          return next;
+        });
+        setErrors({});
+        setStatus('ready');
+      } catch {
+        setStatus('error');
+      }
+    },
+    [source],
+  );
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  // صف سعر نزل بالمزامنة، أو عملية دخلت/خرجت من المراجعة: الشاشة تتحدّث.
+  useEffect(() => watchSyncChanges(() => void load(true)), [load]);
+
   const draftList = useMemo(
     () =>
       products.map((product) => ({
         productId: product.id,
-        raw: drafts[product.id] ?? priceInputValue(product.price),
+        raw: drafts[product.id] ?? priceFieldValue(product.price),
         base: product.price,
       })),
     [products, drafts],
@@ -86,6 +106,11 @@ export function PricesScreen({ source }: { source: PricesSource }) {
     const parsed = parsePrice(draft.raw);
     return parsed.ok && parsed.piastres !== draft.base;
   }).length;
+
+  // «متغيّر» للنص بس، و«متلمّس» اللي بيفتح زرار الحفظ: الخانة اللي فيها خطأ إدخال
+  // لازم تفتح الحفظ عشان الخطأ يظهر تحتها، وإلا الزرار بيفضل مقفول ومفيش رسالة
+  // (مراجعة جيمناي هليوم، حرج-4).
+  const touched = draftList.filter((draft) => draft.raw !== priceFieldValue(draft.base)).length;
 
   async function save() {
     const batch = priceBatch(draftList);
@@ -176,7 +201,7 @@ export function PricesScreen({ source }: { source: PricesSource }) {
             {changed > 0 ? t('pricesDirtyCount', { count: changed }) : t('pricesNothingChanged')}
           </span>
           {online ? null : <span className="save-bar__note">{t('pricesOfflineNote')}</span>}
-          <Button size="lg" loading={saving} disabled={changed === 0} onClick={() => void save()}>
+          <Button size="lg" loading={saving} disabled={touched === 0} onClick={() => void save()}>
             {t('pricesSaveAll')}
           </Button>
         </div>
