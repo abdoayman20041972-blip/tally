@@ -1146,6 +1146,17 @@ begin
     return jsonb_build_object('status', 'rejected', 'reason', 'unknown_kind');
   end if;
 
+  -- قفل الكتالوج قبل التحقق مش بعده (مراجعة ميوز 1، حرج-3). التحقق بيقرا
+  -- الحالة: وجود قيد افتتاحي، وسعر الصنف الحالي في `set_prices`، وحد الدين في
+  -- `set_credit_limit`. لو القراءة حصلت برّه القفل، عمليتين متزامنتين بيعدّوا
+  -- الفحص سوا: قيدا رصيد افتتاحي (دين مضاعف) أو سعر بيدوس سعر من غير
+  -- `price_conflict`. القفل متداخل آمن، فـ`execute_operation` بيكمّل بنفس القفل.
+  if v_kind in ('create_product', 'update_product', 'set_product_active', 'reorder_products',
+                'set_prices', 'create_customer', 'update_customer', 'set_customer_active',
+                'set_credit_limit', 'record_opening_balance') then
+    perform pg_advisory_xact_lock(hashtext('catalog:' || v_shop::text));
+  end if;
+
   -- نفس التحقق اللي decide_review بيستخدمه عند الموافقة (0029): مصدر واحد.
   v_reason := public.validate_operation(v_shop, v_role, v_kind, payload);
   if v_reason is not null then
@@ -1289,6 +1300,13 @@ begin
 
   if p_decision = 'approve' then
     -- (1) نفس تحقق النوع اللي apply_operation بيستخدمه، وبنفس أكواد الرفض.
+    -- نفس ترتيب `apply_operation`: القفل قبل التحقق، عشان الموافقة ما تعديش
+    -- فحص تعارض/قيد افتتاحي على حالة بتتغيّر في نفس اللحظة.
+    if v_row.kind in ('create_product', 'update_product', 'set_product_active',
+                      'reorder_products', 'set_prices', 'create_customer', 'update_customer',
+                      'set_customer_active', 'set_credit_limit', 'record_opening_balance') then
+      perform pg_advisory_xact_lock(hashtext('catalog:' || v_shop::text));
+    end if;
     v_reason := public.validate_operation(v_shop, v_performer_role, v_row.kind, v_row.payload);
     if v_reason is not null then
       -- عملية مش هتتنفذ أبدًا: بتتقفل برفض صريح بالسبب بدل ما تفضل pending.
