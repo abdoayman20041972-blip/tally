@@ -16,6 +16,8 @@ import { Tile } from '../../ui/Tile';
 import { WeightText } from '../../ui/WeightText';
 import { showToast } from '../../ui/toast-store';
 import { t } from '../../i18n/ar';
+import { ReviewList } from '../review/ReviewList';
+import { SAMPLE_REVIEW_ITEMS } from '../review/review-sample';
 
 export function UiGalleryPage() {
   const [unit, setUnit] = useState<string | null>('kg');
@@ -142,6 +144,19 @@ export function UiGalleryPage() {
           <Button variant="ghost">{t('galleryCancel')}</Button>
           <Button loading>{t('loading')}</Button>
         </div>
+      </section>
+
+      <section className="card">
+        <h2 className="card__title">{t('reviewTitle')}</h2>
+        <p className="muted">{t('reviewIntro')}</p>
+        <p className="review-counter">{t('reviewCount', { count: SAMPLE_REVIEW_ITEMS.length })}</p>
+        <ReviewList
+          items={SAMPLE_REVIEW_ITEMS}
+          onApprove={() => showToast(t('reviewApproved'), { tone: 'success' })}
+          onReject={() => showToast(t('reviewRejectTitle'), { tone: 'warning' })}
+        />
+        <p className="review-counter">{t('reviewCountZero')}</p>
+        <ReviewList items={[]} onApprove={() => undefined} onReject={() => undefined} />
       </section>
 
       <Sheet

@@ -38,6 +38,9 @@ export const NAV_PRIMARY: NavItemSpec[] = [
 /** الباقي: «المزيد» على الموبايل، والشريط الجانبي كامل على اللابتوب. */
 export const NAV_MORE: NavItemSpec[] = [
   { to: '/operations', labelKey: 'settingsOperations', visibility: { kind: 'session' } },
+  // مراجعة العمليات (بند 9): قرار المالك بس — الكاشير بيشوف سبب الرفض في
+  // «فشل رفعه» على جهازه، مش طابور المراجعة.
+  { to: '/review', labelKey: 'reviewTitle', visibility: { kind: 'owner' } },
   { to: '/poc', labelKey: 'navPoc', visibility: { kind: 'session' } },
   { to: '/logs', labelKey: 'logsTitle', visibility: { kind: 'session' } },
 ];

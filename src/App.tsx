@@ -13,6 +13,7 @@ import { readSchemaMismatch, subscribeSchemaMismatch } from './data/repos/schema
 import { LocalResetCard } from './features/sync-status/LocalResetCard';
 import { useSession } from './features/auth/useSession';
 import { usePermissions } from './features/permissions/usePermissions';
+import { useReviewSettle } from './features/review/useReviewSettle';
 import { NAV_MORE, NAV_PRIMARY, visibleNav } from './app/nav-items';
 import { NavBar } from './ui/NavBar';
 import { ToastHost } from './ui/Toast';
@@ -56,6 +57,10 @@ function Shell() {
   };
   const primary = visibleNav(NAV_PRIMARY, navInput);
   const more = visibleNav(NAV_MORE, navInput);
+
+  // قرار المالك على عملية كانت `review` بيرجع مع المزامنة: اللي بيقفل عملية
+  // الجهاز (موافقة = done، رفض = رجوع القيمة + سبب في «فشل رفعه») بند 9.
+  useReviewSettle(signedIn);
 
   useEffect(() => {
     // جلسة محفوظة = اتصال مزامنة عند الفتح، وبدون كده الشارة تفضل «جاري» للأبد.
