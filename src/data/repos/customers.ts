@@ -18,6 +18,8 @@ export interface CustomerReadDb {
 
 export interface CustomerDeps {
   db?: QueueDb;
+  /** إشارة الرفع بعد العملية — بتتحقن في الاختبارات (الافتراضي من البوابة). */
+  nudge?: () => void;
 }
 
 interface CustomerDbRow {
@@ -121,8 +123,11 @@ export interface CustomerInput {
   note?: string | null;
 }
 
-function writeDeps(deps: CustomerDeps) {
-  return deps.db ? { db: deps.db } : {};
+function writeDeps(deps: CustomerDeps): { db?: QueueDb; nudge?: () => void } {
+  const out: { db?: QueueDb; nudge?: () => void } = {};
+  if (deps.db) out.db = deps.db;
+  if (deps.nudge) out.nudge = deps.nudge;
+  return out;
 }
 
 /** إضافة عميل: الحمولة بس (السيرفر بيولّد `id`)، وبعدها دفعة رفع صريحة. */
