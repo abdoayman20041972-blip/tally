@@ -13,7 +13,11 @@ import * as limits from '../../src/data/ops/limits';
  * بالمرآة (`src/data/ops/`)، فأي نوع أو مفتاح بيتغيّر في ناحية لوحده بيرجع أحمر
  * هنا بدل ما يظهر على الجهاز كرفض من السيرفر بعد ما القيمة المتفائلة اتكتبت.
  */
-const sql = fs.readFileSync(path.resolve('supabase/migrations/0031_phase2_operations.sql'), 'utf8');
+/** عقد العمليات موزّع على ترحيلين: 0031 (الأنواع الخمسة عشر) و0033 (الإلغاء). */
+const CONTRACT_FILES = ['0031_phase2_operations.sql', '0033_cancel_opening_balance.sql'];
+const sql = CONTRACT_FILES.map((file) =>
+  fs.readFileSync(path.resolve('supabase/migrations', file), 'utf8'),
+).join('\n');
 
 /** أنواع `apply_operation` من `p_kind not in (...)` في `validate_operation`. */
 function serverKinds(): string[] {
@@ -48,6 +52,7 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
     business_date: '2026-12-24',
     note: 'رصيد افتتاحي',
   },
+  cancel_opening_balance: { customer_id: 'c1', ledger_id: 'l1' },
   set_cashier_permission: { action: 'daily_prices', allowed: true },
   set_member_log_access: { member_id: 'm1', allowed: false },
   update_setting: { key: 'shop_name', value: { text: 'المحل' } },
@@ -84,16 +89,23 @@ function definitions(key: string): number {
   return [...i18nSource.matchAll(new RegExp(`^\\s*${key}:`, 'gm'))].length;
 }
 
-describe('مرآة عقد 0031', () => {
-  const kinds = [...new Set(serverKinds())];
+describe('مرآة عقد 0031 + 0033', () => {
+  // المصدر هو خرايط المفاتيح: كل نوع مقبول ليه `when '<kind>' then array[...]`
+  // في ملف من ملفات العقد، فالنوع الجديد في 0033 بيدخل من غير ما نعدّل 0031.
   const keys = serverKeys();
+  const kinds = [...keys.keys()];
+  const whitelist = [...new Set(serverKinds())];
 
-  it('0031 بتقبل 15 نوع، ولكل نوع قايمة مفاتيح', () => {
-    expect(kinds).toHaveLength(15);
-    expect(keys.size).toBe(15);
+  it('0031 بتقبل 15 نوع في قايمة `validate_operation`، والعقد كله 16', () => {
+    expect(whitelist).toHaveLength(15);
+    expect(kinds).toHaveLength(16);
+    expect(keys.size).toBe(16);
+    // النوع الجديد مالوش مسار في `validate_operation` (بيتحقق في 0033)، فقايمة
+    // 0031 لازم تفضل 15 ومتكونش فيه لخبطة بين الملفين.
+    expect(whitelist).not.toContain('cancel_opening_balance');
   });
 
-  it('أنواع المرآة = أنواع 0031', () => {
+  it('أنواع المرآة = أنواع العقد', () => {
     const mirror = [...OP_SPECS.map((spec) => spec.kind), 'register_device', 'rename_device'];
     expect(mirror.sort()).toEqual([...kinds].sort());
   });
@@ -129,7 +141,7 @@ describe('مرآة عقد 0031', () => {
     expect(units).toEqual([]);
   });
 
-  it('الأكواد الثمانية موجودة في 0031 وليها نص عربي واحد', () => {
+  it('أكواد الرفض موجودة في العقد وليها نص عربي واحد', () => {
     const codes = [
       'bad_price',
       'price_conflict',
@@ -139,6 +151,9 @@ describe('مرآة عقد 0031', () => {
       'permission_denied',
       'credit_limit_conflict',
       'opening_balance_exists',
+      // إلغاء الرصيد الافتتاحي (0033).
+      'opening_balance_missing',
+      'opening_balance_has_entries',
     ];
     const problems: string[] = [];
     for (const code of codes) {

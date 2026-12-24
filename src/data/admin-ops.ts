@@ -146,6 +146,11 @@ export const REJECTION_KEYS: Record<string, string> = {
   permission_denied: 'rejectPermissionDenied',
   credit_limit_conflict: 'rejectCreditLimitConflict',
   opening_balance_exists: 'rejectOpeningBalanceExists',
+  // إلغاء الرصيد الافتتاحي (0033): القيد مش موجود، أو على العميل قيود تانية.
+  opening_balance_missing: 'rejectOpeningBalanceMissing',
+  opening_balance_has_entries: 'rejectOpeningBalanceHasEntries',
+  // عضو موقوف وقت الإلغاء: الرفض بيقول السبب بدل الرد العام (0033).
+  member_inactive: 'rejectMemberInactive',
   // إعادة إرسال عملية سبق حسمها (مراجعة جيمناي هليوم، عالي-8): الرد بييجي
   // بحالة مخزّنة، ولازم يبقى ليها نص مفهوم بدل «العملية اترفضت» العامة.
   already_rejected: 'rejectAlreadyRejected',

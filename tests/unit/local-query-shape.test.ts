@@ -5,9 +5,13 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   listCustomers,
   listLockedCustomerIds,
-  listOpeningBalanceCustomerIds,
   listPendingCustomerCreates,
 } from '../../src/data/repos/customers';
+import {
+  listBlockedOpeningCancelCustomerIds,
+  listCancellableOpeningBalances,
+  listOpeningBalanceCustomerIds,
+} from '../../src/data/repos/customer-opening';
 import { insertOp, listQueued, type QueueDb, type QueueTx } from '../../src/data/repos/pending-ops';
 
 /**
@@ -219,6 +223,72 @@ describe('قراءات شاشة العملاء على المخطط المحلي'
     seedCustomers(db);
 
     await expect(listOpeningBalanceCustomerIds(SHOP, localDb(db))).resolves.toEqual(['c1']);
+  });
+
+  it('إلغاء الرصيد الافتتاحي: القيد الافتتاحي لوحده وبس، وفي نفس المحل', async () => {
+    const db = emptyDb();
+    seedCustomers(db);
+    // c1 عليه قيد افتتاحي + قيد بيع ⇒ ممنوع، وc2 عليه قيد دفع واحد ⇒ ممنوع،
+    // وc3 في محل تاني ⇒ بره النتيجة.
+    await expect(listCancellableOpeningBalances(SHOP, localDb(db))).resolves.toEqual([]);
+
+    db.prepare(
+      `INSERT INTO customers (id, shop_id, name, phone, note, credit_limit, active, created_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run('c4', SHOP, 'Nour', null, null, null, 1, '2026-12-22T09:00:00Z', 'u1');
+    db.prepare(
+      `INSERT INTO customer_ledger
+         (id, shop_id, customer_id, amount, reason, ref_id, reversed_ref_id, business_date, at,
+          note, created_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      'l5',
+      SHOP,
+      'c4',
+      -700,
+      'opening_balance',
+      null,
+      null,
+      '2026-12-22',
+      '2026-12-22T09:10:00Z',
+      null,
+      '2026-12-22T09:10:00Z',
+      'u1',
+    );
+
+    await expect(listCancellableOpeningBalances(SHOP, localDb(db))).resolves.toEqual([
+      { customerId: 'c4', ledgerId: 'l5' },
+    ]);
+  });
+
+  it('الزر ما بيرجعش يظهر بعد إلغاء ناجح قبل ما الحذف ينزل بالمزامنة', async () => {
+    const db = emptyDb();
+    seedCustomers(db);
+    const queue = localDb(db);
+
+    await insertOp(queue, {
+      opId: 'op-cancel',
+      kind: 'cancel_opening_balance',
+      performedAt: '2026-12-24T09:00:00Z',
+      payload: { customer_id: 'c1', ledger_id: 'l1' },
+      before: {},
+      targets: [],
+    });
+
+    // في الطابور: ممنوع.
+    await expect(listBlockedOpeningCancelCustomerIds(queue)).resolves.toEqual(['c1']);
+
+    // السيرفر نفّذ (done) بس القيد لسه على الجهاز: ممنوع برضه.
+    db.prepare("UPDATE pending_ops SET status = 'done' WHERE op_id = 'op-cancel'").run();
+    await expect(listBlockedOpeningCancelCustomerIds(queue)).resolves.toEqual(['c1']);
+
+    // الحذف نزل بالمزامنة: القيد مش موجود، فمفيش داعي نمنع.
+    db.prepare("DELETE FROM customer_ledger WHERE id = 'l1'").run();
+    await expect(listBlockedOpeningCancelCustomerIds(queue)).resolves.toEqual([]);
+
+    // عملية اترفضت: السيرفر ما نفّذش، فمش منع (وإلا الزرار يختفي أسبوع).
+    db.prepare("UPDATE pending_ops SET status = 'rejected' WHERE op_id = 'op-cancel'").run();
+    await expect(listBlockedOpeningCancelCustomerIds(queue)).resolves.toEqual([]);
   });
 
   it('العميل المستني الرفع والحقل المقفول بيقروا من الطابور', async () => {

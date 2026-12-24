@@ -9,11 +9,16 @@ import { currentShopId } from '../../data/repos/op-log';
 import {
   listCustomers,
   listLockedCustomerIds,
-  listOpeningBalanceCustomerIds,
   listPendingCustomerCreates,
-  listPendingOpeningBalanceIds,
   type PendingCustomer,
 } from '../../data/repos/customers';
+import {
+  listCancellableOpeningBalances,
+  listOpeningBalanceCustomerIds,
+  listBlockedOpeningCancelCustomerIds,
+  listPendingOpeningBalanceIds,
+  type OpeningCancelTarget,
+} from '../../data/repos/customer-opening';
 import type { CustomerRow } from '../../domain/customers';
 
 export type CustomersStatus = 'loading' | 'ready' | 'error';
@@ -26,6 +31,10 @@ export interface CustomersData {
   openingDoneIds: string[];
   /** عليهم قيد افتتاحي في الطابور لسه ما اترفعش. */
   openingPendingIds: string[];
+  /** إلغاء رصيدهم الافتتاحي مسموح دلوقتي (قيد افتتاحي وبس في الدفتر) + القيد بعينه. */
+  openingCancelTargets: OpeningCancelTarget[];
+  /** عليهم إلغاء سابق لسه ما نزلش على الجهاز (في الطابور أو الحذف ما وصلش). */
+  openingCancelPendingIds: string[];
   shopId: string | null;
 }
 
@@ -36,6 +45,8 @@ const EMPTY: CustomersData = {
   lockedIds: [],
   openingDoneIds: [],
   openingPendingIds: [],
+  openingCancelTargets: [],
+  openingCancelPendingIds: [],
   shopId: null,
 };
 
@@ -51,12 +62,22 @@ export function useCustomers() {
         setData({ ...EMPTY, status: 'ready' });
         return;
       }
-      const [rows, pending, lockedIds, openingDoneIds, openingPendingIds] = await Promise.all([
+      const [
+        rows,
+        pending,
+        lockedIds,
+        openingDoneIds,
+        openingPendingIds,
+        openingCancelTargets,
+        openingCancelPendingIds,
+      ] = await Promise.all([
         listCustomers(shopId),
         listPendingCustomerCreates(),
         listLockedCustomerIds(),
         listOpeningBalanceCustomerIds(shopId),
         listPendingOpeningBalanceIds(),
+        listCancellableOpeningBalances(shopId),
+        listBlockedOpeningCancelCustomerIds(),
       ]);
       setData({
         status: 'ready',
@@ -65,6 +86,8 @@ export function useCustomers() {
         lockedIds,
         openingDoneIds,
         openingPendingIds,
+        openingCancelTargets,
+        openingCancelPendingIds,
         shopId,
       });
     } catch {

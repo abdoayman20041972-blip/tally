@@ -110,9 +110,33 @@ const recordOpeningBalance: OpSpec = {
   apply: async () => undefined,
 };
 
+/**
+ * إلغاء الرصيد الافتتاحي (قرار المالك، 24 ديسمبر): الحمولة بس، زي تسجيله.
+ *
+ * مفيش صف محلي بيتلمس: القيد الافتتاحي نفسه بيوصل الجهاز بالمزامنة (السيرفر
+ * بيولّد `id`)، فإلغاؤه بيوصل بنفس الطريق. القيمة المتفائلة هنا كانت هتكون
+ * حذف صف متزامن محليًا قبل ما السيرفر يحذفه — والفرق بينهم مش مستحق.
+ * الشاشة بتخفي الزرار طول ما العملية في الطابور (`listBlockedOpeningCancelCustomerIds`).
+ */
+const cancelOpeningBalance: OpSpec = {
+  kind: 'cancel_opening_balance',
+  tables: [],
+  payload: (values) => {
+    const customerId = text(values.customer_id);
+    const ledgerId = text(values.ledger_id);
+    if (!customerId || !ledgerId) return null;
+    // `ledger_id` مش زيادة: من غيره السيرفر بيحذف «أي قيد افتتاحي موجود وقت
+    // الرفع»، فإلغاء قديم كان بيمسح قيد جديد صح اتسجل بعده (مراجعة ميوز، جولة 5).
+    return { customer_id: customerId, ledger_id: ledgerId };
+  },
+  targets: async () => [],
+  apply: async () => undefined,
+};
+
 export const CREATE_SPECS: OpSpec[] = [
   createProduct,
   createCustomer,
   reorderProducts,
   recordOpeningBalance,
+  cancelOpeningBalance,
 ];

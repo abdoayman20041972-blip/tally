@@ -11,14 +11,21 @@ import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
 import { toastStore } from '../../ui/toast-store';
 import { usePermissions } from '../permissions/usePermissions';
-import { filterCustomers, type CustomerRow, type SortMode } from '../../domain/customers';
+import {
+  balanceSide,
+  filterCustomers,
+  type CustomerRow,
+  type SortMode,
+} from '../../domain/customers';
+import { formatMoney } from '../../domain/money';
+import { balanceSideText } from './customer-text';
 import {
   createCustomer,
-  recordOpeningBalance,
   setCreditLimit,
   setCustomerActive,
   updateCustomer,
 } from '../../data/repos/customers';
+import { cancelOpeningBalance, recordOpeningBalance } from '../../data/repos/customer-opening';
 import { CustomersView } from './CustomersView';
 import { CustomerForm, type CustomerFormValues } from './CustomerForm';
 import { CreditLimitSheet } from './CreditLimitSheet';
@@ -36,6 +43,8 @@ export function CustomersPage() {
   const [stopping, setStopping] = useState<CustomerRow | null>(null);
   const [limitRow, setLimitRow] = useState<CustomerRow | null>(null);
   const [openingRow, setOpeningRow] = useState<CustomerRow | null>(null);
+  const [cancelling, setCancelling] = useState<CustomerRow | null>(null);
+  const cancelTargets = data.openingCancelTargets;
 
   const rows = useMemo(() => filterCustomers(data.rows, query, sort), [data.rows, query, sort]);
 
@@ -66,6 +75,8 @@ export function CustomersPage() {
         lockedIds={data.lockedIds}
         openingDoneIds={data.openingDoneIds}
         openingPendingIds={data.openingPendingIds}
+        openingCancelIds={cancelTargets.map((target) => target.customerId)}
+        openingCancelPendingIds={data.openingCancelPendingIds}
         query={query}
         sort={sort}
         status={data.status}
@@ -86,6 +97,7 @@ export function CustomersPage() {
         onToggle={(row) => setStopping(row)}
         onCreditLimit={(row) => setLimitRow(row)}
         onOpeningBalance={(row) => setOpeningRow(row)}
+        onCancelOpeningBalance={(row) => setCancelling(row)}
       />
 
       <CustomerForm
@@ -172,6 +184,46 @@ export function CustomersPage() {
           );
         }}
       />
+
+      {/* إلغاء الرصيد الافتتاحي: مسح للقيد عشان يتكتب من جديد صح. التأكيد
+          بيقول الحقيقة — مسح مش قيد تصحيح — والشرط (مفيش قيود تانية) مكتوب. */}
+      <Dialog
+        open={cancelling !== null}
+        title={t('openingCancelTitle')}
+        onClose={() => setCancelling(null)}
+        actions={
+          <div className="row">
+            <Button
+              variant="danger"
+              onClick={() => {
+                const row = cancelling;
+                setCancelling(null);
+                if (!row) return;
+                const target = cancelTargets.find((item) => item.customerId === row.id);
+                if (!target) return;
+                void run(
+                  `opening-cancel-${row.id}`,
+                  () => cancelOpeningBalance(target),
+                  t('openingCancelQueued'),
+                );
+              }}
+            >
+              {t('openingCancelConfirm')}
+            </Button>
+            <Button variant="ghost" onClick={() => setCancelling(null)}>
+              {t('customerCancel')}
+            </Button>
+          </div>
+        }
+      >
+        <p className="muted">
+          {t('openingCancelBody', {
+            name: cancelling?.name ?? '',
+            amount: formatMoney(Math.abs(cancelling?.balance ?? 0)),
+            side: balanceSideText(balanceSide(cancelling?.balance ?? 0)),
+          })}
+        </p>
+      </Dialog>
 
       <OpeningBalanceSheet
         open={openingRow !== null}

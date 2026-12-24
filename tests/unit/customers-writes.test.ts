@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeDb, type FakeStore } from './fake-queue-db';
 import {
   createCustomer,
-  recordOpeningBalance,
   setCreditLimit,
   setCustomerActive,
   updateCustomer,
 } from '../../src/data/repos/customers';
+import { cancelOpeningBalance, recordOpeningBalance } from '../../src/data/repos/customer-opening';
 
 /**
  * كتابات شاشة العملاء (بند 8) كلها من البوابة: عملية واحدة لكل فعل، والحمولة
@@ -124,6 +124,56 @@ describe('كتابات العملاء', () => {
         nudge: () => undefined,
       }),
     ).rejects.toThrow('bad-values');
+    expect(db.store.pending_ops ?? []).toHaveLength(0);
+  });
+});
+
+describe('إلغاء الرصيد الافتتاحي', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('حمولة بس: customer_id من غير صف محلي ولا لمس للدفتر', async () => {
+    const db = fakeDb({
+      ...store(),
+      customer_ledger: [
+        { id: 'l1', shop_id: 's1', customer_id: 'c1', amount: 25000, reason: 'opening_balance' },
+      ],
+    });
+    const opId = await cancelOpeningBalance(
+      { customerId: 'c1', ledgerId: 'l1' },
+      { db, nudge: () => undefined },
+    );
+
+    const op = lastOp(db);
+    expect(op.kind).toBe('cancel_opening_balance');
+    expect(op.op_id).toBe(opId);
+    // مفيش قيمة متفائلة: القيد بيتشال على السيرفر وبينزل بالحذف مع المزامنة.
+    expect(op.targets).toBe('[]');
+    expect(op.before_json).toBe('{}');
+    // مفاتيح العقد بالحرف: `customer_id` وبس زيادة على المفاتيح الثلاثة العامة.
+    expect(Object.keys(payloadOf(op)).sort()).toEqual([
+      'customer_id',
+      'kind',
+      'ledger_id',
+      'op_id',
+      'performed_at',
+    ]);
+    expect(payloadOf(op).customer_id).toBe('c1');
+    // القيد اللي المالك شافه بعينه، مش «أي قيد افتتاحي موجود وقت الرفع».
+    expect(payloadOf(op).ledger_id).toBe('l1');
+    // الدفتر المحلي زي ما هو لحد ما السيرفر ينفّذ.
+    expect(db.store.customer_ledger).toHaveLength(1);
+  });
+
+  it('بدون معرّف عميل العملية ما بتتسجلش أصلاً', async () => {
+    const db = fakeDb(store());
+    await expect(
+      cancelOpeningBalance({ customerId: '', ledgerId: 'l1' }, { db, nudge: () => undefined }),
+    ).rejects.toThrow(/bad-values:cancel_opening_balance/);
+    await expect(
+      cancelOpeningBalance({ customerId: 'c1', ledgerId: '' }, { db, nudge: () => undefined }),
+    ).rejects.toThrow(/bad-values:cancel_opening_balance/);
     expect(db.store.pending_ops ?? []).toHaveLength(0);
   });
 });

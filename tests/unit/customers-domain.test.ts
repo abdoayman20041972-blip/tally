@@ -5,6 +5,7 @@ import {
   filterCustomers,
   matchesQuery,
   normalizeForSearch,
+  openingCancelState,
   overLimit,
   sortCustomers,
   type CustomerRow,
@@ -87,5 +88,23 @@ describe('الترتيب', () => {
   it('البحث والترتيب مع بعض', () => {
     const found = filterCustomers(rows, 'أ');
     expect(found.map((item) => item.id)).toEqual(['b']);
+  });
+});
+
+describe('زر إلغاء الرصيد الافتتاحي', () => {
+  it('مفيش قيد افتتاحي ⇒ مفيش زر إلغاء (زر التسجيل هو اللي بيظهر)', () => {
+    expect(openingCancelState({ done: false, pending: false, cancellable: false })).toBe('none');
+  });
+
+  it('قيد افتتاحي لوحده ⇒ الزر ظاهر', () => {
+    expect(openingCancelState({ done: true, pending: false, cancellable: true })).toBe('ready');
+  });
+
+  it('فيه إلغاء في الطابور ⇒ الزر بيتخفي ونص الانتظار يظهر', () => {
+    expect(openingCancelState({ done: true, pending: true, cancellable: true })).toBe('pending');
+  });
+
+  it('على العميل قيود تانية ⇒ الزر بيتخفي والسبب يظهر بدل ما يدوس ويرجعله رفض', () => {
+    expect(openingCancelState({ done: true, pending: false, cancellable: false })).toBe('locked');
   });
 });

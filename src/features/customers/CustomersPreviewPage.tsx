@@ -79,8 +79,10 @@ export function CustomersPreviewPage() {
         rows={FIXTURES}
         pending={PENDING}
         lockedIds={['c2']}
-        openingDoneIds={['c1']}
+        openingDoneIds={['c1', 'c3']}
         openingPendingIds={['c2']}
+        openingCancelIds={['c3']}
+        openingCancelPendingIds={[]}
         query=""
         sort="owed"
         status="ready"
@@ -95,6 +97,7 @@ export function CustomersPreviewPage() {
         onToggle={() => undefined}
         onCreditLimit={() => undefined}
         onOpeningBalance={() => undefined}
+        onCancelOpeningBalance={() => undefined}
       />
     </div>
   );

@@ -78,6 +78,17 @@ export const arCustomers = {
   openingZero: 'اكتب مبلغ أكبر من صفر.',
   openingBadDate: 'التاريخ لازم يكون بصيغة YYYY-MM-DD.',
   openingBadAmount: 'المبلغ مش مفهوم. اكتب رقم بالجنيه.',
+  // إلغاء الرصيد الافتتاحي (قرار المالك، 24 ديسمبر): مسح للقيد عشان يتكتب صح،
+  // مسموح طول ما العميل مالوش قيود تانية — وبعدها التصحيح قيد في المرحلة 3.
+  openingCancel: 'إلغاء الرصيد الافتتاحي',
+  openingCancelTitle: 'إلغاء الرصيد الافتتاحي؟',
+  openingCancelBody:
+    'هيتشال الرصيد الافتتاحي بتاع {name} ({side} {amount} ج) من دفتره، وترجع تكتبه من جديد بالمبلغ الصح. ده مسح للقيد مش قيد تصحيح، ومسموح طول ما مفيش قيود تانية على العميل.',
+  openingCancelConfirm: 'أيوه، الغيه',
+  openingCancelQueued: 'الإلغاء اتسجل وهيوصل السيرفر مع الرفع — استنى لحد ما يترفع.',
+  openingCancelPendingHint: 'الإلغاء مستني الرفع — استنى لحد ما يترفع.',
+  openingCancelLockedHint:
+    'مش بيتشال: على العميل قيود تانية في الدفتر. التصحيح بقى قيد في المرحلة 3.',
 
   customersPreviewOwner: 'شاشة المالك',
   customersPreviewCashier: 'شاشة الكاشير',
