@@ -51,7 +51,7 @@ begin
     if not public.is_valid_text(p_payload->'name', 80) then
       return 'bad_payload';
     end if;
-    if p_payload ? 'phone' and not (
+    if public.p5_has(p_payload, 'phone') and not (
       jsonb_typeof(p_payload->'phone') = 'null'
       or (jsonb_typeof(p_payload->'phone') = 'string'
           and char_length(btrim(p_payload->>'phone')) between 3 and 32
@@ -59,7 +59,7 @@ begin
     ) then
       return 'bad_payload';
     end if;
-    if p_payload ? 'note' and not public.is_valid_optional_text(p_payload->'note', 500) then
+    if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
       return 'bad_payload';
     end if;
     return null;
@@ -85,13 +85,13 @@ begin
     ) then
       return 'rev_conflict';
     end if;
-    if not (p_payload ? 'name' or p_payload ? 'phone' or p_payload ? 'note') then
+    if not (public.p5_has(p_payload, 'name') or public.p5_has(p_payload, 'phone') or public.p5_has(p_payload, 'note')) then
       return 'bad_payload';
     end if;
-    if p_payload ? 'name' and not public.is_valid_text(p_payload->'name', 80) then
+    if public.p5_has(p_payload, 'name') and not public.is_valid_text(p_payload->'name', 80) then
       return 'bad_payload';
     end if;
-    if p_payload ? 'phone' and not (
+    if public.p5_has(p_payload, 'phone') and not (
       jsonb_typeof(p_payload->'phone') = 'null'
       or (jsonb_typeof(p_payload->'phone') = 'string'
           and char_length(btrim(p_payload->>'phone')) between 3 and 32
@@ -99,7 +99,7 @@ begin
     ) then
       return 'bad_payload';
     end if;
-    if p_payload ? 'note' and not public.is_valid_optional_text(p_payload->'note', 500) then
+    if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
       return 'bad_payload';
     end if;
     return null;
@@ -132,7 +132,7 @@ begin
     if not public.is_valid_date_text(p_payload->'business_date') then
       return 'bad_payload';
     end if;
-    if p_payload ? 'note' and not public.is_valid_optional_text(p_payload->'note', 500) then
+    if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
       return 'bad_payload';
     end if;
     if exists (
@@ -184,7 +184,7 @@ begin
       end if;
     end if;
 
-    if p_kind in ('record_purchase', 'edit_purchase') and p_payload ? 'supplier_id' then
+    if p_kind in ('record_purchase', 'edit_purchase') and public.p5_has(p_payload, 'supplier_id') then
       if not public.is_valid_uuid_text(p_payload->'supplier_id') then
         return 'bad_payload';
       end if;
@@ -204,7 +204,7 @@ begin
       end if;
     end if;
 
-    if p_payload ? 'total' then
+    if public.p5_has(p_payload, 'total') then
       if not public.is_valid_piastres(p_payload->'total', 1, 100000000) then
         return 'bad_amount';
       end if;
@@ -212,18 +212,18 @@ begin
       return 'bad_payload';
     end if;
 
-    if p_payload ? 'heads' and not public.is_valid_piastres(p_payload->'heads', 0, 100000) then
+    if public.p5_has(p_payload, 'heads') and not public.is_valid_piastres(p_payload->'heads', 0, 100000) then
       return 'bad_qty';
     end if;
-    if p_payload ? 'net_grams'
+    if public.p5_has(p_payload, 'net_grams')
        and not public.is_valid_piastres(p_payload->'net_grams', 0, 10000000) then
       return 'bad_qty';
     end if;
-    if p_payload ? 'price_per_kg'
+    if public.p5_has(p_payload, 'price_per_kg')
        and not public.is_valid_piastres(p_payload->'price_per_kg', 0, 10000000) then
       return 'bad_price';
     end if;
-    if p_payload ? 'paid' and not public.is_valid_piastres(p_payload->'paid', 0, 100000000) then
+    if public.p5_has(p_payload, 'paid') and not public.is_valid_piastres(p_payload->'paid', 0, 100000000) then
       return 'bad_amount';
     end if;
 
@@ -239,13 +239,13 @@ begin
           return 'duplicate_payment';
         end if;
       end if;
-      if p_payload ? 'note' and not public.is_valid_optional_text(p_payload->'note', 500) then
+      if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
         return 'bad_payload';
       end if;
     end if;
 
     if p_kind in ('edit_purchase', 'void_purchase') then
-      if p_payload ? 'settle' then
+      if public.p5_has(p_payload, 'settle') then
         v_settle := p_payload->>'settle';
         if v_settle is null or v_settle not in ('refund', 'credit') then
           return 'bad_settle';
@@ -253,11 +253,11 @@ begin
       elsif p_kind = 'void_purchase' then
         return 'bad_settle';
       end if;
-      if p_payload ? 'refund_amount'
+      if public.p5_has(p_payload, 'refund_amount')
          and not public.is_valid_piastres(p_payload->'refund_amount', 0, 100000000) then
         return 'bad_amount';
       end if;
-      if p_payload ? 'reason' and not public.is_valid_optional_text(p_payload->'reason', 500) then
+      if public.p5_has(p_payload, 'reason') and not public.is_valid_optional_text(p_payload->'reason', 500) then
         return 'bad_payload';
       end if;
     end if;
@@ -275,7 +275,7 @@ begin
     if not public.is_valid_date_text(p_payload->'business_date') then
       return 'bad_payload';
     end if;
-    if p_payload ? 'purchase_id' and jsonb_typeof(p_payload->'purchase_id') <> 'null' then
+    if public.p5_has(p_payload, 'purchase_id') and jsonb_typeof(p_payload->'purchase_id') <> 'null' then
       if not public.is_valid_uuid_text(p_payload->'purchase_id') then
         return 'bad_payload';
       end if;
@@ -286,7 +286,7 @@ begin
         return 'not_found';
       end if;
     end if;
-    if p_payload ? 'note' and not public.is_valid_optional_text(p_payload->'note', 500) then
+    if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
       return 'bad_payload';
     end if;
     if exists (
@@ -326,7 +326,7 @@ begin
         return 'bad_amount';
       end if;
     end if;
-    if p_payload ? 'reason' and not public.is_valid_optional_text(p_payload->'reason', 500) then
+    if public.p5_has(p_payload, 'reason') and not public.is_valid_optional_text(p_payload->'reason', 500) then
       return 'bad_payload';
     end if;
     return null;

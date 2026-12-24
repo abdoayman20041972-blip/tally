@@ -170,4 +170,19 @@ export const arPhase5 = {
 
   opPendingHint: 'مستني الرفع — الرصيد بيتحدّث بعد المزامنة.',
   opRejectedTitle: 'العملية اترفضت',
+
+  // أكواد رفض عقد المرحلة 5 (0059/0060) — نص واحد لكل كود.
+  rejectBadAmount: 'المبلغ مش في الحدود المسموحة.',
+  rejectBadQty: 'الكمية مش في الحدود المسموحة.',
+  rejectBadUnit: 'الوحدة لازم تكون نفس وحدة الصنف.',
+  rejectBadSettle: 'اختار الفلوس رجعت كاش ولا بقت رصيد لينا.',
+  rejectNotFound: 'الصف المطلوب مش موجود في المحل.',
+  rejectNotOwnerRow: 'التعديل ده على صفوفك انت بس.',
+  rejectRevConflict: 'الصف اتعدّل من جهاز تاني — افتحه تاني وحدّث.',
+  rejectAlreadyVoided: 'الصف ملغي بالفعل.',
+  rejectOpeningExists: 'المورد عنده رصيد افتتاحي بالفعل.',
+  rejectDuplicatePayment: 'الدفعة دي متسجلة بالفعل.',
+  rejectDuplicateName: 'فيه فئة بالاسم ده بالفعل.',
+  rejectCategoryInactive: 'الفئة موقوفة — اختار فئة تانية.',
+  rejectOverCorrection: 'مجموع التصحيحات أكبر من كمية الهالك الأصلية.',
 } as const;

@@ -100,6 +100,19 @@ $$;
 revoke all on function public.is_valid_optional_text(jsonb, int) from public;
 revoke all on function public.is_valid_optional_text(jsonb, int) from anon, authenticated;
 
+-- «المفتاح موجود بقيمة» — القيمة `null` معناها «مفيش» في الحمولة، لأن الكلاينت
+-- بيبعت كل مفاتيح النوع دايمًا (قاعدة العقد في specs-phase5.ts).
+create or replace function public.p5_has(p_payload jsonb, p_key text)
+returns boolean
+language sql
+immutable
+as $$
+  select p_payload ? p_key and jsonb_typeof(p_payload -> p_key) <> 'null';
+$$;
+
+revoke all on function public.p5_has(jsonb, text) from public;
+revoke all on function public.p5_has(jsonb, text) from anon, authenticated;
+
 -- الموزّع: صلاحية النوع، سقف الحمولة، والمفاتيح المغلقة.
 create or replace function public.validate_phase5_operation(
   p_shop uuid, p_role text, p_kind text, p_payload jsonb

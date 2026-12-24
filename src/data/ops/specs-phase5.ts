@@ -4,18 +4,34 @@
  * المفاتيح والحدود من عقد 0058–0060 — الملف ده مرآة الكلاينت زي `specs-phase2.ts`،
  * و`tests/unit/op-contract-parity.test.ts` بيقارن الأنواع ومفاتيحها بالـmigrations.
  *
+ * **قاعدة الحمولة:** كل مفتاح في عقد النوع بيتبعت دايمًا، والقيمة `null` معناها
+ * «مفيش» — وده اللي بيخلي المقارنة مع العقد مقارنة مجموعات بالظبط، مش «باين ولا
+ * لأ». في التعديل `null` معناها «سيب القيمة زي ما هي»، وفي `phone`/`note` في
+ * المورد معناها «امسحها».
+ *
  * **قرار الكتابة المتفائلة (مسجّل في DECISIONS.md):** الصفوف اللي مش شايلة فلوس
- * (مورد، فئة مصروف، مصروف، هالك) بتتكتب محليًا فورًا. أما المشتريات والدفعات
- * وقائمة الرصيد فالسيرفر هو اللي بيكتبها: قيد الدفتر وإشارته قاعدة واحدة في
- * 0062، ونسخها على الكلاينت معناه قاعدتين بيختلفوا مع الوقت. الصفوف دي بتظهر في
- * «مستني الرفع» لحد ما تنزل بالمزامنة.
+ * (مورد، فئة مصروف) بتتكتب محليًا فورًا. أما المشتريات والدفعات وقيد الدفتر
+ * فالسيرفر هو اللي بيكتبها: قاعدة الإشارة في 0062 مصدر واحد، ونسخها على الكلاينت
+ * معناه قاعدتين بيختلفوا مع الوقت. الصفوف دي بتظهر «مستنية الرفع» لحد المزامنة.
  */
 import type { OpSpec } from './types';
 import { bool, num, text, updateRow } from './helpers';
-import { dateOk, NAME_MAX, noteOk, phoneOk, piastres, UNITS } from './limits';
-
-const AMOUNT_MAX = 100000000;
-const QTY_MAX = 1000000;
+import {
+  AMOUNT_MAX,
+  BASE_REV_MAX,
+  dateOk,
+  GRAMS_MAX,
+  HEADS_MAX,
+  NAME_MAX,
+  noteOk,
+  PHONE_MAX,
+  PHONE_MIN,
+  PHONE_SHAPE,
+  piastres,
+  PRICE_PER_KG_MAX,
+  QTY_MAX,
+  UNITS,
+} from './limits';
 
 function uuid(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -24,8 +40,36 @@ function uuid(value: unknown): string | null {
     : null;
 }
 
+/** `null` أو نص ≤ 500 — نفس `is_valid_optional_text` على السيرفر. */
 function optionalNote(value: unknown): boolean {
   return value === null || value === undefined || noteOk(value);
+}
+
+/** هاتف: `null` مسموحة، وغير كده 3..32 بالشكل المسموح. */
+function optionalPhone(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return trimmed.length >= PHONE_MIN && trimmed.length <= PHONE_MAX && PHONE_SHAPE.test(trimmed);
+}
+
+function optionalName(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  const name = text(value);
+  return name !== null && name.trim().length > 0 && name.trim().length <= NAME_MAX;
+}
+
+function optionalAmount(value: unknown, min: number, max: number): boolean {
+  if (value === null || value === undefined) return true;
+  return piastres(value, min, max);
+}
+
+function optionalDate(value: unknown): boolean {
+  return value === null || value === undefined || dateOk(value);
+}
+
+function optionalUuid(value: unknown): boolean {
+  return value === null || value === undefined || uuid(value) !== null;
 }
 
 const createSupplier: OpSpec = {
@@ -36,8 +80,7 @@ const createSupplier: OpSpec = {
     const name = text(values.name);
     if (!supplierId || !name || name.trim().length === 0 || name.trim().length > NAME_MAX)
       return null;
-    if ('phone' in values && values.phone !== null && !phoneOk(values.phone)) return null;
-    if ('note' in values && !optionalNote(values.note)) return null;
+    if (!optionalPhone(values.phone) || !optionalNote(values.note)) return null;
     return {
       supplier_id: supplierId,
       name: name.trim(),
@@ -47,9 +90,9 @@ const createSupplier: OpSpec = {
   },
   targets: async () => [],
   apply: async (tx, values) => {
+    // `created_by` مش بيتكتب هنا: مفيش مستخدم في الحمولة (السيرفر بيحطه من
+    // الجلسة)، والصف اللي بينزل بالمزامنة بيجيب القيمة الصح.
     await tx.execute(
-      // `created_by` مش بيتكتب هنا: مفيش مستخدم في الحمولة (السيرفر بيحطه من
-      // الجلسة)، والصف اللي بينزل بالمزامنة بيجيب القيمة الصح.
       `INSERT INTO suppliers (id, shop_id, name, phone, note, active, rev)
        VALUES (?, ?, ?, ?, ?, 1, 0)`,
       [
@@ -71,28 +114,23 @@ const updateSupplier: OpSpec = {
     const supplierId = uuid(values.supplier_id);
     const base = num(values.base_rev);
     if (!supplierId || base === null || base < 0) return null;
-    const payload: Record<string, unknown> = { supplier_id: supplierId, base_rev: base };
-    if ('name' in values) {
-      const name = text(values.name);
-      if (!name || name.trim().length === 0 || name.trim().length > NAME_MAX) return null;
-      payload.name = name.trim();
+    if (!optionalName(values.name) || !optionalPhone(values.phone) || !optionalNote(values.note)) {
+      return null;
     }
-    if ('phone' in values) {
-      if (values.phone !== null && !phoneOk(values.phone)) return null;
-      payload.phone = values.phone;
-    }
-    if ('note' in values) {
-      if (!optionalNote(values.note)) return null;
-      payload.note = values.note;
-    }
-    if (Object.keys(payload).length === 2) return null;
-    return payload;
+    if (values.name == null && !('phone' in values) && !('note' in values)) return null;
+    return {
+      supplier_id: supplierId,
+      base_rev: base,
+      name: values.name ?? null,
+      phone: values.phone ?? null,
+      note: values.note ?? null,
+    };
   },
   targets: async (_tx, values) => [{ table: 'suppliers', id: String(values.supplier_id) }],
   apply: async (tx, values, targets) => {
     const columns: Record<string, unknown> = {};
     for (const key of ['name', 'phone', 'note']) {
-      if (key in values) columns[key] = values[key];
+      if (values[key] !== undefined && values[key] !== null) columns[key] = values[key];
     }
     for (const target of targets) await updateRow(tx, target.table, target.id, columns);
   },
@@ -126,22 +164,14 @@ const recordPurchase: OpSpec = {
     const supplierId = uuid(values.supplier_id);
     const total = num(values.total);
     const paid = num(values.paid ?? 0);
-    if (!purchaseId || !supplierId) return null;
-    if (!dateOk(values.business_date)) return null;
+    if (!purchaseId || !supplierId || !dateOk(values.business_date)) return null;
     if (total === null || !piastres(total, 1, AMOUNT_MAX)) return null;
     if (paid === null || !piastres(paid, 0, AMOUNT_MAX)) return null;
-    for (const key of ['heads', 'net_grams'] as const) {
-      if (key in values) {
-        const value = num(values[key]);
-        if (value === null || !piastres(value, 0, key === 'heads' ? 100000 : 10000000)) return null;
-      }
-    }
-    if ('price_per_kg' in values) {
-      const price = num(values.price_per_kg);
-      if (price === null || !piastres(price, 0, 10000000)) return null;
-    }
+    if (!optionalAmount(values.heads, 0, HEADS_MAX)) return null;
+    if (!optionalAmount(values.net_grams, 0, GRAMS_MAX)) return null;
+    if (!optionalAmount(values.price_per_kg, 0, PRICE_PER_KG_MAX)) return null;
     if (paid > 0 && !uuid(values.payment_id)) return null;
-    if ('note' in values && !optionalNote(values.note)) return null;
+    if (!optionalNote(values.note)) return null;
     return {
       purchase_id: purchaseId,
       supplier_id: supplierId,
@@ -166,39 +196,27 @@ const editPurchase: OpSpec = {
     const purchaseId = uuid(values.purchase_id);
     const base = num(values.base_rev);
     if (!purchaseId || base === null || base < 0) return null;
-    const payload: Record<string, unknown> = { purchase_id: purchaseId, base_rev: base };
-    if ('supplier_id' in values) {
-      const supplierId = uuid(values.supplier_id);
-      if (!supplierId) return null;
-      payload.supplier_id = supplierId;
-    }
-    if ('total' in values) {
-      const total = num(values.total);
-      if (total === null || !piastres(total, 1, AMOUNT_MAX)) return null;
-      payload.total = total;
-    }
-    for (const key of ['heads', 'net_grams', 'price_per_kg'] as const) {
-      if (key in values) {
-        const value = num(values[key]);
-        const max = key === 'heads' ? 100000 : 10000000;
-        if (value === null || !piastres(value, 0, max)) return null;
-        payload[key] = value;
-      }
-    }
-    if ('settle' in values) {
-      if (values.settle !== 'refund' && values.settle !== 'credit') return null;
-      payload.settle = values.settle;
-    }
-    if ('refund_amount' in values) {
-      const refund = num(values.refund_amount);
-      if (refund === null || !piastres(refund, 0, AMOUNT_MAX)) return null;
-      payload.refund_amount = refund;
-    }
-    if ('reason' in values) {
-      if (!optionalNote(values.reason)) return null;
-      payload.reason = values.reason;
-    }
-    return payload;
+    if (!optionalUuid(values.supplier_id)) return null;
+    if (!optionalAmount(values.total, 1, AMOUNT_MAX)) return null;
+    if (!optionalAmount(values.heads, 0, HEADS_MAX)) return null;
+    if (!optionalAmount(values.net_grams, 0, GRAMS_MAX)) return null;
+    if (!optionalAmount(values.price_per_kg, 0, PRICE_PER_KG_MAX)) return null;
+    if (!optionalAmount(values.refund_amount, 0, AMOUNT_MAX)) return null;
+    if (values.settle != null && values.settle !== 'refund' && values.settle !== 'credit')
+      return null;
+    if (!optionalNote(values.reason)) return null;
+    return {
+      purchase_id: purchaseId,
+      base_rev: base,
+      supplier_id: values.supplier_id ?? null,
+      heads: values.heads ?? null,
+      net_grams: values.net_grams ?? null,
+      price_per_kg: values.price_per_kg ?? null,
+      total: values.total ?? null,
+      settle: values.settle ?? null,
+      refund_amount: values.refund_amount ?? null,
+      reason: values.reason ?? null,
+    };
   },
   targets: async () => [],
   apply: async () => undefined,
@@ -212,21 +230,15 @@ const voidPurchase: OpSpec = {
     const base = num(values.base_rev);
     if (!purchaseId || base === null || base < 0) return null;
     if (values.settle !== 'refund' && values.settle !== 'credit') return null;
-    const payload: Record<string, unknown> = {
+    if (!optionalAmount(values.refund_amount, 0, AMOUNT_MAX)) return null;
+    if (!optionalNote(values.reason)) return null;
+    return {
       purchase_id: purchaseId,
       base_rev: base,
       settle: values.settle,
+      refund_amount: values.refund_amount ?? null,
+      reason: values.reason ?? null,
     };
-    if ('refund_amount' in values) {
-      const refund = num(values.refund_amount);
-      if (refund === null || !piastres(refund, 0, AMOUNT_MAX)) return null;
-      payload.refund_amount = refund;
-    }
-    if ('reason' in values) {
-      if (!optionalNote(values.reason)) return null;
-      payload.reason = values.reason;
-    }
-    return payload;
   },
   targets: async () => [],
   apply: async () => undefined,
@@ -241,9 +253,7 @@ const recordSupplierPayment: OpSpec = {
     const amount = num(values.amount);
     if (!paymentId || !supplierId || !dateOk(values.business_date)) return null;
     if (amount === null || !piastres(amount, 1, AMOUNT_MAX)) return null;
-    if ('purchase_id' in values && values.purchase_id !== null && !uuid(values.purchase_id))
-      return null;
-    if ('note' in values && !optionalNote(values.note)) return null;
+    if (!optionalUuid(values.purchase_id) || !optionalNote(values.note)) return null;
     return {
       payment_id: paymentId,
       supplier_id: supplierId,
@@ -266,13 +276,8 @@ const editSupplierPayment: OpSpec = {
     const amount = num(values.amount);
     if (!paymentId || base === null || base < 0) return null;
     if (amount === null || !piastres(amount, 1, AMOUNT_MAX)) return null;
-    if ('reason' in values && !optionalNote(values.reason)) return null;
-    return {
-      payment_id: paymentId,
-      base_rev: base,
-      amount,
-      reason: values.reason ?? null,
-    };
+    if (!optionalNote(values.reason)) return null;
+    return { payment_id: paymentId, base_rev: base, amount, reason: values.reason ?? null };
   },
   targets: async () => [],
   apply: async () => undefined,
@@ -285,7 +290,7 @@ const voidSupplierPayment: OpSpec = {
     const paymentId = uuid(values.payment_id);
     const base = num(values.base_rev);
     if (!paymentId || base === null || base < 0) return null;
-    if ('reason' in values && !optionalNote(values.reason)) return null;
+    if (!optionalNote(values.reason)) return null;
     return { payment_id: paymentId, base_rev: base, reason: values.reason ?? null };
   },
   targets: async () => [],
@@ -336,7 +341,7 @@ const recordSupplierOpeningBalance: OpSpec = {
     ) {
       return null;
     }
-    if ('note' in values && !optionalNote(values.note)) return null;
+    if (!optionalNote(values.note)) return null;
     return {
       entry_id: entryId,
       supplier_id: supplierId,
@@ -358,7 +363,7 @@ const recordExpense: OpSpec = {
     const amount = num(values.amount);
     if (!expenseId || !categoryId || !dateOk(values.business_date)) return null;
     if (amount === null || !piastres(amount, 1, AMOUNT_MAX)) return null;
-    if ('note' in values && !optionalNote(values.note)) return null;
+    if (!optionalNote(values.note)) return null;
     return {
       expense_id: expenseId,
       category_id: categoryId,
@@ -378,30 +383,19 @@ const editExpense: OpSpec = {
     const expenseId = uuid(values.expense_id);
     const base = num(values.base_rev);
     if (!expenseId || base === null || base < 0) return null;
-    const payload: Record<string, unknown> = { expense_id: expenseId, base_rev: base };
-    if ('category_id' in values) {
-      const categoryId = uuid(values.category_id);
-      if (!categoryId) return null;
-      payload.category_id = categoryId;
-    }
-    if ('amount' in values) {
-      const amount = num(values.amount);
-      if (amount === null || !piastres(amount, 1, AMOUNT_MAX)) return null;
-      payload.amount = amount;
-    }
-    if ('business_date' in values) {
-      if (!dateOk(values.business_date)) return null;
-      payload.business_date = values.business_date;
-    }
-    if ('note' in values) {
-      if (!optionalNote(values.note)) return null;
-      payload.note = values.note;
-    }
-    if ('reason' in values) {
-      if (!optionalNote(values.reason)) return null;
-      payload.reason = values.reason;
-    }
-    return payload;
+    if (!optionalUuid(values.category_id)) return null;
+    if (!optionalAmount(values.amount, 1, AMOUNT_MAX)) return null;
+    if (!optionalDate(values.business_date)) return null;
+    if (!optionalNote(values.note) || !optionalNote(values.reason)) return null;
+    return {
+      expense_id: expenseId,
+      base_rev: base,
+      category_id: values.category_id ?? null,
+      amount: values.amount ?? null,
+      business_date: values.business_date ?? null,
+      note: values.note ?? null,
+      reason: values.reason ?? null,
+    };
   },
   targets: async (_tx, values) => [{ table: 'expenses', id: String(values.expense_id) }],
   apply: async () => undefined,
@@ -414,7 +408,7 @@ const voidExpense: OpSpec = {
     const expenseId = uuid(values.expense_id);
     const base = num(values.base_rev);
     if (!expenseId || base === null || base < 0) return null;
-    if ('reason' in values && !optionalNote(values.reason)) return null;
+    if (!optionalNote(values.reason)) return null;
     return { expense_id: expenseId, base_rev: base, reason: values.reason ?? null };
   },
   targets: async (_tx, values) => [{ table: 'expenses', id: String(values.expense_id) }],
@@ -472,7 +466,7 @@ const recordWaste: OpSpec = {
     if (typeof values.unit !== 'string' || !(UNITS as readonly string[]).includes(values.unit)) {
       return null;
     }
-    if ('note' in values && !optionalNote(values.note)) return null;
+    if (!optionalNote(values.note)) return null;
     return {
       waste_id: wasteId,
       product_id: productId,
@@ -498,11 +492,11 @@ const correctWaste: OpSpec = {
     if (typeof values.unit !== 'string' || !(UNITS as readonly string[]).includes(values.unit)) {
       return null;
     }
-    if ('note' in values && !optionalNote(values.note)) return null;
+    if (!optionalNote(values.note)) return null;
     return {
       waste_id: wasteId,
-      correction_of: correctionOf,
       base_rev: base,
+      correction_of: correctionOf,
       qty,
       unit: values.unit,
       note: values.note ?? null,
@@ -511,6 +505,9 @@ const correctWaste: OpSpec = {
   targets: async (_tx, values) => [{ table: 'waste_logs', id: String(values.correction_of) }],
   apply: async () => undefined,
 };
+
+/** سقف `base_rev` على الكلاينت — نفس حد `is_valid_piastres(base_rev, 0, 100000000)`. */
+export const BASE_REV_LIMIT = BASE_REV_MAX;
 
 export const PHASE5_SPECS: OpSpec[] = [
   createSupplier,

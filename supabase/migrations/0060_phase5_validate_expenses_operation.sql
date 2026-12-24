@@ -85,7 +85,7 @@ begin
       end if;
     end if;
 
-    if p_payload ? 'category_id' then
+    if public.p5_has(p_payload, 'category_id') then
       if not public.is_valid_uuid_text(p_payload->'category_id') then
         return 'bad_payload';
       end if;
@@ -102,7 +102,7 @@ begin
       return 'bad_payload';
     end if;
 
-    if p_payload ? 'amount' then
+    if public.p5_has(p_payload, 'amount') then
       if not public.is_valid_piastres(p_payload->'amount', 1, 100000000) then
         return 'bad_amount';
       end if;
@@ -110,7 +110,7 @@ begin
       return 'bad_payload';
     end if;
 
-    if p_payload ? 'business_date' then
+    if public.p5_has(p_payload, 'business_date') then
       if not public.is_valid_date_text(p_payload->'business_date') then
         return 'bad_payload';
       end if;
@@ -118,10 +118,10 @@ begin
       return 'bad_payload';
     end if;
 
-    if p_payload ? 'note' and not public.is_valid_optional_text(p_payload->'note', 500) then
+    if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
       return 'bad_payload';
     end if;
-    if p_payload ? 'reason' and not public.is_valid_optional_text(p_payload->'reason', 500) then
+    if public.p5_has(p_payload, 'reason') and not public.is_valid_optional_text(p_payload->'reason', 500) then
       return 'bad_payload';
     end if;
     return null;
@@ -144,7 +144,7 @@ begin
     if p_payload->>'unit' is distinct from v_product.unit then
       return 'bad_unit';
     end if;
-    if p_payload ? 'note' and not public.is_valid_optional_text(p_payload->'note', 500) then
+    if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
       return 'bad_payload';
     end if;
     return null;
@@ -173,7 +173,7 @@ begin
     if p_payload->>'unit' is distinct from v_waste.unit then
       return 'bad_unit';
     end if;
-    if p_payload ? 'note' and not public.is_valid_optional_text(p_payload->'note', 500) then
+    if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
       return 'bad_payload';
     end if;
     -- السقف: مجموع التصحيحات + التصحيح الجديد ≤ كمية الأصل.
