@@ -175,6 +175,28 @@
   display: none;
 }
 
+/**
+ * الشريط السفلي على الشاشات الضيقة (320-420px): ست مداخل على 320px مش بتسيب
+ * مساحة للحشو الافتراضي، فالشريط كان بيعدّي العرض بـ74px على 320 و34px على 360
+ * و4px على 390. هنا بنقلّل الفواصل والحشو الأفقي بس، والخط زي ما هو مقروء،
+ * والمدخل الطويل بيتقلّص (min-inline-size: 0) بدل ما يزق الشريط لبره.
+ * الشريط الجانبي على 1280 مش متأثر: القاعدة دي مقفولة على العرض الضيق.
+ */
+@media (max-width: 420px) {
+  .navbar {
+    gap: 2px;
+    padding-inline: var(--space-1);
+  }
+
+  .navbar__link,
+  .navbar__more {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    padding-inline: 2px;
+    overflow: hidden;
+  }
+}
+
 .navbar__more-link {
   color: var(--text);
   font-weight: var(--weight-semibold);
