@@ -98,7 +98,7 @@ async function buildManifest(cfg, session, startedAt, dumpPath) {
         dump_command:
           'pg_dump --format=custom --no-owner --no-privileges --snapshot=<exported> ' +
           '--schema=public --schema=auth --schema=supabase_migrations',
-        scopes: ['public', 'auth.users', 'auth.identities', 'supabase_migrations'],
+        scopes: ['public', 'auth (users+identities; sessions/tokens/MFA data excluded)', 'supabase_migrations'],
       },
       source: {
         project_ref: cfg.projectRef || null,
@@ -164,9 +164,18 @@ async function main() {
         '--no-privileges',
         `--snapshot=${session.snapshotId}`,
         '--schema=public',
-        '--table=auth.users',
-        '--table=auth.identities',
+        '--schema=auth',
         '--schema=supabase_migrations',
+        // بيانات auth اللي مش محتاجينها للاستعادة ومش عايزينها في الأرشيف:
+        // جلسات وتوكنات تجديد وعوامل MFA. الحسابات (users/identities) بتفضل.
+        '--exclude-table-data=auth.sessions',
+        '--exclude-table-data=auth.refresh_tokens',
+        '--exclude-table-data=auth.mfa_factors',
+        '--exclude-table-data=auth.mfa_challenges',
+        '--exclude-table-data=auth.mfa_amr_claims',
+        '--exclude-table-data=auth.one_time_tokens',
+        '--exclude-table-data=auth.flow_state',
+        '--exclude-table-data=auth.audit_log_entries',
         '-f',
         dumpPath,
       ],
