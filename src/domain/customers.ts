@@ -31,9 +31,7 @@ export function balanceSide(balance: number): BalanceSide {
  * عمرهم ما يتلخبطوا لأن الحالة نوع مش رقم.
  */
 export type CreditLimitState =
-  | { kind: 'none' }
-  | { kind: 'zero' }
-  | { kind: 'amount'; piastres: number };
+  { kind: 'none' } | { kind: 'zero' } | { kind: 'amount'; piastres: number };
 
 export function creditLimitState(limit: number | null): CreditLimitState {
   if (limit === null) return { kind: 'none' };

@@ -54,9 +54,8 @@ export async function listCustomers(shopId: string, db?: CustomerReadDb): Promis
     phone: row.phone,
     note: row.note,
     // null و0 بيتحفظوا زي ما هما: الحالة نوع مش رقم (بند 1).
-    creditLimit: row.credit_limit === null || row.credit_limit === undefined
-      ? null
-      : Number(row.credit_limit),
+    creditLimit:
+      row.credit_limit === null || row.credit_limit === undefined ? null : Number(row.credit_limit),
     active: Boolean(row.active),
     balance: Number(row.balance ?? 0),
   }));
@@ -127,7 +126,10 @@ function writeDeps(deps: CustomerDeps) {
 }
 
 /** إضافة عميل: الحمولة بس (السيرفر بيولّد `id`)، وبعدها دفعة رفع صريحة. */
-export async function createCustomer(input: CustomerInput, deps: CustomerDeps = {}): Promise<string> {
+export async function createCustomer(
+  input: CustomerInput,
+  deps: CustomerDeps = {},
+): Promise<string> {
   const values: Record<string, unknown> = { name: input.name };
   if (input.phone !== undefined) values.phone = input.phone;
   if (input.note !== undefined) values.note = input.note;

@@ -50,7 +50,13 @@ const FIXTURES: CustomerRow[] = [
 ];
 
 const PENDING: PendingCustomer[] = [
-  { opId: 'op-1', name: 'عميل لسه مستني الرفع', phone: null, note: 'اتضاف أوفلاين', performedAt: '' },
+  {
+    opId: 'op-1',
+    name: 'عميل لسه مستني الرفع',
+    phone: null,
+    note: 'اتضاف أوفلاين',
+    performedAt: '',
+  },
 ];
 
 export function CustomersPreviewPage() {

@@ -37,10 +37,7 @@ export function CustomersPage() {
   const [limitRow, setLimitRow] = useState<CustomerRow | null>(null);
   const [openingRow, setOpeningRow] = useState<CustomerRow | null>(null);
 
-  const rows = useMemo(
-    () => filterCustomers(data.rows, query, sort),
-    [data.rows, query, sort],
-  );
+  const rows = useMemo(() => filterCustomers(data.rows, query, sort), [data.rows, query, sort]);
 
   if (permissions.status === 'loading') return <Loading rows={2} />;
   if (permissions.status === 'error') return <Navigate to="/" replace />;

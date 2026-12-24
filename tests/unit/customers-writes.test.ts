@@ -119,11 +119,10 @@ describe('كتابات العملاء', () => {
   it('تعديل عميل بـcredit_limit بيترفض في البوابة (النوع ليه عملية لوحده)', async () => {
     const db = fakeDb(store());
     await expect(
-      updateCustomer(
-        'c1',
-        { credit_limit: 1000 } as unknown as { name?: string },
-        { db, nudge: () => undefined },
-      ),
+      updateCustomer('c1', { credit_limit: 1000 } as unknown as { name?: string }, {
+        db,
+        nudge: () => undefined,
+      }),
     ).rejects.toThrow('bad-values');
     expect(db.store.pending_ops ?? []).toHaveLength(0);
   });
