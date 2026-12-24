@@ -48,11 +48,16 @@ jobs:
       - name: Unit tests (prune rules, naming, manifest)
         run: node --test scripts/backups/test/*.test.mjs
       - name: Install clients
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client-16 age
-      - name: Start Postgres (wal_level=logical for the powersync publication)
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client age
+      - name: Start Postgres (same major as the client, wal_level=logical)
+        # نسخة العميل لازم تساوي نسخة السيرفر: أرشيف pg_dump 17 فيه
+        # `SET transaction_timeout` وسيرفر 16 بيرفضه. بنختار الصورة من العميل
+        # المثبّت، مش من رقم ثابت.
         run: |
+          MAJOR=$(psql --version | sed -E 's/psql \(PostgreSQL\) ([0-9]+).*/\1/')
+          echo "postgres client major: $MAJOR"
           docker run -d --name drill-pg -p 5432:5432 \
-            -e POSTGRES_PASSWORD=postgres postgres:16 -c wal_level=logical
+            -e POSTGRES_PASSWORD=postgres "postgres:$MAJOR" -c wal_level=logical
           for i in $(seq 1 60); do
             if PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c 'select 1' >/dev/null 2>&1; then
               echo "postgres is up"; exit 0
@@ -96,7 +101,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install clients
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client-16 age
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client age
       - name: Backup
         run: node scripts/backups/backup.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
       - name: Prune
@@ -123,7 +128,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install psql
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Supabase ping (daily)
         if: github.event.schedule != '30 5 * * 1,4'
         env:
