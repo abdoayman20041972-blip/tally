@@ -17,6 +17,7 @@ import { markUploadOk, markUploadProblem } from './sync-signal';
 import { recordFailedUpload } from './failed-uploads';
 import { recordSyncIssue } from './sync-errors';
 import { logError } from '../infra/logger';
+import { applyReviewDecisions, blockLaterForSale, gateBlockedOps } from './op-gate';
 import { reconcileOp } from './ops/reconcile';
 import { readReply, type ApplyReply } from './ops/types';
 import {
@@ -141,6 +142,11 @@ async function settle(
 
 export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
   const result: DrainResult = { applied: 0, rejected: 0, review: 0, failed: 0, remaining: 0 };
+  // (١) قرارات المراجعة اللي نزلت من السيرفر بتتستهلك الأول: الموافقة بترجّع
+  // العملية المحجوزة، والرفض بيمسح سلسلة الفاتورة.
+  await applyReviewDecisions(deps.db);
+  // (٢) حارس الترتيب: اللي ورا عملية في المراجعة بيتحجز (بند 5).
+  await gateBlockedOps(deps.db);
   const ops = await listQueued(deps.db);
 
   for (const op of ops) {
@@ -209,7 +215,13 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
         continue;
       }
       await settle(deps.db, op, 'review', reason, current);
-      // مش فشل: العملية اتحفظت للمالك، والطابور بيكمّل.
+      // مش فشل: العملية اتحفظت للمالك، والطابور بيكمّل — بس مش على نفس
+      // الفاتورة: اللي بعدها بيتحجز لحد القرار (بند 5).
+      await blockLaterForSale(
+        deps.db,
+        typeof op.payload.sale_id === 'string' ? op.payload.sale_id : null,
+        op.opId,
+      );
       markUploadOk();
       result.review += 1;
       continue;

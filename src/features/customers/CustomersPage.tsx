@@ -27,6 +27,9 @@ import {
 } from '../../data/repos/customers';
 import { cancelOpeningBalance, recordOpeningBalance } from '../../data/repos/customer-opening';
 import { CustomersView } from './CustomersView';
+import { CollectSheet } from './CollectSheet';
+import { AdjustSheet } from './AdjustSheet';
+import { openingBalance } from '../../data/repos/customer-ledger';
 import { CustomerForm, type CustomerFormValues } from './CustomerForm';
 import { CreditLimitSheet } from './CreditLimitSheet';
 import { OpeningBalanceSheet, type OpeningBalanceValues } from './OpeningBalanceSheet';
@@ -44,6 +47,9 @@ export function CustomersPage() {
   const [limitRow, setLimitRow] = useState<CustomerRow | null>(null);
   const [openingRow, setOpeningRow] = useState<CustomerRow | null>(null);
   const [cancelling, setCancelling] = useState<CustomerRow | null>(null);
+  const [collectRow, setCollectRow] = useState<CustomerRow | null>(null);
+  const [adjustRow, setAdjustRow] = useState<CustomerRow | null>(null);
+  const [openingAmount, setOpeningAmount] = useState<number | null>(null);
   const cancelTargets = data.openingCancelTargets;
 
   const rows = useMemo(() => filterCustomers(data.rows, query, sort), [data.rows, query, sort]);
@@ -98,6 +104,40 @@ export function CustomersPage() {
         onCreditLimit={(row) => setLimitRow(row)}
         onOpeningBalance={(row) => setOpeningRow(row)}
         onCancelOpeningBalance={(row) => setCancelling(row)}
+        canCollect={permissions.can('collect_debt')}
+        canVoidCollection={permissions.can('void_collection')}
+        onCollect={(row) => setCollectRow(row)}
+        canAdjust={isOwner}
+        onAdjust={(row) => {
+          void openingBalance(row.id).then((entry) => {
+            setOpeningAmount(entry?.amount ?? null);
+            setAdjustRow(row);
+          });
+        }}
+      />
+
+      {/* المرحلة 3: السداد وإلغاء التحصيل، وتصحيح الرصيد الافتتاحي. */}
+      <CollectSheet
+        open={collectRow !== null}
+        row={collectRow}
+        canCollect={permissions.can('collect_debt')}
+        canVoid={permissions.can('void_collection')}
+        onClose={() => setCollectRow(null)}
+        onDone={(message) => {
+          toastStore.push(message, { tone: 'success' });
+          data.reload();
+        }}
+      />
+
+      <AdjustSheet
+        open={adjustRow !== null}
+        row={adjustRow}
+        openingAmount={openingAmount}
+        onClose={() => setAdjustRow(null)}
+        onDone={() => {
+          toastStore.push(t('adjustTitle'), { tone: 'success' });
+          data.reload();
+        }}
       />
 
       <CustomerForm

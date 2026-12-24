@@ -14,8 +14,9 @@ import type { OpSpec } from './types';
 import { ADMIN_SPECS } from './specs-admin';
 import { CREATE_SPECS } from './specs-create';
 import { PHASE2_SPECS } from './specs-phase2';
+import { SALES_SPECS } from './specs-sales';
 
-export const OP_SPECS: OpSpec[] = [...ADMIN_SPECS, ...PHASE2_SPECS, ...CREATE_SPECS];
+export const OP_SPECS: OpSpec[] = [...ADMIN_SPECS, ...PHASE2_SPECS, ...CREATE_SPECS, ...SALES_SPECS];
 
 const BY_KIND = new Map(OP_SPECS.map((spec) => [spec.kind, spec]));
 
@@ -29,6 +30,9 @@ export const GATE_TABLES = new Set(
     'products',
     'customers',
     'customer_ledger',
+    'sales',
+    'sale_lines',
+    'sale_payments',
     // الأجهزة بتتحول لعملية عند الترقية، ومفيش نوع في البوابة بيولّدها محليًا.
     'devices',
   ]),

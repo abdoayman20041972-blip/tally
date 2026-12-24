@@ -13,8 +13,12 @@ import { getDb } from '../db';
 
 const FLAG_KEY = 'tally.pending_ops.v1';
 
-/** الحالات: queued → (done | rejected | review | failed). */
-export type OpStatus = 'queued' | 'done' | 'rejected' | 'review' | 'failed';
+/**
+ * الحالات: queued → (done | rejected | review | failed)، ومعاها `blocked`
+ * (المرحلة 3، بند 5): عملية مستنية عملية تانية على نفس الفاتورة (مراجعة أو
+ * رفع جاري). `blocked` بترجع `queued` لما القرار يوصل.
+ */
+export type OpStatus = 'queued' | 'done' | 'rejected' | 'review' | 'failed' | 'blocked';
 
 export interface PendingOp {
   opId: string;
@@ -26,6 +30,9 @@ export interface PendingOp {
   status: OpStatus;
   attempts: number;
   lastError: string | null;
+  /** العملية اللي بتحجز دي (بند 5). */
+  blockedBy: string | null;
+  blockedAt: string | null;
   createdAt: string;
 }
 
@@ -50,6 +57,8 @@ interface OpRow {
   status: string;
   attempts: number | null;
   last_error: string | null;
+  blocked_by: string | null;
+  blocked_at: string | null;
   created_at: string;
 }
 
@@ -74,6 +83,8 @@ export function parseOp(row: OpRow): PendingOp {
     status: (row.status as OpStatus) ?? 'queued',
     attempts: row.attempts ?? 0,
     lastError: row.last_error,
+    blockedBy: row.blocked_by ?? null,
+    blockedAt: row.blocked_at ?? null,
     createdAt: row.created_at,
   };
 }
@@ -131,6 +142,46 @@ export async function insertOp(
       new Date().toISOString(),
     ],
   );
+}
+
+/** حجز عملية ورا عملية تانية على نفس الفاتورة (بند 5). */
+export async function markBlocked(db: QueueTx, opId: string, blockedBy: string): Promise<void> {
+  await db.execute(
+    `UPDATE pending_ops SET status = 'blocked', blocked_by = ?, blocked_at = ? WHERE op_id = ?`,
+    [blockedBy, new Date().toISOString(), opId],
+  );
+}
+
+/** فك الحجز: العملية ترجع queued (بعد قرار المالك). */
+export async function releaseBlocked(db: QueueTx, opId: string): Promise<void> {
+  await db.execute(
+    `UPDATE pending_ops SET status = 'queued', blocked_by = NULL, blocked_at = NULL WHERE op_id = ?`,
+    [opId],
+  );
+}
+
+/** عمليات الفاتورة الواحدة كلها بترتيب الإنشاء. */
+export async function listOpsForSale(db: QueueTx, saleId: string): Promise<PendingOp[]> {
+  const rows = await db.getAll<OpRow>(
+    `SELECT * FROM pending_ops WHERE payload LIKE ? ORDER BY created_at, op_id`,
+    [`%"sale_id":"${saleId}"%`],
+  );
+  return rows.map(parseOp).filter((op) => op.payload.sale_id === saleId);
+}
+
+/** بيعدّل حمولة عملية لسه ما اترفعتش (إعادة تأسيس base_rev بعد القرار). */
+export async function patchPayload(
+  db: QueueTx,
+  opId: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const row = await db.getOptional<OpRow>('SELECT * FROM pending_ops WHERE op_id = ?', [opId]);
+  if (!row) return;
+  const payload = { ...parseJson<Record<string, unknown>>(row.payload, {}), ...patch };
+  await db.execute('UPDATE pending_ops SET payload = ? WHERE op_id = ?', [
+    JSON.stringify(payload),
+    opId,
+  ]);
 }
 
 export async function listQueued(db: QueueTx, limit = 50): Promise<PendingOp[]> {

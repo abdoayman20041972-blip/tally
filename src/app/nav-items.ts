@@ -26,6 +26,9 @@ export interface NavLinkItem {
 /** المداخل اللي بتظهر في الشريط السفلي على الموبايل. */
 export const NAV_PRIMARY: NavItemSpec[] = [
   { to: '/', labelKey: 'navHome', visibility: { kind: 'session' } },
+  // المرحلة 3: البيع أول مدخل بعد الرئيسية لكل من عنده sale_open.
+  { to: '/sale', labelKey: 'navSale', visibility: { kind: 'permission', permission: 'sale_open' } },
+  { to: '/invoices', labelKey: 'navInvoices', visibility: { kind: 'session' } },
   { to: '/products', labelKey: 'navProducts', visibility: { kind: 'owner' } },
   { to: '/customers', labelKey: 'navCustomers', visibility: { kind: 'session' } },
   {
@@ -46,6 +49,9 @@ export const NAV_MORE: NavItemSpec[] = [
   // وإعادة تحميل الجهاز والدخول بحساب تاني — مش شاشة محل للكاشير.
   { to: '/poc', labelKey: 'navPoc', visibility: { kind: 'owner' } },
   { to: '/logs', labelKey: 'logsTitle', visibility: { kind: 'session' } },
+  // إعداد الجهاز: متاح لكل دور — الكود بيدخل رقم الفاتورة، والمالك بيسجّل
+  // أجهزة المحل من هنا.
+  { to: '/device', labelKey: 'deviceTitle', visibility: { kind: 'session' } },
 ];
 
 export interface NavInput {

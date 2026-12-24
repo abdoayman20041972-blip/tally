@@ -31,6 +31,12 @@ export interface CustomerListProps {
   onOpeningBalance: (row: CustomerRow) => void;
   /** إلغاء الرصيد الافتتاحي (مالك بس، وقيد افتتاحي وبس في الدفتر). */
   onCancelOpeningBalance: (row: CustomerRow) => void;
+  /** سداد دين (المرحلة 3): صلاحية collect_debt. */
+  canCollect: boolean;
+  onCollect: (row: CustomerRow) => void;
+  /** تصحيح الرصيد الافتتاحي (مالك بس، ولازم قيد افتتاحي موجود). */
+  canAdjust: boolean;
+  onAdjust: (row: CustomerRow) => void;
   openingDoneIds: string[];
   /** عليهم قيد افتتاحي لسه في الطابور. */
   openingPendingIds: string[];
@@ -52,6 +58,10 @@ export function CustomerList({
   onCreditLimit,
   onOpeningBalance,
   onCancelOpeningBalance,
+  canCollect,
+  onCollect,
+  canAdjust,
+  onAdjust,
   openingDoneIds,
   openingPendingIds,
   openingCancelIds,
@@ -117,6 +127,16 @@ export function CustomerList({
                     {row.active ? t('customerStop') : t('customerResume')}
                   </Button>
                 </>
+              ) : null}
+              {canCollect ? (
+                <Button variant="secondary" onClick={() => onCollect(row)}>
+                  {t('collectTitle')}
+                </Button>
+              ) : null}
+              {canAdjust && openingDone ? (
+                <Button variant="ghost" onClick={() => onAdjust(row)}>
+                  {t('adjustTitle')}
+                </Button>
               ) : null}
               {canSetLimit ? (
                 <Button

@@ -37,6 +37,13 @@ export interface CustomersViewProps {
   onCreditLimit: (row: CustomerRow) => void;
   onOpeningBalance: (row: CustomerRow) => void;
   onCancelOpeningBalance: (row: CustomerRow) => void;
+  /** سداد دين (المرحلة 3): صلاحية collect_debt. */
+  canCollect: boolean;
+  canVoidCollection: boolean;
+  onCollect: (row: CustomerRow) => void;
+  /** تصحيح الرصيد الافتتاحي (مالك بس). */
+  canAdjust: boolean;
+  onAdjust: (row: CustomerRow) => void;
 }
 
 export function CustomersView(props: CustomersViewProps) {
@@ -102,6 +109,10 @@ export function CustomersView(props: CustomersViewProps) {
             onCreditLimit={props.onCreditLimit}
             onOpeningBalance={props.onOpeningBalance}
             onCancelOpeningBalance={props.onCancelOpeningBalance}
+            canCollect={props.canCollect}
+            onCollect={props.onCollect}
+            canAdjust={props.canAdjust}
+            onAdjust={props.onAdjust}
           />
         </section>
       ) : null}

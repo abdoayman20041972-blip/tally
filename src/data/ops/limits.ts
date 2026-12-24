@@ -32,6 +32,8 @@ export const DEVICE_NAME_MAX = 40;
 export const DEVICE_CODE = /^[A-Z][1-9][0-9]{0,2}$/;
 /** شكل الهاتف المسموح على السيرفر. */
 export const PHONE_SHAPE = /^[0-9+][0-9 +()-]*$/;
+/** رقم الفاتورة (المرحلة 3، 0048): كود الجهاز-YYMMDD-تسلسل. */
+export const RECEIPT_SHAPE = /^[A-Z][1-9][0-9]{0,2}-[0-9]{6}-[0-9]{4}$/;
 /** `business_date` نص تاريخ بس. */
 export const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
 export const UNITS = ['kg', 'piece', 'head'] as const;

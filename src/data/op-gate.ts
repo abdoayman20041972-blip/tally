@@ -1,0 +1,155 @@
+/**
+ * حارس ترتيب الفاتورة وقرارات المراجعة (المرحلة 3، بند 5).
+ *
+ * القاعدة: الرفع بياخد أول عملية queued لكل فاتورة بس. لو العملية اللي قبلها
+ * في المراجعة (أو محجوزة)، اللي بعدها بتتحول `blocked` لحد ما القرار يوصل.
+ * الترتيب مضمون على مستوى الفاتورة، مش على مستوى الطابور كله.
+ *
+ * القرار بيوصل من `review_decisions` (متزامن):
+ * - موافقة: العملية نفسها اتنفذت على السيرفر → `done`، واللي بعدها ترجع queued
+ *   بـ`base_rev` من `rev_after` (مش rev محلي متوقع).
+ * - رفض: العملية والمصالحة، واللي بعدها بيتشال من الطابور ويتعلم rejected
+ *   بـ`cascade_of`، والصفوف المحلية بترجع لآخر حالة مؤكدة (`before_json`).
+ */
+import { reconcileOp } from './ops/reconcile';
+import {
+  listOpsForSale,
+  markBlocked,
+  markOp,
+  parseOp,
+  patchPayload,
+  releaseBlocked,
+  type QueueDb,
+  type QueueTx,
+} from './repos/pending-ops';
+
+interface QueueRow {
+  op_id: string;
+  kind: string;
+  performed_at: string;
+  payload: string;
+  before_json: string;
+  targets: string;
+  status: string;
+  attempts: number | null;
+  last_error: string | null;
+  blocked_by: string | null;
+  blocked_at: string | null;
+  created_at: string;
+}
+
+function saleIdOf(payloadRaw: string): string | null {
+  try {
+    const payload = JSON.parse(payloadRaw) as { sale_id?: unknown };
+    return typeof payload.sale_id === 'string' ? payload.sale_id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * بيحوّل العمليات اللي ورا عملية في المراجعة إلى `blocked`.
+ * بيتنادى قبل كل دورة رفع، فإعادة فتح التطبيق بترجّع نفس الترتيب.
+ */
+export async function gateBlockedOps(db: QueueDb): Promise<void> {
+  const rows = await db.getAll<QueueRow>(
+    `SELECT * FROM pending_ops WHERE status IN ('queued', 'review', 'blocked')
+     ORDER BY created_at, op_id`,
+  );
+  const blocker = new Map<string, string>();
+  for (const row of rows) {
+    const saleId = saleIdOf(row.payload);
+    if (!saleId) continue;
+    const existing = blocker.get(saleId);
+    if (existing) {
+      if (row.status === 'queued') await markBlocked(db, row.op_id, existing);
+      continue;
+    }
+    if (row.status === 'review' || row.status === 'blocked') blocker.set(saleId, row.op_id);
+  }
+}
+
+/** بعد ما عملية تدخل المراجعة: اللي بعدها على نفس الفاتورة بيتحجز. */
+export async function blockLaterForSale(
+  db: QueueDb,
+  saleId: string | null,
+  opId: string,
+): Promise<void> {
+  if (!saleId) return;
+  const ops = await listOpsForSale(db, saleId);
+  let seen = false;
+  for (const op of ops) {
+    if (op.opId === opId) {
+      seen = true;
+      continue;
+    }
+    if (seen && op.status === 'queued') await markBlocked(db, op.opId, opId);
+  }
+}
+
+export interface DecisionResult {
+  approved: number;
+  rejected: number;
+}
+
+/**
+ * بيستهلك قرارات المراجعة اللي نزلت من السيرفر.
+ * بيتنادى من دورة المزامنة ومن بداية الجلسة.
+ */
+export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult> {
+  const result: DecisionResult = { approved: 0, rejected: 0 };
+  const rows = await db.getAll<QueueRow>(
+    `SELECT * FROM pending_ops WHERE status IN ('review', 'blocked') ORDER BY created_at, op_id`,
+  );
+
+  for (const row of rows) {
+    const op = parseOp(row);
+    const decision = await db.getOptional<{
+      decision: string;
+      rev_after: number | null;
+    }>('SELECT decision, rev_after FROM review_decisions WHERE op_id = ?', [op.opId]);
+    if (!decision) continue;
+
+    const saleId = typeof op.payload.sale_id === 'string' ? op.payload.sale_id : null;
+
+    if (decision.decision === 'approved') {
+      if (op.status === 'review') {
+        await markOp(db, op.opId, 'done', null);
+        result.approved += 1;
+      }
+      // اللي بعدها: ترجع queued، وأول واحدة تاخد rev_after.
+      const later = saleId ? await listOpsForSale(db, saleId) : [];
+      let patched = false;
+      for (const next of later) {
+        if (next.status !== 'blocked') continue;
+        await releaseBlocked(db, next.opId);
+        if (!patched && decision.rev_after !== null) {
+          await patchPayload(db, next.opId, { base_rev: decision.rev_after });
+          patched = true;
+        }
+      }
+      continue;
+    }
+
+    // رفض: العملية ترجع rejected بمصالحة، واللي بعدها cascade.
+    await db.writeTransaction(async (tx: QueueTx) => {
+      if (op.status === 'review') {
+        await reconcileOp(tx, op, null);
+        await markOp(tx, op.opId, 'rejected', 'review_rejected');
+      }
+      if (!saleId) return;
+      const later = await listOpsForSale(tx, saleId);
+      const chain = later.filter(
+        (next) => next.status === 'blocked' || next.status === 'queued',
+      );
+      // بالعكس: آخر عملية هي اللي بتترجع الأول، فكل مصالحة تلاقي لقطتها.
+      for (const next of [...chain].reverse()) {
+        await reconcileOp(tx, next, null);
+        await markOp(tx, next.opId, 'rejected', `cascade_of:${op.opId}`);
+      }
+    });
+    result.rejected += 1;
+  }
+
+  return result;
+}
