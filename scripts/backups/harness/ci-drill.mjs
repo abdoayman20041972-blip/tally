@@ -110,7 +110,7 @@ async function main() {
       AGE_PUBLIC_KEY: pub,
       AGE_IDENTITY: AGE_IDENTITY_FILE,
       APP_REPO_DIR: APP_REPO,
-      APP_REF: 'main',
+      APP_REF: process.env.APP_REF ?? 'main',
       WORK_DIR: WORK,
     },
   });

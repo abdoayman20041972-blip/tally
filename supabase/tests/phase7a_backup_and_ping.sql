@@ -42,13 +42,13 @@ select is(
 
 select ok(
   has_function_privilege('backup_role', 'public.record_backup_run(text,text,text)', 'execute')
-  and not has_function_privilege('backup_role', 'public.record_service_ping(text,text)', 'execute')
+  and not has_function_privilege('backup_role', 'public.record_service_ping(text,text,boolean,text)', 'execute')
   and not has_function_privilege('backup_role', 'public.last_service_ping(text)', 'execute'),
   'backup_role executes record_backup_run only'
 );
 
 select ok(
-  has_function_privilege('ping_role', 'public.record_service_ping(text,text)', 'execute')
+  has_function_privilege('ping_role', 'public.record_service_ping(text,text,boolean,text)', 'execute')
   and has_function_privilege('ping_role', 'public.last_service_ping(text)', 'execute')
   and not has_function_privilege('ping_role', 'public.record_backup_run(text,text,text)', 'execute'),
   'ping_role executes the two ping functions only'
@@ -56,9 +56,9 @@ select ok(
 
 select ok(
   not has_function_privilege('anon', 'public.record_backup_run(text,text,text)', 'execute')
-  and not has_function_privilege('anon', 'public.record_service_ping(text,text)', 'execute')
+  and not has_function_privilege('anon', 'public.record_service_ping(text,text,boolean,text)', 'execute')
   and not has_function_privilege('authenticated', 'public.record_backup_run(text,text,text)', 'execute')
-  and not has_function_privilege('authenticated', 'public.record_service_ping(text,text)', 'execute'),
+  and not has_function_privilege('authenticated', 'public.record_service_ping(text,text,boolean,text)', 'execute'),
   'client roles cannot execute either writer'
 );
 

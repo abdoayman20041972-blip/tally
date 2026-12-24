@@ -6,7 +6,16 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 export default tseslint.config(
   // supabase/functions بتشتغل على Deno (Deno.serve وnpm: specifiers)، مش جزء من
   // باندل المتصفح. تنسيقها بيتحقق بـprettier زي أي ملف تاني.
-  { ignores: ['dist', 'coverage', 'node_modules', 'dev-dist', 'supabase/functions', 'scripts/backups'] },
+  {
+    ignores: [
+      'dist',
+      'coverage',
+      'node_modules',
+      'dev-dist',
+      'supabase/functions',
+      'scripts/backups',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
