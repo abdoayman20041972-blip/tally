@@ -108,7 +108,7 @@ export const arPhase3 = {
   collectDone: 'اتسجل السداد.',
   collectVoidDone: 'اتسجل إلغاء التحصيل.',
   collectNoPermission: 'مالكش صلاحية التحصيل.',
-  collectWindow: 'التحصيل ده أقدم من ٣٠ يوم — محتاج موافقة المالك.',
+  collectWindow: 'التحصيل ده أقدم من 30 يوم — محتاج موافقة المالك.',
   collectPick: 'اختار التحصيل اللي هيتلغي',
 
   adjustTitle: 'تصحيح رصيد',
@@ -152,7 +152,7 @@ export const arPhase3 = {
   saleErrLinesDiverged: 'الأسطر مختلفة بين الجهاز والسيرفر — بنزامن ونجرّب تاني.',
   saleErrTotal: 'الإجمالي مش مطابق — راجع الأسطر.',
   saleErrEmpty: 'فاتورة فاضية مش بتتم.',
-  saleErrTooMany: 'الفاتورة عدّت ٥٠ سطر.',
+  saleErrTooMany: 'الفاتورة عدّت 50 سطر.',
   saleErrQty: 'الكمية بره المدى المسموح.',
   saleErrPrice: 'السعر بره المدى المسموح.',
   saleErrUnit: 'الوحدة مختلفة عن وحدة الصنف.',
@@ -165,6 +165,6 @@ export const arPhase3 = {
   saleErrCollectionDup: 'التحصيل مسجل بالفعل.',
   saleErrCollectionVoided: 'التحصيل ملغي بالفعل.',
   saleErrCollectionNotVoidable: 'القيد ده مش تحصيل.',
-  saleErrCollectionWindow: 'نافذة الإلغاء (٣٠ يوم) خلصت — محتاج موافقة المالك.',
+  saleErrCollectionWindow: 'نافذة الإلغاء (30 يوم) خلصت — محتاج موافقة المالك.',
   saleErrRows: 'حصل خطأ في التسجيل — بنعيد مرة واحدة.',
 } as const;

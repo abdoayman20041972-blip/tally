@@ -73,6 +73,35 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         }
         return { rowsAffected: 1 };
       }
+      if (/UPDATE pending_ops SET status = 'blocked'/i.test(sql)) {
+        const [blockedBy, blockedAt, opId] = params;
+        for (const row of rows(QUEUE)) {
+          if (row.op_id === opId) {
+            row.status = 'blocked';
+            row.blocked_by = blockedBy;
+            row.blocked_at = blockedAt;
+          }
+        }
+        return { rowsAffected: 1 };
+      }
+      if (/UPDATE pending_ops SET status = 'queued', blocked_by = NULL/i.test(sql)) {
+        const [opId] = params;
+        for (const row of rows(QUEUE)) {
+          if (row.op_id === opId) {
+            row.status = 'queued';
+            row.blocked_by = null;
+            row.blocked_at = null;
+          }
+        }
+        return { rowsAffected: 1 };
+      }
+      if (/UPDATE pending_ops SET payload = \?/i.test(sql)) {
+        const [payload, opId] = params;
+        for (const row of rows(QUEUE)) {
+          if (row.op_id === opId) row.payload = payload;
+        }
+        return { rowsAffected: 1 };
+      }
       if (/UPDATE pending_ops SET attempts/i.test(sql)) {
         const [error, opId] = params;
         for (const row of rows(QUEUE)) {
@@ -116,6 +145,21 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
       throw new Error(`unhandled execute: ${sql}`);
     },
     async getAll<T>(sql: string, params: unknown[]): Promise<T[]> {
+      // حارس الترتيب وقرارات المراجعة (المرحلة 3): نفس الجدول بحالات مختلفة.
+      if (/FROM pending_ops WHERE status IN \('queued', 'review', 'blocked'\)/i.test(sql)) {
+        return rows(QUEUE)
+          .filter((row) => ['queued', 'review', 'blocked'].includes(String(row.status)))
+          .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) as T[];
+      }
+      if (/FROM pending_ops WHERE status IN \('review', 'blocked'\)/i.test(sql)) {
+        return rows(QUEUE)
+          .filter((row) => ['review', 'blocked'].includes(String(row.status)))
+          .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) as T[];
+      }
+      if (/FROM pending_ops WHERE payload LIKE/i.test(sql)) {
+        const needle = String(params[0] ?? '');
+        return rows(QUEUE).filter((row) => String(row.payload).includes(needle)) as T[];
+      }
       if (/FROM pending_ops WHERE status = 'queued'/i.test(sql)) {
         return rows(QUEUE)
           .filter((row) => row.status === 'queued')
@@ -135,6 +179,12 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
       throw new Error(`unhandled getAll: ${sql}`);
     },
     async getOptional<T>(sql: string, params: unknown[]): Promise<T | null> {
+      // قرار مراجعة لعملية (المرحلة 3): الجدول مش موجود في الاختبارات القديمة.
+      if (/FROM review_decisions WHERE op_id = \?/i.test(sql)) return null;
+      if (/SELECT \* FROM pending_ops WHERE op_id = \?/i.test(sql)) {
+        const row = rows(QUEUE).find((item) => item.op_id === params[0]);
+        return (row ?? null) as T | null;
+      }
       if (/count\(\*\) AS n FROM pending_ops WHERE status = 'queued'/i.test(sql)) {
         const n = rows(QUEUE).filter((row) => row.status === 'queued').length;
         return { n } as T;

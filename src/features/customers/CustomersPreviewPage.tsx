@@ -98,6 +98,11 @@ export function CustomersPreviewPage() {
         onCreditLimit={() => undefined}
         onOpeningBalance={() => undefined}
         onCancelOpeningBalance={() => undefined}
+        canCollect
+        canVoidCollection
+        onCollect={() => undefined}
+        canAdjust
+        onAdjust={() => undefined}
       />
     </div>
   );

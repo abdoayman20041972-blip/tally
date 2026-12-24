@@ -55,6 +55,7 @@ export async function gateBlockedOps(db: QueueDb): Promise<void> {
   const rows = await db.getAll<QueueRow>(
     `SELECT * FROM pending_ops WHERE status IN ('queued', 'review', 'blocked')
      ORDER BY created_at, op_id`,
+    [],
   );
   const blocker = new Map<string, string>();
   for (const row of rows) {
@@ -100,6 +101,7 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
   const result: DecisionResult = { approved: 0, rejected: 0 };
   const rows = await db.getAll<QueueRow>(
     `SELECT * FROM pending_ops WHERE status IN ('review', 'blocked') ORDER BY created_at, op_id`,
+    [],
   );
 
   for (const row of rows) {

@@ -43,7 +43,7 @@ export function linesCount(lines: SaleLineInput[]): number {
 }
 
 /**
- * «١٠٠ ج كبدة» بسعر الكيلو ← الوزن بالجرام.
+ * «100 ج كبدة» بسعر الكيلو ← الوزن بالجرام.
  * `pricePerKg = 0` مرفوض (قسمة على صفر)، والنتيجة جرام صحيح.
  */
 export function gramsForAmount(targetPiastres: number, pricePerKg: number): number | null {
@@ -77,7 +77,7 @@ export type QtyParse = { ok: true; qty: number } | { ok: false; problem: 'empty'
 
 /**
  * قراءة كمية من الشاشة.
- * - كيلو: «1.25» أو «1٫25» = 1250 جرام (٣ كسور كحد أقصى). «12,5» مرفوضة —
+ * - كيلو: «1.25» أو «1٫25» = 1250 جرام (3 كسور كحد أقصى). «12,5» مرفوضة —
  *   نفس قاعدة الفلوس: الفاصلة الغامضة ما تتخمّنش.
  * - قطعة/راس: عدد صحيح بس.
  */

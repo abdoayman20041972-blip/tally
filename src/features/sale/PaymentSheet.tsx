@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { MoneyText } from '../../ui/MoneyText';
+import { Select } from '../../ui/Select';
 import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
 import { parseMoneyInput, moneyInputText } from '../../domain/amount-input';
@@ -143,17 +144,13 @@ export function PaymentSheet({
       ) : null}
 
       {mode !== 'cash' ? (
-        <label className="pay__customer">
-          <span>{t('payCustomer')}</span>
-          <select value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
-            <option value="">{t('saleNoCustomer')}</option>
-            {customers.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label={t('payCustomer')}
+          value={customerId || null}
+          placeholder={t('saleNoCustomer')}
+          options={customers.map((row) => ({ value: row.id, label: row.name }))}
+          onChange={setCustomerId}
+        />
       ) : null}
 
       {split ? (

@@ -65,7 +65,7 @@ export function PocPage() {
     try {
       // الفلتر بالمحل: الجهاز ممكن يكون عليه صفوف محلات تانية من الاستريم المفتوح.
       setNotes(await listNotes(shopIdRef.current));
-      setCounter(await readCounter(readDeviceCode()));
+      setCounter(await readCounter(readDeviceCode(), cairoBusinessDate()));
       setFailedCount(failedUploadCount());
     } catch (error) {
       logError('poc.refresh', error);
@@ -144,7 +144,7 @@ export function PocPage() {
     await writeCounter({
       id: crypto.randomUUID(),
       deviceCode,
-      businessDate: cairoBusinessDate(),
+      openedDate: cairoBusinessDate(),
       seq: next,
     });
     setCounter(next);

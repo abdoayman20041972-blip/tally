@@ -15,7 +15,6 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { Numpad } from '../../ui/Numpad';
 import { Sheet } from '../../ui/Sheet';
-import { SyncPill } from '../../ui/SyncPill';
 import { EMPTY_NUMPAD, press, reset, type NumpadState } from '../../ui/numpad-state';
 import { t } from '../../i18n/ar';
 import { formatMoney } from '../../domain/money';
@@ -23,7 +22,6 @@ import { parseMoneyInput } from '../../domain/amount-input';
 import {
   formatQty,
   gramsForAmount,
-  lineTotal,
   parseQtyInput,
   saleTotals,
   type Unit,
@@ -251,7 +249,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     <div className="sale">
       <header className="sale__top">
         <h1 className="sale__title">{t('saleTitle')}</h1>
-        <SyncPill />
         <Button variant="secondary" onClick={() => void handleCreate()} loading={busy}>
           {t('saleNewSale')}
         </Button>
@@ -517,4 +514,3 @@ function errorCodeKey(error: unknown): Parameters<typeof t>[0] {
   return table[code] ?? 'saleErrPermission';
 }
 
-export { lineTotal };

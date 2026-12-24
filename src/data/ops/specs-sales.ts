@@ -18,7 +18,6 @@ import type { OpSpec, OpTarget, OpTx } from './types';
 import { num, text, updateRow } from './helpers';
 import {
   dateOk,
-  DEVICE_CODE,
   NOTE_MAX,
   piastres,
   PRICE_MAX,

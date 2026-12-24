@@ -27,7 +27,7 @@ export interface NumpadState {
 
 export const EMPTY_NUMPAD: NumpadState = { text: '' };
 
-/** أقصى طول: ٧ خانات كفاية لأي وزن (١٠٠ كجم) وأي مبلغ (٩٩٩٩ جنيه). */
+/** أقصى طول: 7 خانات كفاية لأي وزن (100 كجم) وأي مبلغ (9999 جنيه). */
 const MAX_LENGTH = 7;
 
 /**
@@ -42,7 +42,7 @@ export function press(state: NumpadState, key: NumpadKey): NumpadState {
     return { text: state.text === '' ? '0.' : `${state.text}.` };
   }
   if (state.text.length >= MAX_LENGTH) return state;
-  const next = state.text === '0' && key !== '.' ? key : `${state.text}${key}`;
+  const next = state.text === '0' ? key : `${state.text}${key}`;
   return { text: next };
 }
 

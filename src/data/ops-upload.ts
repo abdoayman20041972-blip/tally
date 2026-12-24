@@ -142,10 +142,10 @@ async function settle(
 
 export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
   const result: DrainResult = { applied: 0, rejected: 0, review: 0, failed: 0, remaining: 0 };
-  // (١) قرارات المراجعة اللي نزلت من السيرفر بتتستهلك الأول: الموافقة بترجّع
+  // (1) قرارات المراجعة اللي نزلت من السيرفر بتتستهلك الأول: الموافقة بترجّع
   // العملية المحجوزة، والرفض بيمسح سلسلة الفاتورة.
   await applyReviewDecisions(deps.db);
-  // (٢) حارس الترتيب: اللي ورا عملية في المراجعة بيتحجز (بند 5).
+  // (2) حارس الترتيب: اللي ورا عملية في المراجعة بيتحجز (بند 5).
   await gateBlockedOps(deps.db);
   const ops = await listQueued(deps.db);
 

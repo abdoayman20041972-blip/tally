@@ -1,0 +1,242 @@
+/* المرحلة 3: بطاقة الإدخال ولوحة الأرقام وقايمة الأسطر. */
+.sale__entry,
+.sale__invoice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+}
+
+.sale__strip {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  min-height: 48px;
+  align-items: center;
+}
+
+.sale__chip {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  white-space: nowrap;
+}
+
+.sale__chip--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.sale__chip--head {
+  border-style: dashed;
+}
+
+.sale__strip-empty {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.sale__mode {
+  display: inline-flex;
+  gap: 0;
+  align-self: flex-start;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.sale__mode button,
+.pay__modes button,
+.invoices__filters button {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.sale__mode button.is-active,
+.pay__modes button.is-active,
+.invoices__filters button.is-active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.sale__entry-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+}
+
+.sale__entry-name {
+  font-weight: 700;
+}
+
+.sale__entry-label {
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+}
+
+.sale__entry-value {
+  grid-column: 1 / -1;
+  font-size: 56px;
+  line-height: 1.1;
+  font-weight: 800;
+  text-align: center;
+}
+
+.numpad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.numpad__display {
+  display: none;
+}
+
+.numpad__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-1);
+}
+
+.numpad__key {
+  min-height: 56px;
+  font-size: var(--font-lg);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.numpad__key--enter {
+  grid-column: span 2;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-color: var(--color-primary);
+}
+
+.numpad__key--clear {
+  font-size: var(--font-sm);
+}
+
+.sale__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sale__line {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sale__line-name {
+  font-weight: 600;
+}
+
+.sale__line-qty {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.sale__line-remove {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-danger);
+}
+
+.sale__lines-empty,
+.sale__locked,
+.sale__message {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.sale__locked {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+}
+
+.sale__undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+}
+
+.sale__note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sale__note textarea {
+  min-height: 64px;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.sale__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  min-height: 44px;
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+
+.sale__actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+}
+
+.sale__bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  z-index: 5;
+}
+
+.sale__bar-button {
+  width: 100%;
+  min-height: 56px;
+  border-radius: var(--radius-md);
+  border: 0;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--font-md);
+  font-weight: 700;
+}

@@ -14,6 +14,8 @@ import './styles/phase2-screens.css';
 import './styles/review.css';
 import './styles/customers.css';
 import './styles/phase3-screens.css';
+import './styles/phase3-sale-entry.css';
+import './styles/phase3-invoices.css';
 
 initUiPrefs();
 // تخزين دائم: من غير كده المتصفح ممكن يمسح بيانات أوفلاين تحت ضغط المساحة.

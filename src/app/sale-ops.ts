@@ -38,7 +38,7 @@ async function context(): Promise<Context> {
   const [shopId, userId] = await Promise.all([currentShopId(), currentUserId()]);
   if (!shopId || !userId) throw new SaleError('no_session');
   const deviceCode = readDeviceCode();
-  // أجهزة POC- أجهزة مرحلة ٠/١: شاشة البيع بترفضها (بند ٧)، والسيرفر كمان.
+  // أجهزة POC- أجهزة مرحلة 0/1: شاشة البيع بترفضها (بند 7)، والسيرفر كمان.
   if (deviceCode.startsWith('POC-')) throw new SaleError('device_not_sale');
   return { shopId, userId, deviceCode };
 }
@@ -292,7 +292,7 @@ export async function adjustBalance(input: {
   });
 }
 
-/** إلغاء تحصيل: قيد عكسي مربوط بـ`reversed_ref_id` (بند ١٠). */
+/** إلغاء تحصيل: قيد عكسي مربوط بـ`reversed_ref_id` (بند 10). */
 export async function voidCollection(input: { entryId: string; reason: string }): Promise<void> {
   const { shopId, userId, deviceCode } = await context();
   await submitOp('void_collection', {
