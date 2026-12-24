@@ -160,6 +160,119 @@ const reviewQueue = new Table({
 });
 
 /**
+ * الموردون (المرحلة 5، بند 1 و4) — قراءة لمن عنده `manage_suppliers_purchases`
+ * أو المالك، و`rev` بيقارن عليه `base_rev` في التعديل.
+ */
+const suppliers = new Table({
+  shop_id: column.text,
+  name: column.text,
+  phone: column.text,
+  note: column.text,
+  active: column.integer,
+  rev: column.integer,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/** المشتريات (المرحلة 5): الرأس بس — رؤوس/وزن صافي/سعر الكيلو/الإجمالي. */
+const purchases = new Table({
+  shop_id: column.text,
+  supplier_id: column.text,
+  bought_at: column.text,
+  business_date: column.text,
+  heads: column.integer,
+  net_grams: column.integer,
+  price_per_kg: column.integer,
+  total: column.integer,
+  paid: column.integer,
+  status: column.text,
+  rev: column.integer,
+  note: column.text,
+  voided_at: column.text,
+  voided_by: column.text,
+  void_reason: column.text,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/** نقد الموردين (المرحلة 5): كل صف نقد ليه قيد دفتر مقابل. */
+const supplierPayments = new Table({
+  shop_id: column.text,
+  supplier_id: column.text,
+  purchase_id: column.text,
+  kind: column.text,
+  direction: column.text,
+  amount: column.integer,
+  business_date: column.text,
+  note: column.text,
+  rev: column.integer,
+  created_by: column.text,
+  created_at: column.text,
+});
+
+/** دفتر المورد (المرحلة 5): الرصيد = Σ amount. موجب = علينا، سالب = لينا. */
+const supplierLedger = new Table({
+  shop_id: column.text,
+  supplier_id: column.text,
+  amount: column.integer,
+  reason: column.text,
+  ref_id: column.text,
+  reversed_ref_id: column.text,
+  business_date: column.text,
+  at: column.text,
+  note: column.text,
+  reason_text: column.text,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/** المصروفات (المرحلة 5): الفئة مع لقطة اسمها، والإلغاء بالسبب. */
+const expenses = new Table({
+  shop_id: column.text,
+  category: column.text,
+  category_id: column.text,
+  category_name_snapshot: column.text,
+  amount: column.integer,
+  business_date: column.text,
+  at: column.text,
+  status: column.text,
+  rev: column.integer,
+  note: column.text,
+  voided_at: column.text,
+  voided_by: column.text,
+  void_reason: column.text,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/** فئات المصروفات (المرحلة 5): بذر الملزمة لكل محل، والإيقاف مش حذف. */
+const expenseCategories = new Table({
+  shop_id: column.text,
+  name: column.text,
+  active: column.integer,
+  rev: column.integer,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/** الهالك (المرحلة 5): نوع ومرجع تصحيح. مفيش عمود فلوس — الهالك مش أثر مالي. */
+const wasteLogs = new Table({
+  shop_id: column.text,
+  product_id: column.text,
+  qty: column.integer,
+  unit: column.text,
+  business_date: column.text,
+  at: column.text,
+  by: column.text,
+  note: column.text,
+  kind: column.text,
+  correction_of: column.text,
+  rev: column.integer,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/**
  * طابور العمليات (المرحلة 2، بند 2) — **محلي بس**.
  * العملية الواحدة صف واحد هنا، وبتتبعت `apply_operation` مرة واحدة، والصفوف
  * المتزامنة اللي اتكتبت معاها هي القيمة المتفائلة بس (الـconnector بيسيبها).
@@ -203,6 +316,13 @@ export const AppSchema = new Schema({
   cashier_permissions: cashierPermissions,
   op_log: opLog,
   review_queue: reviewQueue,
+  suppliers,
+  purchases,
+  supplier_payments: supplierPayments,
+  supplier_ledger: supplierLedger,
+  expenses,
+  expense_categories: expenseCategories,
+  waste_logs: wasteLogs,
   poc_notes: pocNotes,
   local_receipt_counter: localReceiptCounter,
   pending_ops: pendingOps,
