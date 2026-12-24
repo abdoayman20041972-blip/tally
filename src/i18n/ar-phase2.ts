@@ -12,10 +12,6 @@ export const arPhase2 = {
   sheetClose: 'إغلاق',
   dialogClose: 'إغلاق',
 
-  pendingTitle: 'الشاشة دي لسه بتتبني',
-  pendingHint: 'بندها في المرحلة 2 لسه ما نزلش. اللي يخلص منها بيظهر هنا على طول.',
-  pendingBack: 'ارجع للرئيسية',
-
   permissionsFailed: 'الصلاحيات ما وصلتش. الشاشات الممنوعة بتفضل مقفولة لحد ما توصل.',
   permissionsRetry: 'حاول تاني',
 

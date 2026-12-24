@@ -25,6 +25,8 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+      # معارض التطوير (/ui و/customers-preview) وvisual.html ما تدخلش dist.
+      - run: node scripts/check-dist.mjs
 
   db:
     # بوابة قاعدة البيانات (خطة 7.3): كل ملفات supabase/tests بتشتغل على قاعدة
