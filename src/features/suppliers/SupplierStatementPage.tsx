@@ -8,12 +8,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '../../ui/Button';
-import { Confirm } from '../../ui/Confirm';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
-import { t, type Messages } from '../../i18n/ar';
+import { t } from '../../i18n/ar';
 import { usePermissions } from '../permissions/usePermissions';
 import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { currentShopId } from '../../data/repos/op-log';
@@ -31,17 +30,7 @@ import {
 } from '../../data/repos/suppliers';
 import type { LedgerRow, PaymentRow, PurchaseRow, SupplierRow } from '../../domain/suppliers';
 import { AmountReasonSheet, PaymentSheet, PurchaseSheet } from './SupplierSheets';
-
-const REASON_KEYS: Record<string, keyof Messages> = {
-  purchase_credit: 'ledgerReasonPurchaseCredit',
-  purchase_adjust: 'ledgerReasonPurchaseAdjust',
-  purchase_void: 'ledgerReasonPurchaseVoid',
-  payment: 'ledgerReasonPayment',
-  refund: 'ledgerReasonRefund',
-  supplier_refund: 'ledgerReasonSupplierRefund',
-  adjust: 'ledgerReasonAdjust',
-  opening_balance: 'ledgerReasonOpening',
-};
+import { SupplierStatementLists } from './SupplierStatementLists';
 
 export function SupplierStatementPage() {
   const { supplierId } = useParams<{ supplierId: string }>();
@@ -148,112 +137,21 @@ export function SupplierStatementPage() {
         </div>
       </section>
 
-      <section className="card">
-        <h2 className="card__title">{t('statementLedger')}</h2>
-        {ledger.length === 0 ? (
-          <p className="muted">{t('statementEmpty')}</p>
-        ) : (
-          <ul className="list">
-            {ledger.map((row) => (
-              <li className="list__row list__row--wrap" key={row.id}>
-                <div className="list__body">
-                  <span>{t(REASON_KEYS[row.reason] ?? 'ledgerReasonAdjust')}</span>
-                  <span className="muted">{row.businessDate}</span>
-                  {row.reasonText ? <span className="muted">{row.reasonText}</span> : null}
-                </div>
-                <MoneyText piastres={row.amount} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="card">
-        <h2 className="card__title">{t('statementPurchases')}</h2>
-        {purchases.length === 0 ? (
-          <p className="muted">{t('statementEmpty')}</p>
-        ) : (
-          <ul className="list">
-            {purchases.map((row) => (
-              <li className="list__row list__row--wrap" key={row.id}>
-                <div className="list__body">
-                  <span>{row.businessDate}</span>
-                  {row.status === 'void' ? (
-                    <span className="chip">{t('purchaseVoided')}</span>
-                  ) : null}
-                  <span className="muted">
-                    {t('purchasePaid')}: <MoneyText piastres={row.paid} />
-                  </span>
-                </div>
-                <MoneyText piastres={row.total} strong />
-                {canManage && row.status === 'final' ? (
-                  <Button variant="ghost" onClick={() => setVoidingPurchase(row)}>
-                    {t('statementVoidPurchase')}
-                  </Button>
-                ) : null}
-                {voidingPurchase?.id === row.id ? (
-                  <div className="inline-panel" role="group">
-                    <p className="inline-panel__text">{t('voidPurchaseBody')}</p>
-                    <div className="inline-panel__actions">
-                      <Button
-                        variant="danger"
-                        loading={busy}
-                        onClick={() => void run(() => voidPurchase(row.id, row.rev, 'refund'))}
-                      >
-                        {t('voidPurchaseRefund')}
-                      </Button>
-                      <Button
-                        loading={busy}
-                        onClick={() => void run(() => voidPurchase(row.id, row.rev, 'credit'))}
-                      >
-                        {t('voidPurchaseCredit')}
-                      </Button>
-                      <Button variant="ghost" onClick={() => setVoidingPurchase(null)}>
-                        {t('suppliersCancel')}
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="card">
-        <h2 className="card__title">{t('statementPayments')}</h2>
-        {payments.length === 0 ? (
-          <p className="muted">{t('statementEmpty')}</p>
-        ) : (
-          <ul className="list">
-            {payments.map((row) => (
-              <li className="list__row list__row--wrap" key={row.id}>
-                <div className="list__body">
-                  <span>{t(REASON_KEYS[row.kind] ?? 'ledgerReasonPayment')}</span>
-                  <span className="muted">{row.businessDate}</span>
-                </div>
-                <MoneyText piastres={row.direction === 'out' ? row.amount : -row.amount} />
-                {canManage ? (
-                  <Button variant="ghost" onClick={() => setVoidingPayment(row)}>
-                    {t('paymentVoid')}
-                  </Button>
-                ) : null}
-                {voidingPayment?.id === row.id ? (
-                  <Confirm
-                    confirmLabel={t('paymentVoidConfirm')}
-                    cancelLabel={t('suppliersCancel')}
-                    busy={busy}
-                    onConfirm={() => void run(() => voidSupplierPayment(row.id, row.rev))}
-                    onCancel={() => setVoidingPayment(null)}
-                  >
-                    {t('paymentVoidBody')}
-                  </Confirm>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <SupplierStatementLists
+        ledger={ledger}
+        purchases={purchases}
+        payments={payments}
+        canManage={canManage}
+        busy={busy}
+        voidingPurchase={voidingPurchase}
+        voidingPayment={voidingPayment}
+        onVoidPurchase={setVoidingPurchase}
+        onVoidPayment={setVoidingPayment}
+        onVoidPurchaseSettle={(row, settle) =>
+          void run(() => voidPurchase(row.id, row.rev, settle))
+        }
+        onVoidPaymentConfirm={(row) => void run(() => voidSupplierPayment(row.id, row.rev))}
+      />
 
       <PurchaseSheet
         open={sheet === 'purchase'}

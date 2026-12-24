@@ -43,7 +43,8 @@ function phase5Kinds(): string[] {
 /** مفاتيح الحمولة لكل نوع من `when '<kind>' then array[...]`. */
 function serverKeys(): Map<string, string[]> {
   const map = new Map<string, string[]>();
-  for (const match of sql.matchAll(/when '([a-z_]+)' then array\[([^\]]*)\]/g)) {
+  // `then` و`array[` ممكن يكونوا على سطرين (الأنواع اللي مفاتيحها طويلة).
+  for (const match of sql.matchAll(/when '([a-z_]+)' then\s+array\[([^\]]*)\]/g)) {
     const keys = [...(match[2] as string).matchAll(/'([a-z_]+)'/g)].map((key) => key[1] as string);
     map.set(match[1] as string, keys);
   }

@@ -56,10 +56,11 @@ describe('استريم سجل المراجعات: المالك بس', () => {
     expect(block).toContain("role = 'owner'");
   });
 
-  it('كل فرع فيه شرط المالك — مفيش فرع للكاشير ولا للممنوح', () => {
+  it('الشرط: عضوية نشطة، ومالك أو صاحب الكيان (المرحلة 5)', () => {
     const block = streamBlock('entity_revisions');
-    expect(occurrences(block, 'FROM shop_members')).toBe(1);
-    expect(occurrences(block, "role = 'owner'")).toBe(occurrences(block, 'FROM shop_members'));
+    // المالك بيشوف الكل، والكاشير صفوفه هو — الشرط على معرّف الكيان مش على المحل.
+    expect(occurrences(block, "role = 'owner'")).toBeGreaterThanOrEqual(1);
+    expect(block).toContain('created_by = auth.user_id()');
     expect(block).not.toContain("role = 'cashier'");
     expect(block).not.toContain('can_view_all_logs');
   });

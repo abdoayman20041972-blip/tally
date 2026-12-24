@@ -32,10 +32,7 @@ const products = new Table({
   created_by: column.text,
 });
 
-/**
- * العملاء (خطة 5.2) — قراءة للعضوية النشطة (0030). `credit_limit` بالقروش،
- * و`null` معناها «بلا حد» و`0` معناها «تنبيه من أول جنيه».
- */
+/** العملاء (خطة 5.2) — `credit_limit`: null = بلا حد، 0 = تنبيه من أول جنيه. */
 const customers = new Table({
   shop_id: column.text,
   name: column.text,
@@ -47,10 +44,7 @@ const customers = new Table({
   created_by: column.text,
 });
 
-/**
- * دفتر العميل (خطة 5.2) — رصيد العميل = مجموع `amount`. قراءة للعضوية النشطة (0030)،
- * والكتابة من `record_opening_balance` وغيره في 0031.
- */
+/** دفتر العميل (خطة 5.2) — الرصيد = مجموع `amount`. */
 const customerLedger = new Table({
   shop_id: column.text,
   customer_id: column.text,
@@ -66,12 +60,8 @@ const customerLedger = new Table({
 });
 
 /**
- * سجل المراجعات (خطة 5.2) — السيرفر بس بيكتبه، والمالك بس بينزّله (0030 + قرار
- * الخطة 5). جهاز الكاشير ما بيشوفش منه صف واحد، لا في الجدول ولا في ps_untyped.
- *
- * `op_id` (nullable) بيربط المراجعة بالعملية اللي عملتها (0031). اتضاف هنا بعد
- * ما 0031 دخل، لأن `tests/unit/schema-parity.test.ts` بيرفض أي عمود محلي مش
- * موجود على السيرفر — وشاشة السجل بتقرا العمود ده.
+ * سجل المراجعات (خطة 5.2) — السيرفر بس بيكتبه، والمالك وصاحب الكيان بس بيشوفوه
+ * (0030 + 0064). `op_id` بيربط المراجعة بالعملية (0031).
  */
 const entityRevisions = new Table({
   shop_id: column.text,
@@ -159,10 +149,6 @@ const reviewQueue = new Table({
   created_at: column.text,
 });
 
-/**
- * الموردون (المرحلة 5، بند 1 و4) — قراءة لمن عنده `manage_suppliers_purchases`
- * أو المالك، و`rev` بيقارن عليه `base_rev` في التعديل.
- */
 const suppliers = new Table({
   shop_id: column.text,
   name: column.text,
@@ -173,7 +159,6 @@ const suppliers = new Table({
   created_at: column.text,
   created_by: column.text,
 });
-
 /** المشتريات (المرحلة 5): الرأس بس — رؤوس/وزن صافي/سعر الكيلو/الإجمالي. */
 const purchases = new Table({
   shop_id: column.text,
@@ -194,8 +179,6 @@ const purchases = new Table({
   created_at: column.text,
   created_by: column.text,
 });
-
-/** نقد الموردين (المرحلة 5): كل صف نقد ليه قيد دفتر مقابل. */
 const supplierPayments = new Table({
   shop_id: column.text,
   supplier_id: column.text,
@@ -209,8 +192,6 @@ const supplierPayments = new Table({
   created_by: column.text,
   created_at: column.text,
 });
-
-/** دفتر المورد (المرحلة 5): الرصيد = Σ amount. موجب = علينا، سالب = لينا. */
 const supplierLedger = new Table({
   shop_id: column.text,
   supplier_id: column.text,
@@ -225,8 +206,7 @@ const supplierLedger = new Table({
   created_at: column.text,
   created_by: column.text,
 });
-
-/** المصروفات (المرحلة 5): الفئة مع لقطة اسمها، والإلغاء بالسبب. */
+/** المصروفات (المرحلة 5): الفئة بلقطة اسمها، والإلغاء بالسبب. */
 const expenses = new Table({
   shop_id: column.text,
   category: column.text,
@@ -244,8 +224,6 @@ const expenses = new Table({
   created_at: column.text,
   created_by: column.text,
 });
-
-/** فئات المصروفات (المرحلة 5): بذر الملزمة لكل محل، والإيقاف مش حذف. */
 const expenseCategories = new Table({
   shop_id: column.text,
   name: column.text,
@@ -254,8 +232,6 @@ const expenseCategories = new Table({
   created_at: column.text,
   created_by: column.text,
 });
-
-/** الهالك (المرحلة 5): نوع ومرجع تصحيح. مفيش عمود فلوس — الهالك مش أثر مالي. */
 const wasteLogs = new Table({
   shop_id: column.text,
   product_id: column.text,
@@ -271,13 +247,7 @@ const wasteLogs = new Table({
   created_at: column.text,
   created_by: column.text,
 });
-
-/**
- * طابور العمليات (المرحلة 2، بند 2) — **محلي بس**.
- * العملية الواحدة صف واحد هنا، وبتتبعت `apply_operation` مرة واحدة، والصفوف
- * المتزامنة اللي اتكتبت معاها هي القيمة المتفائلة بس (الـconnector بيسيبها).
- * `before_json` لقطة الصفوف قبل الكتابة، و`targets` الجداول/الصفوف اللي اتلمست.
- */
+/** طابور العمليات (المرحلة 2) — محلي بس: عملية واحدة = صف واحد. */
 const pendingOps = new Table(
   {
     op_id: column.text,
