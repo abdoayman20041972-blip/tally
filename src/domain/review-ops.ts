@@ -180,7 +180,11 @@ function compareGeneric(item: ReviewItem): ComparisonRow[] {
           ? limitValue(item.before[key])
           : { kind: 'empty' }
         : genericValue(item.before ? item.before[key] : undefined),
-      after: money ? limitValue(value) : genericValue(value),
+      after: money
+        ? key in item.payload
+          ? limitValue(value)
+          : { kind: 'empty' }
+        : genericValue(value),
     });
   }
   return rows;

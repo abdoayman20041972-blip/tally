@@ -7,7 +7,7 @@ import {
 } from '../../data/repos/sync-status';
 import { hasSession, watchSession } from '../../data/repos/session';
 import { readUploadLevel, watchUploadLevel } from '../../data/sync-signal';
-import { listPendingReviews } from '../../data/repos/pending-ops';
+import { countPendingReviewItems } from '../../data/repos/review-queue';
 
 export interface SyncStatusView {
   /** فيه جلسة مسجّلة على الجهاز. من غيرها الشارة «مش داخل» مش «جاري المزامنة». */
@@ -25,10 +25,10 @@ export interface SyncStatusView {
   reviewCount: number;
 }
 
-/** عدد العمليات المستنية قرار المالك؛ قراءة فاشلة = صفر (الشارة مش حارس). */
+/** عدد صفوف المراجعة المعلّقة؛ قراءة فاشلة = صفر (الشارة مش حارس). */
 async function countReviewOps(): Promise<number> {
   try {
-    return (await listPendingReviews()).length;
+    return await countPendingReviewItems();
   } catch {
     return 0;
   }

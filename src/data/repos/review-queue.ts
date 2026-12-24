@@ -194,6 +194,15 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
  * تغيّر في المزامنة = احتمال وصول قرار أو صف مراجعة جديد.
  * الشاشة والمسار اللي بيقفل عمليات الجهاز بيقروا من هنا.
  */
+/** عدد صفوف المراجعة المعلّقة على الجهاز — بما فيها اللي جاية من جهاز تاني. */
+export async function countPendingReviewItems(): Promise<number> {
+  const row = await getDb().getOptional<{ n: number }>(
+    `SELECT count(*) AS n FROM review_queue WHERE status = 'pending'`,
+    [],
+  );
+  return row?.n ?? 0;
+}
+
 export function watchReviewQueue(listener: () => void): () => void {
   return getDb().registerListener({ statusChanged: listener });
 }

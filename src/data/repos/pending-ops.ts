@@ -283,7 +283,14 @@ export async function pendingOpCount(): Promise<number> {
  */
 export async function pendingOpCountOrMissing(): Promise<number> {
   try {
-    return await countQueued(defaultDb());
+    // الحارس (خروج/تصفير) بيعدّ كل ما لسه له تسوية على الجهاز: المستني الرفع،
+    // والمستني قرار المالك (تسوية القرار بتحصل هنا)، والفاشل اللي ليه «حاول تاني»
+    // (مراجعة ميوز، متوسط-1).
+    const row = await defaultDb().getOptional<{ n: number }>(
+      `SELECT count(*) AS n FROM pending_ops WHERE status IN ('queued', 'review', 'failed')`,
+      [],
+    );
+    return row?.n ?? 0;
   } catch (error) {
     if (/no such table/i.test(String((error as { message?: string })?.message ?? ''))) return 0;
     throw error;

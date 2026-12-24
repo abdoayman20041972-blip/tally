@@ -5,7 +5,7 @@
  * بيبعت **دفعة واحدة** (`set_prices`): يا كلها تنجح يا كلها ترجع. التحويل للقروش
  * وتطبيع الأرقام العربية في `domain/prices.ts`، والكتابة من البوابة.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
@@ -54,6 +54,10 @@ export function PricesScreen({ source }: { source: PricesSource }) {
   const [errors, setErrors] = useState<Record<string, PriceError>>({});
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // الخانات اللي المستخدم عدّلها بنفسه. مقارنة النص بالقيمة الجديدة مش كفاية:
+  // خانة نظيفة قيمتها القديمة بتفضل «مختلفة» بعد ما السيرفر يغيّر السعر، فكانت
+  // هتتحسب تعديل وتترجع للسيرفر كتعارض وهمي (مراجعة ميوز، عالي-1).
+  const touchedIds = useRef<Set<string>>(new Set());
   const online = useOnline();
 
   /**
@@ -71,8 +75,8 @@ export function PricesScreen({ source }: { source: PricesSource }) {
           const next: Record<string, string> = {};
           for (const row of rows) {
             const fresh = priceFieldValue(row.price);
-            const draft = keepDrafts ? current[row.id] : undefined;
-            next[row.id] = draft !== undefined && draft !== fresh ? draft : fresh;
+            const keep = keepDrafts && touchedIds.current.has(row.id);
+            next[row.id] = keep && current[row.id] !== undefined ? current[row.id] : fresh;
           }
           return next;
         });
@@ -125,11 +129,13 @@ export function PricesScreen({ source }: { source: PricesSource }) {
     try {
       await source.save(batch.items);
       showToast(t('pricesSaved'), { tone: 'success' });
+      touchedIds.current.clear();
       await load();
     } catch (error) {
       // الدفعة كلها بترجع: مفيش سعر كاذب بيفضل على الشاشة.
       setFailure(rejectionText((error as Error).message));
       // بنعيد قراءة القيم من القاعدة: الدفعة كلها بترجع، فمفيش سعر كاذب بيفضل.
+      touchedIds.current.clear();
       await load();
     } finally {
       setSaving(false);
@@ -182,6 +188,7 @@ export function PricesScreen({ source }: { source: PricesSource }) {
               locked={locked.includes(product.id)}
               disabled={saving}
               onChange={(value) => {
+                touchedIds.current.add(product.id);
                 setDrafts((current) => ({ ...current, [product.id]: value }));
                 setErrors((current) => {
                   if (!current[product.id]) return current;

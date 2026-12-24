@@ -5,13 +5,22 @@
 -- سبب الرفض الأصلي.
 begin;
 set search_path = public, extensions;
-select plan(5);
+select plan(6);
 
 insert into public.shops (id, name) values
   ('c1c1c1c1-1111-4111-8111-111111111111', 'shop-replay');
 
 insert into auth.users (id, email) values
-  ('dddddddd-0000-4000-8000-0000000000c1', 'replay-owner@test.local');
+  ('dddddddd-0000-4000-8000-0000000000c1', 'replay-owner@test.local'),
+  ('dddddddd-0000-4000-8000-0000000000c2', 'replay-other@test.local');
+
+-- محل تاني: op_id مالوش قيمة برّه محله.
+insert into public.shops (id, name) values
+  ('c2c2c2c2-2222-4222-8222-222222222222', 'shop-other');
+
+insert into public.shop_members (id, user_id, shop_id, display_name, role) values
+  ('eeeeeeee-0000-4000-8000-0000000000c2', 'dddddddd-0000-4000-8000-0000000000c2',
+   'c2c2c2c2-2222-4222-8222-222222222222', 'مالك تاني', 'owner');
 
 insert into public.shop_members (id, user_id, shop_id, display_name, role) values
   ('eeeeeeee-0000-4000-8000-0000000000c1', 'dddddddd-0000-4000-8000-0000000000c1',
@@ -75,6 +84,16 @@ select is(
    ))->>'reason',
   'credit_limit_not_allowed',
   'إعادة المرفوض بترجع سبب الرفض الأصلي'
+);
+
+-- 6. عضو من محل تاني بيعيد إرسال نفس المعرّف → bad_op_id من غير current.
+set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-0000000000c2"}';
+select is(
+  (public.apply_operation(
+     '{"kind":"set_credit_limit","op_id":"f1000000-0000-4000-8000-000000000001","customer_id":"00000000-0000-4000-8000-000000000000","credit_limit":9000,"base_credit_limit":5000}'::jsonb
+   ))->>'reason',
+  'bad_op_id',
+  'إعادة إرسال من محل تاني بترجع bad_op_id'
 );
 
 select * from finish();
