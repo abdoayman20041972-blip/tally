@@ -14,12 +14,29 @@ export const HASH_FORMAT = "sha256(string_agg(row_to_json(t)::text, '|' order by
 export const SESSION_SETTINGS = "TimeZone='UTC', extra_float_digits=0";
 export const MANIFEST_FORMAT = 1;
 
-export async function listTables(session, schema = 'public') {
+// نطاق النسخة: public كامل، وauth.users + auth.identities بس (قرار 7أ).
+export const SCOPE = [
+  { schema: 'public' },
+  { schema: 'auth', table: 'users' },
+  { schema: 'auth', table: 'identities' },
+];
+
+export async function listScope(session) {
+  const out = [];
+  for (const spec of SCOPE) {
+    const tables = await listTables(session, spec.schema, spec.table);
+    out.push(...tables);
+  }
+  return out;
+}
+
+export async function listTables(session, schema = 'public', only = null) {
   const rows = await session.query(
     `select c.relname
        from pg_class c
        join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = ${quoteLiteral(schema)} and c.relkind = 'r'
+        ${only ? `and c.relname = ${quoteLiteral(only)}` : ''}
       order by c.relname`,
   );
   const tables = [];

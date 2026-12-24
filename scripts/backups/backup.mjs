@@ -19,7 +19,7 @@ import {
   appliedMigrations,
   inventory,
   ledgerHead,
-  listTables,
+  listScope,
   migrationFileFor,
   tableFacts,
 } from './lib/manifest.mjs';
@@ -50,7 +50,7 @@ async function buildManifest(cfg, session, startedAt, dumpPath) {
   const dumpSha256 = sha256Hex(dump);
   log(`backup: dump ${dump.length} bytes sha256=${dumpSha256}`);
 
-  const tables = await listTables(session);
+  const tables = await listScope(session);
   const facts = [];
   for (const t of tables) facts.push(await tableFacts(session, t));
 

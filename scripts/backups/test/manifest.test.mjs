@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareFacts, compareLedgers, hashSql, ledgerHead, migrationFileFor } from '../lib/manifest.mjs';
+import { SCOPE, compareFacts, compareLedgers, hashSql, ledgerHead, migrationFileFor } from '../lib/manifest.mjs';
 
 test('hashSql بيرتب بالمفتاح الأساسي لما يكون موجود', () => {
   const sql = hashSql({ schema: 'public', table: 'sales', pk: ['id'] });
@@ -85,4 +85,12 @@ test('ledgerHead بياخد آخر صف', () => {
     { version: '0042', name: 'backup_runs' },
   );
   assert.equal(ledgerHead([]), null);
+});
+
+test('نطاق النسخة: public كامل + حسابات auth بس', () => {
+  assert.deepEqual(SCOPE, [
+    { schema: 'public' },
+    { schema: 'auth', table: 'users' },
+    { schema: 'auth', table: 'identities' },
+  ]);
 });

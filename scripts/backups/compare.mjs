@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { log } from './lib/exec.mjs';
 import { openSession } from './lib/pg.mjs';
-import { appliedMigrations, compareFacts, compareLedgers, listTables, tableFacts } from './lib/manifest.mjs';
+import { appliedMigrations, compareFacts, compareLedgers, listScope, tableFacts } from './lib/manifest.mjs';
 
 export async function compareTarget({ manifest, targetUrl, env = {} }) {
   const session = openSession(targetUrl, { env });
@@ -15,7 +15,7 @@ export async function compareTarget({ manifest, targetUrl, env = {} }) {
     await session.query("SET TimeZone = 'UTC'");
     await session.query('SET extra_float_digits = 0');
 
-    const specs = await listTables(session);
+    const specs = await listScope(session);
     const facts = [];
     for (const spec of specs) facts.push(await tableFacts(session, spec));
     const ledger = await appliedMigrations(session);
