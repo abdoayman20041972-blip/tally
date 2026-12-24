@@ -111,9 +111,7 @@ export function PermissionsPage() {
               <li className="list__row" key={row.action}>
                 <span>
                   {t(permissionLabelKey(row.action))}
-                  {ownerOnly ? (
-                    <span className="muted">{t('permissionOwnerOnlyHint')}</span>
-                  ) : null}
+                  {ownerOnly ? <span className="muted">{t('permissionOwnerOnlyHint')}</span> : null}
                 </span>
                 <button
                   type="button"
