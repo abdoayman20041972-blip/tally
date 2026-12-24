@@ -8,7 +8,6 @@
  */
 import { getDb } from '../db';
 import { submitOp } from '../write-gate';
-import { nudgeOpUpload } from '../ops-nudge';
 import { listQueued, listReviewOps, type QueueDb, type QueueTx } from './pending-ops';
 import type { CustomerRow } from '../../domain/customers';
 
@@ -19,8 +18,6 @@ export interface CustomerReadDb {
 
 export interface CustomerDeps {
   db?: QueueDb;
-  /** دفعة الرفع بعد الإنشاء — بتتحقن في الاختبارات. */
-  nudge?: () => Promise<unknown>;
 }
 
 interface CustomerDbRow {
@@ -134,8 +131,9 @@ export async function createCustomer(input: CustomerInput, deps: CustomerDeps = 
   const values: Record<string, unknown> = { name: input.name };
   if (input.phone !== undefined) values.phone = input.phone;
   if (input.note !== undefined) values.note = input.note;
+  // البوابة نفسها بتعمل إشارة الرفع بعد العملية (شوف write-gate + ops-nudge):
+  // الإنشاء مالوش صف محلي، فمن غير الإشارة الطابور بيستنى كتابة تانية.
   const { opId } = await submitOp('create_customer', values, writeDeps(deps));
-  await (deps.nudge ?? nudgeOpUpload)();
   return opId;
 }
 
@@ -209,6 +207,5 @@ export async function recordOpeningBalance(
   };
   if (input.note !== undefined) values.note = input.note;
   const { opId } = await submitOp('record_opening_balance', values, writeDeps(deps));
-  await (deps.nudge ?? nudgeOpUpload)();
   return opId;
 }

@@ -1,36 +1,44 @@
 /**
- * دفعة صريحة لطابور العمليات (المرحلة 2، بند 8 + دَين «دورة الرفع للإنشاء»).
+ * إشارة الرفع الصريحة (المرحلة 2، بند 2 — ودَين «الإنشاء مش متفائل» في DEBT.md).
  *
- * إنشاء عميل أو صنف مالوش صف متزامن، فمفيش `CrudEntry` يخلّي PowerSync ينادي
- * `uploadData`، والعملية كانت بتستنى أول كتابة بعدها أو إعادة فتح التطبيق.
- * النسخة المثبتة من الـSDK ما بتعرضش `triggerCrudUpload` على قاعدة الجهاز
- * (شوف DEBT.md)، فالإشارة الصريحة من طبقة المزامنة: بننادي التفريغ نفسه بعد
- * الكتابة. أوفلاين = العملية تفضل في الطابور بنفس `op_id` والـconnector بيكمّل.
+ * PowerSync بينادي `uploadData` لما يبقى فيه `CrudEntry`: يعني لما كتابة محلية
+ * على جدول متزامن تحصل. أنواع الإنشاء (`create_product`، `create_customer`،
+ * `reorder_products`، `record_opening_balance`) السيرفر بيولّد لها `id` بنفسه،
+ * فمالهاش صف محلي متفائل ولا صدى — فالطابور كان بيستنى أول كتابة تانية أو
+ * إعادة فتح التطبيق قبل ما يرفع.
+ *
+ * الحل: بعد ما العملية تتكتب في القاعدة، البوابة بتنادي الدالة دي، وهي بتفرّغ
+ * الطابور فورًا بنفس دالة الرفع اللي الـconnector بيستخدمها (نداء
+ * `apply_operation` واحد لكل عملية). مفيش API عام في الـSDK لإجبار دورة الرفع
+ * (`triggerCrudUpload` جوّه الـstreaming sync implementation ومش على الواجهة)،
+ * فالإشارة من طبقة المزامنة هي الطريق المدعوم — وبنفس المصدر الوحيد للحقيقة.
+ *
+ * أوفلاين أو من غير إعدادات: بنسيب العلامة `queueDirty` زي ما هي، والـconnector
+ * بيفرّغ أول ما الاتصال يرجع — مش بنحرق محاولات على نت مقطوع.
  */
-import { drainPendingOps, type DrainResult } from './ops-upload';
+import { isSyncConfigured } from '../infra/config';
+import { logError } from '../infra/logger';
 import { defaultDrainDeps } from './connector';
+import { requestDrain } from './ops-upload';
 
-export interface NudgeDeps {
-  /** فيه نت؟ الافتراضي `navigator.onLine`. */
-  online?: () => boolean;
-  /** التفريغ نفسه — بيتحقن في الاختبارات. */
-  drain?: () => Promise<DrainResult>;
+/** الشرط النقي: إعدادات موجودة ونت شغال. */
+export function shouldNudge(configured: boolean, online: boolean): boolean {
+  return configured && online;
 }
 
-function browserOnline(): boolean {
-  return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+function onlineNow(): boolean {
+  // `navigator` مش موجود في الاختبارات على نود، وغالباً true في المتصفح.
+  if (typeof navigator === 'undefined') return true;
+  return navigator.onLine !== false;
 }
 
-/** بيرجّع true لو جرّب يرفع فعلًا (نجح أو فشل)، وfalse لو أوفلاين أو وقع. */
-export async function nudgeOpUpload(deps: NudgeDeps = {}): Promise<boolean> {
-  const online = deps.online ?? browserOnline;
-  if (!online()) return false;
-  const drain = deps.drain ?? (() => drainPendingOps(defaultDrainDeps()));
-  try {
-    await drain();
-    return true;
-  } catch {
-    // الشبكة وقعت في نص الرفع: العملية لسه في الطابور، ومفيش ضياع.
-    return false;
-  }
+/**
+ * تفريغ الطابور دلوقتي. ما بترميش: فشل الشبكة بيتسجل، والعملية تفضل في
+ * الطابور لحد الدورة الجاية (الـconnector بيحاول تاني).
+ */
+export function nudgeUpload(): void {
+  if (!shouldNudge(isSyncConfigured(), onlineNow())) return;
+  void requestDrain(defaultDrainDeps()).catch((error: unknown) => {
+    logError('sync.nudge', error);
+  });
 }

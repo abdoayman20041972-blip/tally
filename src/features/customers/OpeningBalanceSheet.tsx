@@ -35,7 +35,6 @@ const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function OpeningBalanceSheet({
   open,
-  row,
   alreadyRecorded,
   busy,
   onClose,

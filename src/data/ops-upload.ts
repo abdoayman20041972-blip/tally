@@ -53,6 +53,47 @@ export interface DrainResult {
   remaining: number;
 }
 
+/**
+ * تفريغ واحد بس في المرة الواحدة.
+ *
+ * الطابور بيتملى من مسارين: دورة رفع PowerSync (صدى كتابة محلية على جدول
+ * متزامن)، ونداء صريح بعد أي عملية (`nudgeUpload` في `ops-nudge.ts`) عشان
+ * أنواع الإنشاء اللي مالهاش صف محلي. من غير القفل ده، إنشاء صنف بيتكتب وبعده
+ * كتابة تانية = تفريغين متوازيين على نفس الصفوف.
+ *
+ * عملية بتتكتب والتفريغ شغال؟ بنسجل طلب دورة تانية بعده بدل ما نسيبها مستنية
+ * الدورة الجاية — الطلب بيرجع نفس السلسلة، فاللي بينادي بيستنى آخر دورة.
+ */
+let drainChain: Promise<DrainResult> | null = null;
+let rerunRequested = false;
+let rerunDeps: DrainDeps | null = null;
+
+/** تفريغ الطابور بضمان إن مفيش تفريغين شغالين في نفس الوقت. */
+export function requestDrain(deps: DrainDeps): Promise<DrainResult> {
+  if (drainChain) {
+    rerunRequested = true;
+    rerunDeps = deps;
+    return drainChain;
+  }
+
+  const chain = (async () => {
+    let result = await drainPendingOps(deps);
+    while (rerunRequested) {
+      rerunRequested = false;
+      const next = rerunDeps ?? deps;
+      rerunDeps = null;
+      result = await drainPendingOps(next);
+    }
+    return result;
+  })();
+  drainChain = chain;
+  const release = () => {
+    if (drainChain === chain) drainChain = null;
+  };
+  void chain.then(release, release);
+  return chain;
+}
+
 /** صف «فشل رفعه» للعملية: مفتاحه `op_id`، والسبب كود الرفض. */
 function recordOpFailure(op: PendingOp, message: string, attempts: number): void {
   const first = op.targets[0];
