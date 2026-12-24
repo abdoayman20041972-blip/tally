@@ -23,3 +23,14 @@ export async function setPermission(action: string, allowed: boolean): Promise<v
   // المرحلة 2، بند 2: الكتابة بقت من بوابة واحدة (عملية = RPC واحد).
   await submitOp('set_cashier_permission', { action, allowed });
 }
+
+/**
+ * تغيّر في المزامنة = ممكن صلاحية اتقفلت أو اتفتحت.
+ *
+ * المستمع في طبقة البيانات مش في الشاشة (قاعدة 4.3: الواجهة ما بتكلمش قاعدة
+ * الجهاز مباشرة)، وبيخلي إغلاق «أسعار اليوم» يخفي المدخل من غير إعادة تحميل
+ * (البندان 13 و14).
+ */
+export function watchPermissions(listener: () => void): () => void {
+  return getDb().registerListener({ statusChanged: listener });
+}

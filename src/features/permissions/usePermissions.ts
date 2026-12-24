@@ -6,8 +6,8 @@
  * لحد ما الصلاحيات توصل. المالك مش متأثر لأن المفاتيح مش بتحكم عليه.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { listPermissions } from '../../data/repos/cashier-permissions';
-import { isOwner, lookupMyMembership } from '../../data/repos/membership';
+import { listPermissions, watchPermissions } from '../../data/repos/cashier-permissions';
+import { isOwner, lookupMyMembership, readLocalMembership } from '../../data/repos/membership';
 import { canDo, type PermissionKey, type PermissionMap, type Role } from '../../domain/permissions';
 import { useSession } from '../auth/useSession';
 
@@ -49,16 +49,20 @@ export function usePermissions(): PermissionsState {
   useEffect(() => {
     let alive = true;
     void (async () => {
+      // الصف المحلي الأول: أوفلاين مفيش سيرفر، والدور لازم يفضل معروف وإلا كل
+      // شاشات المرحلة 2 تختفي (البندان 13 و14).
+      const local = await readLocalMembership();
       const [membership, permissions] = await Promise.all([
-        lookupMyMembership(),
+        local
+          ? Promise.resolve({ status: 'ok' as const, membership: local })
+          : lookupMyMembership(),
         readPermissions(),
       ]);
       if (!alive) return;
-      const ok = membership.status === 'ok' && permissions !== null;
       const role: Role | null =
         membership.status === 'ok' ? (isOwner(membership.membership) ? 'owner' : 'cashier') : null;
       setLoaded({
-        status: ok ? 'ready' : 'error',
+        status: membership.status === 'ok' && permissions !== null ? 'ready' : 'error',
         role,
         permissions: permissions ?? {},
       });
@@ -67,6 +71,12 @@ export function usePermissions(): PermissionsState {
       alive = false;
     };
   }, [attempt, session]);
+
+  // تغيّر في المزامنة = ممكن صلاحية اتقفلت أو اتفتحت. من غير المستمع ده،
+  // إغلاق «أسعار اليوم» ما بيخفيش المدخل غير بعد إعادة تحميل (البندان 13 و14).
+  useEffect(() => {
+    return watchPermissions(() => setAttempt((current) => current + 1));
+  }, []);
 
   const can = useCallback(
     (action: PermissionKey) => canDo(loaded.role, loaded.permissions, action),
