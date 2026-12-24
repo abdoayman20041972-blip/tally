@@ -52,8 +52,10 @@ alter table public.supplier_ledger
       'payment', 'refund', 'supplier_refund', 'payment_void',
       'adjust', 'opening_balance'
     )
-  ),
-  add column if not exists reason_text text;
+  );
+
+-- العمود في جملة لوحده: حارس schema-parity بيقرا `alter table ... add column`.
+alter table public.supplier_ledger add column if not exists reason_text text;
 
 -- قيد افتتاحي واحد لكل مورد: الرصيد الافتتاحي بيتكتب مرة واحدة، وأي تعديل
 -- بعد كده `adjust` بسببه (بند 1).
