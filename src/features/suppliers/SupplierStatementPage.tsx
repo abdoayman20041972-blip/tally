@@ -18,6 +18,8 @@ import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { currentShopId } from '../../data/repos/op-log';
 import {
   adjustSupplierDebt,
+  editPurchase,
+  editSupplierPayment,
   listLedger,
   listPayments,
   listPurchases,
@@ -31,6 +33,7 @@ import {
 import type { LedgerRow, PaymentRow, PurchaseRow, SupplierRow } from '../../domain/suppliers';
 import { AmountReasonSheet, PaymentSheet, PurchaseSheet } from './SupplierSheets';
 import { SupplierStatementLists } from './SupplierStatementLists';
+import { PaymentEditSheet, PurchaseEditSheet } from './SupplierEditSheets';
 
 export function SupplierStatementPage() {
   const { supplierId } = useParams<{ supplierId: string }>();
@@ -47,6 +50,8 @@ export function SupplierStatementPage() {
   const [sheet, setSheet] = useState<'purchase' | 'payment' | 'opening' | 'adjust' | null>(null);
   const [voidingPurchase, setVoidingPurchase] = useState<PurchaseRow | null>(null);
   const [voidingPayment, setVoidingPayment] = useState<PaymentRow | null>(null);
+  const [editingPurchase, setEditingPurchase] = useState<PurchaseRow | null>(null);
+  const [editingPayment, setEditingPayment] = useState<PaymentRow | null>(null);
 
   const today = new Date().toISOString().slice(0, 10);
 
@@ -151,6 +156,38 @@ export function SupplierStatementPage() {
           void run(() => voidPurchase(row.id, row.rev, settle))
         }
         onVoidPaymentConfirm={(row) => void run(() => voidSupplierPayment(row.id, row.rev))}
+        onEditPurchase={setEditingPurchase}
+        onEditPayment={setEditingPayment}
+      />
+
+      <PurchaseEditSheet
+        open={editingPurchase !== null}
+        busy={busy}
+        row={editingPurchase}
+        onClose={() => setEditingPurchase(null)}
+        onSave={(input) => {
+          const row = editingPurchase;
+          if (!row) return;
+          void run(async () => {
+            await editPurchase(row.id, row.rev, input);
+            setEditingPurchase(null);
+          });
+        }}
+      />
+
+      <PaymentEditSheet
+        open={editingPayment !== null}
+        busy={busy}
+        row={editingPayment}
+        onClose={() => setEditingPayment(null)}
+        onSave={(input) => {
+          const row = editingPayment;
+          if (!row) return;
+          void run(async () => {
+            await editSupplierPayment(row.id, row.rev, input.amount, input.reason);
+            setEditingPayment(null);
+          });
+        }}
       />
 
       <PurchaseSheet

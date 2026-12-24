@@ -31,6 +31,8 @@ export interface SupplierStatementListsProps {
   onVoidPayment: (row: PaymentRow | null) => void;
   onVoidPurchaseSettle: (row: PurchaseRow, settle: 'refund' | 'credit') => void;
   onVoidPaymentConfirm: (row: PaymentRow) => void;
+  onEditPurchase: (row: PurchaseRow) => void;
+  onEditPayment: (row: PaymentRow) => void;
 }
 
 export function SupplierStatementLists(props: SupplierStatementListsProps) {
@@ -46,6 +48,8 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
     onVoidPayment: setVoidingPayment,
     onVoidPurchaseSettle,
     onVoidPaymentConfirm,
+    onEditPurchase,
+    onEditPayment,
   } = props;
 
   return (
@@ -89,9 +93,14 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
                 </div>
                 <MoneyText piastres={row.total} strong />
                 {canManage && row.status === 'final' ? (
-                  <Button variant="ghost" onClick={() => setVoidingPurchase(row)}>
-                    {t('statementVoidPurchase')}
-                  </Button>
+                  <>
+                    <Button variant="ghost" onClick={() => onEditPurchase(row)}>
+                      {t('purchaseEdit')}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setVoidingPurchase(row)}>
+                      {t('statementVoidPurchase')}
+                    </Button>
+                  </>
                 ) : null}
                 {voidingPurchase?.id === row.id ? (
                   <div className="inline-panel" role="group">
@@ -133,9 +142,14 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
                 </div>
                 <MoneyText piastres={row.direction === 'out' ? row.amount : -row.amount} />
                 {canManage ? (
-                  <Button variant="ghost" onClick={() => setVoidingPayment(row)}>
-                    {t('paymentVoid')}
-                  </Button>
+                  <>
+                    <Button variant="ghost" onClick={() => onEditPayment(row)}>
+                      {t('paymentEdit')}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setVoidingPayment(row)}>
+                      {t('paymentVoid')}
+                    </Button>
+                  </>
                 ) : null}
                 {voidingPayment?.id === row.id ? (
                   <Confirm
