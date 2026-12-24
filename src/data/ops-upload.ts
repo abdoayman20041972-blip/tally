@@ -198,6 +198,16 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
     }
     if (outcome === 'review') {
       const current = ((reply.data ?? {}) as ApplyReply).current ?? null;
+      // إعادة إرسال عملية دخلت المراجعة خلاص بترجع `already_review` **من غير**
+      // `current` (0031). المصالحة بـnull في الحالة دي بترجّع `before_json` القديم
+      // فوق القيمة اللي السيرفر رجّعها أول مرة، فبنعلّم العملية `review` بس من غير
+      // ما نلمس الصفوف (مراجعة جيمناي هليوم، عالي-8).
+      if (current === null && reason === 'already_review') {
+        await markOp(deps.db, op.opId, 'review', reason);
+        markUploadOk();
+        result.review += 1;
+        continue;
+      }
       await settle(deps.db, op, 'review', reason, current);
       // مش فشل: العملية اتحفظت للمالك، والطابور بيكمّل.
       markUploadOk();

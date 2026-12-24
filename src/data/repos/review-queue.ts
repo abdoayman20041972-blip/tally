@@ -16,7 +16,8 @@ import { supabase } from '../supabase';
 import { logError } from '../../infra/logger';
 import { recordFailedUpload } from '../failed-uploads';
 import { markUploadProblem } from '../sync-signal';
-import { reconcileOp } from '../ops/reconcile';
+import { localMatches, reconcileOp } from '../ops/reconcile';
+import { opSpec } from '../ops/specs';
 import { listReviewOps, markOp, type QueueDb, type QueueTx } from './pending-ops';
 import type { ReviewItem } from '../../domain/review-ops';
 
@@ -115,6 +116,15 @@ export async function decideReview(
   }
 }
 
+interface DecisionRow {
+  status: string;
+  decision_note: string | null;
+  reason: string | null;
+  before_snapshot: string | null;
+}
+
+const DECISION_SQL = `SELECT status, decision_note, reason, before_snapshot FROM review_queue WHERE op_id = ?`;
+
 export interface SettleResult {
   approved: number;
   rejected: number;
@@ -125,8 +135,12 @@ export interface SettleResult {
  *
  * - `approved`: العملية اتنفّذت على السيرفر — الصفوف بتنزل بالمزامنة، فبنسيبها
  *   ونعلّم العملية `done` عشان الحقل يتفتح.
- * - `rejected`: الصفوف بترجع من لقطة الجهاز (نفس مسار الرفض في الرفع)، والسبب
- *   اللي كتبه المالك بيتسجل في «فشل رفعه» عشان صاحب المحاولة يشوفه.
+ * - `rejected`: الصفوف بترجع للحقيقة، والسبب اللي كتبه المالك بيتسجل في «فشل
+ *   رفعه» عشان صاحب المحاولة يشوفه. الحقيقة دي هي `before_snapshot` بتاع صف
+ *   المراجعة (لقطة السيرفر وقت التعارض) لو النوع بيعرف يقراها، مش `before_json`
+ *   بتاع العملية: العملية كانت اتصالحت خلاص بـ`current` وقت ما دخلت المراجعة،
+ *   والرجوع لـ`before_json` القديم بيكتب قيمة كاذبة فوق حقيقة السيرفر
+ *   (مراجعة جيمناي هليوم حرج-3، وGLM عالي-2).
  * - `pending` أو صف لسه ما نزلش: مفيش حاجة نعملها.
  */
 export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promise<SettleResult> {
@@ -135,13 +149,9 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
   const ops = await listReviewOps(db);
 
   for (const op of ops) {
-    let decision: { status: string; decision_note: string | null; reason: string | null } | null;
+    let decision: DecisionRow | null;
     try {
-      decision = await db.getOptional<{
-        status: string;
-        decision_note: string | null;
-        reason: string | null;
-      }>(`SELECT status, decision_note, reason FROM review_queue WHERE op_id = ?`, [op.opId]);
+      decision = await db.getOptional<DecisionRow>(DECISION_SQL, [op.opId]);
     } catch (error) {
       logError('review.settle', error);
       return result;
@@ -157,8 +167,28 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
     }
 
     const reason = decision.decision_note ?? decision.reason ?? 'rejected';
+    // لقطة السيرفر حقيقة وقت التعارض، مش وقت القرار: لو حد غيّر القيمة تاني
+    // (جهاز تاني) بعد ما العملية دخلت المراجعة، الصف المحلي بقى أحدث من اللقطة،
+    // وإرجاع اللقطة بيمسح التغيير الجديد (مراجعة ميوز، عالي-2).
+
+    // لقطة السيرفر وقت التعارض، وبنفس شكل `current` اللي النوع بيفهمه. الأنواع
+    // اللي مالهاش `restoreCurrent` (أو صف مراجعة من غير لقطة) بترجع لـ`before_json`.
+    const snapshot = parseJson(decision.before_snapshot);
+    const hasSnapshot = Boolean(snapshot && opSpec(op.kind)?.restoreCurrent);
+    // المرجع: لقطة السيرفر لو موجودة، وإلا حمولة العملية نفسها. لو الصف المحلي
+    // مش عليها، فيه قيمة أحدث نزلت بالمزامنة، فمنلمسش الصف خالص — الرجوع
+    // لـbefore_json كان هيكتب قيمة أقدم من الاتنين (ميوز جولة 1 و2).
+    // بنرجّع اللقطة بس لو الصف المحلي لسه عليها. لو اختلف، فيه قيمة أحدث نزلت
+    // بالمزامنة (أو المصالحة ما حصلتش)، والقرار الآمن إننا منكتبش فوقه.
+    // المرجع: اللقطة لو موجودة، وإلا حمولة العملية نفسها (اللي العملية كتبته).
+    const stillMatches = await localMatches(
+      db,
+      op.kind,
+      op.targets,
+      hasSnapshot ? snapshot : op.payload,
+    );
     await db.writeTransaction(async (tx: QueueTx) => {
-      await reconcileOp(tx, op, null);
+      if (stillMatches) await reconcileOp(tx, op, hasSnapshot ? snapshot : null);
       await markOp(tx, op.opId, 'rejected', reason);
     });
     recordFailedUpload({
@@ -180,6 +210,15 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
  * تغيّر في المزامنة = احتمال وصول قرار أو صف مراجعة جديد.
  * الشاشة والمسار اللي بيقفل عمليات الجهاز بيقروا من هنا.
  */
+/** عدد صفوف المراجعة المعلّقة على الجهاز — بما فيها اللي جاية من جهاز تاني. */
+export async function countPendingReviewItems(): Promise<number> {
+  const row = await getDb().getOptional<{ n: number }>(
+    `SELECT count(*) AS n FROM review_queue WHERE status = 'pending'`,
+    [],
+  );
+  return row?.n ?? 0;
+}
+
 export function watchReviewQueue(listener: () => void): () => void {
   return getDb().registerListener({ statusChanged: listener });
 }

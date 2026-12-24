@@ -16,13 +16,19 @@ export interface SyncStateInput {
   error: string | null;
   /** آخر فشل رفع كان شبكة/سيرفر مؤقت (مش محتاج تدخّل). */
   transient: boolean;
+  /** عمليات مستنية موافقة المالك (مراجعة جيمناي هليوم، عالي-5). */
+  reviewCount?: number;
+  /** آخر فشل رفع محتاج تدخّل، حتى لو `error` نفسه اتغيّر بعد كده. */
+  problem?: boolean;
 }
 
 export function resolveSyncState(view: SyncStateInput): SyncState {
   if (!view.configured) return 'unconfigured';
   if (!view.signedIn) return 'signedOut';
   if (!view.online) return 'offline';
-  if (view.error && !view.transient) return 'problem';
+  if (view.problem || (view.error && !view.transient)) return 'problem';
+  // عمليات مستنية قرار المالك: الشارة لازم تقولها، وإلا الشغل يبان خلص وهو موقوف.
+  if ((view.reviewCount ?? 0) > 0) return 'review';
   // فيه عمليات مستنية الرفع = «بتزامن» مش «متزامنة»، حتى لو الاتصال قايم.
   if (view.connected && view.pendingCount === 0) return 'online';
   // عدد مجهول: «بتزامن» أصدق من «متزامنة».

@@ -76,6 +76,31 @@ export async function listOpeningBalanceCustomerIds(
   return rows.map((row) => row.customer_id);
 }
 
+/**
+ * عملاء عليهم `record_opening_balance` لسه في الطابور (مستني الرفع أو قرار
+ * المالك). الزرار بيتخفي زيهم زي اللي اتسجل قيدهم خلاص، وإلا المستخدم يبعت
+ * قيد تاني أوفلاين ويرجع بـ`opening_balance_exists` (مراجعة جيمناي هليوم، عالي-9).
+ */
+export async function listPendingOpeningBalanceIds(db?: QueueTx): Promise<string[]> {
+  const queue = db ?? (getDb() as unknown as QueueDb);
+  const rows = await queue.getAll<{ payload: string }>(
+    `SELECT payload FROM pending_ops
+      WHERE kind = 'record_opening_balance' AND status IN ('queued', 'review')`,
+    [],
+  );
+  const ids = new Set<string>();
+  for (const row of rows) {
+    try {
+      const payload: unknown = JSON.parse(row.payload);
+      const id = (payload as { customer_id?: unknown } | null)?.customer_id;
+      if (typeof id === 'string') ids.add(id);
+    } catch {
+      /* حمولة مش JSON: مفيش معرّف نستخرجه */
+    }
+  }
+  return [...ids];
+}
+
 /** عميل لسه مستني الرفع: الإنشاء مالوش صف محلي، فالكارت بيتقرا من الطابور. */
 export interface PendingCustomer {
   opId: string;

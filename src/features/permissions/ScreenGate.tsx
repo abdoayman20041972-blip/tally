@@ -7,7 +7,9 @@
  */
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
+import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
+import { t } from '../../i18n/ar';
 import { usePermissions } from './usePermissions';
 import type { PermissionKey } from '../../domain/permissions';
 
@@ -22,6 +24,17 @@ export interface ScreenGateProps {
 export function ScreenGate({ children, ownerOnly = false, permission }: ScreenGateProps) {
   const permissions = usePermissions();
   if (permissions.status === 'loading') return <Loading rows={2} />;
+  // فشل قراءة الصلاحيات مش «ممنوع»: المالك كان بيطير للرئيسية من غير ما يعرف
+  // ليه. الشاشة بتفضل مقفولة (fail-closed) وبتقول السبب وتجرّب تاني.
+  if (permissions.status === 'error') {
+    return (
+      <ErrorState
+        title={t('permissionsFailed')}
+        hint={t('permissionsErrorHint')}
+        onRetry={permissions.reload}
+      />
+    );
+  }
 
   const allowed = ownerOnly
     ? permissions.role === 'owner'

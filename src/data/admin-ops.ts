@@ -146,6 +146,11 @@ export const REJECTION_KEYS: Record<string, string> = {
   permission_denied: 'rejectPermissionDenied',
   credit_limit_conflict: 'rejectCreditLimitConflict',
   opening_balance_exists: 'rejectOpeningBalanceExists',
+  // إعادة إرسال عملية سبق حسمها (مراجعة جيمناي هليوم، عالي-8): الرد بييجي
+  // بحالة مخزّنة، ولازم يبقى ليها نص مفهوم بدل «العملية اترفضت» العامة.
+  already_rejected: 'rejectAlreadyRejected',
+  already_review: 'rejectAlreadyReview',
+  queue_full: 'rejectQueueFull',
 };
 
 export function rejectionKey(reason: string): string {

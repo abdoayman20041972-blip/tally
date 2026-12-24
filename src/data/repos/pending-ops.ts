@@ -136,7 +136,8 @@ export async function insertOp(
 export async function listQueued(db: QueueTx, limit = 50): Promise<PendingOp[]> {
   // الترتيب بـ`op_id` مش بـ`rowid`: جداول PowerSync المحلية بتتعمل `WITHOUT
   // ROWID`، فـ`rowid` مش موجود والاستعلام بيرمي «no such column: rowid».
-  // و`op_id` ULID، فترتيبه النصي = ترتيب الكتابة زي ما كنا عايزين.
+  // الترتيب الحقيقي هو `created_at`، و`op_id` فاصل تعادل ثابت بس — البوابة
+  // بتولّده بـ`crypto.randomUUID()` (إصدار 4)، فترتيبه النصي عشوائي مش زمني.
   const rows = await db.getAll<OpRow>(
     `SELECT * FROM pending_ops WHERE status = 'queued' ORDER BY created_at, op_id LIMIT ?`,
     [limit],
@@ -271,4 +272,27 @@ export async function isFieldLocked(table: string, id: string): Promise<boolean>
 
 export async function pendingOpCount(): Promise<number> {
   return countQueued(defaultDb());
+}
+
+/**
+ * عدد العمليات المستنية الرفع، مع تسامح مع مخطط أقدم من المرحلة 2.
+ *
+ * الجهاز اللي عليه بناء قديم (قبل `pending_ops`) مالهوش طابور عمليات أصلًا،
+ * فغياب الجدول معناه صفر عمليات مش «مش عارف». أي فشل تاني بيطلع للنداء اللي
+ * فوقه عشان يقرر (الخروج والتصفير بيقفلوا عند «مش عارف»).
+ */
+export async function pendingOpCountOrMissing(): Promise<number> {
+  try {
+    // الحارس (خروج/تصفير) بيعدّ كل ما لسه له تسوية على الجهاز: المستني الرفع،
+    // والمستني قرار المالك (تسوية القرار بتحصل هنا)، والفاشل اللي ليه «حاول تاني»
+    // (مراجعة ميوز، متوسط-1).
+    const row = await defaultDb().getOptional<{ n: number }>(
+      `SELECT count(*) AS n FROM pending_ops WHERE status IN ('queued', 'review', 'failed')`,
+      [],
+    );
+    return row?.n ?? 0;
+  } catch (error) {
+    if (/no such table/i.test(String((error as { message?: string })?.message ?? ''))) return 0;
+    throw error;
+  }
 }

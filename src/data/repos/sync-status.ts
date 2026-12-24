@@ -3,6 +3,7 @@
  * بدل ما يمسكوا قاعدة الجهاز بنفسهم.
  */
 import { getDb } from '../db';
+import { pendingOpCountOrMissing } from './pending-ops';
 
 export interface SyncStatusSnapshot {
   connected: boolean;
@@ -29,18 +30,40 @@ export function readSyncStatus(): SyncStatusSnapshot {
   };
 }
 
+/** قارئين عدد المعلّق: طابور `ps_crud` وطابور `pending_ops`. */
+export interface PendingWorkReaders {
+  crud: () => Promise<number>;
+  ops: () => Promise<number>;
+}
+
+/**
+ * مجموع الشغل المستني الرفع من الطابورين، أو null لو قراءة فشلت.
+ *
+ * الطابورين لازم يتجمعوا: `ps_crud` فيه الكتابات على الجداول المتزامنة، و
+ * `pending_ops` فيه عمليات المرحلة 2. أنواع الإنشاء (صنف، عميل، ترتيب، رصيد
+ * افتتاحي) مالهاش صف في `ps_crud` خالص، فعدّ `ps_crud` لوحده كان بيقول «مفيش
+ * معلّق» والطابور مليان — يعني خروج ومسح وتصفير بيضيّعوا شغل (مراجعة جيمناي
+ * هليوم، حرج-1).
+ */
+export async function countPendingWork(readers: PendingWorkReaders): Promise<number | null> {
+  try {
+    const [crud, ops] = await Promise.all([readers.crud(), readers.ops()]);
+    return crud + ops;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * عدد العمليات المستنية الرفع — بيحدد إذا كان الخروج مسموح (خطة 8.5).
  * بيرجّع null لو القراءة فشلت: «مش عارف» مش معناها «مفيش معلّق»، فالخروج العادي
  * بيتقفل، والمخرج «المسح القسري» في تفاصيل المزامنة.
  */
 export async function readPendingUploadCount(): Promise<number | null> {
-  try {
-    const stats = await getDb().getUploadQueueStats();
-    return stats.count;
-  } catch {
-    return null;
-  }
+  return countPendingWork({
+    crud: async () => (await getDb().getUploadQueueStats()).count,
+    ops: pendingOpCountOrMissing,
+  });
 }
 
 /** بيربط مستمع بتغيّر حالة المزامنة، وبيرجّع دالة الفك. */

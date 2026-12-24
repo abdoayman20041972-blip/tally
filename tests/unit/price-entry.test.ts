@@ -3,6 +3,7 @@ import {
   normalizeDigits,
   parsePrice,
   priceBatch,
+  priceFieldValue,
   priceInputValue,
   PRICE_MAX_PIASTRES,
   PRICE_MIN_PIASTRES,
@@ -99,5 +100,38 @@ describe('الدفعة', () => {
 
   it('مفيش تغيير = دفعة فاضية', () => {
     expect(priceBatch([{ productId: 'p1', raw: '120', base: 12000 }]).items).toEqual([]);
+  });
+});
+
+/**
+ * صنف من غير سعر (مراجعة جيمناي هليوم، حرج-4): كان بيتحول لنص "0" في الخانة،
+ * و"0" بيرجع خطأ `min`، فالدفعة كلها بتتلوّث ومفيش صنف بيتحفظ.
+ */
+describe('صنف لسه من غير سعر', () => {
+  it('خانته بتبدأ فاضية مش "0"', () => {
+    expect(priceFieldValue(0)).toBe('');
+    expect(priceFieldValue(13000)).toBe('130');
+    expect(priceFieldValue(13050)).toBe('130.50');
+  });
+
+  it('خانة فاضية لصنف من غير سعر مش خطأ وبتتخطى', () => {
+    const batch = priceBatch([
+      { productId: 'p1', raw: '', base: 0 },
+      { productId: 'p2', raw: '130', base: 12000 },
+    ]);
+    expect(batch.errors).toEqual({});
+    expect(batch.items).toEqual([{ product_id: 'p2', price: 13000, base_price: 12000 }]);
+  });
+
+  it('تسعير صنف كان من غير سعر بيدخل الدفعة بـbase صفر', () => {
+    const batch = priceBatch([{ productId: 'p1', raw: '95.5', base: 0 }]);
+    expect(batch.errors).toEqual({});
+    expect(batch.items).toEqual([{ product_id: 'p1', price: 9550, base_price: 0 }]);
+  });
+
+  it('خانة فاضية لصنف مسعّر من قبل لسه خطأ (المستخدم مسح السعر)', () => {
+    const batch = priceBatch([{ productId: 'p1', raw: '', base: 12000 }]);
+    expect(batch.errors).toEqual({ p1: 'empty' });
+    expect(batch.items).toEqual([]);
   });
 });

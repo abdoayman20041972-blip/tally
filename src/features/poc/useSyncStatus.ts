@@ -7,6 +7,7 @@ import {
 } from '../../data/repos/sync-status';
 import { hasSession, watchSession } from '../../data/repos/session';
 import { readUploadLevel, watchUploadLevel } from '../../data/sync-signal';
+import { countPendingReviewItems } from '../../data/repos/review-queue';
 
 export interface SyncStatusView {
   /** فيه جلسة مسجّلة على الجهاز. من غيرها الشارة «مش داخل» مش «جاري المزامنة». */
@@ -18,6 +19,19 @@ export interface SyncStatusView {
   error: string | null;
   /** آخر فشل رفع كان شبكة/سيرفر مؤقت: الشارة ما تبقاش «مشكلة». */
   transient: boolean;
+  /** فشل محتاج تدخّل (صف مرفوض، بيانات غلط) — مش شبكة. */
+  problem: boolean;
+  /** عمليات مستنية قرار المالك على الجهاز. */
+  reviewCount: number;
+}
+
+/** عدد صفوف المراجعة المعلّقة؛ قراءة فاشلة = صفر (الشارة مش حارس). */
+async function countReviewOps(): Promise<number> {
+  try {
+    return await countPendingReviewItems();
+  } catch {
+    return 0;
+  }
 }
 
 /** حالة المزامنة للـ SyncPill (خطة 7.5). */
@@ -29,6 +43,8 @@ export function useSyncStatus(): SyncStatusView {
     pendingCount: 0,
     error: null,
     transient: false,
+    problem: false,
+    reviewCount: 0,
   });
 
   useEffect(() => {
@@ -39,14 +55,18 @@ export function useSyncStatus(): SyncStatusView {
       try {
         const status = readSyncStatus();
         const pendingCount = await readPendingUploadCount();
+        const reviewCount = await countReviewOps();
         if (cancelled) return;
+        const level = readUploadLevel();
         setView((prev) => ({
           ...prev,
           connected: status.connected,
           hasSynced: status.hasSynced,
           pendingCount,
           error: status.error,
-          transient: readUploadLevel() === 'transient',
+          transient: level === 'transient',
+          problem: level === 'problem',
+          reviewCount,
         }));
       } catch {
         if (!cancelled) setView((prev) => ({ ...prev, error: 'status-failed' }));

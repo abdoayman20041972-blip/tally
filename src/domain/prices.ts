@@ -103,6 +103,17 @@ export function priceInputValue(piastres: number): string {
   return `${pounds}.${String(cents).padStart(2, '0')}`;
 }
 
+/**
+ * نص الخانة الابتدائي (مراجعة جيمناي هليوم، حرج-4).
+ *
+ * صنف لسه من غير سعر (`price = 0` مسموح على السيرفر) خانته فاضية، مش `"0"`:
+ * `"0"` بترجع خطأ `min` من `parsePrice` فبتلوّث الدفعة كلها وتمنع حفظ أسعار
+ * باقي الأصناف.
+ */
+export function priceFieldValue(piastres: number): string {
+  return piastres > 0 ? priceInputValue(piastres) : '';
+}
+
 export interface PriceDraft {
   productId: string;
   raw: string;
@@ -124,6 +135,8 @@ export function priceBatch(drafts: PriceDraft[]): PriceBatch {
   const errors: Record<string, PriceError> = {};
   const items: PriceBatch['items'] = [];
   for (const draft of drafts) {
+    // صنف لسه من غير سعر وخانته فاضية: «لسه مش مسعّر» مش خطأ إدخال، وبيتخطى.
+    if (draft.raw.trim() === '' && draft.base === 0) continue;
     const parsed = parsePrice(draft.raw);
     if (!parsed.ok) {
       errors[draft.productId] = parsed.error ?? 'shape';

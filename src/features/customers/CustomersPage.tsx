@@ -65,6 +65,7 @@ export function CustomersPage() {
         pending={data.pending}
         lockedIds={data.lockedIds}
         openingDoneIds={data.openingDoneIds}
+        openingPendingIds={data.openingPendingIds}
         query={query}
         sort={sort}
         status={data.status}
@@ -123,12 +124,12 @@ export function CustomersPage() {
 
       <Dialog
         open={stopping !== null}
-        title={t('customerStopTitle')}
+        title={stopping?.active === false ? t('customerResumeTitle') : t('customerStopTitle')}
         onClose={() => setStopping(null)}
         actions={
           <div className="row">
             <Button
-              variant="danger"
+              variant={stopping?.active === false ? 'primary' : 'danger'}
               onClick={() => {
                 const row = stopping;
                 setStopping(null);
@@ -140,7 +141,7 @@ export function CustomersPage() {
                 );
               }}
             >
-              {t('customerStopConfirm')}
+              {stopping?.active === false ? t('customerResumeConfirm') : t('customerStopConfirm')}
             </Button>
             <Button variant="ghost" onClick={() => setStopping(null)}>
               {t('customerCancel')}
@@ -148,7 +149,9 @@ export function CustomersPage() {
           </div>
         }
       >
-        <p className="muted">{t('customerStopBody')}</p>
+        <p className="muted">
+          {stopping?.active === false ? t('customerResumeBody') : t('customerStopBody')}
+        </p>
       </Dialog>
 
       <CreditLimitSheet

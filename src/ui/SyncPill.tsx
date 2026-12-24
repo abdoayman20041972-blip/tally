@@ -7,6 +7,8 @@ export interface SyncPillProps {
   state: SyncState;
   /** null = العدد مش معروف (فشل قراءة الطابور)، مش صفر. */
   pendingCount?: number | null;
+  /** عمليات مستنية قرار المالك — بتتعرض في حالة «مراجعة». */
+  reviewCount?: number;
   /** مفيش onClick = المؤشر للعرض بس (الكاشير ما لوش شاشة تفاصيل مزامنة). */
   onClick?: (() => void) | undefined;
 }
@@ -25,7 +27,7 @@ const toneByState: Record<SyncState, string> = {
  * مؤشر المزامنة — لا يختفي أبداً (خطة 7.5).
  * النص الظاهر قصير (سطر واحد على 390px)، والوصف الكامل في aria-label وفي التفاصيل.
  */
-export function SyncPill({ state, pendingCount = 0, onClick }: SyncPillProps) {
+export function SyncPill({ state, pendingCount = 0, reviewCount = 0, onClick }: SyncPillProps) {
   const unknown = pendingCount === null;
   const count = pendingCount ?? 0;
   const label =
@@ -40,7 +42,7 @@ export function SyncPill({ state, pendingCount = 0, onClick }: SyncPillProps) {
               ? t('syncShortPending', { count })
               : t('syncShortOffline')
           : state === 'review'
-            ? t('syncShortReview', { count })
+            ? t('syncShortReview', { count: reviewCount })
             : state === 'problem'
               ? t('syncShortProblem')
               : state === 'signedOut'

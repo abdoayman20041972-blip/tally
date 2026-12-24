@@ -1,4 +1,4 @@
-# Tally sync streams — PHASE 1 (accounts & login)
+# Tally sync streams — المرحلتين 1 و2 (حسابات ودخول + أصناف وأسعار وعملاء)
 # لغة Sync Streams بتدعم الفلترة بـsubqueries (`IN (SELECT ...)`) و`auth.user_id()`،
 # وده اللي مستخدم هنا. اللي مش مدعوم: `LIKE` و`EXISTS` — بنستخدم `IN (SELECT ...)`
 # بدالهم. الفلترة الكاملة حسب الدور (streams لكل صلاحية) لسه في بند 10 بعد الهوك.

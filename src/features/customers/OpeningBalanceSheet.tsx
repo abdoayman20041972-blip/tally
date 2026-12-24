@@ -10,6 +10,7 @@ import { Field } from '../../ui/Field';
 import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
 import { cairoBusinessDate } from '../../infra/clock';
+import { isBusinessDate, toIsoDate } from '../../domain/dates';
 import { parseMoneyInput } from '../../domain/amount-input';
 import type { CustomerRow } from '../../domain/customers';
 
@@ -30,8 +31,6 @@ export interface OpeningBalanceSheetProps {
   onClose: () => void;
   onSave: (values: OpeningBalanceValues) => void;
 }
-
-const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function OpeningBalanceSheet({
   open,
@@ -65,14 +64,15 @@ export function OpeningBalanceSheet({
       setProblem(t('openingZero'));
       return;
     }
-    if (!DATE_SHAPE.test(businessDate)) {
+    if (!isBusinessDate(businessDate)) {
       setProblem(t('openingBadDate'));
       return;
     }
     setProblem(null);
     onSave({
       amount: direction === 'owes' ? parsed.piastres : -parsed.piastres,
-      businessDate,
+      // بنبعت التاريخ بأرقام إنجليزية دايمًا، حتى لو المستخدم كتبه بالعربي.
+      businessDate: toIsoDate(businessDate),
       note: note.trim() === '' ? null : note.trim(),
     });
   }
@@ -115,7 +115,14 @@ export function OpeningBalanceSheet({
             numeric
             inputMode="decimal"
           />
-          <Field label={t('openingDate')} value={businessDate} onChange={setBusinessDate} numeric />
+          {/* من غير `numeric`: `inputMode="numeric"` بيمنع كتابة «-» على كيبورد
+              أندرويد، والتاريخ محتاجها (مراجعة جيمناي هليوم، عالي-9). */}
+          <Field
+            label={t('openingDate')}
+            value={businessDate}
+            onChange={setBusinessDate}
+            placeholder="YYYY-MM-DD"
+          />
           <Field label={t('openingNote')} value={note} onChange={setNote} maxLength={500} />
           {problem ? (
             <p className="tag tag--warning" role="alert">

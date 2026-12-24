@@ -82,6 +82,17 @@ export function ReviewPage() {
         reload();
         return;
       }
+      // الرد `rejected` من `decide_review` مش فشل شبكة: القرار وصل، والتنفيذ
+      // اترفض لسبب (وحدة مقفولة، حمولة غلط). الرسالة القديمة كانت بتقول «القرار
+      // ما وصلش السيرفر» وده كذب (مراجعة جيمناي هليوم، متوسط-11).
+      const transport = new Set(['offline', 'request_failed', 'no_client', 'unknown']);
+      if (!transport.has(reply.reason)) {
+        showToast(t('reviewRejectedByServer', { reason: reasonLabel(reply.reason) }), {
+          tone: 'danger',
+        });
+        reload();
+        return;
+      }
       const text = reply.reason === 'offline' ? t('reviewOffline') : t('reviewFailed');
       showToast(reply.reason === 'offline' ? text : `${text} (${reasonLabel(reply.reason)})`, {
         tone: 'danger',
