@@ -14,7 +14,7 @@ import { t } from '../../i18n/ar';
 import { formatMoney } from '../../domain/money';
 import { parseMoneyInput } from '../../domain/amount-input';
 import type { CustomerRow } from '../../domain/customers';
-import { collectDebt, voidCollection } from '../../app/sale-ops';
+import { collectDebt, voidCollection } from '../../app/collect-ops';
 import { listCollections, type LedgerRow } from '../../data/repos/customer-ledger';
 
 export interface CollectSheetProps {

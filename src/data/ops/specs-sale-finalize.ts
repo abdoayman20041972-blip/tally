@@ -1,5 +1,5 @@
 /** إتمام الفاتورة: الأثر الكامل (sales + sale_payments + customer_ledger). */
-import type { OpSpec } from './types';
+import type { OpSpec, OpTarget } from './types';
 import { num, text, updateRow } from './helpers';
 import { dateOk, piastres } from './limits';
 import {

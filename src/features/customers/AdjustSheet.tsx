@@ -13,7 +13,7 @@ import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
 import type { CustomerRow } from '../../domain/customers';
-import { adjustBalance } from '../../app/sale-ops';
+import { adjustBalance } from '../../app/collect-ops';
 
 export interface AdjustSheetProps {
   open: boolean;

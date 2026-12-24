@@ -5,7 +5,13 @@
  * والقراءة الأساسية هناك، والاستعلامات اللي بتجاوب أسئلة الشاشات هنا.
  */
 import { getDb } from '../db';
-import { countQueued, listReviewOps, type QueueDb } from './pending-ops';
+import {
+  countQueued,
+  listReviewOps,
+  type PendingOp,
+  type QueueDb,
+  type QueueTx,
+} from './pending-ops';
 
 /**
  * حد أقصى للاحتفاظ: الصفوف المحسومة بتتشال بعد أسبوع.

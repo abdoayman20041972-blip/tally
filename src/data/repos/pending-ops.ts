@@ -1,3 +1,5 @@
+import { getDb } from '../db';
+
 /**
  * طابور العمليات على الجهاز (المرحلة 2، بند 2).
  *
@@ -9,7 +11,6 @@
  * من غير ما يقرا القاعدة في كل دورة رفع — وقاعدة الجهاز نفسها هي المصدر،
  * فالعلامة مجرد اختصار (لو ضاعت، أول دورة رفع بتلاقي الصفوف).
  */
-import { getDb } from '../db';
 
 const FLAG_KEY = 'tally.pending_ops.v1';
 
@@ -62,7 +63,7 @@ interface OpRow {
   created_at: string;
 }
 
-function parseJson<T>(raw: string | null, fallback: T): T {
+export function parseJson<T>(raw: string | null, fallback: T): T {
   if (!raw) return fallback;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -142,6 +143,10 @@ export async function insertOp(
       new Date().toISOString(),
     ],
   );
+}
+
+function defaultDb(): QueueDb {
+  return getDb() as unknown as QueueDb;
 }
 
 export async function listQueued(db: QueueTx, limit = 50): Promise<PendingOp[]> {

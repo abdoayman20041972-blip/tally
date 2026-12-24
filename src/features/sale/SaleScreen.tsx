@@ -7,7 +7,7 @@
  * الحساب في `domain/sale.ts`، والكتابة من `sale-source` (بوابة الكتابة)،
  * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn`.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';

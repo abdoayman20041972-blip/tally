@@ -1,7 +1,7 @@
 /** أنواع أسطر الفاتورة وفتحها وعميلها وملاحظتها والاستلام والإلغاء. */
 import type { OpSpec } from './types';
 import { num, text, updateRow } from './helpers';
-import { NOTE_MAX, piastres, PRICE_MAX, PRICE_MIN, RECEIPT_SHAPE, dateOk } from './limits';
+import { NOTE_MAX, piastres, PRICE_MAX, PRICE_MIN, RECEIPT_SHAPE, dateOk, unitOk } from './limits';
 import { lineTotal } from '../../domain/sale';
 import {
   BASE_REV_MAX,

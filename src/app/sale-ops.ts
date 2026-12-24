@@ -16,7 +16,7 @@ import { nextSeqFor, setCounter } from '../data/repos/receipt-counter';
 import { balance as ledgerBalance } from '../data/repos/customer-ledger';
 import { getSale, listLines } from '../data/repos/sales';
 import { businessDate } from '../domain/report';
-import { receiptNo } from '../domain/receipt';
+import { nextSeq, receiptNo } from '../domain/receipt';
 import { linesCount, linesDigest, saleTotals, type SaleLineInput } from '../domain/sale';
 import { overLimit, paymentSplit } from '../domain/payment';
 import type { CustomerRow } from '../domain/customers';
