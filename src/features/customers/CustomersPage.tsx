@@ -12,6 +12,7 @@ import { t } from '../../i18n/ar';
 import { toastStore } from '../../ui/toast-store';
 import { usePermissions } from '../permissions/usePermissions';
 import { filterCustomers, type CustomerRow, type SortMode } from '../../domain/customers';
+import { formatMoney } from '../../domain/money';
 import {
   createCustomer,
   setCreditLimit,
@@ -37,6 +38,7 @@ export function CustomersPage() {
   const [limitRow, setLimitRow] = useState<CustomerRow | null>(null);
   const [openingRow, setOpeningRow] = useState<CustomerRow | null>(null);
   const [cancelling, setCancelling] = useState<CustomerRow | null>(null);
+  const cancelTargets = data.openingCancelTargets;
 
   const rows = useMemo(() => filterCustomers(data.rows, query, sort), [data.rows, query, sort]);
 
@@ -67,7 +69,7 @@ export function CustomersPage() {
         lockedIds={data.lockedIds}
         openingDoneIds={data.openingDoneIds}
         openingPendingIds={data.openingPendingIds}
-        openingCancelIds={data.openingCancelIds}
+        openingCancelIds={cancelTargets.map((target) => target.customerId)}
         openingCancelPendingIds={data.openingCancelPendingIds}
         query={query}
         sort={sort}
@@ -191,10 +193,12 @@ export function CustomersPage() {
                 const row = cancelling;
                 setCancelling(null);
                 if (!row) return;
+                const target = cancelTargets.find((item) => item.customerId === row.id);
+                if (!target) return;
                 void run(
                   `opening-cancel-${row.id}`,
-                  () => cancelOpeningBalance(row.id),
-                  t('openingCancelled'),
+                  () => cancelOpeningBalance(target),
+                  t('openingCancelQueued'),
                 );
               }}
             >
@@ -206,7 +210,12 @@ export function CustomersPage() {
           </div>
         }
       >
-        <p className="muted">{t('openingCancelBody')}</p>
+        <p className="muted">
+          {t('openingCancelBody', {
+            name: cancelling?.name ?? '',
+            amount: formatMoney(Math.abs(cancelling?.balance ?? 0)),
+          })}
+        </p>
       </Dialog>
 
       <OpeningBalanceSheet

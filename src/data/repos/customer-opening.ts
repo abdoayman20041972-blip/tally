@@ -72,6 +72,13 @@ export async function listPendingOpeningBalanceCancelIds(db?: QueueTx): Promise<
   return pendingCustomerIdsOfKind('cancel_opening_balance', db);
 }
 
+/** عميل مسموح بإلغاء رصيده الافتتاحي، والقيد اللي هيتشال بعينه. */
+export interface OpeningCancelTarget {
+  customerId: string;
+  /** معرّف القيد الافتتاحي على الجهاز — الحمولة بتحمله عشان السيرفر يحذف هو بالذات. */
+  ledgerId: string;
+}
+
 /**
  * العملاء اللي إلغاء رصيدهم الافتتاحي مسموح دلوقتي: قيد افتتاحي واحد وبس في
  * الدفتر، ومفيش أي قيد تاني.
@@ -80,12 +87,12 @@ export async function listPendingOpeningBalanceCancelIds(db?: QueueTx): Promise<
  * القاعدة المحلية عشان الزرار ما يظهرش في حالة السيرفر هيرفضها. السيرفر بيفضل
  * هو الحكم: الحالة ممكن تتغيّر بين القراءة والرفع.
  */
-export async function listCancellableOpeningBalanceIds(
+export async function listCancellableOpeningBalances(
   shopId: string,
   db?: CustomerReadDb,
-): Promise<string[]> {
-  const rows = await readDb(db).getAll<{ customer_id: string }>(
-    `SELECT l.customer_id
+): Promise<OpeningCancelTarget[]> {
+  const rows = await readDb(db).getAll<{ customer_id: string; ledger_id: string }>(
+    `SELECT l.customer_id, MIN(l.id) AS ledger_id
        FROM customer_ledger l
       WHERE l.shop_id = ?
       GROUP BY l.customer_id
@@ -93,7 +100,7 @@ export async function listCancellableOpeningBalanceIds(
         AND MAX(CASE WHEN l.reason = 'opening_balance' THEN 1 ELSE 0 END) = 1`,
     [shopId],
   );
-  return rows.map((row) => row.customer_id);
+  return rows.map((row) => ({ customerId: row.customer_id, ledgerId: row.ledger_id }));
 }
 
 export interface OpeningBalanceInput {
@@ -128,12 +135,12 @@ export async function recordOpeningBalance(
  * تعديل في المرحلة 3، مش مسح (قرار المالك، 24 ديسمبر).
  */
 export async function cancelOpeningBalance(
-  customerId: string,
+  target: OpeningCancelTarget,
   deps: CustomerDeps = {},
 ): Promise<string> {
   const { opId } = await submitOp(
     'cancel_opening_balance',
-    { customer_id: customerId },
+    { customer_id: target.customerId, ledger_id: target.ledgerId },
     writeDeps(deps),
   );
   return opId;

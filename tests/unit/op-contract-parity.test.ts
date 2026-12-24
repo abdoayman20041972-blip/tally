@@ -52,7 +52,7 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
     business_date: '2026-12-24',
     note: 'رصيد افتتاحي',
   },
-  cancel_opening_balance: { customer_id: 'c1' },
+  cancel_opening_balance: { customer_id: 'c1', ledger_id: 'l1' },
   set_cashier_permission: { action: 'daily_prices', allowed: true },
   set_member_log_access: { member_id: 'm1', allowed: false },
   update_setting: { key: 'shop_name', value: { text: 'المحل' } },

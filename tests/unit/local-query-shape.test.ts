@@ -8,7 +8,7 @@ import {
   listPendingCustomerCreates,
 } from '../../src/data/repos/customers';
 import {
-  listCancellableOpeningBalanceIds,
+  listCancellableOpeningBalances,
   listOpeningBalanceCustomerIds,
 } from '../../src/data/repos/customer-opening';
 import { insertOp, listQueued, type QueueDb, type QueueTx } from '../../src/data/repos/pending-ops';
@@ -229,7 +229,7 @@ describe('قراءات شاشة العملاء على المخطط المحلي'
     seedCustomers(db);
     // c1 عليه قيد افتتاحي + قيد بيع ⇒ ممنوع، وc2 عليه قيد دفع واحد ⇒ ممنوع،
     // وc3 في محل تاني ⇒ بره النتيجة.
-    await expect(listCancellableOpeningBalanceIds(SHOP, localDb(db))).resolves.toEqual([]);
+    await expect(listCancellableOpeningBalances(SHOP, localDb(db))).resolves.toEqual([]);
 
     db.prepare(
       `INSERT INTO customers (id, shop_id, name, phone, note, credit_limit, active, created_at, created_by)
@@ -255,7 +255,9 @@ describe('قراءات شاشة العملاء على المخطط المحلي'
       'u1',
     );
 
-    await expect(listCancellableOpeningBalanceIds(SHOP, localDb(db))).resolves.toEqual(['c4']);
+    await expect(listCancellableOpeningBalances(SHOP, localDb(db))).resolves.toEqual([
+      { customerId: 'c4', ledgerId: 'l5' },
+    ]);
   });
 
   it('العميل المستني الرفع والحقل المقفول بيقروا من الطابور', async () => {

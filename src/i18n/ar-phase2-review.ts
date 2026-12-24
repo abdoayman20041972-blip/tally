@@ -46,6 +46,7 @@ export const arPhase2Review = {
   reviewKindUpdateCustomer: 'تعديل عميل',
   reviewKindSetCustomerActive: 'إيقاف/تشغيل عميل',
   reviewKindRecordOpeningBalance: 'رصيد افتتاحي',
+  reviewKindCancelOpeningBalance: 'إلغاء رصيد افتتاحي',
   reviewKindUpdateSetting: 'تغيير إعداد',
   reviewKindSetCashierPermission: 'صلاحية كاشير',
   reviewKindOther: 'عملية',

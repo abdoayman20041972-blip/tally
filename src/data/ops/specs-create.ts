@@ -123,8 +123,11 @@ const cancelOpeningBalance: OpSpec = {
   tables: [],
   payload: (values) => {
     const customerId = text(values.customer_id);
-    if (!customerId) return null;
-    return { customer_id: customerId };
+    const ledgerId = text(values.ledger_id);
+    if (!customerId || !ledgerId) return null;
+    // `ledger_id` مش زيادة: من غيره السيرفر بيحذف «أي قيد افتتاحي موجود وقت
+    // الرفع»، فإلغاء قديم كان بيمسح قيد جديد صح اتسجل بعده (مراجعة ميوز، جولة 5).
+    return { customer_id: customerId, ledger_id: ledgerId };
   },
   targets: async () => [],
   apply: async () => undefined,

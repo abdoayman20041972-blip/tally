@@ -140,7 +140,10 @@ describe('إلغاء الرصيد الافتتاحي', () => {
         { id: 'l1', shop_id: 's1', customer_id: 'c1', amount: 25000, reason: 'opening_balance' },
       ],
     });
-    const opId = await cancelOpeningBalance('c1', { db, nudge: () => undefined });
+    const opId = await cancelOpeningBalance(
+      { customerId: 'c1', ledgerId: 'l1' },
+      { db, nudge: () => undefined },
+    );
 
     const op = lastOp(db);
     expect(op.kind).toBe('cancel_opening_balance');
@@ -152,19 +155,25 @@ describe('إلغاء الرصيد الافتتاحي', () => {
     expect(Object.keys(payloadOf(op)).sort()).toEqual([
       'customer_id',
       'kind',
+      'ledger_id',
       'op_id',
       'performed_at',
     ]);
     expect(payloadOf(op).customer_id).toBe('c1');
+    // القيد اللي المالك شافه بعينه، مش «أي قيد افتتاحي موجود وقت الرفع».
+    expect(payloadOf(op).ledger_id).toBe('l1');
     // الدفتر المحلي زي ما هو لحد ما السيرفر ينفّذ.
     expect(db.store.customer_ledger).toHaveLength(1);
   });
 
   it('بدون معرّف عميل العملية ما بتتسجلش أصلاً', async () => {
     const db = fakeDb(store());
-    await expect(cancelOpeningBalance('', { db, nudge: () => undefined })).rejects.toThrow(
-      /bad-values:cancel_opening_balance/,
-    );
+    await expect(
+      cancelOpeningBalance({ customerId: '', ledgerId: 'l1' }, { db, nudge: () => undefined }),
+    ).rejects.toThrow(/bad-values:cancel_opening_balance/);
+    await expect(
+      cancelOpeningBalance({ customerId: 'c1', ledgerId: '' }, { db, nudge: () => undefined }),
+    ).rejects.toThrow(/bad-values:cancel_opening_balance/);
     expect(db.store.pending_ops ?? []).toHaveLength(0);
   });
 });

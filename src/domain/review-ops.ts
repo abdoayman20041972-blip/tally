@@ -70,6 +70,7 @@ const KIND_KEYS: Record<string, string> = {
   update_customer: 'reviewKindUpdateCustomer',
   set_customer_active: 'reviewKindSetCustomerActive',
   record_opening_balance: 'reviewKindRecordOpeningBalance',
+  cancel_opening_balance: 'reviewKindCancelOpeningBalance',
   update_setting: 'reviewKindUpdateSetting',
   set_cashier_permission: 'reviewKindSetCashierPermission',
 };
