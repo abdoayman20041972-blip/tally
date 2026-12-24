@@ -6,3 +6,6 @@ src/theme/tokens.ts
 Tally_plan_v4.md
 Tally_prototype_v2.html
 PLAN_PHASE2.md
+
+# سكربتات النسخ الاحتياطي (Node، مش جزء من التطبيق)
+scripts/backups
