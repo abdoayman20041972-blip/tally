@@ -67,6 +67,8 @@ export interface DrainResult {
 let drainChain: Promise<DrainResult> | null = null;
 let rerunRequested = false;
 let rerunDeps: DrainDeps | null = null;
+/** سقف جولات التفريغ في النداء الواحد: 40 × 50 عملية = 2000 عملية. */
+const MAX_DRAIN_PASSES = 40;
 
 /** تفريغ الطابور بضمان إن مفيش تفريغين شغالين في نفس الوقت. */
 export function requestDrain(deps: DrainDeps): Promise<DrainResult> {
@@ -78,12 +80,26 @@ export function requestDrain(deps: DrainDeps): Promise<DrainResult> {
 
   const chain = (async () => {
     let result = await drainPendingOps(deps);
-    while (rerunRequested) {
+    let passes = 1;
+    // `remaining > 0` معناها الطابور أكبر من صفحة التفريغ (50): الجولة الجاية
+    // بتكمّل بدل ما اللي فاضل يستنى أول كتابة تانية. العدادات بتتجمع، والـ
+    // `remaining` من آخر جولة (هو اللي بيفضل في الطابور فعلاً).
+    while ((rerunRequested || result.remaining > 0) && passes < MAX_DRAIN_PASSES) {
       rerunRequested = false;
       const next = rerunDeps ?? deps;
       rerunDeps = null;
-      result = await drainPendingOps(next);
+      const pass = await drainPendingOps(next);
+      result = {
+        applied: result.applied + pass.applied,
+        rejected: result.rejected + pass.rejected,
+        review: result.review + pass.review,
+        failed: result.failed + pass.failed,
+        remaining: pass.remaining,
+      };
+      passes += 1;
     }
+    rerunRequested = false;
+    rerunDeps = null;
     return result;
   })();
   drainChain = chain;
