@@ -1,0 +1,481 @@
+-- المرحلة 5 (بند 1–5): عقد المشتريات والموردين والمصروفات والهالك.
+--
+-- بيقيس اللي في 0055–0064: مجموعة القبول بالأرقام (القسم 4 من الخطة)،
+-- والأنواع الـ18 (نجاح + رفض بسببه + الملكية)، و`rev_conflict`، والافتتاحي مرة
+-- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
+begin;
+set search_path = public, extensions;
+select plan(40);
+
+-- ---------- التجهيز ----------
+insert into public.shops (id, name) values
+  ('a5555555-5555-4555-8555-555555555555', 'shop-p5');
+
+insert into auth.users (id, email) values
+  ('d5555555-0000-4000-8000-000000000001', 'p5-owner@test.local'),
+  ('d5555555-0000-4000-8000-000000000002', 'p5-cashier@test.local'),
+  ('d5555555-0000-4000-8000-000000000003', 'p5-nogrant@test.local');
+
+insert into public.shop_members (id, user_id, shop_id, display_name, role) values
+  ('e5555555-0000-4000-8000-000000000001', 'd5555555-0000-4000-8000-000000000001',
+   'a5555555-5555-4555-8555-555555555555', 'مالك', 'owner'),
+  ('e5555555-0000-4000-8000-000000000002', 'd5555555-0000-4000-8000-000000000002',
+   'a5555555-5555-4555-8555-555555555555', 'كاشير ممنوح', 'cashier'),
+  ('e5555555-0000-4000-8000-000000000003', 'd5555555-0000-4000-8000-000000000003',
+   'a5555555-5555-4555-8555-555555555555', 'كاشير بلا منح', 'cashier');
+
+-- الكاشير الممنوح: الموردين والمشتريات والمصروفات والأصناف.
+update public.cashier_permissions
+   set allowed = true
+ where shop_id = 'a5555555-5555-4555-8555-555555555555'
+   and action in ('manage_suppliers_purchases', 'manage_expenses', 'manage_products');
+
+insert into public.products (id, shop_id, name, unit, price, sort) values
+  ('c5555555-0000-4000-8000-000000000001', 'a5555555-5555-4555-8555-555555555555',
+   'فراخ', 'kg', 9000, 1);
+
+-- بذر فئات المصروفات بيتعمل مع إنشاء المحل (0055).
+select is(
+  (select count(*)::int from public.expense_categories
+    where shop_id = 'a5555555-5555-4555-8555-555555555555'),
+  5,
+  'بذر فئات المصروفات الخمسة اتعمل مع المحل'
+);
+
+-- ---------- 1. مورد وشراء آجل 1719 ودفعة 719 ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'create_supplier', 'op_id', 'f0000000-0000-4000-8000-000000000001',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'name', ' مورد الفراخ ', 'phone', null, 'note', null)))->>'status',
+  'applied',
+  'المالك يضيف مورد → applied'
+);
+
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000002',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000001',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'business_date', '2026-12-24', 'heads', 20, 'net_grams', 15000,
+     'price_per_kg', 11000, 'total', 171900, 'paid', 71900,
+     'payment_id', 'a3000000-0000-4000-8000-000000000001', 'note', null)))->>'status',
+  'applied',
+  'شراء آجل 1719 ودفعة 719 → applied'
+);
+
+reset role;
+-- 3. المستحق 1000 وصافي المدفوع 719.
+select is(
+  (select sum(amount)::int from public.supplier_ledger
+    where supplier_id = 'a1000000-0000-4000-8000-000000000001'),
+  100000,
+  'المستحق بعد شراء 1719 ودفع 719 = 1000'
+);
+select is(
+  (select sum(case when direction = 'out' then amount else -amount end)::int
+     from public.supplier_payments
+    where supplier_id = 'a1000000-0000-4000-8000-000000000001'),
+  71900,
+  'صافي المدفوع = 719'
+);
+
+-- ---------- 2. دفعة 500 ثم إلغاء الشراء بـrefund ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000003',
+     'payment_id', 'a3000000-0000-4000-8000-000000000002',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001', 'purchase_id', null,
+     'amount', 50000, 'business_date', '2026-12-24', 'note', null)))->>'status',
+  'applied',
+  'دفعة 500 → applied'
+);
+reset role;
+select is(
+  (select sum(amount)::int from public.supplier_ledger
+    where supplier_id = 'a1000000-0000-4000-8000-000000000001'),
+  50000,
+  'المستحق بعد الدفعة التانية = 500'
+);
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000004',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000001', 'base_rev', 0,
+     'settle', 'refund', 'refund_amount', null, 'reason', 'غلط في الوزن')))->>'status',
+  'applied',
+  'إلغاء الشراء مع رجوع نقدي → applied'
+);
+reset role;
+select is(
+  (select sum(amount)::int from public.supplier_ledger
+    where supplier_id = 'a1000000-0000-4000-8000-000000000001'),
+  0,
+  'بعد الإلغاء بـrefund: المستحق صفر'
+);
+select is(
+  (select sum(amount)::int from public.supplier_payments
+    where supplier_id = 'a1000000-0000-4000-8000-000000000001'
+      and kind = 'purchase_refund'),
+  121900,
+  'الرجوع النقدي = 1219 (كل المدفوع)'
+);
+
+-- ---------- 3. نفس الحالة بـcredit ----------
+insert into public.purchases
+  (id, shop_id, supplier_id, bought_at, business_date, total, paid, status, created_by)
+values
+  ('a2000000-0000-4000-8000-000000000002', 'a5555555-5555-4555-8555-555555555555',
+   'a1000000-0000-4000-8000-000000000001', now(), '2026-12-24', 171900, 71900, 'final',
+   'd5555555-0000-4000-8000-000000000001');
+insert into public.supplier_ledger
+  (id, shop_id, supplier_id, amount, reason, ref_id, business_date, at, created_by)
+values
+  (gen_random_uuid(), 'a5555555-5555-4555-8555-555555555555',
+   'a1000000-0000-4000-8000-000000000001', 171900, 'purchase_credit',
+   'a2000000-0000-4000-8000-000000000002', '2026-12-24', now(),
+   'd5555555-0000-4000-8000-000000000001'),
+  (gen_random_uuid(), 'a5555555-5555-4555-8555-555555555555',
+   'a1000000-0000-4000-8000-000000000001', -71900, 'payment',
+   'a3000000-0000-4000-8000-000000000003', '2026-12-24', now(),
+   'd5555555-0000-4000-8000-000000000001');
+insert into public.supplier_payments
+  (id, shop_id, supplier_id, purchase_id, kind, direction, amount, business_date, created_by)
+values
+  ('a3000000-0000-4000-8000-000000000003', 'a5555555-5555-4555-8555-555555555555',
+   'a1000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000002',
+   'payment', 'out', 71900, '2026-12-24', 'd5555555-0000-4000-8000-000000000001');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000005',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000002', 'base_rev', 0,
+     'settle', 'credit', 'refund_amount', null, 'reason', null)))->>'status',
+  'applied',
+  'إلغاء الشراء كرصيد لينا → applied'
+);
+reset role;
+select is(
+  (select sum(amount)::int from public.supplier_ledger
+    where supplier_id = 'a1000000-0000-4000-8000-000000000001'),
+  -121900,
+  'بعد الإلغاء بـcredit: المستحق -1219 (لينا عنده)'
+);
+
+-- ---------- 4. تعديل الإجمالي لـ2000 ----------
+insert into public.purchases
+  (id, shop_id, supplier_id, bought_at, business_date, total, paid, status, created_by)
+values
+  ('a2000000-0000-4000-8000-000000000003', 'a5555555-5555-4555-8555-555555555555',
+   'a1000000-0000-4000-8000-000000000001', now(), '2026-12-24', 171900, 71900, 'final',
+   'd5555555-0000-4000-8000-000000000001');
+insert into public.supplier_ledger
+  (id, shop_id, supplier_id, amount, reason, ref_id, business_date, at, created_by)
+values
+  (gen_random_uuid(), 'a5555555-5555-4555-8555-555555555555',
+   'a1000000-0000-4000-8000-000000000001', 171900, 'purchase_credit',
+   'a2000000-0000-4000-8000-000000000003', '2026-12-24', now(),
+   'd5555555-0000-4000-8000-000000000001'),
+  (gen_random_uuid(), 'a5555555-5555-4555-8555-555555555555',
+   'a1000000-0000-4000-8000-000000000001', -71900, 'payment',
+   'a3000000-0000-4000-8000-000000000004', '2026-12-24', now(),
+   'd5555555-0000-4000-8000-000000000001');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000006',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000003', 'base_rev', 0,
+     'supplier_id', null, 'heads', null, 'net_grams', null, 'price_per_kg', null,
+     'total', 200000, 'settle', null, 'refund_amount', null, 'reason', 'السعر زاد')))->>'status',
+  'applied',
+  'تعديل الإجمالي لـ2000 → applied'
+);
+reset role;
+select is(
+  (select total from public.purchases where id = 'a2000000-0000-4000-8000-000000000003'),
+  200000,
+  'الإجمالي بقى 2000'
+);
+select is(
+  (select sum(amount)::int from public.supplier_ledger
+    where supplier_id = 'a1000000-0000-4000-8000-000000000001'
+      and ref_id = 'a2000000-0000-4000-8000-000000000003'),
+  100000 + 28100,
+  'المستحق على الشراء ده = 1000 + 281 = 1281'
+);
+select is(
+  (select count(*)::int from public.entity_revisions
+    where entity_id = 'a2000000-0000-4000-8000-000000000003' and op_id =
+      'f0000000-0000-4000-8000-000000000006'),
+  1,
+  'تعديل الشراء كتب صف مراجعة مربوط بالعملية'
+);
+
+-- ---------- 5. تعديل دين بسبب ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'adjust_supplier_debt', 'op_id', 'f0000000-0000-4000-8000-000000000007',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001', 'amount', -10000,
+     'reason', 'خصم اتفاق', 'business_date', '2026-12-24')))->>'status',
+  'applied',
+  'تعديل دين المورد بسبب → applied'
+);
+reset role;
+select is(
+  (select reason_text from public.supplier_ledger
+    where supplier_id = 'a1000000-0000-4000-8000-000000000001' and reason = 'adjust'),
+  'خصم اتفاق',
+  'السبب محفوظ في قيد الدفتر'
+);
+
+-- ---------- 6. المصروفات ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000002"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_expense', 'op_id', 'f0000000-0000-4000-8000-000000000008',
+     'expense_id', 'b1000000-0000-4000-8000-000000000001',
+     'category_id', (select id from public.expense_categories
+                      where shop_id = 'a5555555-5555-4555-8555-555555555555'
+                        and name = 'كهرباء'),
+     'amount', 45000, 'business_date', '2026-12-24', 'note', null)))->>'status',
+  'applied',
+  'الكاشير الممنوح manage_expenses يسجّل مصروف → applied'
+);
+reset role;
+select is(
+  (select category_name_snapshot from public.expenses
+    where id = 'b1000000-0000-4000-8000-000000000001'),
+  'كهرباء',
+  'المصروف شايل لقطة اسم الفئة'
+);
+
+-- فئة موقوفة مرفوضة.
+update public.expense_categories set active = false
+ where shop_id = 'a5555555-5555-4555-8555-555555555555' and name = 'كهرباء';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000002"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_expense', 'op_id', 'f0000000-0000-4000-8000-000000000009',
+     'expense_id', 'b1000000-0000-4000-8000-000000000002',
+     'category_id', (select id from public.expense_categories
+                      where shop_id = 'a5555555-5555-4555-8555-555555555555'
+                        and name = 'كهرباء'),
+     'amount', 1000, 'business_date', '2026-12-24', 'note', null)))->>'reason',
+  'category_inactive',
+  'الفئة الموقوفة بترفض مصروف جديد'
+);
+reset role;
+update public.expense_categories set active = true
+ where shop_id = 'a5555555-5555-4555-8555-555555555555' and name = 'كهرباء';
+
+-- ---------- 7. الهالك والتصحيح ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000002"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_waste', 'op_id', 'f0000000-0000-4000-8000-000000000010',
+     'waste_id', 'c1000000-0000-4000-8000-000000000001',
+     'product_id', 'c5555555-0000-4000-8000-000000000001',
+     'qty', 3000, 'unit', 'kg', 'note', null)))->>'status',
+  'applied',
+  'تسجيل هالك 3 كجم → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'correct_waste', 'op_id', 'f0000000-0000-4000-8000-000000000011',
+     'waste_id', 'c1000000-0000-4000-8000-000000000002',
+     'correction_of', 'c1000000-0000-4000-8000-000000000001', 'base_rev', 0,
+     'qty', 1000, 'unit', 'kg', 'note', 'اتسجل بالغلط')))->>'status',
+  'applied',
+  'تصحيح 1 كجم → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'correct_waste', 'op_id', 'f0000000-0000-4000-8000-000000000012',
+     'waste_id', 'c1000000-0000-4000-8000-000000000003',
+     'correction_of', 'c1000000-0000-4000-8000-000000000001', 'base_rev', 1,
+     'qty', 2500, 'unit', 'kg', 'note', null)))->>'reason',
+  'over_correction',
+  'تصحيح فوق كمية الأصل مرفوض'
+);
+reset role;
+select is(
+  (select sum(case when kind = 'waste' then qty else -qty end)::int
+     from public.waste_logs
+    where shop_id = 'a5555555-5555-4555-8555-555555555555'),
+  2000,
+  'صافي الهالك = 2 كجم'
+);
+select is(
+  (select count(*)::int from public.op_log
+    where shop_id = 'a5555555-5555-4555-8555-555555555555'
+      and kind in ('record_purchase', 'record_waste', 'correct_waste')),
+  3,
+  'سجل العمليات بياخد صف لكل عملية ناجحة'
+);
+
+-- ---------- 8. الصلاحيات والملكية ----------
+-- كاشير بلا منح: مراجعة بسبب الصلاحية.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000003"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000013',
+     'payment_id', 'a3000000-0000-4000-8000-000000000005',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001', 'purchase_id', null,
+     'amount', 1000, 'business_date', '2026-12-24', 'note', null)))->>'reason',
+  'permission_pending',
+  'كاشير بلا منح → مراجعة بانتظار قرار المالك'
+);
+reset role;
+
+-- تعديل دين وافتتاحي للمالك بس.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000002"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'adjust_supplier_debt', 'op_id', 'f0000000-0000-4000-8000-000000000014',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001', 'amount', 5000,
+     'reason', 'محاولة كاشير', 'business_date', '2026-12-24')))->>'reason',
+  'owner_only',
+  'تعديل الدين للمالك بس'
+);
+reset role;
+
+-- ملكية: كاشير يعدّل شراء عمله مالك تاني → not_owner_row.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000002"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000015',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000003', 'base_rev', 1,
+     'supplier_id', null, 'heads', null, 'net_grams', null, 'price_per_kg', null,
+     'total', 210000, 'settle', null, 'refund_amount', null, 'reason', null)))->>'reason',
+  'not_owner_row',
+  'الكاشير ما يعدّلش شراء عمله حد تاني'
+);
+reset role;
+
+-- rev_conflict: تعديلين على نفس النسخة.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'update_supplier', 'op_id', 'f0000000-0000-4000-8000-000000000016',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001', 'base_rev', 0,
+     'name', 'مورد تاني', 'phone', null, 'note', null)))->>'status',
+  'applied',
+  'أول تعديل على base_rev 0 → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'update_supplier', 'op_id', 'f0000000-0000-4000-8000-000000000017',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001', 'base_rev', 0,
+     'name', 'مورد تالت', 'phone', null, 'note', null)))->>'reason',
+  'rev_conflict',
+  'التعديل التاني على نفس النسخة → rev_conflict'
+);
+
+-- افتتاحي مرة واحدة.
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_supplier_opening_balance', 'op_id', 'f0000000-0000-4000-8000-000000000018',
+     'entry_id', 'a4000000-0000-4000-8000-000000000001',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'amount', 50000, 'business_date', '2026-12-24', 'note', null)))->>'status',
+  'applied',
+  'رصيد افتتاحي أول → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_supplier_opening_balance', 'op_id', 'f0000000-0000-4000-8000-000000000019',
+     'entry_id', 'a4000000-0000-4000-8000-000000000002',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'amount', 60000, 'business_date', '2026-12-24', 'note', null)))->>'reason',
+  'opening_exists',
+  'رصيد افتتاحي تاني → opening_exists'
+);
+reset role;
+
+-- ---------- 9. حمولات غلط ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000020',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000001', 'base_rev', 2,
+     'settle', 'credit', 'refund_amount', null, 'reason', null)))->>'reason',
+  'already_voided',
+  'إلغاء شراء ملغي → already_voided'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000021',
+     'payment_id', 'a3000000-0000-4000-8000-000000000002',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001', 'purchase_id', null,
+     'amount', 1000, 'business_date', '2026-12-24', 'note', null)))->>'reason',
+  'duplicate_payment',
+  'دفعة بنفس المعرّف → duplicate_payment'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000022',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000004',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'business_date', '2026-12-24', 'heads', null, 'net_grams', null,
+     'price_per_kg', null, 'total', 0, 'paid', 0, 'payment_id', null, 'note', null)))->>'reason',
+  'bad_amount',
+  'شراء بإجمالي صفر → bad_amount'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000023',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000003', 'base_rev', 1,
+     'settle', 'cash', 'refund_amount', null, 'reason', null)))->>'reason',
+  'bad_settle',
+  'settle مش refund/credit → bad_settle'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_expense', 'op_id', 'f0000000-0000-4000-8000-000000000024',
+     'expense_id', 'b1000000-0000-4000-8000-000000000003',
+     'category_id', (select id from public.expense_categories
+                      where shop_id = 'a5555555-5555-4555-8555-555555555555' and name = 'إيجار'),
+     'amount', 1000, 'business_date', '2026-12-24', 'note', null, 'extra', 1)))->>'reason',
+  'bad_payload',
+  'مفتاح زيادة في الحمولة → bad_payload'
+);
+reset role;
+
+-- ---------- 10. الأثر ----------
+select is(
+  (select count(*)::int from public.supplier_ledger
+    where shop_id = 'a5555555-5555-4555-8555-555555555555' and reason = 'purchase_void'),
+  2,
+  'كل إلغاء شراء ليه قيد purchase_void واحد'
+);
+select is(
+  (select count(*)::int from public.entity_revisions
+    where shop_id = 'a5555555-5555-4555-8555-555555555555'
+      and entity_type = 'supplier'),
+  2,
+  'سجل مراجعات المورد اتكتب مرة للإنشاء ومرة للتعديل'
+);
+
+select * from finish();
+rollback;

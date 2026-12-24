@@ -35,12 +35,12 @@ select ok(
   'RLS forced on every public table'
 );
 
--- 3. الـ25 جدول بتاعة الخطة + poc_notes.
+-- 3. جداول الخطة + poc_notes + جدولي المرحلة 5 (supplier_payments وexpense_categories).
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r'),
-  26,
-  '26 tables in public (25 plan tables + poc_notes)'
+  28,
+  '28 tables in public (25 plan tables + poc_notes + 2 phase-5 tables)'
 );
 
 -- ---------- الصلاحيات: anon ممنوع تمامًا ----------
@@ -185,10 +185,11 @@ select ok(
 );
 
 -- 16. جداول التشغيل لسه مقفولة: الصلاحيات بتتفتح جدول جدول مع المرحلة.
---     (customers خرجت من القايمة في 0030 مع المرحلة ٢؛ المتبقي لسه مقفول.)
+--     (customers خرجت في 0030، والمرحلة 5 فتحت suppliers وpurchases والدفتر
+--      والمصروفات والهالك والفئات؛ sales وstock_counts لسه مقفولين لحد المرحلة 3/6.)
 select ok(
   not has_table_privilege('authenticated', 'public.sales', 'select')
-  and not has_table_privilege('authenticated', 'public.suppliers', 'select'),
+  and not has_table_privilege('authenticated', 'public.stock_counts', 'select'),
   'operational tables grant nothing to authenticated yet'
 );
 

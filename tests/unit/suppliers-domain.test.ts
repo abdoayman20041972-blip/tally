@@ -41,14 +41,14 @@ describe('حساب المورد', () => {
 
   it('إلغاء الشراء: refund بيرجّع الرصيد صفر، وcredit بيسيبه -1219', () => {
     // شراء 1719، دفعتين 719 + 500، إلغاء بـpurchase_void -1719.
-    const afterVoid = [171900, -71900, -50000, -171900];
+    const afterVoid = [171900, -71900, -50000, -171900].map((amount) => ({ amount }));
     expect(supplierBalance(afterVoid)).toBe(-121900);
     // settle: refund → رجوع نقدي 1219 بيقفل الرصيد.
-    expect(supplierBalance([...afterVoid, 121900])).toBe(0);
+    expect(supplierBalance([...afterVoid, { amount: 121900 }])).toBe(0);
   });
 
   it('تعديل الإجمالي لـ2000 بعد شراء 1719 = فرق +281', () => {
-    expect(supplierBalance([171900, -71900, 28100])).toBe(128100);
+    expect(supplierBalance([171900, -71900, 28100].map((amount) => ({ amount })))).toBe(128100);
   });
 
   it('صافي الهالك = الأصلي ناقص التصحيحات، ومفيش فلوس', () => {
