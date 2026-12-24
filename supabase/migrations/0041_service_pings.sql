@@ -56,11 +56,19 @@ as $$
   );
 $$;
 
-revoke all on function public.is_any_shop_owner() from public;
+revoke all on function public.is_any_shop_owner() from public, anon, authenticated, service_role;
 grant execute on function public.is_any_shop_owner() to authenticated;
 
 -- ---------- الكتابة: دالة واحدة بتوكن ----------
-create or replace function public.record_service_ping(p_source text, p_token text)
+-- المعاملين الأولين هما العقد اللي في الخطة (المصدر والتوكن). `p_ok` و`p_detail`
+-- اتزادوا بافتراضي عشان اللي بينادي بالشكل القديم يفضل شغال: بينج فاشل بيتسجل
+-- بصف `ok = false` بدل ما يختفي، و`last_service_ping` بيتجاهله فيبان في الـdead-man.
+create or replace function public.record_service_ping(
+  p_source text,
+  p_token text,
+  p_ok boolean default true,
+  p_detail text default null
+)
 returns timestamptz
 language plpgsql
 security definer
@@ -86,13 +94,13 @@ begin
   end if;
 
   insert into public.service_pings (source, at, ok, detail)
-  values (p_source, v_at, true, null);
+  values (p_source, v_at, coalesce(p_ok, true), left(p_detail, 500));
 
   return v_at;
 end $$;
 
-revoke all on function public.record_service_ping(text, text) from public;
-grant execute on function public.record_service_ping(text, text) to ping_role;
+revoke all on function public.record_service_ping(text, text, boolean, text) from public, anon, authenticated, service_role;
+grant execute on function public.record_service_ping(text, text, boolean, text) to ping_role;
 
 -- ---------- القراءة: للـdead-man دور مخصص، وللمالك شاشة ----------
 create or replace function public.last_service_ping(p_source text)
@@ -108,7 +116,7 @@ as $$
     and p.ok;
 $$;
 
-revoke all on function public.last_service_ping(text) from public;
+revoke all on function public.last_service_ping(text) from public, anon, authenticated, service_role;
 grant execute on function public.last_service_ping(text) to ping_role;
 
 create policy service_pings_select_owner on public.service_pings

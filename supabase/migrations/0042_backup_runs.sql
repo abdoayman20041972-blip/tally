@@ -47,7 +47,7 @@ begin
   return v_id;
 end $$;
 
-revoke all on function public.record_backup_run(text, text, text) from public;
+revoke all on function public.record_backup_run(text, text, text) from public, anon, authenticated, service_role;
 grant execute on function public.record_backup_run(text, text, text) to backup_role;
 
 -- القراءة: المالك بس، من شاشة الإعدادات باستعلام مباشر (مفيش استريم ولا جدول

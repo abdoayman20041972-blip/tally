@@ -9,7 +9,7 @@
 
 begin;
 set search_path = public, extensions;
-select plan(25);
+select plan(27);
 
 -- ---------- 1-2: الأدوار ----------
 
@@ -224,6 +224,17 @@ select is(
   public.last_service_ping('powersync'),
   null::timestamptz,
   'last_service_ping returns null for a source that never pinged'
+);
+
+select lives_ok(
+  $$select public.record_service_ping('powersync', 'ping-token-powersync', false, 'timeout')$$,
+  'a failed ping is recorded as a row, not dropped'
+);
+
+select is(
+  public.last_service_ping('powersync'),
+  null::timestamptz,
+  'a failed ping does not count as the last good ping'
 );
 
 select * from finish();

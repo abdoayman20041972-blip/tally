@@ -224,13 +224,14 @@ select is(
 
 -- ---------- السياسات: المصفوفة بالكامل، سياسة سياسة ----------
 
--- 21. عشر سياسات بالظبط، بنوع الأمر والدور. أي سياسة زيادة بتفشل هنا.
+-- 21. ستاشر سياسة بالظبط، بنوع الأمر والدور. أي سياسة زيادة بتفشل هنا.
 select is(
   (select array_agg((tablename || '.' || policyname || ':' || cmd || ':' || array_to_string(roles, ','))::text
                     order by tablename, policyname)
    from pg_policies
    where schemaname = 'public'),
   array[
+    'backup_runs.backup_runs_select_owner:SELECT:authenticated',
     'cashier_permissions.cashier_permissions_select:SELECT:authenticated',
     'client_errors.client_errors_insert_own:INSERT:authenticated',
     'customer_ledger.customer_ledger_select:SELECT:authenticated',
@@ -243,10 +244,11 @@ select is(
     'poc_notes.poc_notes_write:INSERT:authenticated',
     'products.products_select:SELECT:authenticated',
     'review_queue.review_queue_select:SELECT:authenticated',
+    'service_pings.service_pings_select_owner:SELECT:authenticated',
     'settings.settings_select:SELECT:authenticated',
     'shop_members.shop_members_select:SELECT:authenticated'
   ]::text[],
-  'public holds exactly these 14 policies, nothing else'
+  'public holds exactly these 16 policies, nothing else'
 );
 
 -- 22-31. كل سياسة باسمها: موجودة، على الأمر الصح، وللدور الصح.
