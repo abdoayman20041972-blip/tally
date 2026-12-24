@@ -208,8 +208,9 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
         result.review += 1;
         continue;
       }
-      // نفس حارس المصالحة: ما نكتبش قيمة السيرفر فوق صف محلي أحدث منها.
-      if (!(await localMatches(deps.db, op.kind, op.targets, current ?? op.payload))) {
+      // الحارس: نكتب `current` بس لو الصف المحلي لسه على اللي العملية كتبته.
+      // لو اتحرك (قيمة أحدث نزلت بالمزامنة) منكتبش فوقه.
+      if (!(await localMatches(deps.db, op.kind, op.targets, op.payload))) {
         await markOp(deps.db, op.opId, 'review', reason);
         markUploadOk();
         result.review += 1;
