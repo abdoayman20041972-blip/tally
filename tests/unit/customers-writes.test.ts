@@ -148,7 +148,14 @@ describe('إلغاء الرصيد الافتتاحي', () => {
     // مفيش قيمة متفائلة: القيد بيتشال على السيرفر وبينزل بالحذف مع المزامنة.
     expect(op.targets).toBe('[]');
     expect(op.before_json).toBe('{}');
-    expect(payloadOf(op)).toEqual({ customer_id: 'c1' });
+    // مفاتيح العقد بالحرف: `customer_id` وبس زيادة على المفاتيح الثلاثة العامة.
+    expect(Object.keys(payloadOf(op)).sort()).toEqual([
+      'customer_id',
+      'kind',
+      'op_id',
+      'performed_at',
+    ]);
+    expect(payloadOf(op).customer_id).toBe('c1');
     // الدفتر المحلي زي ما هو لحد ما السيرفر ينفّذ.
     expect(db.store.customer_ledger).toHaveLength(1);
   });
