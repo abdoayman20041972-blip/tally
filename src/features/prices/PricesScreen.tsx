@@ -76,7 +76,8 @@ export function PricesScreen({ source }: { source: PricesSource }) {
           for (const row of rows) {
             const fresh = priceFieldValue(row.price);
             const keep = keepDrafts && touchedIds.current.has(row.id);
-            next[row.id] = keep && current[row.id] !== undefined ? current[row.id] : fresh;
+            const existing = current[row.id];
+            next[row.id] = keep && existing !== undefined ? existing : fresh;
           }
           return next;
         });
