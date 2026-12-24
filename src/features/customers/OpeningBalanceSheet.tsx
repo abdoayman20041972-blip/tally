@@ -10,7 +10,7 @@ import { Field } from '../../ui/Field';
 import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
 import { cairoBusinessDate } from '../../infra/clock';
-import { isBusinessDate } from '../../domain/dates';
+import { isBusinessDate, toIsoDate } from '../../domain/dates';
 import { parseMoneyInput } from '../../domain/amount-input';
 import type { CustomerRow } from '../../domain/customers';
 
@@ -71,7 +71,8 @@ export function OpeningBalanceSheet({
     setProblem(null);
     onSave({
       amount: direction === 'owes' ? parsed.piastres : -parsed.piastres,
-      businessDate,
+      // بنبعت التاريخ بأرقام إنجليزية دايمًا، حتى لو المستخدم كتبه بالعربي.
+      businessDate: toIsoDate(businessDate),
       note: note.trim() === '' ? null : note.trim(),
     });
   }

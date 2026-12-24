@@ -11,6 +11,7 @@
  * بيسيب صداها لأن العملية نفسها لسه في `pending_ops` — مفيش رفع تاني.
  */
 import { opSpec } from './specs';
+import type { QueueTx } from '../repos/pending-ops';
 import type { OpTx, OpTarget } from './types';
 import { safeColumn, safeTable } from './types';
 import type { PendingOp } from '../repos/pending-ops';

@@ -17,8 +17,13 @@ function asciiDigits(value: string): string {
   });
 }
 
+/** التاريخ بصيغة `YYYY-MM-DD` إنجليزية — ده اللي بيتبعت للسيرفر. */
+export function toIsoDate(value: string): string {
+  return asciiDigits(value.trim());
+}
+
 export function isBusinessDate(value: string): boolean {
-  const match = SHAPE.exec(asciiDigits(value.trim()));
+  const match = SHAPE.exec(toIsoDate(value));
   if (!match) return false;
   const year = Number(match[1]);
   const month = Number(match[2]);

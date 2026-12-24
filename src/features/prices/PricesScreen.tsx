@@ -189,7 +189,10 @@ export function PricesScreen({ source }: { source: PricesSource }) {
               locked={locked.includes(product.id)}
               disabled={saving}
               onChange={(value) => {
-                touchedIds.current.add(product.id);
+                // رجوع الخانة لقيمتها الأصلية = مش متلمّسة: من غير كده بتفضل
+                // محفوظة كمسودة وترجّع سعر السيرفر الجديد لورا (ميوز جولة 2).
+                if (value === priceFieldValue(product.price)) touchedIds.current.delete(product.id);
+                else touchedIds.current.add(product.id);
                 setDrafts((current) => ({ ...current, [product.id]: value }));
                 setErrors((current) => {
                   if (!current[product.id]) return current;
