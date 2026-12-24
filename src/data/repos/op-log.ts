@@ -22,7 +22,10 @@ export async function currentShopId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user.id;
   if (!userId) return null;
-  const row = await getDb().get<{ shop_id: string }>(
+  // `getOptional` مش `get`: أول دخول بيحصل قبل ما صف العضوية ينزل بالمزامنة،
+  // و`get` بترمي في الحالة دي فتقع الشاشة بدل ما تعرض «مفيش محل» (مراجعة
+  // جيمناي هليوم، متوسط-12).
+  const row = await getDb().getOptional<{ shop_id: string }>(
     'SELECT shop_id FROM shop_members WHERE user_id = ? LIMIT 1',
     [userId],
   );

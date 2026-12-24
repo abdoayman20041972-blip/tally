@@ -90,6 +90,8 @@ function Shell() {
     pendingCount: sync.pendingCount,
     error: sync.error,
     transient: sync.transient,
+    reviewCount: sync.reviewCount,
+    problem: sync.problem,
   });
 
   return (
@@ -103,6 +105,7 @@ function Shell() {
         <SyncPill
           state={state}
           pendingCount={sync.pendingCount}
+          reviewCount={sync.reviewCount}
           onClick={signedIn && permissions.role === 'owner' ? () => navigate('/poc') : undefined}
         />
       </header>
