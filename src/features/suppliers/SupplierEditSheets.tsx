@@ -24,11 +24,7 @@ export function PurchaseEditSheet({
   busy: boolean;
   row: PurchaseRow | null;
   onClose: () => void;
-  onSave: (input: {
-    total: number;
-    settle: 'refund' | 'credit' | null;
-    reason: string | null;
-  }) => void;
+  onSave: (input: { total: number; settle?: 'refund' | 'credit'; reason: string | null }) => void;
 }) {
   const [total, setTotal] = useState('');
   const [settle, setSettle] = useState<'refund' | 'credit'>('credit');
