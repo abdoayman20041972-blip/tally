@@ -231,7 +231,6 @@
 }
 
 @media (min-width: 900px) {
-
   .product-row {
     grid-template-columns: auto 1fr auto;
     grid-template-areas: 'order main actions';
