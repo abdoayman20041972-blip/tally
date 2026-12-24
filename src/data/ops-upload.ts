@@ -18,6 +18,7 @@ import { recordFailedUpload } from './failed-uploads';
 import { recordSyncIssue } from './sync-errors';
 import { logError } from '../infra/logger';
 import { applyReviewDecisions, blockLaterForSale, gateBlockedOps } from './op-gate';
+import { pruneOps } from './repos/op-queries';
 import { reconcileOp } from './ops/reconcile';
 import { readReply, type ApplyReply } from './ops/types';
 import {
@@ -26,7 +27,6 @@ import {
   countQueued,
   listQueued,
   markOp,
-  pruneOps,
   type PendingOp,
   type QueueDb,
   type QueueTx,

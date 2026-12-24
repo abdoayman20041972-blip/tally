@@ -8,21 +8,21 @@ import { num, text, updateRow } from './helpers';
 import { NOTE_MAX, piastres, PRICE_MAX, PRICE_MIN, RECEIPT_SHAPE, dateOk } from './limits';
 import { lineTotal } from '../../domain/sale';
 
-const KG_MIN = 1;
-const KG_MAX = 100000;
-const COUNT_MAX = 10000;
-const MAX_LINES = 50;
-const AMOUNT_MAX = 100000000;
-const BASE_REV_MAX = 1000000;
-const DIGEST_SHAPE = /^[0-9a-f]{64}$/;
-const SALE_DEVICE_SHAPE = /^[A-Za-z0-9-]{1,20}$/;
+export const KG_MIN = 1;
+export const KG_MAX = 100000;
+export const COUNT_MAX = 10000;
+export const MAX_LINES = 50;
+export const AMOUNT_MAX = 100000000;
+export const BASE_REV_MAX = 1000000;
+export const DIGEST_SHAPE = /^[0-9a-f]{64}$/;
+export const SALE_DEVICE_SHAPE = /^[A-Za-z0-9-]{1,20}$/;
 
-function qtyOkForUnit(unit: string, qty: number): boolean {
+export function qtyOkForUnit(unit: string, qty: number): boolean {
   if (unit === 'kg') return qty >= KG_MIN && qty <= KG_MAX;
   return qty >= 1 && qty <= COUNT_MAX;
 }
 
-async function insertRow(
+export async function insertRow(
   tx: OpTx,
   table: string,
   columns: Record<string, unknown>,
@@ -41,11 +41,11 @@ async function insertRow(
 }
 
 /** بيزوّد rev الفاتورة محليًا — نفس اللي السيرفر بيعمله في كل عملية ناجحة. */
-async function bumpRev(tx: OpTx, saleId: string): Promise<void> {
+export async function bumpRev(tx: OpTx, saleId: string): Promise<void> {
   await tx.execute('UPDATE sales SET rev = rev + 1 WHERE id = ?', [saleId]);
 }
 
-function saleTarget(saleId: string): OpTarget {
+export function saleTarget(saleId: string): OpTarget {
   return { table: 'sales', id: saleId };
 }
 
