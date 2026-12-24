@@ -37,8 +37,10 @@ function fromParts(whole: string, fraction: string): AmountParse {
 export function parseMoneyInput(raw: string): AmountParse {
   const trimmed = raw.trim();
   if (!trimmed) return { ok: false, problem: 'empty' };
-  // المسافات وفاصل الآلاف العربي (U+066C) بيتشالوا؛ الفاصلة العادية ليها حكم تاني.
-  const text = asciiDigits(trimmed).replace(/[\s\u00a0\u066c]/g, '');
+  // المسافات بتتشال. فاصل الآلاف العربي (U+066C) بيتحوّل لفاصلة عادية بدل ما
+  // يتشال: شيله كان بيحوّل «1٬5» لـ«15» بصمت، بينما prices.ts بيرفضها كغامضة
+  // (مراجعة جيمناي هليوم، متوسط-11). القاعدة نفسها في الحالتين.
+  const text = asciiDigits(trimmed).replace(/[\s\u00a0]/g, '').replace(/\u066c/g, ',');
   if (/[^\d.,]/.test(text)) return { ok: false, problem: 'bad' };
 
   const commas = text.split(',').length - 1;

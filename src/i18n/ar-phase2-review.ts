@@ -58,4 +58,5 @@ export const arPhase2Review = {
   reviewReasonBadDecision: 'القرار مش مفهوم — اختار موافقة أو رفض.',
   reviewReasonQueueFull: 'طابور المراجعة كان مليان وقت المحاولة.',
   reviewReasonOwnerOnly: 'القرار ده للمالك بس.',
+  reviewRejectedByServer: 'القرار وصل، والسيرفر رفض تنفيذ العملية: {reason}',
 } as const;

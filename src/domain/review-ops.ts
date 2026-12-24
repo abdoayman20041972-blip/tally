@@ -172,8 +172,13 @@ function compareGeneric(item: ReviewItem): ComparisonRow[] {
     const labelKey = FIELD_KEYS[key];
     rows.push({
       ...(labelKey ? { labelKey } : { label: key }),
+      // «بلا حد» معناها null صريح في اللقطة. مفتاح غايب (أو لقطة مش موجودة) =
+      // مفيش قيمة، مش «بلا حد» — وإلا سعر/مبلغ بيظهر «بلا حد» كقيمة «قبل»
+      // (مراجعة جيمناي هليوم، متوسط-11).
       before: money
-        ? limitValue(item.before ? (item.before[key] ?? null) : null)
+        ? item.before && key in item.before
+          ? limitValue(item.before[key])
+          : { kind: 'empty' }
         : genericValue(item.before ? item.before[key] : undefined),
       after: money ? limitValue(value) : genericValue(value),
     });
