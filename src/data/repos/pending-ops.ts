@@ -136,7 +136,8 @@ export async function insertOp(
 export async function listQueued(db: QueueTx, limit = 50): Promise<PendingOp[]> {
   // الترتيب بـ`op_id` مش بـ`rowid`: جداول PowerSync المحلية بتتعمل `WITHOUT
   // ROWID`، فـ`rowid` مش موجود والاستعلام بيرمي «no such column: rowid».
-  // و`op_id` ULID، فترتيبه النصي = ترتيب الكتابة زي ما كنا عايزين.
+  // الترتيب الحقيقي هو `created_at`، و`op_id` فاصل تعادل ثابت بس — البوابة
+  // بتولّده بـ`crypto.randomUUID()` (إصدار 4)، فترتيبه النصي عشوائي مش زمني.
   const rows = await db.getAll<OpRow>(
     `SELECT * FROM pending_ops WHERE status = 'queued' ORDER BY created_at, op_id LIMIT ?`,
     [limit],
