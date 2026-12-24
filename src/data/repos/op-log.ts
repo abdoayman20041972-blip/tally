@@ -50,7 +50,10 @@ export async function currentLogViewer(): Promise<LogViewer | null> {
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user.id;
   if (!userId) return null;
-  const row = await getDb().getOptional<{
+  // بلا LIMIT 1: حساب واحد في أكتر من محل حالة مرفوضة أصلًا في `apply_operation`
+  // (duplicate_membership)، ولو حصلت فاختيار صف عشوائي بيعرض سجل محل تاني
+  // لنفس المستخدم. الأمان هنا إننا ما نعرضش حاجة، مش إننا نختار.
+  const rows = await getDb().getAll<{
     shop_id: string | null;
     role: string | null;
     active: number | boolean | null;
@@ -58,9 +61,11 @@ export async function currentLogViewer(): Promise<LogViewer | null> {
     can_view_all_logs: number | boolean | null;
   }>(
     `SELECT shop_id, role, active, removed_at, can_view_all_logs
-       FROM shop_members WHERE user_id = ? LIMIT 1`,
+       FROM shop_members WHERE user_id = ?`,
     [userId],
   );
+  if (rows.length !== 1) return null;
+  const row = rows[0];
   if (!row?.shop_id) return null;
   return {
     userId,
