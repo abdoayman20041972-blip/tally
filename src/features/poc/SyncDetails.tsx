@@ -157,8 +157,11 @@ export function SyncDetails() {
                   ) : (
                     <>
                       {/* المرفوض نهائيًا (جداول إدارية) مالوش إعادة محاولة — النسخ بدالها
-                          (مراجعة هليوم، عالي-11). */}
-                      {entry.table === POC_TABLE ? (
+                          (مراجعة هليوم، عالي-11). عمليات المرحلة 2 اللي فشل رفعها
+                          (شبكة/حد محاولات) ليها «حاول تاني»: العملية راجعة في
+                          pending_ops والـretry بيرجّعها للطابور بمعرّف جديد لو السيرفر
+                          كان رفضها (مراجعة هليوم، عالي-7). */}
+                      {entry.table === POC_TABLE || entry.op === 'OP' ? (
                         <Button variant="secondary" onClick={() => void retry(entry)}>
                           {t('failedRetry')}
                         </Button>
