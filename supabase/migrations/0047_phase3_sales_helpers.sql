@@ -21,7 +21,8 @@ $$;
 revoke all on function public.sale_line_total(text, int, int) from public;
 revoke all on function public.sale_line_total(text, int, int) from anon, authenticated;
 
--- بصمة الأسطر (بند ٢): SHA-256 على سطور مرتبة بـline_id تصاعديًا، كل سطر
+-- بصمة الأسطر (بند ٢) — pgcrypto مركّب في schema `extensions` (زي seed.sql)،
+-- فالدالة بتتنادى بالاسم الكامل؛ من غيره `db reset` بيفشل عند الترحيل ده.: SHA-256 على سطور مرتبة بـline_id تصاعديًا، كل سطر
 -- `line_id|qty|price|removed` مفصولة بـ\n بدون مسافة أخيرة. السطور المشالة
 -- بتدخل بـremoved=1 (مش بتتشال) — أي اختلاف بين الجهاز والسيرفر = lines_diverged.
 create or replace function public.sale_lines_digest(p_sale uuid)
@@ -32,7 +33,7 @@ security definer
 set search_path = public, pg_temp
 as $$
   select encode(
-    digest(
+    extensions.digest(
       coalesce(
         string_agg(
           l.id::text || '|' || l.qty::text || '|' || l.price_snapshot::text || '|' ||
