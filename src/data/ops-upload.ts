@@ -17,7 +17,7 @@ import { markUploadOk, markUploadProblem } from './sync-signal';
 import { recordFailedUpload } from './failed-uploads';
 import { recordSyncIssue } from './sync-errors';
 import { logError } from '../infra/logger';
-import { localMatches, reconcileOp } from './ops/reconcile';
+import { reconcileOp } from './ops/reconcile';
 import { readReply, type ApplyReply } from './ops/types';
 import {
   bumpAttempt,
@@ -203,14 +203,6 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       // فوق القيمة اللي السيرفر رجّعها أول مرة، فبنعلّم العملية `review` بس من غير
       // ما نلمس الصفوف (مراجعة جيمناي هليوم، عالي-8).
       if (current === null && reason === 'already_review') {
-        await markOp(deps.db, op.opId, 'review', reason);
-        markUploadOk();
-        result.review += 1;
-        continue;
-      }
-      // الحارس: نكتب `current` بس لو الصف المحلي لسه على اللي العملية كتبته.
-      // لو اتحرك (قيمة أحدث نزلت بالمزامنة) منكتبش فوقه.
-      if (!(await localMatches(deps.db, op.kind, op.targets, op.payload))) {
         await markOp(deps.db, op.opId, 'review', reason);
         markUploadOk();
         result.review += 1;
