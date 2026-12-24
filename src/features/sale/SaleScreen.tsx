@@ -7,7 +7,7 @@
  * الحساب في `domain/sale.ts`، والكتابة من `sale-source` (بوابة الكتابة)،
  * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn`.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
@@ -22,7 +22,6 @@ import {
 import { t } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
 import { gramsForAmount, parseQtyInput, saleTotals, type Unit } from '../../domain/sale';
-import type { CustomerRow } from '../../domain/customers';
 import { SalePayment } from './SalePayment';
 import { useSaleData } from './useSaleData';
 import { SaleEntryColumn, type SaleMode } from './SaleEntryColumn';
@@ -30,7 +29,7 @@ import { SaleInvoiceColumn } from './SaleInvoiceColumn';
 import { SaleTabs } from './SaleTabs';
 import { SaleMobileBar } from './SaleMobileBar';
 import type { SaleSource } from './sale-source';
-import type { SaleLineRow, SaleRow } from '../../data/repos/sales';
+import type { SaleLineRow } from '../../data/repos/sales';
 import type { ProductRow } from '../../data/repos/products';
 import { errorCodeKey } from './sale-errors';
 
@@ -56,24 +55,36 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     setStatus,
     reload,
     refreshLines,
+    liveLines,
+    total,
+    locked,
+    headProduct,
   } = data;
 
-  const liveLines = useMemo(() => lines.filter((line) => line.removed_at === null), [lines]);
-  const total = useMemo(
-    () =>
-      saleTotals(
-        lines.map((line) => ({
-          lineId: line.id,
-          unit: line.unit,
-          qty: line.qty,
-          price: line.price_snapshot,
-          removed: line.removed_at !== null,
-        })),
-      ),
-    [lines],
+  // حالة الشاشة المحلية: الوضع (وزن/مبلغ)، لوحة الأرقام، الصنف المختار،
+  // رسالة الخطأ، أوراق الدفع/الملخص، مؤقت الـUndo.
+  const [mode, setMode] = useState<SaleMode>('weight');
+  const [numpad, setNumpad] = useState<NumpadState>(EMPTY_NUMPAD);
+  const [selected, setSelected] = useState<ProductRow | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [payOpen, setPayOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [undo, setUndo] = useState<{ lineId: string; name: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const undoTimer = useRef<number | null>(null);
+
+  // الملاحظة بتتبع الفاتورة المعروضة (تبديل تبويب أو إعادة قراءة).
+  useEffect(() => {
+    setNoteDraft(sale?.note ?? '');
+  }, [sale?.id, sale?.note]);
+
+  useEffect(
+    () => () => {
+      if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    },
+    [],
   );
-  const locked = saleId !== null && underReview.includes(saleId);
-  const headProduct = products.find((product) => product.unit === 'head') ?? null;
 
   const handleCreate = useCallback(async () => {
     setBusy(true);

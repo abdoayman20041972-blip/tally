@@ -5,7 +5,8 @@
  * مقسوم من `SaleScreen` حسب المسؤولية (قاعدة الـ300 سطر): الحالة والقراءة هنا،
  * والتفاعل والكتابة في الشاشة.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { saleTotals } from '../../domain/sale';
 import type { CustomerRow } from '../../domain/customers';
 import type { SaleLineRow, SaleRow } from '../../data/repos/sales';
 import type { ProductRow } from '../../data/repos/products';
@@ -73,6 +74,25 @@ export function useSaleData(source: SaleSource) {
     [source],
   );
 
+  // المشتقات اللي الشاشة بتعرضها: السطور غير المشالة، الإجمالي، قفل المراجعة،
+  // وصنف الذبح (زر +1 ذبح بيظهر لو فيه صنف head نشط).
+  const liveLines = useMemo(() => lines.filter((line) => line.removed_at === null), [lines]);
+  const total = useMemo(
+    () =>
+      saleTotals(
+        lines.map((line) => ({
+          lineId: line.id,
+          unit: line.unit,
+          qty: line.qty,
+          price: line.price_snapshot,
+          removed: line.removed_at !== null,
+        })),
+      ),
+    [lines],
+  );
+  const locked = saleId !== null && underReview.includes(saleId);
+  const headProduct = products.find((product) => product.unit === 'head') ?? null;
+
   return {
     status,
     products,
@@ -88,5 +108,9 @@ export function useSaleData(source: SaleSource) {
     setStatus,
     reload,
     refreshLines,
+    liveLines,
+    total,
+    locked,
+    headProduct,
   };
 }
