@@ -185,6 +185,8 @@
     position: sticky;
     inset-block-start: 0;
     inset-block-end: auto;
+    grid-column: 1;
+    grid-row: 1 / -1;
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
