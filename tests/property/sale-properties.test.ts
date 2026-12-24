@@ -27,7 +27,7 @@ function rng(seed: number): () => number {
 
 const next = rng(20261225);
 
-function randomLine(index: number): { unit: Unit; qty: number; price: number } {
+function randomLine(): { unit: Unit; qty: number; price: number } {
   const units: Unit[] = ['kg', 'piece', 'head'];
   const unit = units[Math.floor(next() * 3)] as Unit;
   const qty = unit === 'kg' ? 1 + Math.floor(next() * 100000) : 1 + Math.floor(next() * 10000);
@@ -43,7 +43,7 @@ function exactTotal(unit: Unit, qty: number, price: number): number {
 describe('خواص حساب السطر', () => {
   it('كل إجمالي سطر مضاعف 100 قرش ومش سالب', () => {
     for (let i = 0; i < 500; i += 1) {
-      const { unit, qty, price } = randomLine(i);
+      const { unit, qty, price } = randomLine();
       const total = lineTotal(unit, qty, price);
       expect(total % 100).toBe(0);
       expect(total).toBeGreaterThanOrEqual(0);
@@ -52,7 +52,7 @@ describe('خواص حساب السطر', () => {
 
   it('الفرق عن القيمة الدقيقة ما يعديش نص جنيه', () => {
     for (let i = 0; i < 500; i += 1) {
-      const { unit, qty, price } = randomLine(i);
+      const { unit, qty, price } = randomLine();
       const diff = Math.abs(lineTotal(unit, qty, price) - exactTotal(unit, qty, price));
       expect(diff).toBeLessThanOrEqual(50);
     }
@@ -63,7 +63,7 @@ describe('خواص إجمالي الفاتورة', () => {
   it('الإجمالي = مجموع السطور المقرّبة، والمشال مش محسوب', () => {
     for (let round = 0; round < 100; round += 1) {
       const lines = Array.from({ length: 1 + Math.floor(next() * 8) }, (_, index) => {
-        const { unit, qty, price } = randomLine(index);
+        const { unit, qty, price } = randomLine();
         return { lineId: `l${index}`, unit, qty, price, removed: next() < 0.3 };
       });
       const kept = lines.filter((line) => !line.removed);
