@@ -1,0 +1,44 @@
+# تشخيص فرع المرحلة 3: بيشغّل نفس فحوص CI ويكتب المخرجات على فرع `ci-logs`
+# عشان تتنقرا من برّه (سجلات Actions نفسها محتاجة صلاحية إدارة).
+# الملف ده خاص بفرع المرحلة 3 وبيتشال قبل الدمج.
+name: CI report (phase 3)
+
+on:
+  push:
+    branches: ['feat/phase3-selling']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci 2>&1 | tee /tmp/install.log
+      - name: Typecheck
+        run: npx tsc --noEmit 2>&1 | tee /tmp/typecheck.log || true
+      - name: Lint
+        run: npx eslint . --max-warnings=0 2>&1 | tee /tmp/lint.log || true
+      - name: Format
+        run: npx prettier --check . 2>&1 | tee /tmp/format.log || true
+      - name: Test
+        run: npx vitest run 2>&1 | tee /tmp/test.log || true
+      - name: Build
+        run: npm run build 2>&1 | tee /tmp/build.log || true
+      - name: Publish logs
+        run: |
+          mkdir -p ci-logs
+          cp /tmp/typecheck.log /tmp/lint.log /tmp/format.log /tmp/test.log /tmp/build.log ci-logs/
+          git config user.email "ci@local"
+          git config user.name "ci"
+          git checkout -B ci-logs
+          git add -f ci-logs
+          git commit -m "ci logs for ${GITHUB_SHA}" || echo "nothing to commit"
+          git push -f origin ci-logs
