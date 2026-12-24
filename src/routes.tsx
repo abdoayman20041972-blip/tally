@@ -9,7 +9,8 @@ import { PermissionsPage } from './features/owner/PermissionsPage';
 import { CashiersPage } from './features/owner/CashiersPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { OperationsPage } from './features/operations/OperationsPage';
-import { PricesPendingPage, ProductsPendingPage } from './features/phase2/pending-pages';
+import { ProductsPage } from './features/products/ProductsPage';
+import { PricesPage } from './features/prices/PricesPage';
 import { UiGalleryPage } from './features/ui-gallery/UiGalleryPage';
 
 /** مسارات المرحلة 0 + الدخول (المرحلة 1، بند 5). */
@@ -84,7 +85,7 @@ export function AppRoutes() {
         path="/products"
         element={
           <RequireSession>
-            <ProductsPendingPage />
+            <ProductsPage />
           </RequireSession>
         }
       />
@@ -92,7 +93,7 @@ export function AppRoutes() {
         path="/prices"
         element={
           <RequireSession>
-            <PricesPendingPage />
+            <PricesPage />
           </RequireSession>
         }
       />

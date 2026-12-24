@@ -14,11 +14,22 @@ import { PAYLOAD_MAX_BYTES, payloadBytes } from './ops/limits';
 import { opSpec } from './ops/specs';
 import type { OpTarget, OpTx, OpValues } from './ops/types';
 import { safeTable } from './ops/types';
+import { nudgeUpload } from './ops-nudge';
 import { insertOp, markQueueDirty, type QueueDb } from './repos/pending-ops';
 
 export interface SubmitResult {
   opId: string;
   targets: OpTarget[];
+}
+
+/**
+ * اعتماديات البوابة. `nudge` هو النداء اللي بيخلّي الرفع يحصل فورًا بعد
+ * العملية (شوف `ops-nudge.ts`): من غيره، إنشاء بحمولة بس (من غير صف محلي)
+ * بيستنى أول كتابة تانية أو إعادة فتح التطبيق.
+ */
+export interface SubmitDeps {
+  db?: QueueDb;
+  nudge?: () => void;
 }
 
 export class GateError extends Error {
@@ -56,7 +67,7 @@ async function snapshot(
 export async function submitOp(
   kind: string,
   values: OpValues,
-  deps: { db?: QueueDb } = {},
+  deps: SubmitDeps = {},
 ): Promise<SubmitResult> {
   const spec = opSpec(kind);
   if (!spec) throw new GateError(`unknown-kind:${kind}`);
@@ -87,5 +98,7 @@ export async function submitOp(
 
   // العملية في القاعدة خلاص؛ العلامة بتخلي الـconnector يقراها في أول دورة.
   markQueueDirty();
+  // وإشارة الرفع فورًا: أنواع الإنشاء مالهاش `CrudEntry` ينادي دورة الرفع.
+  (deps.nudge ?? nudgeUpload)();
   return { opId, targets };
 }

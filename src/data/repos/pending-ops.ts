@@ -206,6 +206,37 @@ export async function listReviewOps(db: QueueTx): Promise<PendingOp[]> {
   return rows.map(parseOp);
 }
 
+/**
+ * عمليات من نوع معيّن في حالة معيّنة — شاشات الإنشاء بتعرض منها كارت
+ * «مستني الرفع» لأن نوع الإنشاء مالوش صف محلي.
+ */
+export async function listOpsByKind(
+  kind: string,
+  status: OpStatus = 'queued',
+  db: QueueTx = defaultDb(),
+): Promise<PendingOp[]> {
+  const rows = await db.getAll<OpRow>(
+    'SELECT * FROM pending_ops WHERE status = ? AND kind = ? ORDER BY created_at',
+    [status, kind],
+  );
+  return rows.map(parseOp);
+}
+
+/** معرّفات الصفوف اللي عليها عملية مستنية موافقة المالك (الحقول دي مقفولة). */
+export async function listReviewTargets(
+  table: string,
+  db: QueueTx = defaultDb(),
+): Promise<string[]> {
+  const ops = await listReviewOps(db);
+  const ids = new Set<string>();
+  for (const op of ops) {
+    for (const target of op.targets) {
+      if (target.table === table) ids.add(target.id);
+    }
+  }
+  return [...ids];
+}
+
 /** حد أقصى للاحتفاظ: الصفوف المكتملة بتتشال بعد أسبوع، وآخر 200 بتفضل. */
 export async function pruneOps(db: QueueTx): Promise<void> {
   const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
