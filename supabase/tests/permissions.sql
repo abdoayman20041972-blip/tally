@@ -35,12 +35,14 @@ select ok(
   'RLS forced on every public table'
 );
 
--- 3. الـ25 جدول بتاعة الخطة + poc_notes + جداول المرحلة ٣ الأربعة.
+-- 3. الـ25 جدول بتاعة الخطة + poc_notes + review_decisions (0046).
+-- جداول البيع (sales/sale_lines/sale_payments) من ضمن الـ25 أصلاً؛ 0045 بيزوّد
+-- أعمدة وفهارس عليها، مش جداول جديدة.
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r'),
-  30,
-  '30 tables in public (25 plan + poc_notes + 4 phase-3 sales tables)'
+  27,
+  '27 tables in public (25 plan + poc_notes + review_decisions)'
 );
 
 -- ---------- الصلاحيات: anon ممنوع تمامًا ----------
@@ -182,10 +184,10 @@ select ok(
 );
 
 -- 16. جداول التشغيل لسه مقفولة: الصلاحيات بتتفتح جدول جدول مع المرحلة.
---     (customers خرجت من القايمة في 0030 مع المرحلة ٢؛ المتبقي لسه مقفول.)
+--     (customers خرجت في 0030 مع المرحلة ٢، وجداول البيع خرجت في 0053 مع
+--     المرحلة ٣؛ المتبقي لسه مقفول.)
 select ok(
-  not has_table_privilege('authenticated', 'public.sales', 'select')
-  and not has_table_privilege('authenticated', 'public.suppliers', 'select'),
+  not has_table_privilege('authenticated', 'public.suppliers', 'select'),
   'operational tables grant nothing to authenticated yet'
 );
 
@@ -224,7 +226,7 @@ select is(
 
 -- ---------- السياسات: المصفوفة بالكامل، سياسة سياسة ----------
 
--- 21. عشر سياسات بالظبط، بنوع الأمر والدور. أي سياسة زيادة بتفشل هنا.
+-- 21. 18 سياسة بالظبط، بنوع الأمر والدور. أي سياسة زيادة بتفشل هنا.
 select is(
   (select array_agg((tablename || '.' || policyname || ':' || cmd || ':' || array_to_string(roles, ','))::text
                     order by tablename, policyname)
@@ -242,11 +244,15 @@ select is(
     'poc_notes.poc_notes_update:UPDATE:authenticated',
     'poc_notes.poc_notes_write:INSERT:authenticated',
     'products.products_select:SELECT:authenticated',
+    'review_decisions.review_decisions_select:SELECT:authenticated',
     'review_queue.review_queue_select:SELECT:authenticated',
+    'sale_lines.sale_lines_select:SELECT:authenticated',
+    'sale_payments.sale_payments_select:SELECT:authenticated',
+    'sales.sales_select:SELECT:authenticated',
     'settings.settings_select:SELECT:authenticated',
     'shop_members.shop_members_select:SELECT:authenticated'
   ]::text[],
-  'public holds exactly these 14 policies, nothing else'
+  'public holds exactly these 18 policies, nothing else'
 );
 
 -- 22-31. كل سياسة باسمها: موجودة، على الأمر الصح، وللدور الصح.
