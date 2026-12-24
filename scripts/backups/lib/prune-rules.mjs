@@ -22,9 +22,13 @@ export function hasDump(release) {
   return (release.assets ?? []).some((a) => a.name === `${release.tag}.dump.age` && a.size > 0);
 }
 
-// «متحققة» = المانيفست موجود (بيتكتب بعد التحقق فقط)، و`verified` مش false.
+export const TAG_RE = /^tally-\d{8}T\d{6}Z-[0-9a-f]{7}-[0-9a-f]{12}$/;
+
+// «متحققة» = تاج بالنمط + أصل النسخة + أصل المانيفست (المانيفست بيتكتب بعد
+// التحقق فقط)، و`verified` مش false. أي نقص = مش متحققة: إما حجر (بلا
+// مانيفست) أو مرشحة للحذف (مانيفست موجود والـverify فشل).
 export function isVerified(release) {
-  return hasManifest(release) && release.verified !== false;
+  return TAG_RE.test(release.tag ?? '') && hasDump(release) && hasManifest(release) && release.verified !== false;
 }
 
 export function monthKey(iso) {

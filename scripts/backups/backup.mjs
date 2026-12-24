@@ -31,14 +31,17 @@ const dryRun = args.has('--dry-run');
 const skipUpload = args.has('--skip-upload') || dryRun;
 const skipRecord = args.has('--no-record');
 
-async function recordRun(cfg, status, tag, error) {
+async function recordRun(cfg, status, tag, error, { required = true } = {}) {
   if (skipRecord) return;
+  const err = error ? `'${String(error).replace(/'/g, "''").slice(0, 500)}'` : 'null';
   try {
-    const err = error ? `'${String(error).replace(/'/g, "''").slice(0, 500)}'` : 'null';
     await query(cfg.dbUrl, `select public.record_backup_run('${status}', '${tag}', ${err})`);
     log(`backup_runs: recorded ${status}`);
   } catch (e) {
+    // التسجيل جزء من النسخة: لو وقع، الـjob بيفشل. صف فشل ما بيفشلش الـjob
+    // نفسه (ده اللي بيفشل أصلاً)، والاستثناء الوحيد إن القاعدة مش متاحة.
     log(`backup_runs: could not record ${status} (${redact(e.message)})`);
+    if (required && status === 'success') throw e;
   }
 }
 
@@ -66,11 +69,16 @@ async function buildManifest(cfg, session, startedAt, dumpPath) {
   const app = await resolveAppCommit(cfg.appRepoDir, migrationHead);
   if (!app) throw new Error(`no commit in the app repo adds ${migrationHead}: the schema has no app commit`);
 
+  // كل ترحيل مطبق لازم يكون موجود في شجرة الكوميت اللي الاستعادة هتـcheckout
+  // عليه. الفحص على أسماء الـledger نفسها (مش على ملفات الكوميت)، وإلا بيدور
+  // على حاجة هو لسه عاملها.
   const filesAtCommit = await migrationFilesAt(cfg.appRepoDir, app.commit);
-  const appliedFiles = ledger.map((r) => migrationFileFor(r, filesAtCommit)).filter(Boolean);
-  const missing = appliedFiles.filter((f) => !filesAtCommit.includes(f));
+  const appliedNames = ledger.map((r) => `${r.version}_${r.name}.sql`);
+  const missing = appliedNames.filter((n) => !filesAtCommit.includes(n));
   if (missing.length) {
-    throw new Error(`app commit ${app.commit} does not contain applied migrations: ${missing.join(', ')}`);
+    throw new Error(
+      `app commit ${app.commit} does not contain applied migrations: ${missing.join(', ')}`,
+    );
   }
 
   const name = assetName({ at: startedAt, commit: app.commit, dumpSha256 });
@@ -90,7 +98,7 @@ async function buildManifest(cfg, session, startedAt, dumpPath) {
         dump_command:
           'pg_dump --format=custom --no-owner --no-privileges --snapshot=<exported> ' +
           '--schema=public --schema=auth --schema=supabase_migrations',
-        scopes: ['public', 'auth', 'supabase_migrations'],
+        scopes: ['public', 'auth.users', 'auth.identities', 'supabase_migrations'],
       },
       source: {
         project_ref: cfg.projectRef || null,
@@ -156,7 +164,8 @@ async function main() {
         '--no-privileges',
         `--snapshot=${session.snapshotId}`,
         '--schema=public',
-        '--schema=auth',
+        '--table=auth.users',
+        '--table=auth.identities',
         '--schema=supabase_migrations',
         '-f',
         dumpPath,
@@ -239,7 +248,11 @@ async function main() {
     log('backup: upload skipped (dry run or --skip-upload)');
   }
 
-  await recordRun(cfg, 'success', name, null);
+  if (dryRun) {
+    log('backup: dry run — no backup_runs row written');
+  } else {
+    await recordRun(cfg, 'success', name, null);
+  }
   assertNoSecretInLog();
   log(`backup: done ${name}`);
 }

@@ -1,0 +1,102 @@
+# إجراء الاستعادة
+
+المرجع: خطة المرحلة ٧ (بند ٢). الترتيب محسوم: **الترحيلات الأول، وبعدها البيانات
+بس**. السبب إن الـdump بيتعمل `--no-privileges` (مفيش ACLs في الأرشيف)، فالاستعادة
+في مشروع نضيف لازم تكون فوق سكيما بناها كودنا، وإلا جداول `public` بتاخد default
+privileges بتاعة Supabase بدل نموذج الأمان بتاعنا.
+
+## 0) اقرا المانيفست
+
+```bash
+gh release view <tag> --repo abdoayman20041972-blip/tally-backups
+gh release download <tag> --repo abdoayman20041972-blip/tally-backups
+age --decrypt --identity ~/tally-age.key -o dump.pgcustom <tag>.dump.age
+sha256sum dump.pgcustom   # لازم يساوي manifest.backup.sha256_dump
+```
+
+من المانيفست هتحتاج تلات حاجات: `app.commit` (السكيما بقت عليه)،
+`schema.migration_head` (آخر ترحيل مطبق)، و`tables[]` (اللي هتقارن بيه).
+
+## 1) السكيما عند كوميت النسخة — مش أعلى رأس على main
+
+```bash
+git clone https://github.com/abdoayman20041972-blip/tally.git tally-at-release
+cd tally-at-release && git checkout <app.commit>
+supabase link --project-ref <ref>
+supabase db push
+```
+
+التحقق: عدد صفوف `supabase_migrations.schema_migrations` = عدد ملفات
+`supabase/migrations` في الشجرة المستخرجة، وآخر اسم فيها = `migration_head`.
+أي فرق = توقف.
+
+## 2) بيانات auth (users + identities بس)
+
+```bash
+PGOPTIONS="-c session_replication_role=replica" pg_restore -d "$TARGET" \
+  --no-owner --no-privileges --role=postgres --exit-on-error \
+  --data-only --table=auth.users --table=auth.identities dump.pgcustom
+```
+
+## 3) بيانات public (نطاق السكيما كامل، بالسيكونسات)
+
+قبل التحميل: **فضّي جداول public**. الترحيلات بتزرع صفوف بنفسها (زي `keepalive`
+في 0001)، وصفوفها هتصطدم بصفوف النسخة على نفس المفتاح.
+
+```sql
+truncate table <كل جداول public> restart identity cascade;
+```
+
+```bash
+PGOPTIONS="-c session_replication_role=replica" pg_restore -d "$TARGET" \
+  --no-owner --no-privileges --role=postgres --exit-on-error \
+  --data-only --schema=public dump.pgcustom
+```
+
+`session_replication_role=replica` في **كل أمر** (كل `pg_restore` جلسة منفصلة،
+فالإعداد لازم يبقى في الأمر نفسه). من غير كده ترايجر بذرة الصلاحيات على `shops`
+هيزرع صفوف وهتصطدم ببيانات النسخة.
+
+لو الدور ما قدرش يضبط `session_replication_role`: البديل المسمّى هو تعطيل
+ترايجرز البذر مؤقتًا (`shops` و`shop_members`)، والقايمة بتتقرا من `pg_trigger`
+وقت الـdrill وتتسجل في `docs/restore-log.md`، وبعد التحميل `enable trigger` لكل
+واحد وفحص إن العدد رجع زي ما كان.
+
+## 4) المقارنة — قبل أي ترحيل لقدام
+
+```bash
+node scripts/compare.mjs --manifest <tag>.manifest.json --target-url "$TARGET"
+```
+
+صفر فروق مطلوب في: عدد صفوف كل جدول، هاش كل جدول، سجل الترحيلات. أي فرق = توقف.
+
+**بعد** صفر فروق بس: ترحيلات لقدام.
+
+```bash
+cd ../tally && supabase db push   # بيسجل في الـledger؛ لو الترقيم اتغيّر بيتوقف
+```
+
+## 5) الخدمة
+
+1. إعادة بناء PowerSync: نسخ الاستريمات للمشروع الجديد.
+2. تحديث `VITE_SUPABASE_URL` ومفتاح anon في Cloudflare Pages وإعادة النشر.
+3. تحديث نسخة التطبيق على الأجهزة.
+4. جهاز واحد: مسح محلي + مزامنة كاملة + دخول + فحص بياناته.
+
+## العمليات المعلقة قبل أي مسح
+
+`pending_ops` لكل جهاز بتتصدّر CSV من زر «تصدير العمليات المعلقة» في الإعدادات
+(`op_id`, `kind`, `payload`, `performed_at`, `state`) وبتتحفظ مع سجل الـdrill.
+**تصدير ثم مسح**، والمراجعة بالإيد. مفيش اعتماد على idempotency هنا: الرفع بعد
+الاستعادة مش مضمون على قاعدة مستعادة.
+
+## المفاتيح
+
+فك التشفير بالمفتاح الأساسي **وبالاحتياطي** في كل drill. مكان المفتاحين
+وإجراء التدوير والفقدان في `docs/secrets-rotation.md`.
+
+## الوتيرة
+
+drill كل ٣ شهور (يناير/أبريل/يوليو/أكتوبر) + بعد أي تدوير مفتاح + بعد أي ترقية
+Postgres أو Supabase. كل drill بيتسجل في `docs/restore-log.md` بالتاريخ والمدة
+(RTO) وصفر فروق.

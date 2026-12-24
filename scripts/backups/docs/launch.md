@@ -1,0 +1,51 @@
+# خطة الإطلاق — 7أ
+
+الترتيب اللي لازم يمشي بالحرف قبل ما النسخة اليومية تشتغل على الحي. أي خطوة
+ناقصة = الـworkflow بيفشل بصوت عالي، مش بينجح وهو مش بيعمل حاجة.
+
+## 1) مرة واحدة، قبل الدمج
+
+1. **مفتاح age**: `age-keygen -o tally-age.key` → المفتاح العام (`age1…`) بيتحفظ
+   كسر `AGE_PUBLIC_KEY`. المفتاح الخاص **مش** بيدخل GitHub: نسخة مع صاحب المشروع
+   offline، ونسخة في مكان تاني (docs/secrets-rotation.md).
+2. **الأدوار**: `provision-backup-role.sql` بيتنفذ بدور إداري على المشروع الحي
+   (`PW` و`PING_PW` من `openssl rand -hex 32`). بيعمل باسورد `backup_role` و
+   `ping_role` وبيدخل التوكنات هاش.
+3. **الأسرار على ريبو `tally` العام** (Settings → Secrets and variables → Actions):
+
+| السر | إيه ده | مين بيستخدمه |
+| --- | --- | --- |
+| `SUPABASE_DB_URL` | اتصال `backup_role` (Session mode + sslmode=require) | backup |
+| `SUPABASE_PROJECT_REF` | مرجع المشروع | backup (بيتسجل في المانيفست) |
+| `AGE_PUBLIC_KEY` | المفتاح العام | backup (التشفير) |
+| `BACKUP_TOKEN` | توكن يكتب Releases في `tally-backups` ويقرا Issues | backup + prune + deadman |
+| `HEALTHCHECK_URL` | رابط البينج | ping |
+| `PING_DB_URL` | اتصال `ping_role` | keepalive + deadman |
+| `PING_TOKEN` | التوكن الخام اللي بيتقارن بالهاش | keepalive |
+| `SUPABASE_URL` + `SUPABASE_ANON_KEY` | نداء `keepalive_ping()` | keepalive |
+| `POWERSYNC_URL` | عنوان الـinstance | keepalive |
+
+4. **تأكيد نسخة Postgres على الحي** قبل `db push`: `0040` بيعمل دور `bypassrls`،
+   وده محتاج صلاحية إنشاء أدوار بخصائصها. لو المشروع على نسخة أقدم، الترحيل
+   بيفشل بصوت عالي — وقتها الدور بيتعمل من الداشبورد والسكربت بيتخطى خطوة الإنشاء.
+5. **ريبو `tally-backups`**: خاص، وفاضي من الملفات (النسخ في Releases بس).
+
+## 2) الدمج
+
+الدمج في `main` بيشغّل الجدولة **فورًا** (٠٢:٠٠ UTC). فإما الأسرار تكون متظبطة
+قبل الدمج، أو أول تشغيل بيفشل وبيفتح issue `backup-alert` — وده مقصود.
+
+## 3) أول تشغيل
+
+1. `workflow_dispatch` بـ`dry_run = true`: نسخة + مانيفست + فك تشفير، من غير رفع
+   ومن غير صف في `backup_runs`.
+2. `workflow_dispatch` عادي: Release في الريبو الخاص + صف `backup_runs` + تقليم
+   (مش هيحذف حاجة في أول تشغيل) + بينج healthchecks.
+3. فحص: `select status, ran_at, release_tag, error from public.backup_runs order by ran_at desc limit 3;`
+   وشكل Release في الريبو الخاص (تلات أصول).
+
+## 4) drill على مشروع Supabase حقيقي
+
+أول drill ربع سنوي بيتسجل في `docs/restore-log.md` بالقوالب اللي هناك. الـCI
+بيغطي الميكانيكا على ترحيلات التطبيق الحقيقية (بما فيها مسار تعطيل التريجرز)،
+بس الـRTO وPowerSync وجهاز واحد بيتقاسوا على مشروع حقيقي.

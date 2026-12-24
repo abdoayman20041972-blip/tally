@@ -8,7 +8,12 @@ import { log, redact, registerSecret } from './lib/exec.mjs';
 async function main() {
   const url = process.env.HEALTHCHECK_URL;
   if (!url) {
-    log('ping: HEALTHCHECK_URL is not set — skipping (add the secret to enable the external watchdog)');
+    // في التشغيل المجدول ده فشل: نجاح البينج معناه النسخة والسجل والتقليم
+    // تمام، ولو المراقب مش متظبط ما ينفعش الـjob يخرج أخضر وهو بلا مراقب.
+    if (process.env.HEALTHCHECK_REQUIRED === '1') {
+      throw new Error('HEALTHCHECK_URL is not set: the external watchdog would never hear from this job');
+    }
+    log('ping: HEALTHCHECK_URL is not set — skipping (not a scheduled run)');
     return;
   }
   registerSecret(url);

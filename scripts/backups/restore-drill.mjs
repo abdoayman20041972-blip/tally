@@ -21,6 +21,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { log, run } from './lib/exec.mjs';
 import { openSession, query, quoteLiteral } from './lib/pg.mjs';
+import { redactDbUrl } from './lib/config.mjs';
 import { compareTarget, printComparison } from './compare.mjs';
 import { migrationFileFor } from './lib/manifest.mjs';
 import { migrationFilesAt, showFile } from './lib/git.mjs';
@@ -39,6 +40,9 @@ const APP_REPO = get('--app-repo', process.env.APP_REPO_DIR ?? '.app-repo');
 const RESTORE_ROLE = get('--restore-role', 'postgres');
 const EXPECT_DIFF = has('--expect-diff');
 const PUSH_FORWARD = has('--push-forward');
+// --no-replica: المسار الاحتياطي (مفيش session_replication_role، فالتريجرز شغالة
+// والتحميل بيعدي بتعطيلها). على Supabase ده المسار الواقعي، ولازم يتجرّب.
+const NO_REPLICA = has('--no-replica');
 
 const PGOPTIONS = '-c session_replication_role=replica';
 
@@ -61,7 +65,7 @@ async function listSeedTriggers() {
        join pg_class c on c.oid = t.tgrelid
        join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and not t.tgisinternal
-        and c.relname in ('shops', 'shop_members')
+        and c.relname not in ('service_pings', 'backup_runs')
       order by 1, 2`,
   );
   return rows.map(([table, trigger]) => ({ table, trigger }));
@@ -112,11 +116,14 @@ async function emptyPublicTables() {
   const names = rows.map(([n]) => `public."${n}"`);
   if (!names.length) return;
   await query(TARGET, `truncate table ${names.join(', ')} restart identity cascade`, { env: { PGOPTIONS: '' } });
+  // auth كمان: هدف فيه حسابات (إعادة drill) كان بيوقف على تعارض الإيميل بعد ما
+  // public اتفضّت.
+  await query(TARGET, 'truncate table auth.identities, auth.users cascade', { env: { PGOPTIONS: '' } });
   log(`drill: emptied ${names.length} public table(s) before loading the dump`);
 }
 
 async function restoreData(dumpPath, { disableTriggers }) {
-  const env = { PGOPTIONS };
+  const env = NO_REPLICA ? { PGOPTIONS: '' } : { PGOPTIONS };
   if (disableTriggers) {
     for (const t of disableTriggers) {
       await query(TARGET, `alter table public.${t.table} disable trigger "${t.trigger}"`, { env: { PGOPTIONS: '' } });
@@ -170,9 +177,9 @@ async function main() {
   }
   const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'));
   const started = Date.now();
-  log(`drill: restore ${manifest.backup.tag} -> ${TARGET}`);
+  log(`drill: restore ${manifest.backup.tag} -> ${redactDbUrl(TARGET)}${NO_REPLICA ? ' (no-replica)' : ''}`);
 
-  const cap = await capabilityCheck();
+  const cap = NO_REPLICA ? { ok: false, reason: '--no-replica' } : await capabilityCheck();
   let disableTriggers = [];
   if (!cap.ok) {
     disableTriggers = await listSeedTriggers();

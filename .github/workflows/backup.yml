@@ -27,6 +27,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: backups
@@ -46,7 +47,12 @@ jobs:
         with:
           node-version: '22'
       - name: Unit tests (prune rules, naming, manifest)
-        run: node --test scripts/backups/test/*.test.mjs
+        # بوابة تفشل لو مفيش اختبارات: `node --test` على glob فاضي بيرجع 0.
+        run: |
+          set -euo pipefail
+          files=$(ls scripts/backups/test/*.test.mjs 2>/dev/null | wc -l)
+          if [ "$files" -lt 3 ]; then echo "expected the fixture suites, found $files"; exit 1; fi
+          node --test scripts/backups/test/*.test.mjs
       - name: Install clients
         run: sudo apt-get update && sudo apt-get install -y postgresql-client age
       - name: Start Postgres (same major as the client, wal_level=logical)
@@ -109,6 +115,8 @@ jobs:
         run: node scripts/backups/prune.mjs --quarantine-report
       - name: Healthcheck ping
         if: ${{ !inputs.dry_run }}
+        env:
+          HEALTHCHECK_REQUIRED: '1'
         run: node scripts/backups/ping.mjs
       - name: Open a backup-alert issue on failure
         if: failure()
@@ -116,6 +124,26 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BACKUP_REPO: ${{ github.repository }}
         run: node scripts/backups/alert.mjs
+
+  deadman:
+    name: Dead-man check
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Check the last backup and the last pings
+        env:
+          GITHUB_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+          BACKUP_REPO: abdoayman20041972-blip/tally-backups
+          PING_DB_URL: ${{ secrets.PING_DB_URL }}
+          MAX_AGE_HOURS: '36'
+        run: node scripts/backups/deadman.mjs
 
   keepalive:
     name: Keepalive

@@ -13,6 +13,10 @@ const LABEL = 'backup-alert';
 const MAX_AGE_HOURS = Number(optionalEnv('MAX_AGE_HOURS', '36'));
 const MAX_PING_AGE_HOURS = Number(optionalEnv('MAX_PING_AGE_HOURS', '50'));
 const SOURCES = ['supabase', 'powersync'];
+// PowerSync بينبض مرتين في الأسبوع (الاثنين والخميس) = فجوة ٩٦ ساعة، فحدّه
+// لازم يبقى فوقها. Supabase يومي، فحدّه ٥٠ ساعة.
+const MAX_PING_AGE = { supabase: 50, powersync: 120 };
+const TAG_RE = /^tally-\d{8}T\d{6}Z-[0-9a-f]{7}-[0-9a-f]{12}$/;
 
 function hoursSince(iso) {
   return (Date.now() - new Date(iso).getTime()) / 3_600_000;
@@ -20,17 +24,28 @@ function hoursSince(iso) {
 
 async function latestBackupAge(client) {
   const releases = await client.listReleases();
-  const live = releases.filter((r) => !r.draft);
+  // النسخة الحقيقية بس: تاج بالنمط + أصل النسخة + المانيفست. رفع جزئي ما
+  // بيصفّرش عدّاد الـ٣٦ ساعة.
+  const live = releases.filter(
+    (r) =>
+      !r.draft &&
+      TAG_RE.test(r.tag ?? '') &&
+      r.assets.some((a) => a.name === `${r.tag}.dump.age` && a.size > 0) &&
+      r.assets.some((a) => a.name === `${r.tag}.manifest.json` && a.size > 0),
+  );
   if (!live.length) return { ageHours: Infinity, tag: null };
-  live.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  // وقت النسخة من التاج نفسه (UTC)، مش من published_at.
+  const stampOf = (tag) => {
+    const m = /^tally-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(tag);
+    return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+  };
+  live.sort((a, b) => stampOf(b.tag) - stampOf(a.tag));
   const newest = live[0];
-  return { ageHours: hoursSince(newest.createdAt), tag: newest.tag };
+  return { ageHours: (Date.now() - stampOf(newest.tag)) / 3_600_000, tag: newest.tag };
 }
 
 async function pingAges() {
   const dbUrl = requireEnv('PING_DB_URL');
-  const token = requireEnv('PING_TOKEN');
-  registerSecret(token);
   registerSecret(dbUrl);
   const out = {};
   for (const source of SOURCES) {
@@ -70,7 +85,7 @@ async function main() {
     for (const source of SOURCES) {
       const p = pings[source];
       facts.push(p.at ? `${source}: آخر بينج ${p.at}` : `${source}: مفيش بينج مسجل`);
-      if (p.ageHours > MAX_PING_AGE_HOURS) {
+      if (p.ageHours > (MAX_PING_AGE[source] ?? MAX_PING_AGE_HOURS)) {
         problems.push(
           p.at
             ? `نبض ${source} واقف من ${p.ageHours.toFixed(1)} ساعة`

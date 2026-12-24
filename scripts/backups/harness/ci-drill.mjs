@@ -155,6 +155,20 @@ async function main() {
   if (negative.code === 0) throw new Error('negative test failed: a tampered row was not detected');
   log(`harness: negative test passed (compare exited ${negative.code} on a tampered row)`);
 
+  // 7ب) المسار الواقعي على Supabase: مفيش session_replication_role، فالتريجرز
+  // شغالة والتحميل بيعدي بتعطيلها. بنعيد الهدف من الأول وبنعيد الـdrill كده.
+  await recreateDatabase(TARGET_DB);
+  await psqlFile(target, path.join(HERE, 'bootstrap.sql'));
+  await run('node', [
+    path.join(HERE, '..', 'restore-drill.mjs'),
+    '--manifest', manifestPath,
+    '--dump', plain,
+    '--target-url', target,
+    '--app-repo', APP_REPO,
+    '--no-replica',
+  ]);
+  log('harness: no-replica path (the one Supabase actually uses) restored with zero diffs');
+
   log('harness: DRILL PASSED — backup, encrypt, restore, zero-diff comparison, and the negative test');
   log(`harness: tag ${tag}, app commit ${manifest.app.commit}, tables ${manifest.tables.length}`);
   await rm(plain, { force: true });
