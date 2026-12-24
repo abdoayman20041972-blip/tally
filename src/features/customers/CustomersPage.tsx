@@ -67,6 +67,8 @@ export function CustomersPage() {
         lockedIds={data.lockedIds}
         openingDoneIds={data.openingDoneIds}
         openingPendingIds={data.openingPendingIds}
+        openingCancelIds={data.openingCancelIds}
+        openingCancelPendingIds={data.openingCancelPendingIds}
         query={query}
         sort={sort}
         status={data.status}
