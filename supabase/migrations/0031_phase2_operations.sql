@@ -1160,6 +1160,15 @@ begin
   -- نفس التحقق اللي decide_review بيستخدمه عند الموافقة (0029): مصدر واحد.
   v_reason := public.validate_operation(v_shop, v_role, v_kind, payload);
   if v_reason is not null then
+    -- صلاحية اتقفلت والكاشير أوفلاين: دي حالة محتاجة قرار المالك مش رفض نهائي
+    -- (خطة 7.4 وبند 9). العملية بتروح المراجعة، والموافقة بتتنفّذ بصلاحية
+    -- المالك — الموافقة نفسها هي المنح.
+    if v_reason = 'permission_denied' then
+      perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, null,
+                                   'permission_pending');
+      return jsonb_build_object('status', 'review', 'reason', 'permission_pending',
+                                'op_id', v_op_id);
+    end if;
     perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, v_reason,
                                 public.operation_reason_scope(v_reason));
     return jsonb_build_object('status', 'rejected', 'reason', v_reason);
@@ -1307,7 +1316,15 @@ begin
                       'set_customer_active', 'set_credit_limit', 'record_opening_balance') then
       perform pg_advisory_xact_lock(hashtext('catalog:' || v_shop::text));
     end if;
-    v_reason := public.validate_operation(v_shop, v_performer_role, v_row.kind, v_row.payload);
+    -- مراجعة سببها صلاحية مقفولة: الموافقة هي المنح، فالتحقق بيتم بصلاحية
+    -- المالك بدل دور صاحب الطلب — وإلا الموافقة نفسها بترجع permission_denied
+    -- والمراجعة مستحيل تنجح (مراجعة ميوز 1، عالي-2).
+    v_reason := public.validate_operation(
+      v_shop,
+      case when v_row.reason = 'permission_pending' then 'owner' else v_performer_role end,
+      v_row.kind,
+      v_row.payload
+    );
     if v_reason is not null then
       -- عملية مش هتتنفذ أبدًا: بتتقفل برفض صريح بالسبب بدل ما تفضل pending.
       v_note := 'رفض عند الموافقة: ' || v_reason;
@@ -1333,7 +1350,12 @@ begin
     end if;
 
     v_rows := public.execute_operation(
-      v_shop, v_performer, v_performer_role, v_row.kind, v_row.payload, p_op_id
+      v_shop,
+      v_performer,
+      case when v_row.reason = 'permission_pending' then 'owner' else v_performer_role end,
+      v_row.kind,
+      v_row.payload,
+      p_op_id
     );
     -- الدفعات ممكن تتطبق بـ0 صف (مفيش قيمة اتغيرت) — الفردية لازم تكتب صف.
     if v_rows <> 1 and v_row.kind not in ('set_prices', 'reorder_products') then

@@ -81,6 +81,7 @@ export function kindKey(kind: string): string {
 /** مفتاح نص السبب لحالات المراجعة نفسها؛ أكواد الرفض بترجع من `rejectionKey`. */
 export const REVIEW_REASON_KEYS: Record<string, string> = {
   member_inactive: 'reviewReasonMemberInactive',
+  permission_pending: 'reviewReasonPermissionPending',
   server_error: 'reviewReasonServerError',
   note_required: 'reviewReasonNoteRequired',
   already_decided: 'reviewReasonAlreadyDecided',

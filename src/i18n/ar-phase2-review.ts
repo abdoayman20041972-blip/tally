@@ -49,6 +49,7 @@ export const arPhase2Review = {
   reviewKindUpdateSetting: 'تغيير إعداد',
   reviewKindSetCashierPermission: 'صلاحية كاشير',
   reviewKindOther: 'عملية',
+  reviewReasonPermissionPending: 'الصلاحية كانت مقفولة وقت المحاولة — الموافقة بتنفّذها.',
   reviewReasonMemberInactive: 'الحساب كان موقوف أو مشال وقت المحاولة.',
   reviewReasonServerError: 'السيرفر وقع في خطأ غير متوقع وقت العملية — راجع البيانات قبل الموافقة.',
   reviewReasonNoteRequired: 'الرفض محتاج سبب مكتوب.',

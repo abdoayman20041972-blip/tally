@@ -67,13 +67,13 @@ select is(
   'الصنف الجديد اتكتب باسم مقصوص وترتيب آخر القايمة'
 );
 
--- 3. الكاشير من غير manage_products → permission_denied.
+-- 3. الكاشير من غير manage_products → مراجعة بسبب الصلاحية.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000012"}';
 select is(
   (public.apply_operation('{"kind":"create_product","op_id":"a1000000-0000-4000-8000-000000000002","name":"بصل","unit":"kg"}'::jsonb))->>'reason',
-  'permission_denied',
-  'الكاشير من غير manage_products مرفوض'
+  'permission_pending',
+  'الكاشير من غير manage_products بيروح مراجعة مش رفض نهائي'
 );
 
 -- 4. نفس الكاشير بيغيّر سعر (daily_prices مفتوحة) → applied.
@@ -113,19 +113,19 @@ select is(
   'entity_revisions: صف واحد للصنف اللي اتغير ومربوط بالعملية'
 );
 
--- 8. الكاشير يحاول يغيّر اسم صنف من نفس الجهاز → permission_denied.
+-- 8. الكاشير يحاول يغيّر اسم صنف من نفس الجهاز → مراجعة بسبب الصلاحية.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000012"}';
 select is(
   (public.apply_operation('{"kind":"update_product","op_id":"a1000000-0000-4000-8000-000000000004","product_id":"66666666-0000-4000-8000-000000000001","name":"لحمة بلدي"}'::jsonb))->>'reason',
-  'permission_denied',
+  'permission_pending',
   'الكاشير بـdaily_prices مرفوض على تغيير الاسم'
 );
 
 -- 9. ونفس الحكاية على الوحدة.
 select is(
   (public.apply_operation('{"kind":"update_product","op_id":"a1000000-0000-4000-8000-000000000005","product_id":"66666666-0000-4000-8000-000000000001","unit":"piece"}'::jsonb))->>'reason',
-  'permission_denied',
+  'permission_pending',
   'الكاشير بـdaily_prices مرفوض على تغيير الوحدة'
 );
 
@@ -290,11 +290,11 @@ select is(
 
 -- ---------- credit_limit بالتلات حالات ----------
 
--- 26. الكاشير من غير set_credit_limit → permission_denied.
+-- 26. الكاشير من غير set_credit_limit → مراجعة بسبب الصلاحية.
 set local request.jwt.claims = '{"sub":"dddddddd-0000-4000-8000-000000000012"}';
 select is(
   (public.apply_operation('{"kind":"set_credit_limit","op_id":"a1000000-0000-4000-8000-000000000022","customer_id":"99999999-0000-4000-8000-000000000001","credit_limit":5000,"base_credit_limit":null}'::jsonb))->>'reason',
-  'permission_denied',
+  'permission_pending',
   'الكاشير من غير set_credit_limit مرفوض'
 );
 
@@ -431,12 +431,13 @@ select is(
   'مفيش صف مراجعة لتعديل ما غيّرش حاجة'
 );
 
--- 38. عملية مرفوضة ليها أثر في السجل بالسبب ونطاقها.
+-- 38. المراجعة بسبب الصلاحية اتسجلت في الطابور بسببها.
+reset role;
 select is(
-  (select l.scope || '|' || (l.flags->>'reason')
-   from public.op_log l where l.id = 'a1000000-0000-4000-8000-000000000002'),
-  'owner|permission_denied',
-  'الرفض بيتسجل بالسبب والنطاق'
+  (select q.reason from public.review_queue q
+   where q.op_id = 'a1000000-0000-4000-8000-000000000002'),
+  'permission_pending',
+  'طلب الكاشير اللي صلاحيته مقفولة اتسجل في المراجعة بسبب permission_pending'
 );
 
 -- 39. والرفض على السعر نطاقه مشترك (الكاشير شايفه).
