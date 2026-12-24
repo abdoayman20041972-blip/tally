@@ -7,6 +7,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'اكتب deploy — النشر من أي فرع ممنوع، والفرع لازم يكون main'
+        required: true
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -14,7 +18,9 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ !startsWith(github.event.head_commit.message || '', '[CF-Pages-Skip]') }}
+    # النشر للإنتاج من main بس: `workflow_dispatch` من فرع كان بيبني نفس الفرع
+    # وينشر بـ--branch main (مراجعة ميوز 1، عالي-8).
+    if: ${{ github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message || '', '[CF-Pages-Skip]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -33,6 +39,8 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_POWERSYNC_URL: ${{ secrets.VITE_POWERSYNC_URL }}
+      # نفس فحص CI: معارض التطوير ما تدخلش dist.
+      - run: node scripts/check-dist.mjs
       - uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

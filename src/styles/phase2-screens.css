@@ -231,9 +231,6 @@
 }
 
 @media (min-width: 900px) {
-  .save-bar {
-    inset-block-end: var(--space-2);
-  }
 
   .product-row {
     grid-template-columns: auto 1fr auto;
@@ -268,5 +265,13 @@
   .price-row__note,
   .price-row .field__error {
     grid-column: 1 / -1;
+  }
+}
+
+/* الشريط السفلي بيفضل موجود لحد 1280px (base.css)، فشريط الحفظ ما يقربش من
+   الأرضية قبل كده وإلا يغطيه شريط التنقل (مراجعة ميوز 1، متوسط). */
+@media (min-width: 1280px) {
+  .save-bar {
+    inset-block-end: var(--space-2);
   }
 }
