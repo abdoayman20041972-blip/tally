@@ -18,7 +18,7 @@ import { recordFailedUpload } from '../failed-uploads';
 import { markUploadProblem } from '../sync-signal';
 import { localMatches, reconcileOp } from '../ops/reconcile';
 import { opSpec } from '../ops/specs';
-import { listReviewOps, markOp, type PendingOp, type QueueDb, type QueueTx } from './pending-ops';
+import { listReviewOps, markOp, type QueueDb, type QueueTx } from './pending-ops';
 import type { ReviewItem } from '../../domain/review-ops';
 
 interface ReviewRow {
