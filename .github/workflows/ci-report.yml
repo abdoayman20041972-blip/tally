@@ -45,13 +45,16 @@ jobs:
         run: supabase test db 2>&1 | tee /tmp/db-test.log || true
       - name: Publish logs
         if: always()
+        continue-on-error: true
         run: |
+          set -x
           mkdir -p ci-logs
-          cp /tmp/typecheck.log /tmp/lint.log /tmp/format.log /tmp/test.log /tmp/build.log ci-logs/
+          cp /tmp/typecheck.log /tmp/lint.log /tmp/format.log /tmp/test.log /tmp/build.log ci-logs/ 2>/dev/null || true
           cp /tmp/db-start.log /tmp/db-reset.log /tmp/db-test.log ci-logs/ 2>/dev/null || true
           git config user.email "ci@local"
           git config user.name "ci"
+          git fetch origin ci-logs || true
           git checkout -B ci-logs
           git add -f ci-logs
           git commit -m "ci logs for ${GITHUB_SHA}" || echo "nothing to commit"
-          git push -f origin ci-logs
+          git push --force origin HEAD:refs/heads/ci-logs
