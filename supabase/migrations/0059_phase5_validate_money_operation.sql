@@ -406,6 +406,17 @@ begin
       ) then
         return 'purchase_voided';
       end if;
+      -- جولة موس 5: السقف بيتحسب من صافي المدفوع على الشراء كله، فبعد تغيير
+      -- المورد الدفعة القديمة كانت بتعدّي السقف (الرجوع القديم + الدفعة الجديدة
+      -- بيساووا بعض) وتكتب رجوع تاني ودين وهمي على المورد القديم. الدفعة لازم
+      -- تكون لمورد الشراء الحالي.
+      if not exists (
+        select 1 from public.purchases p
+        where p.id = v_payment.purchase_id and p.shop_id = p_shop
+          and p.supplier_id = v_payment.supplier_id
+      ) then
+        return 'supplier_mismatch';
+      end if;
       v_cap := greatest(public.purchase_paid_net(p_shop, v_payment.purchase_id), 0);
       if p_kind = 'void_supplier_payment' then
         if v_payment.amount > v_cap then

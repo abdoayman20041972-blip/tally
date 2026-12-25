@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(63);
+select plan(66);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -750,6 +750,35 @@ select is(
      'reason', 'خطأ إدخال')))->>'status',
   'applied',
   'إلغاء دفعة عند سقف صافي المدفوع → applied'
+);
+reset role;
+
+-- جولة موس 5: بعد تغيير المورد، دفعة المورد القديم ما تتعكش (دين وهمي).
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000048',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005',
+     'base_rev', (select rev from public.purchases where id = 'a2000000-0000-4000-8000-000000000005'),
+     'supplier_id', 'a1000000-0000-4000-8000-000000000002',
+     'reason', 'نقل الشراء للمورد التاني')))->>'status',
+  'applied',
+  'تغيير مورد الشراء → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000049',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000ad', 'base_rev', 1,
+     'reason', 'خطأ إدخال')))->>'reason',
+  'supplier_mismatch',
+  'إلغاء دفعة المورد القديم بعد تغيير المورد → supplier_mismatch'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000050',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000ad', 'base_rev', 1,
+     'amount', 5000, 'reason', 'تصحيح')))->>'reason',
+  'supplier_mismatch',
+  'تعديل دفعة المورد القديم بعد تغيير المورد → supplier_mismatch'
 );
 reset role;
 
