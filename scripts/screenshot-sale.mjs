@@ -35,7 +35,7 @@ async function shot(name, query, width, height, fn) {
 await shot('sale-390-light', '?screen=sale&theme=light', 390, 844);
 await shot('sale-1280-light', '?screen=sale&theme=light', 1280, 800);
 await shot('sale-390-locked', '?screen=sale&theme=light&review=1', 390, 844, async (page) => {
-  await page.locator('.sale__bar-button').click();
+  await page.locator('.sale__bar-button').click({ force: true });
   await page.waitForTimeout(400);
   const status = await page.locator('.sale__message').first().innerText();
   const disabled = await page
