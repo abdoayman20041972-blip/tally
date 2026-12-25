@@ -17,6 +17,8 @@ export interface CountRow {
   status: CountStatus;
   linesCount: number;
   partial: boolean;
+  /** الجرد اللي ده بيستبدله، لو المستخدم أكد الاستبدال. */
+  supersedesId?: string | null;
 }
 
 /** صف إقرار — `supersededBy` بيفضل null طول ما الإقرار هو الساري. */
@@ -30,6 +32,8 @@ export interface AckRow {
 export interface OpeningResult {
   value: number | null;
   source: 'count' | 'ack' | 'missing';
+  /** الافتتاحي جه من جرد ناقص (بيتحسب وموسوم). */
+  partial?: boolean;
   /** الشهر اللي الجرد جه منه (لو المصدر جرد). */
   sourceMonth: string | null;
   /** أيام الفجوة بين آخر جرد والشهر المطلوب. */
@@ -82,7 +86,11 @@ export function pickCountForMonth(counts: CountRow[], month: string): CountRow |
     (count) => count.status === 'accepted' && count.targetMonth === month,
   );
   if (candidates.length === 0) return null;
-  return [...candidates].sort(compareNewest)[0] ?? null;
+  const newest = [...candidates].sort(compareNewest)[0] ?? null;
+  // الاستبدال بيغلب الترتيب: جرد جديد بيستبدل المعتمد يبقى هو المعتمد حتى لو
+  // تاريخ عدّه أقدم (المستخدم أكد الاستبدال صراحةً).
+  const tip = candidates.find((count) => count.supersedesId === newest?.id);
+  return tip ?? newest;
 }
 
 function compareNewest(left: CountRow, right: CountRow): number {
@@ -136,6 +144,7 @@ export function openingForMonth(month: string, counts: CountRow[], acks: AckRow[
       sourceMonth: prev,
       gapDays: 0,
       assumedZero: false,
+      partial: prevCount.partial,
     };
   }
   const ack = liveAckForMonth(acks, month);
@@ -153,6 +162,7 @@ export function openingForMonth(month: string, counts: CountRow[], acks: AckRow[
       sourceMonth: older.targetMonth,
       gapDays,
       assumedZero: false,
+      partial: older.partial,
     };
   }
   return { value: null, source: 'missing', sourceMonth: null, gapDays: 0, assumedZero: false };

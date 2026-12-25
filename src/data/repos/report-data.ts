@@ -128,7 +128,7 @@ export async function readExpensesTotal(
                   WHERE shop_id = ? AND business_date BETWEEN ? AND ?), 0)
        - COALESCE((SELECT SUM(refund_amount) FROM expenses
                     WHERE shop_id = ? AND voided_at IS NOT NULL
-                      AND date(voided_at, 'localtime') BETWEEN ? AND ?), 0) AS total`,
+                      AND business_date BETWEEN ? AND ?), 0) AS total`,
     [shopId, from, to, shopId, from, to],
   );
   return Number(rows[0]?.total ?? 0);
@@ -136,7 +136,11 @@ export async function readExpensesTotal(
 
 /**
  * «تعديلات واردة» (قرار 10): إلغاءات حصلت في الشهر ده لصفوف شهر أقدم.
- * المبلغ بالسالب لأنه بينقّص الشهر الجديد، ومش داخل في مكسبه.
+ *
+ * المصدر: `sales.voided_at` و`expenses.voided_at` — الجدولين الوحيدين اللي
+ * فيهم وقت إلغاء في المخطط الأساسي. المشتريات مفيهاش عمود وقت إلغاء، فإلغاء
+ * المشتريات مش داخل في السطر ده لحد ما المرحلة 5 تحدد عموده (مسجّل في
+ * DECISIONS) — بدل ما نخمّن تاريخ من `created_at`.
  */
 export async function readRetroAdjustments(
   shopId: string,
@@ -149,14 +153,11 @@ export async function readRetroAdjustments(
        SELECT total, voided_at, business_date FROM sales
         WHERE shop_id = ? AND status = 'void' AND voided_at IS NOT NULL
        UNION ALL
-       SELECT total, voided_at, business_date FROM purchases
-        WHERE shop_id = ? AND status = 'void'
-       UNION ALL
        SELECT amount AS total, voided_at, business_date FROM expenses
         WHERE shop_id = ? AND voided_at IS NOT NULL
      )
      WHERE date(voided_at, 'localtime') BETWEEN ? AND ? AND business_date < ?`,
-    [shopId, shopId, shopId, from, to, from],
+    [shopId, shopId, from, to, from],
   );
   return {
     count: Number(rows[0]?.cnt ?? 0),
@@ -200,9 +201,9 @@ export async function readDebts(
 }
 
 /**
- * عدد الصفوف اللي تاريخها مش صالح (بند 0): ناقص، أو شكله غلط، أو في المستقبل
- * بتوقيت القاهرة، أو فرقها عن وقت التسجيل على السيرفر أكتر من 7 أيام (الحد
- * اللي بيسمح بأسبوع أوفلاين كامل). دي بتتستبعد من الحساب والتقرير بيتعلم.
+ * عدد الصفوف اللي تاريخها مش صالح (بند 0): ناقص، أو شكله غلط، أو مستحيل
+ * (مثل 31 فبراير)، أو في المستقبل بتوقيت القاهرة، أو فرقه عن وقت التسجيل
+ * أكتر من 7 أيام (الحد اللي بيسمح بأسبوع أوفلاين كامل).
  */
 export async function readBadDates(
   shopId: string,
@@ -218,14 +219,45 @@ export async function readBadDates(
        UNION ALL SELECT business_date, created_at, shop_id FROM expenses
      )
      WHERE shop_id = ?
-       AND business_date BETWEEN ? AND ?
+       AND (business_date IS NULL OR business_date BETWEEN ? AND ?)
        AND (
          business_date IS NULL
          OR business_date NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+         -- تاريخ مستحيل: SQLite بيطبّع 31 فبراير لـ3 مارس، فاليوم بيتغيّر.
+         OR substr(business_date, 9, 2) <> strftime('%d', business_date)
          OR business_date > ?
          OR (created_at IS NOT NULL AND date(created_at) > date(business_date, '+7 days'))
        )`,
     [shopId, from, to, today],
   );
   return Number(rows[0]?.cnt ?? 0);
+}
+
+/** أمثلة على الصفوف المستبعدة (3 كحد أقصى) — التقرير بيعرضها مع العدد. */
+export async function readBadDateSamples(
+  shopId: string,
+  from: string,
+  to: string,
+  today: string,
+  db?: ReportReadDb,
+): Promise<string[]> {
+  const rows = await readDb(db).getAll<{ business_date: string | null; source: string }>(
+    `SELECT business_date, source FROM (
+       SELECT business_date, 'sales' AS source, shop_id, created_at FROM sales
+       UNION ALL SELECT business_date, 'purchases', shop_id, created_at FROM purchases
+       UNION ALL SELECT business_date, 'expenses', shop_id, created_at FROM expenses
+     )
+     WHERE shop_id = ?
+       AND (business_date IS NULL OR business_date BETWEEN ? AND ?)
+       AND (
+         business_date IS NULL
+         OR business_date NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+         OR substr(business_date, 9, 2) <> strftime('%d', business_date)
+         OR business_date > ?
+         OR (created_at IS NOT NULL AND date(created_at) > date(business_date, '+7 days'))
+       )
+     LIMIT 3`,
+    [shopId, from, to, today],
+  );
+  return rows.map((row) => `${row.source}:${row.business_date ?? 'null'}`);
 }

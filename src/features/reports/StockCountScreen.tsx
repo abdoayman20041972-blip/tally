@@ -20,11 +20,13 @@ import {
   monthEnd,
   pickCountForMonth,
   stockValue,
+  type AckRow,
   type CountRow,
 } from '../../domain/stock';
 import type { ProductRow } from '../../data/repos/products';
 import { todayInCairo, type ReportsSource } from './reports-source';
 import { AckPanel } from './AckPanel';
+import { CountHistory } from './CountHistory';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -45,6 +47,7 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [draft, setDraft] = useState<Record<string, DraftLine>>({});
   const [counts, setCounts] = useState<CountRow[]>([]);
+  const [acks, setAcks] = useState<AckRow[]>([]);
   const [pending, setPending] = useState<{ opId: string; targetMonth: string; total: number }[]>(
     [],
   );
@@ -55,11 +58,13 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
 
   const load = useCallback(async () => {
     try {
-      const [list, history, waiting] = await Promise.all([
+      const [list, history, waiting, acksNow] = await Promise.all([
         source.products(),
         source.counts(),
         source.pendingCounts(),
+        source.acks(),
       ]);
+      setAcks(acksNow);
       // الأصناف غير النشطة بتتعدّ برضه: الجرد بيقيس الموجود فعلًا (بند 2).
       setProducts(list);
       setCounts(history);
@@ -88,7 +93,6 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
 
   const total = stockValue(Number(liveValue || '0'), lines);
   const accepted = pickCountForMonth(counts, month);
-  const history = [...counts].sort((left, right) => (left.countedAt < right.countedAt ? 1 : -1));
 
   const update = (productId: string, patch: Partial<DraftLine>) =>
     setDraft((current) => ({
@@ -223,30 +227,11 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
         source={source}
         month={month}
         counts={counts}
+        acks={acks}
         today={today}
         onDone={() => void load()}
       />
-      <div className="card">
-        <h2 className="card__title">{t('countHistory')}</h2>
-        {pending.length > 0 ? (
-          <p className="muted">{t('countPending', { count: pending.length })}</p>
-        ) : null}
-        {counts.length === 0 ? (
-          <EmptyState title={t('countNoHistory')} />
-        ) : (
-          <div className="product-list">
-            {history.map((count) => (
-              <div className="product-row" key={count.id}>
-                <span>{monthLabel(count.targetMonth)}</span>
-                <MoneyText piastres={count.totalValue} />
-                <span className="muted">
-                  {count.partial ? t('countPartial') : t('countComplete')}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <CountHistory counts={history} pending={pending} />
       <Dialog
         open={warning !== null}
         title={t('countWarnTitle')}

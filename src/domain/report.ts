@@ -64,7 +64,8 @@ export type IncompleteReason =
   | 'pending_ops'
   | 'bad_dates'
   | 'month_open'
-  | 'no_sync';
+  | 'no_sync'
+  | 'stale_sync';
 
 export interface CompletenessInput {
   /** عمليات لسه في الطابور (معلقة) على الجهاز. */
@@ -83,6 +84,8 @@ export interface CompletenessInput {
   pendingCounts: number;
   /** الشهر الجاري = تقرير لايف. */
   monthOpen: boolean;
+  /** آخر مزامنة أقدم من نهاية الشهر المطلوب. */
+  staleSync?: boolean;
 }
 
 export interface Completeness {
@@ -105,6 +108,7 @@ export function completeness(input: CompletenessInput): Completeness {
   if (input.countsInReview > 0) reasons.push('counts_in_review');
   if (input.pendingCounts > 0) reasons.push('count_pending');
   if (input.lastSyncAt === null) reasons.push('no_sync');
+  else if (input.staleSync) reasons.push('stale_sync');
   if (input.monthOpen) reasons.push('month_open');
   return {
     incomplete: reasons.length > 0,
@@ -232,7 +236,7 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
   if (opening.source === 'missing') reasons.push('opening_missing');
   if (opening.gapDays > 0) reasons.push('gap_before');
   if (closing === null) reasons.push('closing_missing');
-  if (closingRow?.partial) reasons.push('count_partial');
+  if (closingRow?.partial || opening.partial) reasons.push('count_partial');
   const openingValue: number | null = opening.value;
   const closingValue: number | null = closing;
   const profit =

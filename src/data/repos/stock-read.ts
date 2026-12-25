@@ -23,6 +23,7 @@ interface CountDbRow {
   status: string;
   lines_count: number;
   partial: number;
+  supersedes_id: string | null;
 }
 
 function toCount(row: CountDbRow): CountRow {
@@ -35,13 +36,15 @@ function toCount(row: CountDbRow): CountRow {
     status: (row.status as CountRow['status']) ?? 'accepted',
     linesCount: Number(row.lines_count ?? 0),
     partial: Boolean(row.partial),
+    supersedesId: row.supersedes_id ?? null,
   };
 }
 
 /** كل جردات المحل (تاريخ الجرد) — الاختيار نفسه في الدومين. */
 export async function readCounts(shopId: string, db?: StockReadDb): Promise<CountRow[]> {
   const rows = await readDb(db).getAll<CountDbRow>(
-    `SELECT id, target_month, counted_at, created_at, total_value, status, lines_count, partial
+    `SELECT id, target_month, counted_at, created_at, total_value, status, lines_count, partial,
+            supersedes_id
        FROM stock_counts WHERE shop_id = ?`,
     [shopId],
   );

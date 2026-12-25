@@ -10,19 +10,27 @@ import { Field } from '../../ui/Field';
 import { showToast } from '../../ui/toast-store';
 import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
-import { pickCountForMonth, previousMonth, type CountRow } from '../../domain/stock';
+import {
+  liveAckForMonth,
+  pickCountForMonth,
+  previousMonth,
+  type AckRow,
+  type CountRow,
+} from '../../domain/stock';
 import type { ReportsSource } from './reports-source';
 
 export function AckPanel({
   source,
   month,
   counts,
+  acks,
   today,
   onDone,
 }: {
   source: ReportsSource;
   month: string;
   counts: CountRow[];
+  acks: AckRow[];
   today: string;
   onDone: () => void;
 }) {
@@ -31,12 +39,13 @@ export function AckPanel({
   const [error, setError] = useState<string | null>(null);
   const blockedByCount = pickCountForMonth(counts, previousMonth(ackMonth)) !== null;
   const notPast = ackMonth >= today.slice(0, 7);
+  const existing = liveAckForMonth(acks, ackMonth);
 
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      await source.ack(ackMonth);
+      await source.ack(ackMonth, existing?.id ?? null);
       showToast(t('ackDone'));
       onDone();
     } catch (failure) {
@@ -52,8 +61,9 @@ export function AckPanel({
       <p className="muted">{t('ackHint')}</p>
       <Field label={t('ackMonth')} type="month" value={ackMonth} onChange={setAckMonth} />
       {blockedByCount ? <p className="banner banner--warning">{t('ackBlocked')}</p> : null}
+      {existing ? <p className="muted">{t('ackExisting')}</p> : null}
       <Button onClick={() => void submit()} loading={busy} disabled={blockedByCount || notPast}>
-        {t('ackButton')}
+        {existing ? t('ackCorrect') : t('ackButton')}
       </Button>
       {error ? (
         <p className="banner banner--danger" role="alert">

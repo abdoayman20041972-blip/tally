@@ -16,6 +16,7 @@ const REASON_KEYS: Record<IncompleteReason, Parameters<typeof t>[0]> = {
   bad_dates: 'reasonBadDates',
   month_open: 'reasonMonthOpen',
   no_sync: 'reasonNoSync',
+  stale_sync: 'reasonStaleSync',
 };
 
 export function CompletenessBanner({

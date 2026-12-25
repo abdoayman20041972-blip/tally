@@ -31,7 +31,7 @@ import {
 import { readOpeningBalance, readStatementEntries } from '../../data/repos/statement';
 import { completeness, dailySummary, monthlyReport } from '../../domain/report';
 import type { DailySummary, MonthlyReport } from '../../domain/report';
-import type { CountRow } from '../../domain/stock';
+import type { AckRow, CountRow } from '../../domain/stock';
 import { monthEnd, monthStart } from '../../domain/stock';
 import { customerStatement, type Statement } from '../../domain/statement';
 
@@ -39,6 +39,7 @@ export interface ReportsSource {
   daily(date: string): Promise<DailySummary | null>;
   monthly(month: string): Promise<MonthlyReport | null>;
   counts(): Promise<CountRow[]>;
+  acks(): Promise<AckRow[]>;
   pendingCounts(): Promise<PendingStockCount[]>;
   products(): Promise<ProductRow[]>;
   customers(): Promise<{ id: string; name: string }[]>;
@@ -151,6 +152,7 @@ export const reportsSource: ReportsSource = {
         countsInReview,
         pendingCounts: pending.filter((count) => count.targetMonth === month).length,
         monthOpen: month === currentMonthInCairo(),
+        staleSync: queue.lastSyncAt !== null && queue.lastSyncAt.slice(0, 10) < to,
       }),
     });
   },
@@ -158,6 +160,11 @@ export const reportsSource: ReportsSource = {
   async counts() {
     const shopId = await currentShopId();
     return shopId ? readCounts(shopId) : [];
+  },
+
+  async acks() {
+    const shopId = await currentShopId();
+    return shopId ? readAcks(shopId) : [];
   },
 
   pendingCounts: listPendingStockCounts,

@@ -758,6 +758,18 @@ begin
         return 'bad_payload';
       end if;
     end if;
+    -- تاريخ العد لازم يقع في الشهر المستهدف (بتوقيت القاهرة): جرد «يناير»
+    -- بتاريخ عد في مارس بيدخل الشهر الغلط في الافتتاحي/الختامي.
+    if to_char(v_counted_at at time zone 'Africa/Cairo', 'YYYY-MM')
+       <> (p_payload->>'target_month') then
+      return 'counted_at_out_of_month';
+    end if;
+    -- سقف الإجمالي: كل سطر جوه حدوده والمجموع ممكن يعدّي سقف العمود `integer`.
+    if (p_payload->>'live_value')::bigint
+       + (select coalesce(sum((l->>'value')::bigint), 0)
+            from jsonb_array_elements(p_payload->'lines') l) > 2147483647 then
+      return 'bad_payload';
+    end if;
     if p_payload ? 'note' and jsonb_typeof(p_payload->'note') <> 'null'
        and char_length(btrim(p_payload->>'note')) > 500 then
       return 'bad_payload';
