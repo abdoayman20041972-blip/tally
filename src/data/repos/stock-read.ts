@@ -39,7 +39,7 @@ function toCount(row: CountDbRow): CountRow {
 }
 
 /** كل جردات المحل (تاريخ الجرد) — الاختيار نفسه في الدومين. */
-export async function readCounts(shopId: string, db?: ReportReadDb): Promise<CountRow[]> {
+export async function readCounts(shopId: string, db?: StockReadDb): Promise<CountRow[]> {
   const rows = await readDb(db).getAll<CountDbRow>(
     `SELECT id, target_month, counted_at, created_at, total_value, status, lines_count, partial
        FROM stock_counts WHERE shop_id = ?`,
@@ -52,7 +52,7 @@ export async function readCounts(shopId: string, db?: ReportReadDb): Promise<Cou
 export async function readCountLines(
   shopId: string,
   countId: string,
-  db?: ReportReadDb,
+  db?: StockReadDb,
 ): Promise<{ productId: string; qty: number; value: number }[]> {
   const rows = await readDb(db).getAll<{ product_id: string; qty: number; line_value: number }>(
     `SELECT product_id, qty, line_value FROM stock_count_lines
@@ -67,7 +67,7 @@ export async function readCountLines(
 }
 
 /** إقرارات المحل. */
-export async function readAcks(shopId: string, db?: ReportReadDb): Promise<AckRow[]> {
+export async function readAcks(shopId: string, db?: StockReadDb): Promise<AckRow[]> {
   const rows = await readDb(db).getAll<{ id: string; month: string; superseded_by: string | null }>(
     `SELECT id, month, superseded_by FROM opening_zero_acks WHERE shop_id = ?`,
     [shopId],
@@ -81,7 +81,7 @@ export async function readAcks(shopId: string, db?: ReportReadDb): Promise<AckRo
 
 /** حالة الطابور: معلقة على الجهاز، وفي المراجعة، ومرفوضة. */
 export async function readQueueState(
-  db?: ReportReadDb,
+  db?: StockReadDb,
 ): Promise<{ pendingOps: number; reviewOps: number; rejectedOps: number }> {
   const rows = await readDb(db).getAll<{ pending: number; review: number; rejected: number }>(
     `SELECT

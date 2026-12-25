@@ -10,7 +10,6 @@
  * بـ`at time zone`، وSQLite هنا بيستخدم `localtime` (الجهاز في القاهرة).
  */
 import { getDb } from '../db';
-import type { AckRow, CountRow } from '../../domain/stock';
 import type { CashKind, CashRow, RetroAdjustment, WasteInfo } from '../../domain/report';
 
 /** أقل واجهة قراءة محتاجينها — بتخلي الشاشة والدومين يتختبروا من غير قاعدة. */

@@ -232,17 +232,15 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
           <EmptyState title={t('countNoHistory')} />
         ) : (
           <div className="product-list">
-            {[...counts]
-              .sort((left, right) => (left.countedAt < right.countedAt ? 1 : -1))
-              .map((count) => (
-                <div className="product-row" key={count.id}>
-                  <span>{monthLabel(count.targetMonth)}</span>
-                  <MoneyText piastres={count.totalValue} />
-                  <span className="muted">
-                    {count.partial ? t('countPartial') : t('countComplete')}
-                  </span>
-                </div>
-              ))}
+            {history.map((count) => (
+              <div className="product-row" key={count.id}>
+                <span>{monthLabel(count.targetMonth)}</span>
+                <MoneyText piastres={count.totalValue} />
+                <span className="muted">
+                  {count.partial ? t('countPartial') : t('countComplete')}
+                </span>
+              </div>
+            ))}
           </div>
         )}
       </div>
