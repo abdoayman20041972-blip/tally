@@ -56,9 +56,22 @@ const SALE_COLUMNS = `id, receipt_no, day_seq, opened_date, business_date, statu
   taken_over_by, taken_over_at, created_by`;
 
 /** الفواتير المفتوحة للمستخدم الحالي — تبويبات شاشة البيع (بند 7). */
+/**
+ * إجمالي الفاتورة **المفتوحة** من أسطرها غير المشالة.
+ *
+ * `sales.total` بيتكتب على السيرفر وقت الإتمام بس، فقبل كده بيفضل صفر: التبويب
+ * والقايمة كانوا بيعرضوا صفر بينما شاشة البيع بتحسب من الأسطر (مراجعة ميوز،
+ * ع-5). الحساب هنا في الاستعلام نفسه عشان كل قارئ ياخد نفس الرقم.
+ */
+const SALE_COLUMNS_OPEN = SALE_COLUMNS.replace(
+  'total,',
+  `coalesce((SELECT sum(l.line_total) FROM sale_lines l
+             WHERE l.sale_id = sales.id AND l.removed_at IS NULL), sales.total) AS total,`,
+);
+
 export async function listOpenSales(shopId: string, userId: string): Promise<SaleRow[]> {
   return getDb().getAll<SaleRow>(
-    `SELECT ${SALE_COLUMNS} FROM sales
+    `SELECT ${SALE_COLUMNS_OPEN} FROM sales
      WHERE shop_id = ? AND status = 'open' AND (created_by = ? OR taken_over_by = ?)
      ORDER BY opened_at`,
     [shopId, userId, userId],
