@@ -17,6 +17,11 @@ export function DeviceSetupPage() {
       <section className="card">
         <h1 className="card__title">{t('deviceTitle')}</h1>
         <p className="muted">{t('deviceIntro')}</p>
+        {setup.saved ? (
+          <p className="muted">
+            {t('deviceSaved')}: <bdi dir="ltr">{setup.saved}</bdi>
+          </p>
+        ) : null}
         <Field label={t('deviceCode')} value={setup.code} onChange={setup.setCode} />
         <p className="muted">{t('deviceCodeHint')}</p>
         <Field label={t('deviceName')} value={setup.name} onChange={setup.setName} />

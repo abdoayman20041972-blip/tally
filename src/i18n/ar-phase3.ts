@@ -136,6 +136,8 @@ export const arPhase3 = {
   deviceCodeHint: 'حرف كبير وبعده 1–3 أرقام، زي A1 أو B12.',
   deviceName: 'اسم الجهاز',
   deviceDefaultName: 'جهاز المحل',
+  deviceSaved: 'الكود المسجّل على الجهاز',
+  deviceChangeConfirm: 'تغيير كود الجهاز هيغيّر مين بياخد أرقام الفواتير. متأكد؟',
   deviceSave: 'سجّل الجهاز',
   devicePending: 'مستني موافقة المالك على تسجيل الجهاز.',
   deviceTaken: 'الكود ده مستخدم — جرّب اللي بعده.',

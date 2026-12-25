@@ -24,16 +24,28 @@ export interface DeviceSetupState {
 
 const CODE = /^[A-Z][1-9][0-9]{0,2}$/;
 
-/** أول كود فاضي من A1..A99 — نفس شكل الكود المسموح على السيرفر. */
-export function suggestCode(taken: string[]): string {
+/**
+ * كود مقترح من A1..A99 — نفس شكل الكود المسموح على السيرفر.
+ *
+ * «أول كود فاضي» كان بيخلي جهازين أوفلاين (مش شايفين أجهزة بعض) يقترحوا نفس
+ * الكود، والثاني بيتصادم عند التسجيل (مراجعة ميوز، ع-14). بنختار عشوائيًا من
+ * أول ١٠ أكواد فاضية: احتمالية التصادم بتقل، والسيرفر لسه هو الحكم النهائي
+ * (`device_code_taken`).
+ */
+export function suggestCode(taken: string[], pick: () => number = Math.random): string {
   const used = new Set(taken);
+  const free: string[] = [];
   for (let letter = 65; letter <= 90; letter += 1) {
     for (let number = 1; number <= 99; number += 1) {
       const candidate = `${String.fromCharCode(letter)}${number}`;
-      if (!used.has(candidate)) return candidate;
+      if (used.has(candidate)) continue;
+      free.push(candidate);
+      if (free.length === 10) {
+        return free[Math.min(free.length - 1, Math.floor(pick() * free.length))] as string;
+      }
     }
   }
-  return 'A1';
+  return free[0] ?? 'A1';
 }
 
 export function useDeviceSetup() {
@@ -69,6 +81,10 @@ export function useDeviceSetup() {
   }, [load]);
 
   const save = useCallback(async () => {
+    // تغيير كود مسجّل بيغيّر الجهاز اللي بياخد أرقام الفواتير — يتأكد الأول.
+    if (state.saved && state.code !== state.saved && !window.confirm(t('deviceChangeConfirm'))) {
+      return;
+    }
     if (!CODE.test(state.code)) {
       setState((prev) => ({ ...prev, message: t('deviceCodeHint') }));
       return;
