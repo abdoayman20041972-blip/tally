@@ -435,14 +435,14 @@ select is(
   'اعتمادية لسه ما اترفعتش → deferred مش rejected'
 );
 
+reset role;
+
 select is(
   (select count(*) from public.applied_ops a
    where a.id = 'a5a5a5a5-0000-4000-8000-0000000000c1'),
   0::bigint,
   'op_id اتحرر: إعادة الإرسال مش هترجع already_rejected'
 );
-
-reset role;
 
 select * from finish();
 rollback;
