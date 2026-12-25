@@ -1611,10 +1611,13 @@ begin
         where a.id = (v_item #>> '{}')::uuid and a.status = 'applied'
       ) then
         v_missing := v_item #>> '{}';
-        perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, 'dependency_pending',
-                                    'shared');
+        -- الاعتمادية لسه ما اترفعتش: العملية ما تتستهلكش. كانت بتتعلّم `rejected`
+        -- فإعادة الإرسال بنفس op_id ترجع `already_rejected` والعملية تضيع
+        -- (مراجعة ميوز، متوسط). بنفك الحجز ونرجّع `deferred`، والعميل بيعتبرها
+        -- إعادة محاولة (`readReply` بترجّع retry لأي حالة مش معروفة).
+        delete from public.applied_ops a where a.id = v_op_id;
         return jsonb_build_object(
-          'status', 'rejected', 'reason', 'dependency_pending', 'op_id', v_op_id,
+          'status', 'deferred', 'reason', 'dependency_pending', 'op_id', v_op_id,
           'missing', v_missing
         );
       end if;
