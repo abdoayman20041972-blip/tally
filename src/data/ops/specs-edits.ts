@@ -112,7 +112,24 @@ const editSale: OpSpec = {
       customer_id: text(values.customerId),
     });
   },
-  touched: () => ['total', 'paid_cash', 'on_credit', 'customer_id'],
+  // أعمدة الفاتورة وأعمدة السطور اللي التعديل بيكتبها. السطور كانت ناقصة، فمسار
+  // المصالحة بـ`before_json` كان بيرجّع الفاتورة وبس ويسيب الكميات والأسعار
+  // المتفائلة (مراجعة ميوز، عالي-11).
+  touched: () => [
+    'total',
+    'paid_cash',
+    'on_credit',
+    'customer_id',
+    'qty',
+    'unit',
+    'price_snapshot',
+    'line_total',
+    'removed_at',
+    'removed_by',
+    'price_overridden',
+    'price_overridden_at',
+    'price_overridden_by',
+  ],
   restoreCurrent: async (tx, current) => restoreTables(tx, current),
 };
 
