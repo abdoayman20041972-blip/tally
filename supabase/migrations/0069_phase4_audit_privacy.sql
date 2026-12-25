@@ -196,6 +196,11 @@ declare
   v_now_base jsonb;
   v_sale_id uuid;
   v_rev_after int;
+  -- حمولة القرار بعد التعديل: الموافقة على بطاقة تأخر أو جهاز مختلف بتمشي
+  -- بصلاحية المالك وبجهاز الفاتورة نفسه، وإلا إعادة التحقق بترجّع نفس سبب
+  -- البطاقة للأبد والبطاقة تتحول stale بدل ما تتنفذ.
+  v_payload jsonb;
+  v_device text;
   v_review_codes text[] := array['stale_base', 'sale_rev_conflict', 'owner_changed',
                                  'late_arrival'];
 begin
@@ -225,7 +230,9 @@ begin
       'rows', 0
     );
   end if;
-  if v_row.state = 'stale' then
+  -- البطاقة الميتة (stale) بتترفض عادي: الرفض مش تنفيذ، والمقبرة اللي كانت
+  -- بتمنع حتى الرفض كانت بتسيب العمليات معلقة للأبد.
+  if v_row.state = 'stale' and p_decision = 'approve' then
     return jsonb_build_object('status', 'stale', 'reason', 'stale_base', 'op_id', p_op_id);
   end if;
   if v_row.state = 'superseded' then
@@ -240,9 +247,27 @@ begin
   order by (m.removed_at is null) desc, m.active desc
   limit 1;
   v_performer_role := coalesce(v_performer_role, 'cashier');
+  v_payload := v_row.payload;
+  if v_payload ? 'sale_id' then
+    begin
+      v_sale_id := (v_payload->>'sale_id')::uuid;
+    exception when others then
+      v_sale_id := null;
+    end;
+  end if;
   -- مراجعة سببها صلاحية مقفولة: الموافقة هي المنح، فالتحقق بيتم بصلاحية المالك.
-  v_role_for_check := case when v_row.reason = 'permission_pending' then 'owner'
-                           else v_performer_role end;
+  -- ومراجعة سببها مهلة أو جهاز: المالك هو اللي بيعدّي المهلة/الجهاز بقراره،
+  -- فالتحقق بيتم بصلاحيته وبجهاز الفاتورة — وإلا نفس السبب يرجع للأبد.
+  v_role_for_check := case
+    when v_row.reason in ('permission_pending', 'late_arrival', 'owner_changed') then 'owner'
+    else v_performer_role
+  end;
+  if v_row.reason in ('late_arrival', 'owner_changed') and v_sale_id is not null then
+    select s.owner_device_code into v_device from public.sales s where s.id = v_sale_id;
+    if v_device is not null then
+      v_payload := jsonb_set(v_payload, '{device_code}', to_jsonb(v_device), true);
+    end if;
+  end if;
 
   if p_decision = 'approve' then
     -- (أ) إعادة التحقق من الأساس لأنواع الفاتورة (بند 7).
@@ -285,7 +310,7 @@ begin
       perform pg_advisory_xact_lock(hashtext('catalog:' || v_shop::text));
     end if;
     perform set_config('app.acting_user', v_performer::text, true);
-    v_reason := public.validate_operation(v_shop, v_role_for_check, v_row.kind, v_row.payload);
+    v_reason := public.validate_operation(v_shop, v_role_for_check, v_row.kind, v_payload);
     perform set_config('app.acting_user', '', true);
 
     if v_reason is not null and v_reason = any (v_review_codes) then
