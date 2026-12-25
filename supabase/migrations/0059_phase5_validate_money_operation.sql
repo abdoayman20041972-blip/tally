@@ -304,8 +304,10 @@ begin
           return 'refund_over_cap';
         end if;
       end if;
-      if public.p5_has(p_payload, 'reason') and not public.is_valid_optional_text(p_payload->'reason', 500) then
-        return 'bad_payload';
+      -- سبب إجباري في تعديل وإلغاء الشراء (قرار المالك، جولة موس 4): إلغاء على
+      -- مسار الفلوس من غير سبب هو الحاجة الوحيدة اللي المحل ما يقدرش يعيد بناءها.
+      if not public.is_valid_text(p_payload->'reason', 500) then
+        return 'reason_required';
       end if;
       -- تغيير المورد مع settle/refund_amount: الفرع بيحوّل النقد للمورد الجديد
       -- كله، فالطلب النقدي كان بيتنفذ كرصيد في صمت (جولة موس 2، متوسط).
