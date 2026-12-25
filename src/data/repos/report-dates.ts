@@ -23,7 +23,7 @@ export async function readBadDates(
   from: string,
   to: string,
   today: string,
-  db?: ReportReadDb,
+  db?: BadDateReadDb,
 ): Promise<number> {
   const rows = await readDb(db).getAll<{ cnt: number }>(
     `SELECT COUNT(*) AS cnt FROM (
@@ -56,7 +56,7 @@ export async function readBadDateSamples(
   from: string,
   to: string,
   today: string,
-  db?: ReportReadDb,
+  db?: BadDateReadDb,
 ): Promise<string[]> {
   const rows = await readDb(db).getAll<{ business_date: string | null; source: string }>(
     `SELECT business_date, source FROM (
