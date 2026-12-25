@@ -95,3 +95,22 @@ function utf8Bytes(text: string): number {
 export function payloadBytes(payload: Record<string, unknown>): number {
   return utf8Bytes(JSON.stringify(payload));
 }
+
+// ---------- المرحلة 6 (بند 2): حدود الجرد ----------
+// نفس أرقام `validate_operation` في 0070_phase6_reports.sql.
+/** رؤوس الفراخ الحية. */
+export const STOCK_LIVE_HEADS_MAX = 100000;
+/** وزن الفراخ الحية بالجرام. */
+export const STOCK_LIVE_GRAMS_MAX = 1000000000;
+/** قيمة الفراخ الحية بالقروش — سقف عمود `integer` (الخطة طلبت 1e10، والعمود int). */
+export const STOCK_LIVE_VALUE_MAX = 2147483647;
+/** أقصى عدد سطور في الجرد الواحد. */
+export const STOCK_LINES_MAX = 200;
+/** كمية السطر (كجم/قطعة/رأس) — نفس سقف السيرفر. */
+export const STOCK_QTY_MAX = 1000000;
+/** قيمة السطر بالقروش — يدوية، مش qty × سعر. */
+export const STOCK_VALUE_MAX = 1000000000;
+/** شكل بصمة الجرد: SHA-256 نص صغير. */
+export const DIGEST_SHAPE = /^[0-9a-f]{64}$/;
+/** شكل الشهر التجاري `YYYY-MM`. */
+export const MONTH_SHAPE = /^\d{4}-(0[1-9]|1[0-2])$/;

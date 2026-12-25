@@ -14,8 +14,14 @@ import type { OpSpec } from './types';
 import { ADMIN_SPECS } from './specs-admin';
 import { CREATE_SPECS } from './specs-create';
 import { PHASE2_SPECS } from './specs-phase2';
+import { PHASE6_SPECS } from './specs-phase6';
 
-export const OP_SPECS: OpSpec[] = [...ADMIN_SPECS, ...PHASE2_SPECS, ...CREATE_SPECS];
+export const OP_SPECS: OpSpec[] = [
+  ...ADMIN_SPECS,
+  ...PHASE2_SPECS,
+  ...CREATE_SPECS,
+  ...PHASE6_SPECS,
+];
 
 const BY_KIND = new Map(OP_SPECS.map((spec) => [spec.kind, spec]));
 

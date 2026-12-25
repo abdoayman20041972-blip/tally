@@ -46,6 +46,12 @@ export const NAV_MORE: NavItemSpec[] = [
   // وإعادة تحميل الجهاز والدخول بحساب تاني — مش شاشة محل للكاشير.
   { to: '/poc', labelKey: 'navPoc', visibility: { kind: 'owner' } },
   { to: '/logs', labelKey: 'logsTitle', visibility: { kind: 'session' } },
+  // المرحلة 6: التقارير والجرد. الشهرية واليومية والجرد للمالك بس (بند 2 و5)،
+  // وكشف الحساب لأي عضو نشط (بند 6).
+  { to: '/reports/month', labelKey: 'monthlyTitle', visibility: { kind: 'owner' } },
+  { to: '/reports/day', labelKey: 'dailyTitle', visibility: { kind: 'owner' } },
+  { to: '/reports/count', labelKey: 'countTitle', visibility: { kind: 'owner' } },
+  { to: '/reports/statement', labelKey: 'stmtTitle', visibility: { kind: 'session' } },
 ];
 
 export interface NavInput {

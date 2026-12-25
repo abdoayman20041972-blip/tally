@@ -15,6 +15,10 @@ import { PricesPage } from './features/prices/PricesPage';
 import { ProductsPage } from './features/products/ProductsPage';
 import { ReviewPage } from './features/review/ReviewPage';
 import { CustomersPage } from './features/customers/CustomersPage';
+import { DailySummaryPage } from './features/reports/DailySummaryPage';
+import { MonthlyReportPage } from './features/reports/MonthlyReportPage';
+import { StockCountPage } from './features/reports/StockCountPage';
+import { StatementPage } from './features/reports/StatementPage';
 
 /**
  * معارض التطوير (`/ui` و`/customers-preview`): مسارات للمطورين بس.
@@ -139,6 +143,40 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <CustomersPage />
+          </RequireSession>
+        }
+      />
+      {/* المرحلة 6: التقارير والجرد. الحارس جوه كل صفحة (ScreenGate) — الجرد
+          والتقارير للمالك، وكشف الحساب لأي عضو نشط. */}
+      <Route
+        path="/reports/day"
+        element={
+          <RequireSession>
+            <DailySummaryPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/reports/month"
+        element={
+          <RequireSession>
+            <MonthlyReportPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/reports/count"
+        element={
+          <RequireSession>
+            <StockCountPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/reports/statement"
+        element={
+          <RequireSession>
+            <StatementPage />
           </RequireSession>
         }
       />

@@ -156,6 +156,16 @@ export const REJECTION_KEYS: Record<string, string> = {
   already_rejected: 'rejectAlreadyRejected',
   already_review: 'rejectAlreadyReview',
   queue_full: 'rejectQueueFull',
+  // المرحلة 6 (0070): الجرد والإقرار.
+  stock_count_conflict: 'rejectStockCountConflict',
+  digest_mismatch: 'rejectDigestMismatch',
+  product_not_in_shop: 'rejectProductNotInShop',
+  month_out_of_range: 'rejectMonthOutOfRange',
+  month_in_future: 'rejectMonthInFuture',
+  ack_not_past: 'rejectAckNotPast',
+  ack_conflicts_count: 'rejectAckConflictsCount',
+  ack_exists: 'rejectAckExists',
+  counted_at_out_of_month: 'rejectCountedAtOutOfMonth',
 };
 
 export function rejectionKey(reason: string): string {
