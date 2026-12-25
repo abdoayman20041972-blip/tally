@@ -122,7 +122,7 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         return { rowsAffected: 1 };
       }
       // استبدال أسطر الفاتورة بلقطة السيرفر (رفض lines_diverged).
-      const delBy = sql.match(/^DELETE FROM (\w+) WHERE (\w+) = \?/i);
+      const delBy = sql.match(/^DELETE FROM (\w+) WHERE (\w+) = \?\s*$/i);
       if (delBy) {
         const table = delBy[1] as string;
         const column = delBy[2] as string;
