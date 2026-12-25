@@ -16,20 +16,40 @@ import { Field } from '../../ui/Field';
 import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { showToast } from '../../ui/toast-store';
-import { t } from '../../i18n/ar';
+import { ar, t, type Messages } from '../../i18n/ar';
 import { moneyInputText, parseMoneyInput } from '../../domain/amount-input';
 import { canEdit } from '../../domain/edit';
 import { customerBalance } from '../../data/repos/sales';
 import { readUndoMinutes } from '../../data/repos/undo-window';
 import { usePermissions } from '../permissions/usePermissions';
 import { EditSummaryDialog } from './EditSummaryDialog';
+import { SaleHistory } from './SaleHistory';
+import { VoidSaleDialog } from './VoidSaleDialog';
 import { useEditSale } from './useEditSale';
+
+/**
+ * كود الرفض بيوصل من السيرفر بصيغة snake_case (`past_window`)، والمفاتيح في
+ * الترجمة CamelCase (`rejectPastWindow`). الدالة دي بتعمل التحويل وبترجع
+ * مفتاحًا موجودًا فعلًا، وإلا رسالة عامة بدل تنبيه فاضي.
+ */
+function rejectKey(problem: string): keyof Messages {
+  const camel = problem
+    .split('_')
+    .filter(Boolean)
+    .map((part, index) =>
+      index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1),
+    )
+    .join('');
+  const key = `reject${camel.charAt(0).toUpperCase()}${camel.slice(1)}` as keyof Messages;
+  return (key in ar ? key : 'editUnknownError') as keyof Messages;
+}
 
 export function EditSalePage() {
   const params = useParams<{ id: string }>();
   const permissions = usePermissions();
   const [undoMinutes, setUndoMinutes] = useState(1440);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [voidOpen, setVoidOpen] = useState(false);
   const [balance, setBalance] = useState(0);
 
   useEffect(() => {
@@ -75,9 +95,7 @@ export function EditSalePage() {
       return;
     }
     const problem = result.problem ?? 'unknown';
-    showToast(problem === 'no_change' ? t('editNoChange') : t(`reject${problem}` as never), {
-      tone: 'danger',
-    });
+    showToast(t(rejectKey(problem)), { tone: 'danger' });
   }
 
   return (
@@ -92,6 +110,11 @@ export function EditSalePage() {
         {windowState === 'past_window' ? (
           <Banner tone="danger">{t('editPastWindow')}</Banner>
         ) : null}
+        {permissions.can('void_sale') && !edit.pending ? (
+          <Button variant="danger" onClick={() => setVoidOpen(true)}>
+            {t('editVoidSale')}
+          </Button>
+        ) : null}
       </section>
 
       <section className="card">
@@ -99,6 +122,9 @@ export function EditSalePage() {
           {edit.lines.map((line) => (
             <li key={line.lineId} className={`edit-line ${line.removed ? 'is-removed' : ''}`}>
               <span className="edit-line__name">{line.name}</span>
+              <span className="edit-line__unit">
+                {line.unit === 'kg' ? t('unitKg') : t('unitPieceLabel')}
+              </span>
               <Field
                 label={t('editQty')}
                 value={String(line.qty)}
@@ -169,6 +195,22 @@ export function EditSalePage() {
           </p>
         ) : null}
       </section>
+
+      <section className="card">
+        <h2 className="card__title">{t('saleHistoryTitle')}</h2>
+        <SaleHistory saleId={edit.sale.sale.id} />
+      </section>
+
+      <VoidSaleDialog
+        saleId={edit.sale.sale.id}
+        open={voidOpen}
+        onClose={() => setVoidOpen(false)}
+        onDone={() => {
+          setVoidOpen(false);
+          showToast(t('voidDone'), { tone: 'success' });
+          edit.reload();
+        }}
+      />
 
       <EditSummaryDialog
         open={summaryOpen}

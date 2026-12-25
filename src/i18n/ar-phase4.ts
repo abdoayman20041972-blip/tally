@@ -65,6 +65,8 @@ export const arPhase4 = {
   editCancel: 'إلغاء',
   editSaved: 'التعديل اتحفظ',
   editNoChange: 'مفيش تغيير — عدّل حاجة الأول',
+  editUnknownError: 'مش عارفين سبب الرفض — جرّب تاني',
+  editVoidSale: 'إلغاء الفاتورة',
   editPastWindow: 'المهلة خلصت — التعديل مش مسموح',
   editPendingBanner: 'فيه عملية معلقة على الفاتورة — الحقول مقفولة لحد ما تتحسم',
   editReviewBanner: 'مستنية موافقة المالك',
