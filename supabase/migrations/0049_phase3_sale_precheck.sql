@@ -199,6 +199,16 @@ begin
        and (not (p_payload ? 'customer_id') or jsonb_typeof(p_payload->'customer_id') = 'null') then
       return 'credit_without_customer';
     end if;
+    -- العميل لازم يكون بتاع نفس المحل: من غير الفحص ده آجل لعميل من محل تاني
+    -- بيمشي، والتنفيذ بيكتب قيد في دفتر عميل مش بتاع المحل (مراجعة ميوز، ع-3).
+    if p_payload ? 'customer_id' and jsonb_typeof(p_payload->'customer_id') <> 'null' then
+      if not exists (
+        select 1 from public.customers c
+        where c.id = (p_payload->>'customer_id')::uuid and c.shop_id = p_shop
+      ) then
+        return 'customer_not_found';
+      end if;
+    end if;
   end if;
 
   -- (٥) التحصيل: معرّف واحد = قيد واحد. التكرار رفض شكله «نجاح فعلي» على الجهاز.

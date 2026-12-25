@@ -23,7 +23,7 @@ as $$
                       'credit_without_customer', 'payment_exceeds_total',
                       'lines_diverged', 'rows_mismatch', 'bad_payload',
                       'collection_duplicate', 'entry_not_found', 'entry_not_voidable',
-                      'already_reversed', 'device_not_sale') then 'shared'
+                      'already_reversed', 'device_not_sale', 'customer_not_found') then 'shared'
     else 'owner'
   end;
 $$;

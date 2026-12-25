@@ -124,12 +124,20 @@ begin
     return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload', 'op_id', v_op_id);
   end if;
 
+  -- `sale_id` من الحمولة بيتقبل بس لو الفاتورة بتاعة محل العضو: الرد بيرجّع
+  -- `current` = لقطة الفاتورة، ولو أخدنا المعرّف على عماه أي جهاز يقدر يقرا
+  -- فاتورة محل تاني من رد العملية (مراجعة ميوز، ع-8 — تسريب بين المحلات).
   if payload ? 'sale_id' then
     begin
       v_sale_id := (payload->>'sale_id')::uuid;
     exception when others then
       v_sale_id := null;
     end;
+    if v_sale_id is not null and not exists (
+      select 1 from public.sales s where s.id = v_sale_id and s.shop_id = v_shop
+    ) then
+      v_sale_id := null;
+    end if;
   end if;
   v_before := case when v_sale_id is null then null else public.sale_snapshot(v_sale_id) end;
 

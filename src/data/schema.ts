@@ -145,6 +145,8 @@ const opLog = new Table({
 const reviewQueue = new Table({
   shop_id: column.text,
   op_id: column.text,
+  /** الفاتورة اللي العملية عليها (0046) — استعلام القفل بيفلتر بيها. */
+  sale_id: column.text,
   kind: column.text,
   payload: column.text,
   before_snapshot: column.text,
