@@ -164,6 +164,7 @@ export const REJECTION_KEYS: Record<string, string> = {
   refund_over_cap: 'rejectRefundOverCap',
   supplier_mismatch: 'rejectSupplierMismatch',
   not_reversible: 'rejectNotReversible',
+  supplier_inactive: 'rejectSupplierInactive',
   // إلغاء الرصيد الافتتاحي (0033): القيد مش موجود، أو على العميل قيود تانية.
   opening_balance_missing: 'rejectOpeningBalanceMissing',
   opening_balance_has_entries: 'rejectOpeningBalanceHasEntries',

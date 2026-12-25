@@ -192,6 +192,7 @@ export const arPhase5 = {
   rejectCategoryInactive: 'الفئة موقوفة — اختار فئة تانية.',
   rejectRefundOverCap: 'الرجوع النقدي أكبر من المبلغ اللي اتدفع فعلًا على الشراء.',
   rejectSupplierMismatch: 'المورد مش صاحب الشراء المربوط بالدفعة.',
+  rejectSupplierInactive: 'المورد موقوف — ما ينفعش يتسجل عليه شراء جديد.',
   rejectNotReversible: 'ده صف رجوع مش دفعة — ما ينفعش يتعدل أو يتلغى.',
   rejectOverCorrection: 'مجموع التصحيحات أكبر من كمية الهالك الأصلية.',
 } as const;

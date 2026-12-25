@@ -195,6 +195,13 @@ begin
       ) then
         return 'not_found';
       end if;
+      -- مورد موقوف ما يقبلش شراء جديد (زي فئة المصروف الموقوفة).
+      if p_kind = 'record_purchase' and not exists (
+        select 1 from public.suppliers s
+        where s.id = (p_payload->>'supplier_id')::uuid and s.shop_id = p_shop and s.active
+      ) then
+        return 'supplier_inactive';
+      end if;
     elsif p_kind = 'record_purchase' then
       return 'bad_payload';
     end if;
@@ -229,6 +236,11 @@ begin
     end if;
 
     if p_kind = 'record_purchase' then
+      -- جولة موس 1 (متوسط-1): دفعة أكبر من إجمالي الشراء كانت بتتكتب وتخلي
+      -- `purchase_paid_net` أكبر من الإجمالي، فالرجوع والإلغاء بيحسبوا غلط.
+      if coalesce((p_payload->>'paid')::int, 0) > coalesce((p_payload->>'total')::int, 0) then
+        return 'bad_amount';
+      end if;
       if coalesce((p_payload->>'paid')::int, 0) > 0 then
         if not public.is_valid_uuid_text(p_payload->'payment_id') then
           return 'bad_payload';

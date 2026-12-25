@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(49);
+select plan(51);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -573,6 +573,38 @@ select is(
      'base_rev', 0, 'reason', null)))->>'reason',
   'not_reversible',
   'إلغاء صف رجوع → not_reversible'
+);
+reset role;
+
+-- متوسط-1: دفعة أكبر من الإجمالي مرفوضة.
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000035',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000006',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'business_date', '2026-12-24', 'heads', null, 'net_grams', null,
+     'price_per_kg', null, 'total', 10000, 'paid', 20000,
+     'payment_id', 'a3000000-0000-4000-8000-0000000000ab', 'note', null)))->>'reason',
+  'bad_amount',
+  'شراء مدفوع أكتر من إجماليه → bad_amount'
+);
+
+-- متوسط-2: مورد موقوف ما يقبلش شراء جديد.
+reset role;
+update public.suppliers set active = false
+ where id = 'a1000000-0000-4000-8000-000000000002';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000036',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000007',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000002',
+     'business_date', '2026-12-24', 'heads', null, 'net_grams', null,
+     'price_per_kg', null, 'total', 10000, 'paid', 0, 'payment_id', null,
+     'note', null)))->>'reason',
+  'supplier_inactive',
+  'شراء على مورد موقوف → supplier_inactive'
 );
 reset role;
 
