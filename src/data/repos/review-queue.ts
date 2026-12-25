@@ -146,7 +146,8 @@ export interface SettleResult {
 export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promise<SettleResult> {
   const db = deps.db ?? (getDb() as unknown as QueueDb);
   const result: SettleResult = { approved: 0, rejected: 0 };
-  const ops = await listReviewOps(db);
+  // معاها الـblocked: قرار المالك لازم يحسمها هي كمان (مراجعة هليوم، حرج-2).
+  const ops = await listReviewOps(db, { includeBlocked: true });
 
   for (const op of ops) {
     let decision: DecisionRow | null;

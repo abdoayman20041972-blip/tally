@@ -62,8 +62,10 @@ function fakeDb(store: Store): QueueDb {
       throw new Error(`unhandled execute: ${sql}`);
     },
     async getAll<T>(sql: string): Promise<T[]> {
-      if (/FROM pending_ops WHERE status = 'review'/i.test(sql)) {
-        return store.pending_ops.filter((row) => row.status === 'review') as T[];
+      if (/FROM pending_ops WHERE status IN \('review','blocked'\)/i.test(sql)) {
+        return store.pending_ops.filter(
+          (row) => row.status === 'review' || row.status === 'blocked',
+        ) as T[];
       }
       throw new Error(`unhandled getAll: ${sql}`);
     },

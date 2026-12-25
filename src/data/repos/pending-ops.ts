@@ -250,9 +250,15 @@ export async function hasOpForTarget(db: QueueTx, table: string, id: string): Pr
 }
 
 /** العمليات المستنية موافقة المالك — الشاشات بتقفل الحقل اللي بيتحكم فيه. */
-export async function listReviewOps(db: QueueTx): Promise<PendingOp[]> {
+export async function listReviewOps(
+  db: QueueTx,
+  options: { includeBlocked?: boolean } = {},
+): Promise<PendingOp[]> {
+  // `blocked` عمليات مستنية قرار برضه (اتقفلت لأن اللي قبلها في المراجعة).
+  // حسم القرار لازم يشملها، وإلا تفضل عالقة للأبد (مراجعة هليوم، حرج-2).
+  const statuses = options.includeBlocked ? `('review','blocked')` : `('review')`;
   const rows = await db.getAll<OpRow>(
-    `SELECT * FROM pending_ops WHERE status = 'review' ORDER BY created_at`,
+    `SELECT * FROM pending_ops WHERE status IN ${statuses} ORDER BY created_at`,
     [],
   );
   return rows.map(parseOp);
