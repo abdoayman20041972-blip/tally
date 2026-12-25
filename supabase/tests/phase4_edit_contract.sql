@@ -91,7 +91,7 @@ select is(
      'on_credit', 3000,
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000001',
      'settle', 'credit'
-   ))->>'status',
+   ))->>'status'),
   'applied',
   'الحالة 1: تعديل لتحت بعد تحصيل → applied'
 );
@@ -160,7 +160,7 @@ select is(
        'removed', false)),
      'total', 6000, 'paid_cash', 2000, 'on_credit', 4000,
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000001'
-   ))->>'reason',
+   ))->>'reason'),
   'stale_base',
   'أساس قديم → مراجعة stale_base'
 );
@@ -183,7 +183,7 @@ select is(
        'removed', false)),
      'total', 5000, 'paid_cash', 2000, 'on_credit', 3000,
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000001'
-   ))->>'reason',
+   ))->>'reason'),
   'no_change',
   'حفظ بدون تغيير → no_change'
 );
@@ -238,7 +238,7 @@ select is(
      'total', 6000, 'paid_cash', 6000, 'on_credit', 0,
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000001',
      'settle', 'credit'
-   ))->>'status',
+   ))->>'status'),
   'applied',
   'الحالة 3: تعديل بيقلل النقدي والآجل → applied'
 );
@@ -273,7 +273,7 @@ select is(
      'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000002'),
      'settle', 'refund',
      'refund_amount', 6000
-   ))->>'status',
+   ))->>'status'),
   'applied',
   'إلغاء فاتورة مع رد الفائض نقدي → applied'
 );
@@ -316,7 +316,7 @@ select is(
      'base_rev', 2,
      'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000002'),
      'settle', 'credit'
-   ))->>'reason',
+   ))->>'reason'),
   'sale_already_void',
   'إلغاء فاتورة ملغاة → sale_already_void'
 );
@@ -329,7 +329,7 @@ select is(
      'performed_at', now(),
      'entry_id', 'd4d4d4d4-0000-4000-8000-000000000032',
      'device_code', 'A1'
-   ))->>'status',
+   ))->>'status'),
   'applied',
   'إلغاء تحصيل → applied'
 );
@@ -378,7 +378,7 @@ select is(
      'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000001'),
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000002',
      'settle', 'credit'
-   ))->>'status',
+   ))->>'status'),
   'applied',
   'تغيير عميل الفاتورة → applied'
 );
@@ -453,7 +453,7 @@ select is(
      'total', 15000, 'paid_cash', 0, 'on_credit', 15000,
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000001',
      'settle', 'credit'
-   ))->>'status',
+   ))->>'status'),
   'applied',
   'كاشير بـfix_weight يعدّل الكمية → applied (الدفع مش تغيير مستقل)'
 );
@@ -485,7 +485,7 @@ select is(
      'total', 18000, 'paid_cash', 0, 'on_credit', 18000,
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000001',
      'settle', 'credit'
-   ))->>'reason',
+   ))->>'reason'),
   'permission_denied',
   'تغيير سعر من غير fix_price → permission_denied'
 );
@@ -507,7 +507,7 @@ select is(
      'total', 5000, 'paid_cash', 2000, 'on_credit', 3000,
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000002',
      'settle', 'credit'
-   ))->>'reason',
+   ))->>'reason'),
   'not_sale_owner',
   'كاشير على فاتورة زميله → not_sale_owner'
 );
@@ -538,7 +538,7 @@ select is(
      'total', 16000, 'paid_cash', 0, 'on_credit', 16000,
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000001',
      'settle', 'credit'
-   ))->>'reason',
+   ))->>'reason'),
   'past_window',
   'كاشير بعد المهلة → past_window رفض'
 );
@@ -593,7 +593,7 @@ select is(
      'total', 11000, 'paid_cash', 0, 'on_credit', 11000,
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000001',
      'settle', 'credit'
-   ))->>'reason',
+   ))->>'reason'),
   'late_arrival',
   'اتعملت جوه المهلة ووصلت بعدها → late_arrival مراجعة'
 );
@@ -625,7 +625,7 @@ select is(
      'amount', 2000,
      'reason', 'خطأ في الحساب',
      'device_code', 'A1'
-   ))->>'status',
+   ))->>'status'),
   'applied',
   'المالك بيسامح 20 من الدين'
 );
@@ -660,7 +660,7 @@ select is(
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000001',
      'amount', 100,
      'device_code', 'A1'
-   ))->>'reason',
+   ))->>'reason'),
   'reason_required',
   'مسامحة بلا سبب مرفوضة'
 );

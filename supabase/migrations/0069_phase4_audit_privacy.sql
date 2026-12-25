@@ -100,15 +100,19 @@ create policy entity_revisions_select on public.entity_revisions
   for select to authenticated
   using (public.can_view_revision(shop_id, entity_type, sale_owner_id));
 
--- سجل العمليات: المشترك، أو من عنده رؤية سجلات الكاشيرين، أو صفوفه هو.
+-- سجل العمليات: صفوفه هو، أو من عنده رؤية سجلات الكاشيرين.
+--
+-- بند 9 في الخطة بيكتب `scope = 'shared' OR ...`، وده بيرجّع قرار 0028 (الكاشير
+-- بيشوف عملياته هو بس، ورؤية الكل صلاحية للمالك) لورا. القرار المسجل في
+-- DECISIONS.md (23 ديسمبر) أحدث وأخص، فالمشروط بقى زي 0028 — والتغيير الوحيد
+-- في المرحلة 4 إن الممنوح `can_view_all_logs` بيشوف الكل زي المالك.
 drop policy if exists op_log_select on public.op_log;
 create policy op_log_select on public.op_log
   for select to authenticated
   using (
     public.is_active_member(shop_id)
     and (
-      scope = 'shared'
-      or public.member_can_view_all_logs(shop_id)
+      public.member_can_view_all_logs(shop_id)
       or "by" = auth.uid()
     )
   );

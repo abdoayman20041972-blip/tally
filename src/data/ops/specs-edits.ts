@@ -11,101 +11,11 @@
  * وبتنزل بالمزامنة — نفس قاعدة `record_opening_balance` في المرحلة 2: لو
  * كتبناها محليًا بمعرّف محلي، وصل صف السيرفر تاني وبقى عندنا قيدين لنفس الحركة.
  */
-import type { OpSpec, OpTx } from './types';
-import { num, text, updateRow, upsertRow } from './helpers';
-import {
-  DEPENDS_ON_MAX,
-  EDIT_LINES_MAX,
-  EDIT_LINES_MIN,
-  EDIT_QTY_MAX,
-  EDIT_TOTAL_MAX,
-  FORGIVE_REASON_MAX,
-  FORGIVE_REASON_MIN,
-  piastres,
-  PRICE_MAX,
-  PRICE_MIN,
-} from './limits';
-import { lineTotal, type Unit } from '../../domain/edit';
-
-interface LineInput {
-  lineId: string;
-  productId: string | null;
-  qty: number;
-  unit: Unit;
-  price: number;
-  originalPrice: number;
-  removed: boolean;
-}
-
-const UNITS = new Set(['kg', 'piece', 'head']);
-
-function readLines(raw: unknown): LineInput[] | null {
-  if (!Array.isArray(raw)) return null;
-  if (raw.length < EDIT_LINES_MIN || raw.length > EDIT_LINES_MAX) return null;
-  const seen = new Set<string>();
-  const lines: LineInput[] = [];
-  for (const item of raw) {
-    const row = (item ?? {}) as Record<string, unknown>;
-    const lineId = text(row.lineId);
-    const unit = text(row.unit);
-    const qty = num(row.qty);
-    const price = num(row.price);
-    const original = num(row.originalPrice);
-    const removed = row.removed;
-    if (!lineId || seen.has(lineId)) return null;
-    if (!unit || !UNITS.has(unit)) return null;
-    if (qty === null || !piastres(qty, 0, EDIT_QTY_MAX)) return null;
-    if (price === null || !piastres(price, PRICE_MIN, PRICE_MAX)) return null;
-    if (original === null || !piastres(original, 0, PRICE_MAX)) return null;
-    if (typeof removed !== 'boolean') return null;
-    if (!removed && qty < 1) return null;
-    seen.add(lineId);
-    lines.push({
-      lineId,
-      productId: text(row.productId),
-      qty,
-      unit: unit as Unit,
-      price,
-      originalPrice: original,
-      removed,
-    });
-  }
-  return lines;
-}
-
-function readSnapshot(raw: unknown): Record<string, unknown> | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const snapshot = raw as Record<string, unknown>;
-  const rev = num(snapshot.rev);
-  const total = num(snapshot.total);
-  const paid = num(snapshot.paid_cash);
-  const credit = num(snapshot.on_credit);
-  const digest = text(snapshot.lines_digest);
-  if (rev === null || total === null || paid === null || credit === null || !digest) return null;
-  return snapshot;
-}
-
-function dependsOn(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((value): value is string => typeof value === 'string').slice(0, DEPENDS_ON_MAX);
-}
-
-function settleOf(raw: unknown): 'credit' | 'refund' {
-  return raw === 'refund' ? 'refund' : 'credit';
-}
-
-/** مصالحة متعددة الكيانات (بند 2): `current.tables` بترجّع صفوف الفاتورة. */
-export async function restoreTables(tx: OpTx, current: Record<string, unknown>): Promise<void> {
-  const tables = (current.tables ?? {}) as Record<string, unknown>;
-  for (const [table, rows] of Object.entries(tables)) {
-    if (!Array.isArray(rows)) continue;
-    for (const row of rows) {
-      if (row && typeof row === 'object') {
-        await upsertRow(tx, table, row as Record<string, unknown>);
-      }
-    }
-  }
-}
+import type { OpSpec } from './types';
+import { num, text, updateRow } from './helpers';
+import { EDIT_TOTAL_MAX, FORGIVE_REASON_MAX, FORGIVE_REASON_MIN, piastres } from './limits';
+import { lineTotal } from '../../domain/edit';
+import { dependsOn, readLines, readSnapshot, restoreTables, settleOf } from './edits-shared';
 
 const editSale: OpSpec = {
   kind: 'edit_sale',
@@ -165,14 +75,15 @@ const editSale: OpSpec = {
       ).map((row) => row.id),
     );
     for (const line of lines) {
-      const total0 = lineTotal(line.unit, line.qty, line.price);
+      const amount = lineTotal(line.unit, line.qty, line.price);
+      const removedAt = line.removed ? new Date().toISOString() : null;
       if (existing.has(line.lineId)) {
         await updateRow(tx, 'sale_lines', line.lineId, {
           qty: line.qty,
           unit: line.unit,
           price_snapshot: line.price,
-          line_total: total0,
-          removed_at: line.removed ? new Date().toISOString() : null,
+          line_total: amount,
+          removed_at: removedAt,
         });
       } else {
         await tx.execute(
@@ -188,8 +99,8 @@ const editSale: OpSpec = {
             line.qty,
             line.originalPrice,
             line.price,
-            total0,
-            line.removed ? new Date().toISOString() : null,
+            amount,
+            removedAt,
           ],
         );
       }

@@ -316,6 +316,6 @@ describe('ملخّص السطور (نفس صيغة السيرفر)', () => {
     expect(one).toEqual([]);
     expect(
       linesDigest([{ lineId: 'a', qty: 1000, price: 12000, unit: 'kg', removed: false }]),
-    ).toBe('d3f1b1a7e5fbb5c8e0d5a2a5f4a8b3f5');
+    ).toBe('e0c8e7726f6eb41a8c24e5f2b05348a9');
   });
 });

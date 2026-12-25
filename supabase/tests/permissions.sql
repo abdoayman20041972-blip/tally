@@ -528,11 +528,12 @@ select is(
   'active cashier sees own shop devices, settings, own op_log rows only and own review rows'
 );
 
--- 46. والـ19 صلاحية الافتراضية اللي seed_cashier_permissions كتبها للمحل.
+-- 46. والـ21 صلاحية الافتراضية اللي seed_cashier_permissions كتبها للمحل
+--     (19 من المرحلة 1 + change_customer وrefund_customer_credit من 0067).
 select is(
   (select count(*)::int from public.cashier_permissions),
-  19,
-  'active cashier sees the 19 seeded cashier permissions of the shop'
+  21,
+  'active cashier sees the 21 seeded cashier permissions of the shop'
 );
 reset role;
 

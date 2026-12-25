@@ -225,7 +225,7 @@ select is(
 -- ---------- بطاقة أساسها اتغير ----------
 -- بطاقة تعديل على الفاتورة الأولى بأساس قديم (rev 0)، والفاتورة اتغيرت بعده.
 reset role;
-update public.sales s set rev = 5, total = 7000
+update public.sales s set rev = 5, total = 7000, on_credit = 7000
 where s.id = 'd5d5d5d5-0000-4000-8000-000000000001';
 
 insert into public.review_queue
