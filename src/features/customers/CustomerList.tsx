@@ -33,6 +33,8 @@ export interface CustomerListProps {
   onCancelOpeningBalance: (row: CustomerRow) => void;
   /** سداد دين (المرحلة 3): صلاحية collect_debt. */
   canCollect: boolean;
+  /** إلغاء تحصيل: بيفتح نفس الورقة، فمن معاه الإلغاء بس لازم يوصلها (ع-21). */
+  canVoidCollection: boolean;
   onCollect: (row: CustomerRow) => void;
   /** تصحيح الرصيد الافتتاحي (مالك بس، ولازم قيد افتتاحي موجود). */
   canAdjust: boolean;
@@ -59,6 +61,7 @@ export function CustomerList({
   onOpeningBalance,
   onCancelOpeningBalance,
   canCollect,
+  canVoidCollection,
   onCollect,
   canAdjust,
   onAdjust,
@@ -128,7 +131,7 @@ export function CustomerList({
                   </Button>
                 </>
               ) : null}
-              {canCollect ? (
+              {canCollect || canVoidCollection ? (
                 <Button variant="secondary" onClick={() => onCollect(row)}>
                   {t('collectTitle')}
                 </Button>

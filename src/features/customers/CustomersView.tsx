@@ -112,6 +112,7 @@ export function CustomersView(props: CustomersViewProps) {
             onOpeningBalance={props.onOpeningBalance}
             onCancelOpeningBalance={props.onCancelOpeningBalance}
             canCollect={props.canCollect}
+            canVoidCollection={props.canVoidCollection}
             onCollect={props.onCollect}
             canAdjust={props.canAdjust}
             onAdjust={props.onAdjust}
