@@ -1282,8 +1282,10 @@ declare
   v_reason text;
   v_batch boolean;
 begin
-  -- نوع إلغاء الرصيد الافتتاحي ليه نسخته (0033): بنحوّله عليها بدل ما ننسخ منطقها.
-  if v_kind = 'cancel_opening_balance' then
+  -- كل الأنواع التانية (بما فيها `cancel_opening_balance`) بتفضل على سلسلة
+  -- 0032 + 0033 بالحرف. النسخة اللي فوق دي مبنية على 0031، والنسخ الكامل كان
+  -- بيسقط تعديلات 0032 (إعادة الإرسال) — فبنحوّل بدل ما ننسخ.
+  if coalesce(v_kind, '') not in ('record_stock_count', 'set_opening_zero_ack') then
     return public.apply_operation_0033(payload);
   end if;
   if v_user is null then

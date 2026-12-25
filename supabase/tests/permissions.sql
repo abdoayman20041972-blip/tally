@@ -64,6 +64,7 @@ select is(
    from information_schema.table_privileges
    where table_schema = 'public' and grantee = 'authenticated'),
   array[
+    'cash_flow:SELECT',
     'cashier_permissions:SELECT',
     'client_errors:INSERT',
     'customer_ledger:SELECT',
@@ -80,7 +81,7 @@ select is(
     'stock_count_lines:SELECT',
     'stock_counts:SELECT'
   ]::text[],
-  'authenticated: exactly these 15 table privileges, nothing else'
+  'authenticated: exactly these 16 table privileges (view included), nothing else'
 );
 
 -- 6-11. جداول المرحلة 1: قراءة بس، ومفيش كتابة مباشرة (الكتابة من apply_operation).
