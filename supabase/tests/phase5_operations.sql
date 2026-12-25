@@ -742,14 +742,14 @@ select is(
   'applied',
   'إلغاء الدفعة التانية بعد رجوع سابق → applied'
 );
--- (ب) العكس فوق صافي المدفوع مرفوض.
+-- (ب) العكس عند سقف صافي المدفوع بالظبط مسموح (السقف مش حاجز على الحد).
 select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'void_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000047',
      'payment_id', 'a3000000-0000-4000-8000-0000000000ad', 'base_rev', 0,
-     'reason', 'خطأ إدخال')))->>'reason',
-  'refund_over_cap',
-  'إلغاء دفعة أكبر من صافي المدفوع → refund_over_cap'
+     'reason', 'خطأ إدخال')))->>'status',
+  'applied',
+  'إلغاء دفعة عند سقف صافي المدفوع → applied'
 );
 reset role;
 
