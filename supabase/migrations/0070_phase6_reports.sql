@@ -758,10 +758,14 @@ begin
         return 'bad_payload';
       end if;
     end if;
-    -- تاريخ العد لازم يقع في الشهر المستهدف (بتوقيت القاهرة): جرد «يناير»
-    -- بتاريخ عد في مارس بيدخل الشهر الغلط في الافتتاحي/الختامي.
-    if to_char(v_counted_at at time zone 'Africa/Cairo', 'YYYY-MM')
-       <> (p_payload->>'target_month') then
+    -- تاريخ العد لازم يقع في الشهر المستهدف أو في أول 5 أيام اللي بعده (بتوقيت
+    -- القاهرة): الحالة الطبيعية إن المالك يعدّ الشهر اللي فات في أول أيام الشهر
+    -- الجديد، فعدّ الشهر ده بتاريخ النهاردة لازم يعدّي.
+    if (v_counted_at at time zone 'Africa/Cairo')::date
+         < ((p_payload->>'target_month') || '-01')::date
+       or (v_counted_at at time zone 'Africa/Cairo')::date
+         > (((p_payload->>'target_month') || '-01')::date + interval '1 month'
+            + interval '4 days')::date then
       return 'counted_at_out_of_month';
     end if;
     -- سقف الإجمالي: كل سطر جوه حدوده والمجموع ممكن يعدّي سقف العمود `integer`.

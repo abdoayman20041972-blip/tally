@@ -165,6 +165,7 @@ export const REJECTION_KEYS: Record<string, string> = {
   ack_not_past: 'rejectAckNotPast',
   ack_conflicts_count: 'rejectAckConflictsCount',
   ack_exists: 'rejectAckExists',
+  counted_at_out_of_month: 'rejectCountedAtOutOfMonth',
 };
 
 export function rejectionKey(reason: string): string {

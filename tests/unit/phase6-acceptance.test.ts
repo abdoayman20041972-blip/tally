@@ -72,6 +72,8 @@ function january(counts: CountRow[], acks: AckRow[] = []) {
     cash: JANUARY_CASH,
     retro: { count: 1, amount: -2000 },
     waste: { qty: 3, value: 300 },
+    topProducts: [],
+    badDates: { count: 0, samples: [] },
     debts: { customers: 37000, suppliers: 16000, asOf: '2026-02-01' },
     completeness: clean,
     computedAt: '2026-02-01T09:00:00.000Z',

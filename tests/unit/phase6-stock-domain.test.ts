@@ -76,6 +76,7 @@ describe('دومين الجرد (بند 1)', () => {
       sourceMonth: '2025-12',
       gapDays: 0,
       assumedZero: false,
+      partial: false,
     });
   });
 

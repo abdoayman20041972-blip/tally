@@ -186,6 +186,14 @@ export interface DebtsSnapshot {
   asOf: string;
 }
 
+/** صنف في الشهر: الكمية والوحدة والقيمة (بند 5: مرتبة بالقيمة). */
+export interface TopProduct {
+  name: string;
+  qty: number;
+  unit: string;
+  value: number;
+}
+
 export interface MonthlyInput {
   month: string;
   sales: number;
@@ -196,6 +204,8 @@ export interface MonthlyInput {
   cash: CashRow[];
   retro: RetroAdjustment;
   waste: WasteInfo;
+  topProducts: TopProduct[];
+  badDates: { count: number; samples: string[] };
   completeness: Completeness;
   debts: DebtsSnapshot;
   /** «محسوب في …» — وقت الحساب. */
@@ -218,6 +228,8 @@ export interface MonthlyReport {
   movement: CashMovement;
   retro: RetroAdjustment;
   waste: WasteInfo;
+  topProducts: TopProduct[];
+  badDates: { count: number; samples: string[] };
   debts: DebtsSnapshot;
   computedAt: string;
 }
@@ -259,6 +271,8 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
     movement: cashMovement(input.cash),
     retro: input.retro,
     waste: input.waste,
+    topProducts: input.topProducts,
+    badDates: input.badDates,
     debts: input.debts,
     computedAt: input.computedAt,
   };

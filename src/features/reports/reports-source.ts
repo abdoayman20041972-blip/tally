@@ -11,6 +11,8 @@ import { listProducts, type ProductRow } from '../../data/repos/products';
 import { listCustomers } from '../../data/repos/customers';
 import {
   readBadDates,
+  readBadDateSamples,
+  readTopProducts,
   readCashFlow,
   readCreditTotal,
   readDebts,
@@ -115,6 +117,8 @@ export const reportsSource: ReportsSource = {
       waste,
       debts,
       badDates,
+      badSamples,
+      topProducts,
       queue,
       pending,
     ] = await Promise.all([
@@ -128,6 +132,8 @@ export const reportsSource: ReportsSource = {
       readWaste(shopId, from, to),
       readDebts(shopId, todayInCairo()),
       readBadDates(shopId, from, to, todayInCairo()),
+      readBadDateSamples(shopId, from, to, todayInCairo()),
+      readTopProducts(shopId, from, to),
       queueState(),
       listPendingStockCounts(),
     ]);
@@ -144,6 +150,8 @@ export const reportsSource: ReportsSource = {
       cash,
       retro,
       waste,
+      topProducts,
+      badDates: { count: badDates, samples: badSamples },
       debts,
       computedAt: new Date().toISOString(),
       completeness: completeness({

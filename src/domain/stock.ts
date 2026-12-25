@@ -86,11 +86,17 @@ export function pickCountForMonth(counts: CountRow[], month: string): CountRow |
     (count) => count.status === 'accepted' && count.targetMonth === month,
   );
   if (candidates.length === 0) return null;
-  const newest = [...candidates].sort(compareNewest)[0] ?? null;
-  // الاستبدال بيغلب الترتيب: جرد جديد بيستبدل المعتمد يبقى هو المعتمد حتى لو
-  // تاريخ عدّه أقدم (المستخدم أكد الاستبدال صراحةً).
-  const tip = candidates.find((count) => count.supersedesId === newest?.id);
-  return tip ?? newest;
+  let current = [...candidates].sort(compareNewest)[0] ?? null;
+  // الاستبدال بيغلب الترتيب: بنمشي لآخر سلسلة الاستبدال (مش خطوة واحدة)، لأن
+  // جرد جديد ممكن يستبدل اللي استبدل الأول، وتاريخ عدّه أقدم من الترتيب.
+  const seen = new Set<string>();
+  for (;;) {
+    if (!current || seen.has(current.id)) return current;
+    seen.add(current.id);
+    const next = candidates.find((count) => count.supersedesId === current?.id);
+    if (!next) return current;
+    current = next;
+  }
 }
 
 function compareNewest(left: CountRow, right: CountRow): number {

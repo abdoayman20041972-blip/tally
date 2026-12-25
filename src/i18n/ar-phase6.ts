@@ -55,6 +55,10 @@ export const arPhase6 = {
   monthlyAssumedZero: 'بإقرار: ختامي الشهر اللي قبله صفر',
   monthlyOpeningFrom: 'من جرد {month}',
   monthlyPartial: 'جرد ناقص: {count} صنف',
+  monthlyTop: 'أصناف الشهر (بالقيمة)',
+  monthlyBadDates: '{count} صف بتاريخ غير صالح — أمثلة: {samples}',
+  monthlyGapDays: 'فجوة {days} يوم',
+  monthlyLastSync: 'آخر مزامنة: {at}',
   monthlyExtras: 'تفاصيل إضافية',
   monthlyRetro: 'تعديلات واردة',
   monthlyRetroHint: '{count} إلغاء لصفوف شهور تانية — سطر معلومات مش داخل في المكسب',
@@ -130,5 +134,7 @@ export const arPhase6 = {
   rejectMonthInFuture: 'مينفعش تجرد شهر لسه ما جاش.',
   rejectAckNotPast: 'الإقرار لشهر سابق بس، مش للشهر الجاري.',
   rejectAckConflictsCount: 'الشهر اللي قبله له جرد معتمد، فختاميه معروف — مفيش إقرار بصفر.',
+  rejectCountedAtOutOfMonth:
+    'تاريخ العد لازم يكون في الشهر اللي بتجرده أو في أول 5 أيام اللي بعده.',
   rejectAckExists: 'فيه إقرار شغال للشهر ده بالفعل.',
 } as const;

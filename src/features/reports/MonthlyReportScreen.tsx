@@ -95,6 +95,24 @@ export function MonthlyReportScreen({ source }: { source: ReportsSource }) {
         ) : null}
       </div>
       <div className="card">
+        <h2 className="card__title">{t('monthlyTop')}</h2>
+        {report.topProducts.length === 0 ? (
+          <p className="muted">{t('stmtEmpty')}</p>
+        ) : (
+          <div className="product-list">
+            {report.topProducts.map((item) => (
+              <div className="product-row" key={`${item.name}-${item.unit}`}>
+                <span>{item.name}</span>
+                <span className="muted">
+                  {item.qty} {item.unit}
+                </span>
+                <MoneyText piastres={item.value} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="card">
         <h2 className="card__title">{t('monthlyExtras')}</h2>
         <div className="product-list">
           <Line
@@ -106,6 +124,20 @@ export function MonthlyReportScreen({ source }: { source: ReportsSource }) {
           <Line label={t('monthlyDebts')} value={report.debts.customers} hint={report.debts.asOf} />
           <Line label={t('monthlySupplierDue')} value={report.debts.suppliers} />
         </div>
+        {report.opening.gapDays > 0 ? (
+          <p className="muted">{t('monthlyGapDays', { days: report.opening.gapDays })}</p>
+        ) : null}
+        {report.badDates.count > 0 ? (
+          <p className="banner banner--warning">
+            {t('monthlyBadDates', {
+              count: report.badDates.count,
+              samples: report.badDates.samples.join('، '),
+            })}
+          </p>
+        ) : null}
+        {report.completeness.lastSyncAt ? (
+          <p className="muted">{t('monthlyLastSync', { at: report.completeness.lastSyncAt })}</p>
+        ) : null}
       </div>
       <div className="save-bar">
         <Button onClick={() => void copy()}>{copied ? t('copyDone') : t('copyMonth')}</Button>
