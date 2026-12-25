@@ -312,7 +312,10 @@ begin
     perform set_config('app.acting_user', v_performer::text, true);
     -- موافقة المالك على بطاقة تأخر/جهاز: بتعدّي المهلة والجهاز بس، وبصلاحية
     -- المنفّذ نفسه (مراجعة ميوز، جولة 2 عالي-5).
-    if v_row.reason in ('late_arrival', 'owner_changed') then
+    -- البطاقة اللي اتولدت من إعادة تأسيس أساس: المالك أسسها بنفسه، فقراره
+    -- بيعتمد من غير ما المهلة أو الجهاز يرجّعوا نفس السبب في حلقة stale
+    -- (مراجعة ميوز، جولة 2 عالي-4).
+    if v_row.reason in ('late_arrival', 'owner_changed') or v_row.supersedes_op_id is not null then
       perform set_config('app.review_approval', 'on', true);
     end if;
     v_reason := public.validate_operation(v_shop, v_role_for_check, v_row.kind, v_payload);
@@ -377,6 +380,16 @@ begin
     update public.applied_ops a
     set status = case when p_decision = 'approve' then 'applied' else 'rejected' end
     where a.id = v_row.supersedes_op_id;
+    -- وصف المراجعة الأصلي بيتقفل كمان: من غير كده بيفضل pending/superseded،
+    -- فالعميل بيعتبره شغل مفتوح والفاتورة تفضل مقفولة على صاحبها للأبد
+    -- (مراجعة ميوز، جولة 2 عالي-2).
+    update public.review_queue r
+    set status = case when p_decision = 'approve' then 'approved' else 'rejected' end,
+        state = 'superseded',
+        decided_by = v_user,
+        decided_at = now(),
+        decision_note = 'superseded_by:' || p_op_id::text
+    where r.op_id = v_row.supersedes_op_id and r.status = 'pending';
   end if;
 
   update public.review_queue r

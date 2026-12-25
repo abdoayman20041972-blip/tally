@@ -163,12 +163,14 @@ export async function decideReview(
 
 interface DecisionRow {
   status: string;
+  state: string | null;
   decision_note: string | null;
   reason: string | null;
   before_snapshot: string | null;
 }
 
-const DECISION_SQL = `SELECT status, decision_note, reason, before_snapshot FROM review_queue WHERE op_id = ?`;
+const DECISION_SQL = `SELECT status, state, decision_note, reason, before_snapshot
+  FROM review_queue WHERE op_id = ?`;
 
 export interface SettleResult {
   approved: number;
@@ -201,7 +203,9 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
       logError('review.settle', error);
       return result;
     }
-    if (!decision || decision.status === 'pending') continue;
+    // المستبدَلة بتتقفل مع قرار البديلة (السيرفر بيقفلها الآن)؛ لو لسه pending
+    // على الجهاز بنتخطاها عشان ما تفضلش شغل مفتوح للأبد (جولة 2 عالي-2).
+    if (!decision || decision.status === 'pending' || decision.state === 'superseded') continue;
 
     if (decision.status === 'approved') {
       await db.writeTransaction(async (tx: QueueTx) => {
@@ -258,7 +262,7 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
 /** عدد صفوف المراجعة المعلّقة على الجهاز — بما فيها اللي جاية من جهاز تاني. */
 export async function countPendingReviewItems(): Promise<number> {
   const row = await getDb().getOptional<{ n: number }>(
-    `SELECT count(*) AS n FROM review_queue WHERE status = 'pending'`,
+    `SELECT count(*) AS n FROM review_queue WHERE status = 'pending' AND state <> 'superseded'`,
     [],
   );
   return row?.n ?? 0;
