@@ -31,6 +31,7 @@ declare
   v_stored text;
   v_reply jsonb;
   v_reason text;
+  v_review_reason text;
   v_rows int := 0;
   v_expected int := 1;
   v_sale_id uuid;
@@ -156,12 +157,16 @@ begin
     v_reason := 'bad_payload';
   end;
   if v_reason is not null then
-    if v_reason = 'permission_denied' then
+    -- طلب استلام الكاشير مراجعة بسبب خاص، مش رفض: المالك هو اللي بيقرر
+    -- (قرار 2026-12-25). باقي أسباب الشكل والصلاحيات لسه رفضًا.
+    if v_reason in ('permission_denied', 'take_over_request') then
+      v_review_reason := case when v_reason = 'permission_denied'
+                              then 'permission_pending' else v_reason end;
       perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, v_before,
-                                   'permission_pending');
+                                   v_review_reason);
       update public.review_queue q
       set sale_id = v_sale_id where q.op_id = v_op_id;
-      return jsonb_build_object('status', 'review', 'reason', 'permission_pending',
+      return jsonb_build_object('status', 'review', 'reason', v_review_reason,
                                 'op_id', v_op_id, 'current', v_before);
     end if;
     perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, v_reason,
