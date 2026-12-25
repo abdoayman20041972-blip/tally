@@ -81,3 +81,22 @@ streams:
     auto_subscribe: true
     queries:
       - SELECT * FROM entity_revisions WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL)
+
+  # ---------- المرحلة 6: الجرد والإقرار (0070) ----------
+  # المالك بس: نفس شرط سياسة القراءة في 0070 (`is_shop_owner`). النسخ المباشر
+  # مش بيطبق RLS، فالفلتر لازم يكون جوه الاستريم — وإلا جرد المالك ينزل على
+  # جهاز الكاشير.
+  stock_counts:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM stock_counts WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL)
+
+  stock_count_lines:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM stock_count_lines WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL)
+
+  opening_zero_acks:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM opening_zero_acks WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL)
