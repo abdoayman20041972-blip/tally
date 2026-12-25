@@ -173,6 +173,12 @@ export const arPhase3 = {
   saleErrCollectionNotVoidable: 'القيد ده مش تحصيل.',
   saleErrCollectionWindow: 'نافذة الإلغاء (30 يوم) خلصت — محتاج موافقة المالك.',
   saleErrRows: 'حصل خطأ في التسجيل — بنعيد مرة واحدة.',
+  saleDeviceMissingTitle: 'الجهاز مش متسجّل',
+  saleDeviceMissingHint: 'سجّل كود الجهاز الأول قبل ما تبيع — رقم الفاتورة مبني على الكود.',
+  saleDevicePendingTitle: 'الجهاز مستني موافقة',
+  saleDevicePendingHint:
+    'تسجيل الجهاز لسه ما اتنفّذش على السيرفر. استنى الموافقة أو راجع شاشة إعداد الجهاز.',
+  saleDeviceGoSetup: 'شاشة إعداد الجهاز',
   reviewKindOpenSale: 'فتح فاتورة',
   reviewKindAddSaleLine: 'إضافة سطر',
   reviewKindUpdateSaleLine: 'تعديل سطر',

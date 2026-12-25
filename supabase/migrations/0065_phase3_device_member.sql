@@ -22,7 +22,16 @@ set search_path = public, pg_temp
 as $$
   select coalesce((
     select case
+      -- الجهاز غير المربوط: شغال زي قبل كده.
       when d.member_id is null then true
+      -- المالك بيشتغل على أي جهاز في محلّه، حتى لو كاشير سجّله: محل صغير
+      -- بجهاز أو اتنين، وقفل المالك على جهازه مش حماية (مراجعة GLM، عالي-1).
+      when exists (
+        select 1 from public.shop_members o
+        where o.shop_id = p_shop and o.user_id = p_user and o.role = 'owner'
+          and o.active and o.removed_at is null
+      ) then true
+      -- الكاشير مربوط بجهازه: ما يشتغلش على جهاز عضو تاني.
       else exists (
         select 1 from public.shop_members m
         where m.id = d.member_id and m.user_id = p_user and m.shop_id = p_shop
