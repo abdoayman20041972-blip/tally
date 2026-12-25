@@ -631,12 +631,17 @@ select is(
   'إلغاء بـcredit مع refund_amount → bad_payload'
 );
 
--- تغيير المورد مع settle في نفس الطلب.
+-- تغيير المورد مع settle في نفس الطلب (مورد مختلف فعلًا).
+reset role;
+update public.suppliers set active = true where id = 'a1000000-0000-4000-8000-000000000002';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
 select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'edit_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000039',
-     'purchase_id', 'a2000000-0000-4000-8000-000000000005', 'base_rev', 0,
-     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005',
+     'base_rev', (select rev from public.purchases where id = 'a2000000-0000-4000-8000-000000000005'),
+     'supplier_id', 'a1000000-0000-4000-8000-000000000002',
      'settle', 'refund', 'refund_amount', null, 'reason', null)))->>'reason',
   'bad_payload',
   'تعديل بتغيير مورد مع settle → bad_payload'
@@ -647,7 +652,8 @@ reset role;
 select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'edit_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000040',
-     'purchase_id', 'a2000000-0000-4000-8000-000000000005', 'base_rev', 0,
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005',
+     'base_rev', (select rev from public.purchases where id = 'a2000000-0000-4000-8000-000000000005'),
      'total', 80000, 'settle', 'refund', 'refund_amount', 30000, 'reason', null)))->>'reason',
   'refund_over_cap',
   'تعديل بتقليل الإجمالي مع رجوع أكبر من الفرق → refund_over_cap'
