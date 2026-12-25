@@ -28,7 +28,7 @@ const setSaleNote: OpSpec = {
     await updateRow(tx, 'sales', saleId, { note: (values.note ?? null) as string | null });
     await bumpRev(tx, saleId);
   },
-  touched: () => ['note'],
+  touched: () => ['note', 'rev'],
 };
 
 const takeOverOpenSale: OpSpec = {
@@ -52,7 +52,7 @@ const takeOverOpenSale: OpSpec = {
     });
     await bumpRev(tx, saleId);
   },
-  touched: () => ['owner_device_code', 'taken_over_by', 'taken_over_at'],
+  touched: () => ['owner_device_code', 'taken_over_by', 'taken_over_at', 'rev'],
 };
 
 const voidOpenSale: OpSpec = {
@@ -79,7 +79,7 @@ const voidOpenSale: OpSpec = {
     });
     await bumpRev(tx, saleId);
   },
-  touched: () => ['status', 'voided_at', 'voided_by', 'void_reason'],
+  touched: () => ['status', 'voided_at', 'voided_by', 'void_reason', 'rev'],
 };
 
 export const SALE_STATUS_SPECS: OpSpec[] = [setSaleNote, takeOverOpenSale, voidOpenSale];

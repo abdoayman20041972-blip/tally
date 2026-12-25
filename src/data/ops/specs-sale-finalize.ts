@@ -134,6 +134,7 @@ const finalizeSale: OpSpec = {
     'status',
     'customer_id',
     'over_limit',
+    'rev',
   ],
 };
 

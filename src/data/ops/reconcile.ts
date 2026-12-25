@@ -115,6 +115,14 @@ export async function reconcileOp(
   if (current && spec?.restoreCurrent) {
     await spec.restoreCurrent(tx, current, op.targets);
     restored += op.targets.length;
+    // `current` بيرجّع صف الفاتورة بس. الصفوف اللي العملية أنشأتها (دفعة، قيد
+    // آجل، سطر متفائل) مالهاش لقطة في `before_json`، فبتتشال هنا — من غير كده
+    // الجهاز بيفضل شايف فلوس ودين مش موجودين على السيرفر.
+    if (spec.dropCreated) {
+      for (const target of op.targets) {
+        if (!(target.table in op.before)) await dropRow(tx, target);
+      }
+    }
     return restored;
   }
 

@@ -207,7 +207,9 @@ const updateSaleLine: OpSpec = {
     await bumpRev(tx, saleId);
   },
   touched: (values) => {
-    const columns = ['qty', 'price_snapshot', 'line_total', 'removed_at', 'removed_by'];
+    // `rev` معاهم: الفاتورة بتتزوّد rev على السيرفر، فبدون إرجاعه هنا العملية
+    // الجاية بتتقارن بـrev قديم وتفضل تدخل مراجعة sale_rev_conflict.
+    const columns = ['qty', 'price_snapshot', 'line_total', 'removed_at', 'removed_by', 'rev'];
     if (!('qty' in values)) return columns.filter((name) => name !== 'qty');
     return columns;
   },
@@ -239,7 +241,7 @@ const setSaleCustomer: OpSpec = {
     });
     await bumpRev(tx, saleId);
   },
-  touched: () => ['customer_id'],
+  touched: () => ['customer_id', 'rev'],
 };
 
 export const SALE_LINE_SPECS: OpSpec[] = [openSale, addSaleLine, updateSaleLine, setSaleCustomer];

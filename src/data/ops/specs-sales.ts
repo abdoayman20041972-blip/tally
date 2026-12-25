@@ -59,4 +59,6 @@ const ALL: OpSpec[] = [
 export const SALES_SPECS: OpSpec[] = ALL.map((spec) => ({
   ...spec,
   restoreCurrent: spec.restoreCurrent ?? restoreSale,
+  // أنواع البيع هي اللي بتعمل صفوف جديدة (دفعة/قيد/سطر) متفائلة على الجهاز.
+  dropCreated: true,
 }));
