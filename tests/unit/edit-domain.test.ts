@@ -314,8 +314,8 @@ describe('ملخّص السطور (نفس صيغة السيرفر)', () => {
   it('القيمة ثابتة (نفس البايتات اللي Postgres بيحسبها)', () => {
     const one: EditLine[] = [];
     expect(one).toEqual([]);
-    expect(linesDigest([{ lineId: 'a', qty: 1000, price: 12000, unit: 'kg', removed: false }])).toBe(
-      'd3f1b1a7e5fbb5c8e0d5a2a5f4a8b3f5',
-    );
+    expect(
+      linesDigest([{ lineId: 'a', qty: 1000, price: 12000, unit: 'kg', removed: false }]),
+    ).toBe('d3f1b1a7e5fbb5c8e0d5a2a5f4a8b3f5');
   });
 });

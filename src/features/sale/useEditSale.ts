@@ -21,7 +21,12 @@ import {
 } from '../../domain/edit';
 import type { PermissionKey, Role } from '../../domain/permissions';
 import { submitOp } from '../../data/write-gate';
-import { baseSnapshotOf, loadSale, pendingOpsForSale, type SaleWithLines } from '../../data/repos/sales';
+import {
+  baseSnapshotOf,
+  loadSale,
+  pendingOpsForSale,
+  type SaleWithLines,
+} from '../../data/repos/sales';
 
 export interface LineDraft extends EditLine {
   name: string;

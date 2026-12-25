@@ -64,7 +64,8 @@ export function EditSalePage() {
   });
   const locked = edit.pending || edit.reviewPending || windowState === 'past_window';
   const creditAfter = parseMoneyInput(edit.creditText);
-  const balanceAfter = balance + (creditAfter.ok ? creditAfter.piastres : 0) - edit.sale.sale.on_credit;
+  const balanceAfter =
+    balance + (creditAfter.ok ? creditAfter.piastres : 0) - edit.sale.sale.on_credit;
 
   async function confirmSave() {
     const result = await edit.save();

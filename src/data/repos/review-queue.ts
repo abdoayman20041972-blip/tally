@@ -86,7 +86,9 @@ export async function listReviewItems(
             m.display_name AS by_name
        FROM review_queue r
        LEFT JOIN shop_members m ON m.user_id = r."by" AND m.shop_id = r.shop_id
-      WHERE r.shop_id = ? AND ` + where + `
+      WHERE r.shop_id = ? AND ` +
+      where +
+      `
       ORDER BY r.performed_at DESC`,
     [shopId],
   );

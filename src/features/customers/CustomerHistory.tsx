@@ -24,7 +24,11 @@ interface Row extends LedgerRow {
   running: number;
 }
 
-export function CustomerHistory({ customerId, deviceCode, canVoidCollection }: CustomerHistoryProps) {
+export function CustomerHistory({
+  customerId,
+  deviceCode,
+  canVoidCollection,
+}: CustomerHistoryProps) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [balance, setBalance] = useState(0);
   const [target, setTarget] = useState<LedgerRow | null>(null);
@@ -37,10 +41,12 @@ export function CustomerHistory({ customerId, deviceCode, canVoidCollection }: C
       const total = await customerBalance(customerId);
       if (!alive) return;
       let running = 0;
-      setRows(list.map((row) => {
-        running += Number(row.amount);
-        return { ...row, running };
-      }));
+      setRows(
+        list.map((row) => {
+          running += Number(row.amount);
+          return { ...row, running };
+        }),
+      );
       setBalance(total);
     })();
     return () => {
@@ -62,9 +68,7 @@ export function CustomerHistory({ customerId, deviceCode, canVoidCollection }: C
       <ul className="history">
         {rows.map((row) => {
           const canVoid =
-            canVoidCollection &&
-            row.reason === 'collection' &&
-            row.reversed_ref_id === null;
+            canVoidCollection && row.reason === 'collection' && row.reversed_ref_id === null;
           return (
             <li key={row.id} className="history__row">
               <span className="history__action">{row.reason}</span>

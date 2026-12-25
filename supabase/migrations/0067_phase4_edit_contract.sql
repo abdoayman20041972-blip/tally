@@ -451,6 +451,7 @@ declare
   v_entry_id uuid;
   v_line_id uuid;
   v_base jsonb;
+  v_lines jsonb;
   v_item jsonb;
   v_total int := 0;
   v_paid int;

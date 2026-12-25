@@ -76,7 +76,9 @@ export function lineTotal(unit: Unit, qty: number, price: number): number {
 }
 
 export function saleTotal(lines: EditLine[]): number {
-  return lines.filter((line) => !line.removed).reduce((sum, line) => sum + lineTotal(line.unit, line.qty, line.price), 0);
+  return lines
+    .filter((line) => !line.removed)
+    .reduce((sum, line) => sum + lineTotal(line.unit, line.qty, line.price), 0);
 }
 
 function liveLines(lines: EditLine[]): EditLine[] {
@@ -230,7 +232,11 @@ export interface SettleResult {
 }
 
 /** التسوية (القسم 2): credit = الرصيد يفضل، refund = الفائض بيترد (كله أو جزء). */
-export function settleFor(balanceAfter: number, settle: Settle, refundAmount: number): SettleResult {
+export function settleFor(
+  balanceAfter: number,
+  settle: Settle,
+  refundAmount: number,
+): SettleResult {
   const surplus = surplusFor(balanceAfter);
   if (surplus === 0) return { refund: 0, creditLeft: 0 };
   if (settle === 'credit') return { refund: 0, creditLeft: surplus };
@@ -275,8 +281,7 @@ export function linesDigest(lines: DigestLine[]): string {
   const parts = [...lines]
     .sort((left, right) => (left.lineId < right.lineId ? -1 : left.lineId > right.lineId ? 1 : 0))
     .map(
-      (line) =>
-        `${line.lineId}:${line.qty}:${line.price}:${line.unit}:${line.removed ? '1' : '0'}`,
+      (line) => `${line.lineId}:${line.qty}:${line.price}:${line.unit}:${line.removed ? '1' : '0'}`,
     );
   return md5(parts.join('|'));
 }

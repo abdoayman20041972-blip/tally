@@ -309,4 +309,10 @@ const forgiveDebt: OpSpec = {
   },
 };
 
-export const EDITS_SPECS: OpSpec[] = [editSale, voidSale, changeCustomer, voidCollection, forgiveDebt];
+export const EDITS_SPECS: OpSpec[] = [
+  editSale,
+  voidSale,
+  changeCustomer,
+  voidCollection,
+  forgiveDebt,
+];

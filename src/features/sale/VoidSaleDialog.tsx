@@ -115,12 +115,7 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone }: VoidSaleDialog
         ) : null}
       </dl>
       {surplus > 0 ? (
-        <Field
-          label={t('editSummaryRefund')}
-          value={refundText}
-          numeric
-          onChange={setRefundText}
-        />
+        <Field label={t('editSummaryRefund')} value={refundText} numeric onChange={setRefundText} />
       ) : null}
       <Field label={t('voidReason')} value={reason} onChange={setReason} />
       {error ? <p className="field__error">{error}</p> : null}
