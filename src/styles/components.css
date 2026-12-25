@@ -1,0 +1,292 @@
+/* مكوّنات المرحلة 0. كل لون من متغيرات tokens.css (خطة 10.3). */
+
+.page {
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 900px;
+  margin-inline: auto;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-1);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.card__title {
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-semibold);
+}
+
+.card__title--spaced {
+  margin-block-start: var(--space-2);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  text-align: end;
+}
+
+/* ---------- زر ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding-inline: var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.btn--lg {
+  min-height: var(--tap-sale);
+  padding-inline: var(--space-6);
+}
+
+.btn--primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--primary-press);
+}
+
+.btn--secondary {
+  background: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn--danger {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--primary);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn__spinner {
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: var(--radius-pill);
+  border: 2px solid currentColor;
+  border-block-start-color: transparent;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- شرائح ---------- */
+
+.chip {
+  min-height: var(--tap-min);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.chip--active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---------- مؤشر المزامنة ---------- */
+
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding-inline: var(--space-3);
+  /* سطر واحد دايماً: النص القصير هو اللي بيظهر، والوصف الكامل في aria-label. */
+  white-space: nowrap;
+  flex: none;
+  max-width: 40vw;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: var(--text-helper);
+  cursor: pointer;
+}
+
+.sync-pill > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sync-pill__dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--text-muted);
+}
+
+.sync-pill--success .sync-pill__dot {
+  background: var(--success);
+}
+
+.sync-pill--warning .sync-pill__dot {
+  background: var(--warning);
+}
+
+.sync-pill--danger .sync-pill__dot {
+  background: var(--danger);
+}
+
+/* ---------- بانر ---------- */
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) var(--space-4) 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.banner--warning {
+  background: var(--warning-soft);
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.banner--danger {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.banner--success {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.banner__body {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.banner__title {
+  font-weight: var(--weight-semibold);
+}
+
+.banner__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* ---------- صندوق جوه سطر (تأكيد/فورم) ---------- */
+
+/* عيب 23 ديسمبر: التأكيد كان عنصر جوه `.list__row` (flex بلا wrap)، فاتزنق
+   عمود بعرض كلمة وطلع الصف بره الشاشة على 390px. الصندوق هنا بياخد سطر كامل
+   تحت الصف اللي هو له (`.list__row--wrap`)، ونصه بيتلف سطرين/تلاتة على الأكثر. */
+.inline-panel {
+  flex-basis: 100%;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--warning);
+  background: var(--warning-soft);
+  color: var(--text);
+}
+
+.inline-panel__text {
+  /* مسافة واحدة قبل الكلمة الطويلة تحمي من التمدد بره الصندوق، مش تقطّع كل كلمة. */
+  overflow-wrap: break-word;
+}
+
+.inline-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- حقول ---------- */
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field__label {
+  font-size: var(--text-helper);
+  color: var(--text-muted);
+}
+
+.field__input {
+  min-height: var(--tap-min);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font: inherit;
+}
+
+.field__input--numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+.field__error {
+  color: var(--danger);
+  font-size: var(--text-helper);
+}
+
+/* مفتاح اختياري (إظهار الباسورد) — هدف لمس كامل زي باقي الحقول. */
+.field__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  font-size: var(--text-helper);
+  color: var(--text);
+}

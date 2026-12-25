@@ -1,0 +1,276 @@
+/* شاشتا المرحلة 2: الأصناف وأسعار اليوم (بند 6 و7). خصائص منطقية بس (RTL). */
+
+.screen-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.screen-title {
+  font-size: var(--text-screen-title);
+  font-weight: var(--weight-extrabold);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* ---------- الأصناف ---------- */
+
+.product-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.product-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'order main'
+    'actions actions';
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.product-row--stopped {
+  background: var(--surface-alt);
+}
+
+.product-row__order {
+  grid-area: order;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.product-row__main {
+  grid-area: main;
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.product-row__name {
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.product-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.product-row__actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: end;
+}
+
+/* سهم الترتيب: هدف لمس كامل، والحالة المعطّلة باينة. */
+.icon-btn {
+  min-inline-size: var(--tap-min);
+  min-block-size: var(--tap-min);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.icon-btn:disabled {
+  color: var(--text-muted);
+  cursor: default;
+  opacity: 0.5;
+}
+
+.pending-card {
+  border-style: dashed;
+}
+
+/* ---------- أسعار اليوم ---------- */
+
+.price-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.price-row {
+  display: grid;
+  /* min-inline-size: 0 عشان الخانة الكبيرة ما تفرضش عرضها الأصلي على الشاشة */
+  min-inline-size: 0;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.price-row--locked {
+  background: var(--surface-alt);
+}
+
+.price-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.price-row__name {
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.price-row__old {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-size: var(--text-helper);
+}
+
+.price-row__input-wrap {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-alt);
+}
+
+.price-row__input-wrap:focus-within {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.price-row__input-wrap--error {
+  border-color: var(--danger);
+}
+
+/* الخانة الكبيرة: رقم كبير LTR وسط واجهة عربية. */
+.price-input {
+  flex: 1 1 0;
+  inline-size: auto;
+  min-inline-size: 0;
+  min-block-size: var(--tap-sale-lg);
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sale-input);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.price-input:focus-visible {
+  outline: none;
+}
+
+.price-input:disabled {
+  color: var(--text-muted);
+}
+
+.price-row__unit {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: var(--text-card-title);
+}
+
+.price-row__note {
+  color: var(--warning);
+  font-size: var(--text-helper);
+}
+
+/* شريط الحفظ: زرار واحد لكل الشاشة. */
+.save-bar {
+  position: sticky;
+  /* فوق الشريط السفلي الثابت (64px) مش تحته */
+  inset-block-end: calc(64px + var(--space-2));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+
+.save-bar__count {
+  font-weight: var(--weight-semibold);
+}
+
+.save-bar__note {
+  color: var(--warning);
+  font-size: var(--text-helper);
+}
+
+@media (min-width: 900px) {
+  .product-row {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: 'order main actions';
+  }
+
+  .product-row__order {
+    grid-auto-flow: column;
+  }
+
+  .price-row {
+    /* الاسم على اليمين وخانته جنبه مباشرة، والباقي مساحة فاضية على الشمال */
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .price-row__input-wrap {
+    max-inline-size: 320px;
+  }
+
+  .price-row__head {
+    grid-column: 1;
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .price-row__input-wrap {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .price-row__note,
+  .price-row .field__error {
+    grid-column: 1 / -1;
+  }
+}
+
+/* الشريط السفلي بيفضل موجود لحد 1280px (base.css)، فشريط الحفظ ما يقربش من
+   الأرضية قبل كده وإلا يغطيه شريط التنقل (مراجعة ميوز 1، متوسط). */
+@media (min-width: 1280px) {
+  .save-bar {
+    inset-block-end: var(--space-2);
+  }
+}

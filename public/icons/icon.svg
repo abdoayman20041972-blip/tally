@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Tally">
+  <rect width="512" height="512" rx="96" fill="#1F5FBF" />
+  <g stroke="#FFFFFF" stroke-width="34" stroke-linecap="round">
+    <line x1="150" y1="132" x2="150" y2="380" />
+    <line x1="216" y1="132" x2="216" y2="380" />
+    <line x1="282" y1="132" x2="282" y2="380" />
+    <line x1="348" y1="132" x2="348" y2="380" />
+  </g>
+  <line x1="104" y1="372" x2="404" y2="140" stroke="#B02A2A" stroke-width="34" stroke-linecap="round" />
+</svg>

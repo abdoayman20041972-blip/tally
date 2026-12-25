@@ -1,0 +1,67 @@
+/**
+ * صلاحيات الكاشير في الواجهة (خطة 7.7 و9.1).
+ *
+ * الحسم الحقيقي على السيرفر: `apply_operation` بترفض النوع اللي صلاحيته مقفولة،
+ * والاستريمات بتقفل اللي لازم يتقفل. الدالة دي بتعرض نفس القاعدة في الواجهة:
+ * المالك عنده كل حاجة، والكاشير بياخد اللي مفتوح له بس، وأي حالة مش معروفة = ممنوع
+ * (fail-closed) — الشاشة ما تفتحش على شك.
+ */
+
+/** الـ19 مفتاح في `cashier_permissions` (0011) — مصدر واحد للاسم في الواجهة. */
+export const PERMISSION_KEYS = [
+  'sale_open',
+  'collect_debt',
+  'edit_line_price',
+  'daily_prices',
+  'void_sale',
+  'fix_weight',
+  'fix_price',
+  'edit_saved_sale_items',
+  'change_customer_or_payment',
+  'void_collection',
+  'add_customer',
+  'set_credit_limit',
+  'full_edit_history',
+  'manage_products',
+  'manage_suppliers_purchases',
+  'manage_expenses',
+  'stock_count',
+  'full_daily_summary',
+  'monthly_report',
+] as const;
+
+export type PermissionKey = (typeof PERMISSION_KEYS)[number];
+
+/**
+ * مفاتيح فضلت في الجدول لكنها مالك-بس على السيرفر (0034): شاشة الأصناف وزر حد
+ * الدين مالك-بس، و`validate_operation` بقت بترفض الأنواع دي بـ`owner_only` قبل
+ * ما تبص على المفتاح. الشاشة بتعرضهم «مالك بس» بدل ما تدّي وهم إنهم بيفتحوا.
+ */
+export const OWNER_ONLY_PERMISSIONS = ['manage_products', 'set_credit_limit'] as const;
+
+export function isOwnerOnlyPermission(action: string): boolean {
+  return (OWNER_ONLY_PERMISSIONS as readonly string[]).includes(action);
+}
+
+/** خريطة المفتاح لقيمته من القاعدة المحلية (القراءة بتحوّل 0/1 لـboolean). */
+export type PermissionMap = Record<string, boolean>;
+
+export type Role = 'owner' | 'cashier';
+
+export function isPermissionKey(value: string): value is PermissionKey {
+  return (PERMISSION_KEYS as readonly string[]).includes(value);
+}
+
+/**
+ * هل الدور ده يقدر يعمل الفعل ده؟ الدور لسه مش معروف (null) = ممنوع،
+ * والمفتاح الغايب من الخريطة = ممنوع. المالك مستثنى من الخريطة لأنه مش كاشير.
+ */
+export function canDo(
+  role: Role | null,
+  permissions: PermissionMap,
+  action: PermissionKey,
+): boolean {
+  if (role === 'owner') return true;
+  if (role !== 'cashier') return false;
+  return permissions[action] === true;
+}
