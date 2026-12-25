@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(60);
+select plan(63);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -719,6 +719,37 @@ select is(
      'settle', 'credit', 'refund_amount', null, 'reason', null)))->>'reason',
   'reason_required',
   'إلغاء شراء من غير سبب → reason_required'
+);
+reset role;
+
+-- جولة موس 4: الحارس الجديد ما يقفلش تصحيحات مشروعة.
+-- (أ) إلغاء دفعة على شراء فيه صف رجوع سابق (من إلغاء دفعة تانية) بيعدي.
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000045',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000ae',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005',
+     'amount', 10000, 'business_date', '2026-12-24', 'note', null)))->>'status',
+  'applied',
+  'دفعة تانية على نفس الشراء → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000046',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000ae', 'base_rev', 0,
+     'reason', 'خطأ إدخال')))->>'status',
+  'applied',
+  'إلغاء الدفعة التانية بعد رجوع سابق → applied'
+);
+-- (ب) العكس فوق صافي المدفوع مرفوض.
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000047',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000ad', 'base_rev', 0,
+     'reason', 'خطأ إدخال')))->>'reason',
+  'refund_over_cap',
+  'إلغاء دفعة أكبر من صافي المدفوع → refund_over_cap'
 );
 reset role;
 

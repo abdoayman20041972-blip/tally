@@ -396,21 +396,25 @@ begin
     end if;
     -- جولة موس 2 (عالي-1): إلغاء الشراء بيرجّع صافي المدفوع، فالدفعة الأصلية
     -- لوحدها كانت لسه قابلة للإلغاء بعده — رجوع نقدي مرتين لنفس الفلوس.
-    -- جولة موس 3: الشراء الملغي مش الحالة الوحيدة. تعديل الإجمالي وتغيير المورد
-    -- بيكتبوا رجوع نقدي (`in`) على نفس الشراء، والدفعة الأصلية كانت لسه قابلة
-    -- للعكس بعده — نفس الفلوس بترجع مرتين. أي رجوع سابق على الشراء بيقفل الباب.
-    if v_payment.purchase_id is not null and (
-      exists (
+    -- جولة موس 4: الحارس مش «أي رجوع سابق» — ده كان بيمنع تصحيحات مشروعة (إلغاء
+    -- دفعة تانية، تعديل نفس الدفعة مرتين، دفعة المورد الجديد بعد تغيير المورد).
+    -- القاعدة: الشراء الملغي ما يتعكش، والعكس سقفه صافي المدفوع الحالي على الشراء.
+    if v_payment.purchase_id is not null then
+      if exists (
         select 1 from public.purchases p
         where p.id = v_payment.purchase_id and p.shop_id = p_shop and p.status = 'void'
-      )
-      or exists (
-        select 1 from public.supplier_payments r
-        where r.purchase_id = v_payment.purchase_id and r.shop_id = p_shop
-          and r.direction = 'in'
-      )
-    ) then
-      return 'purchase_voided';
+      ) then
+        return 'purchase_voided';
+      end if;
+      v_cap := greatest(public.purchase_paid_net(p_shop, v_payment.purchase_id), 0);
+      if p_kind = 'void_supplier_payment' then
+        if v_payment.amount > v_cap then
+          return 'refund_over_cap';
+        end if;
+      elsif v_payment.amount - (p_payload->>'amount')::int > v_cap then
+        -- تعديل: العكس = القديمة − الجديدة، وسقفه صافي المدفوع الحالي.
+        return 'refund_over_cap';
+      end if;
     end if;
     -- الإلغاء مرة واحدة: القيد المقابل بيربط بـ`reversed_ref_id`، والفهرس الفريد
     -- على العمود ده هو اللي بيمنع الإلغاء المزدوج.
