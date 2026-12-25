@@ -292,7 +292,10 @@ begin
     from public.customer_ledger l
     where l.shop_id = p_shop and l.customer_id = (p_payload->>'customer_id')::uuid
       and l.reason = 'adjust';
-    if abs(v_adjusted + v_amount) > abs(v_opening) then
+    -- السقف على الرصيد الناتج كامل: الافتتاحي + التصحيحات المسجلة + الجديد.
+    -- قبل كده الافتتاحي كان برّه الحساب، فتصحيح بقيمة الافتتاحي بيمرّ والرصيد
+    -- بيتضاعف (مراجعة ميوز، ع-١٦).
+    if abs(v_opening + v_adjusted + v_amount) > abs(v_opening) then
       return 'bad_payload';
     end if;
   end if;

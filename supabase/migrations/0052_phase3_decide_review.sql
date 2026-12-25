@@ -126,8 +126,19 @@ begin
   v_performer_role := coalesce(v_performer_role, 'cashier');
 
   if p_decision = 'approve' then
-    v_reason := public.validate_operation(v_row.shop_id, v_performer_role, v_row.kind,
-                                          v_row.payload, true);
+    -- المنفّذ الأصلي لازم يكون عضو نشط وقت القرار: موافقة على عملية كاشير
+    -- اتشال أو اتوقف ما بتتنفّذش بسلطته، وإلا القرار بيمنح صلاحية لعضو مش موجود
+    -- (مراجعة ميوز، ع-٩).
+    if not exists (
+      select 1 from public.shop_members m
+      where m.shop_id = v_row.shop_id and m.user_id = v_performer
+        and m.active and m.removed_at is null
+    ) then
+      v_reason := 'member_inactive';
+    else
+      v_reason := public.validate_operation(v_row.shop_id, v_performer_role, v_row.kind,
+                                            v_row.payload, true);
+    end if;
     if v_reason is null then
       v_reason := public.sale_precheck(v_row.shop_id, v_performer, v_performer_role,
                                        v_row.kind, v_row.payload, true);
