@@ -276,6 +276,13 @@ begin
          and not public.is_valid_piastres(p_payload->'refund_amount', 0, 100000000) then
         return 'bad_amount';
       end if;
+      -- حمولة متناقضة: إلغاء بـcredit (رصيد) مع مبلغ رجوع نقدي صريح — التنفيذ
+      -- كان بيتجاهل المبلغ في صمت (جولة موس 2، منخفض).
+      if p_kind = 'void_purchase' and p_payload->>'settle' = 'credit'
+         and public.p5_has(p_payload, 'refund_amount')
+         and jsonb_typeof(p_payload->'refund_amount') <> 'null' then
+        return 'bad_payload';
+      end if;
       -- جولة موس 1 (عالي-1): السقف ما كانش بيتطبق على المبلغ الصريح، فكان ممكن
       -- يترجع نقد أكتر من اللي اتدفع. السقف في الإلغاء = صافي المدفوع على الشراء،
       -- وفي التعديل = الأقل من (صافي المدفوع، الفرق اللي الإجمالي قلّ بيه).
@@ -296,13 +303,6 @@ begin
         end if;
       end if;
       if public.p5_has(p_payload, 'reason') and not public.is_valid_optional_text(p_payload->'reason', 500) then
-        return 'bad_payload';
-      end if;
-      -- حمولة متناقضة: إلغاء بـcredit (رصيد) مع مبلغ رجوع نقدي صريح — التنفيذ
-      -- كان بيتجاهل المبلغ في صمت (جولة موس 2، منخفض).
-      if p_kind = 'void_purchase' and p_payload->>'settle' = 'credit'
-         and public.p5_has(p_payload, 'refund_amount')
-         and jsonb_typeof(p_payload->'refund_amount') <> 'null' then
         return 'bad_payload';
       end if;
       -- تغيير المورد مع settle/refund_amount: الفرع بيحوّل النقد للمورد الجديد
