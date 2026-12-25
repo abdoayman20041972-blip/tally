@@ -726,6 +726,9 @@ begin
         -- السعر الأصلي لسطر جديد من الصنف نفسه مش من الحمولة (بند 1): القادم من
         -- العميل كان يقدر يخفي تخفيضًا عن سعر المنتج بـ`original_price = price`.
         v_orig := coalesce(v_product_price, v_orig);
+        -- الوحدة من الصنف لما الحمولة تسيبها: من غيرها كان الإجمالي بيتحسب
+        -- بمعادلة القطعة لسطر كيلو (مراجعة ميوز، متوسط).
+        v_unit := coalesce(v_unit, v_product_unit);
         if v_unit is not null and v_unit <> v_product_unit then
           return 'unit_mismatch';
         end if;
