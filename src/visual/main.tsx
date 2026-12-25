@@ -8,6 +8,11 @@ import '../styles/panels.css';
 import '../styles/ui-kit.css';
 import '../styles/ui-kit-states.css';
 import '../styles/phase2-screens.css';
+import '../styles/review.css';
+import '../styles/customers.css';
+import '../styles/phase3-screens.css';
+import '../styles/phase3-sale-entry.css';
+import '../styles/phase3-invoices.css';
 
 const container = document.getElementById('visual-root');
 if (!container) throw new Error('visual-root missing');

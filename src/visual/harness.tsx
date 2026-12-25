@@ -15,9 +15,11 @@ import { ToastHost } from '../ui/Toast';
 import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { PricesScreen } from '../features/prices/PricesScreen';
+import { SaleScreen } from '../features/sale/SaleScreen';
+import { demoSaleSource } from './fake-sale-source';
 import { demoPricesSource, demoProductsSource } from './fake-source';
 
-type Screen = 'products' | 'prices';
+type Screen = 'products' | 'prices' | 'sale';
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine !== false);
@@ -36,9 +38,11 @@ function useOnline(): boolean {
 
 export function Harness() {
   const params = new URLSearchParams(window.location.search);
-  const screen = (params.get('screen') === 'prices' ? 'prices' : 'products') as Screen;
+  const raw = params.get('screen');
+  const screen: Screen = raw === 'prices' || raw === 'sale' ? raw : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
   const fail = params.get('fail') === '1';
+  const review = params.get('review') === '1';
   const online = useOnline();
 
   useEffect(() => {
@@ -53,7 +57,9 @@ export function Harness() {
   ];
 
   return (
-    <MemoryRouter initialEntries={[screen === 'prices' ? '/prices' : '/products']}>
+    <MemoryRouter
+      initialEntries={[screen === 'prices' ? '/prices' : screen === 'sale' ? '/sale' : '/products']}
+    >
       <div className="shell">
         <header className="shell__header">
           <span className="shell__brand">
@@ -67,8 +73,10 @@ export function Harness() {
         <main className="shell__main">
           {screen === 'products' ? (
             <ProductsScreen source={demoProductsSource({ failSave: fail })} />
-          ) : (
+          ) : screen === 'prices' ? (
             <PricesScreen source={demoPricesSource({ failSave: fail })} />
+          ) : (
+            <SaleScreen source={demoSaleSource({ underReview: review })} />
           )}
         </main>
 

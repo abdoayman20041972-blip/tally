@@ -5,7 +5,7 @@
 -- اللي كانت بتتخطى فحوص الشكل، والـcascade اللي كان بيمسح عمليات مستقلة.
 begin;
 set search_path = public, extensions;
-select plan(8);
+select plan(9);
 
 insert into public.shops (id, name) values
   ('a5555555-5555-4555-8555-555555555551', 'shop-guards'),
@@ -122,7 +122,7 @@ select is(
   'آجل لعميل من محل تاني → customer_not_found'
 );
 
--- 4. ع-8: فاتورة محل تاني — الرد ما بيرجّعش `current` خالص.
+-- 4. ع-8: فاتورة محل تاني — `current` بيرجع null، مش الفاتورة.
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'set_sale_note',
@@ -131,21 +131,37 @@ select is(
     'device_code', 'G1',
     'base_rev', 0,
     'note', 'اختراق'
-  ))) ? 'current',
-  false,
-  'فاتورة محل تاني: مفيش current في الرد'
+  )))->'current',
+  'null'::jsonb,
+  'فاتورة محل تاني: current = null'
 );
 
--- 5. ع-2: كاشير من غير edit_line_price يعدّل سعر → مراجعة.
+-- 5. الكاشير بيفتح فاتورته (الصلاحية على السعر بتتقاس على فاتورته هو).
 set local request.jwt.claims = '{"sub":"b5555555-0000-4000-8000-000000000002"}';
 select is(
   (public.apply_operation(jsonb_build_object(
-    'kind', 'add_sale_line',
+    'kind', 'open_sale',
     'op_id', 'a7555555-0000-4000-8000-000000000005',
-    'sale_id', 'a6555555-0000-4000-8000-000000000001',
+    'sale_id', 'a6555555-0000-4000-8000-000000000002',
+    'receipt_no', 'G1-261225-0002',
+    'day_seq', 2,
+    'opened_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD'),
+    'opened_at', now(),
+    'device_code', 'G1'
+  )))->>'status',
+  'applied',
+  'الكاشير فتح فاتورة'
+);
+
+-- 6. ع-2: كاشير من غير edit_line_price يعدّل سعر → مراجعة.
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'add_sale_line',
+    'op_id', 'a7555555-0000-4000-8000-000000000006',
+    'sale_id', 'a6555555-0000-4000-8000-000000000002',
     'line_id', 'a9555555-0000-4000-8000-000000000002',
     'device_code', 'G1',
-    'base_rev', 1,
+    'base_rev', 0,
     'product_id', 'e5555555-0000-4000-8000-000000000001',
     'qty', 1000,
     'unit', 'kg',
@@ -156,15 +172,15 @@ select is(
   'كاشير بيعدّل سعر → permission_pending'
 );
 
--- 6. ع-2: موافقة المالك بتنفّذها (الموافقة هي المنح).
+-- 7. ع-2: موافقة المالك بتنفّذها (الموافقة هي المنح).
 set local request.jwt.claims = '{"sub":"b5555555-0000-4000-8000-000000000001"}';
 select is(
-  (public.decide_review('a7555555-0000-4000-8000-000000000005', 'approve', 'موافق'))->>'status',
+  (public.decide_review('a7555555-0000-4000-8000-000000000006', 'approve', 'موافق'))->>'status',
   'decided',
   'موافقة المالك بتنفّذ عملية الصلاحية'
 );
 
--- 7. الـcascade: رفض عملية بيقفل اللاحقة على نفس الفاتورة.
+-- 8. الـcascade: رفض عملية بيقفل اللاحقة على نفس الفاتورة.
 select is(
   (public.decide_review('a7555555-0000-4000-8000-000000000011', 'reject', 'مش صح'))->>'status',
   'decided',
