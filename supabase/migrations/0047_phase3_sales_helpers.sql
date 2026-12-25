@@ -190,3 +190,27 @@ $$;
 
 revoke all on function public.business_date_skew(date, timestamptz) from public;
 revoke all on function public.business_date_skew(date, timestamptz) from anon, authenticated;
+
+-- تاريخ آمن: التحويل المباشر `::date` بيرمي استثناء على تاريخ مستحيل زي
+-- 2026-02-30 (الـregex بيعديه)، والاستثناء بيلغي المعاملة كلها بما فيها
+-- applied_ops، فالجهاز يعيد الإرسال في حلقة. الدالة دي بترجع null بدل ما ترمي.
+create or replace function public.safe_date(raw text)
+returns date
+language plpgsql
+immutable
+as $$
+declare
+  v_out date;
+begin
+  if raw is null then return null; end if;
+  begin
+    v_out := raw::date;
+  exception when others then
+    return null;
+  end;
+  return v_out;
+end;
+$$;
+
+revoke all on function public.safe_date(text) from public;
+revoke all on function public.safe_date(text) from anon, authenticated;

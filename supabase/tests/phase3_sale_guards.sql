@@ -262,7 +262,6 @@ select is(
     'paid_cash', 10000,
     'on_credit', 0,
     'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD'),
-    'performed_at', now(),
     'finalized_at', now()
   )))->>'reason',
   'lines_diverged',
@@ -290,7 +289,6 @@ select is(
     'paid_cash', 10000,
     'on_credit', 0,
     'business_date', to_char(now() at time zone 'Africa/Cairo' - interval '4 days', 'YYYY-MM-DD'),
-    'performed_at', now(),
     'finalized_at', now()
   )))->>'reason',
   'business_date_skew',

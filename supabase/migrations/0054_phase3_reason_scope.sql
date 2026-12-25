@@ -31,3 +31,4 @@ $$;
 
 revoke all on function public.operation_reason_scope(text) from public;
 revoke all on function public.operation_reason_scope(text) from anon, authenticated;
+

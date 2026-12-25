@@ -251,7 +251,10 @@ begin
     ) then
       return 'already_reversed';
     end if;
-    v_date := (p_payload->>'business_date')::date;
+    v_date := public.safe_date(p_payload->>'business_date');
+    if v_date is null then
+      return 'bad_payload';
+    end if;
     if not p_approved and (v_date - v_entry.business_date) > 30 then
       return 'void_window_expired';
     end if;
@@ -283,8 +286,13 @@ begin
 
   -- (٨) انحراف التاريخ: قاعدة واحدة لكل العمليات المالية (قرار ٢).
   if p_kind in ('finalize_sale', 'collect_debt', 'adjust_customer_balance', 'void_collection') then
+    -- تاريخ مستحيل (2026-02-30) كان بيوصل هنا ويرمي استثناء بيلغي المعاملة.
+    v_date := public.safe_date(p_payload->>'business_date');
+    if v_date is null then
+      return 'bad_payload';
+    end if;
     v_skew := public.business_date_skew(
-      (p_payload->>'business_date')::date,
+      v_date,
       public.safe_timestamptz(p_payload->>'performed_at')
     );
     if v_skew > 1 then

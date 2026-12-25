@@ -34,6 +34,7 @@ declare
   v_items jsonb;
   v_item jsonb;
   v_total int;
+  v_server_price int;
   v_date date;
   v_phone text;
   v_sale uuid;
@@ -107,10 +108,21 @@ begin
        and not p_approved and not public.has_cashier_permission(p_shop, p_role, 'edit_line_price') then
       return 'permission_denied';
     end if;
-    if p_kind = 'add_sale_line' and p_payload ? 'price'
-       and (p_payload->>'price') is distinct from (p_payload->>'original_price')
-       and not p_approved and not public.has_cashier_permission(p_shop, p_role, 'edit_line_price') then
-      return 'permission_denied';
+    -- الإضافة بتتقاس على سعر السيرفر، مش على `original_price` اللي الجهاز
+    -- بيدّعيه: قبل كده كاشير يقدر ينزّل السعر ٥٠٠ قرش/سطر (جوّه عتبة الانحراف)
+    -- بادعاء إن ده السعر الأصلي، من غير صلاحية ولا مراجعة.
+    if p_kind = 'add_sale_line' and p_payload ? 'price' and not p_approved then
+      v_server_price := case
+        when (p_payload->>'product_id') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+        then (select pr.price from public.products pr
+               where pr.id = (p_payload->>'product_id')::uuid and pr.shop_id = p_shop)
+        else null
+      end;
+      if coalesce(v_server_price, (p_payload->>'original_price')::int)
+         is distinct from (p_payload->>'price')::int
+         and not public.has_cashier_permission(p_shop, p_role, 'edit_line_price') then
+        return 'permission_denied';
+      end if;
     end if;
   elsif p_kind = 'collect_debt' then
     if not p_approved and not public.has_cashier_permission(p_shop, p_role, 'collect_debt') then
