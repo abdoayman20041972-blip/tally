@@ -29,7 +29,9 @@ async function open(query, width, height, { offline = false, fullPage = false } 
     });
   }
   const page = await context.newPage();
-  await page.goto(`${BASE}${query}`, { waitUntil: 'networkidle' });
+  // `networkidle` ما بيجييش على سيرفر التطوير: قناة HMR بتفضل مفتوحة، فالانتظار
+  // بيفضل معلّق لحد المهلة. `load` + مهلة صغيرة بيكفي إن الشاشة ترسم.
+  await page.goto(`${BASE}${query}`, { waitUntil: 'load' });
   await page.waitForTimeout(500);
   return { context, page, fullPage };
 }

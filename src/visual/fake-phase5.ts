@@ -11,7 +11,7 @@ export const demoLedger: LedgerRow[] = [
   {
     id: 'l1',
     amount: 171900,
-    reason: 'purchase',
+    reason: 'purchase_credit',
     reasonText: null,
     refId: 'p1',
     businessDate: '2026-12-20',
@@ -24,15 +24,6 @@ export const demoLedger: LedgerRow[] = [
     reasonText: null,
     refId: 'y1',
     businessDate: '2026-12-21',
-    note: null,
-  },
-  {
-    id: 'l3',
-    amount: 50000,
-    reason: 'purchase',
-    reasonText: null,
-    refId: 'p2',
-    businessDate: '2026-12-22',
     note: null,
   },
 ];

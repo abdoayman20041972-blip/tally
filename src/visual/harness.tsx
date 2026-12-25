@@ -73,8 +73,9 @@ function ExpensesDemo() {
           {demoExpenses.map((row) => (
             <li className="list__row list__row--wrap" key={row.id}>
               <div className="list__body">
-                <span>{row.categoryName}</span>
-                <span className="muted">{row.businessDate}</span>
+                <span>
+                  {row.businessDate} · {row.categoryName}
+                </span>
                 {row.status === 'void' ? <span className="chip">{t('expensesVoided')}</span> : null}
               </div>
               <MoneyText piastres={row.amount} strong />

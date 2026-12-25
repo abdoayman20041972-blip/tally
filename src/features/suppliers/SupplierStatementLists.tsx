@@ -83,13 +83,14 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
             {purchases.map((row) => (
               <li className="list__row list__row--wrap" key={row.id}>
                 <div className="list__body">
-                  <span>{row.businessDate}</span>
+                  {/* التاريخ والمدفوع في سطر واحد بفاصل: من غير الفاصل بيلزقوا
+                      في بعض في RTL («2026-12-20المدفوع كاش»). */}
+                  <span>
+                    {row.businessDate} · {t('purchasePaid')}: <MoneyText piastres={row.paid} />
+                  </span>
                   {row.status === 'void' ? (
                     <span className="chip">{t('purchaseVoided')}</span>
                   ) : null}
-                  <span className="muted">
-                    {t('purchasePaid')}: <MoneyText piastres={row.paid} />
-                  </span>
                 </div>
                 <MoneyText piastres={row.total} strong />
                 {canManage && row.status === 'final' ? (
@@ -137,8 +138,9 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
             {payments.map((row) => (
               <li className="list__row list__row--wrap" key={row.id}>
                 <div className="list__body">
-                  <span>{t(REASON_KEYS[row.kind] ?? 'ledgerReasonPayment')}</span>
-                  <span className="muted">{row.businessDate}</span>
+                  <span>
+                    {row.businessDate} · {t(REASON_KEYS[row.kind] ?? 'ledgerReasonPayment')}
+                  </span>
                 </div>
                 <MoneyText piastres={row.direction === 'out' ? row.amount : -row.amount} />
                 {canManage ? (
