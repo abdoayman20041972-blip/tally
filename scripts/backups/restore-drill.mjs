@@ -130,6 +130,12 @@ async function restoreData(dumpPath, { disableTriggers }) {
     }
     log(`drill: disabled ${disableTriggers.length} seed trigger(s) (named fallback)`);
   }
+  // في المسار الاحتياطي مفيش replica، فمفاتيح auth الخارجية شغالة وترتيب
+  // الأرشيف بيكسر (identities قبل users). بنعطّل تريجرز الجدولين وقت التحميل
+  // وبعدين نرجّعها.
+  if (NO_REPLICA) {
+    await query(TARGET, 'alter table auth.identities disable trigger all', { env: { PGOPTIONS: '' } });
+  }
   try {
     await run(
       'pg_restore',
@@ -140,28 +146,12 @@ async function restoreData(dumpPath, { disableTriggers }) {
         `--role=${RESTORE_ROLE}`,
         '--exit-on-error',
         '--data-only',
-        // users قبل identities بالترتيب: في المسار الاحتياطي (مفيش replica)
-        // مفاتيح auth.users الخارجية شغالة، فترتيب الأرشوري بيكسر.
-        '--table=auth.users',
+        '--schema=auth',
         dumpPath,
       ],
       { quiet: true, env },
     );
-    await run(
-      'pg_restore',
-      [
-        '-d', TARGET,
-        '--no-owner',
-        '--no-privileges',
-        `--role=${RESTORE_ROLE}`,
-        '--exit-on-error',
-        '--data-only',
-        '--table=auth.identities',
-        dumpPath,
-      ],
-      { quiet: true, env },
-    );
-    log('drill: auth data restored (users then identities)');
+    log('drill: auth data restored (users + identities)');
     await run(
       'pg_restore',
       [
@@ -178,6 +168,9 @@ async function restoreData(dumpPath, { disableTriggers }) {
     );
     log('drill: public data restored (schema scope, sequences included)');
   } finally {
+    if (NO_REPLICA) {
+      await query(TARGET, 'alter table auth.identities enable trigger all', { env: { PGOPTIONS: '' } });
+    }
     for (const t of disableTriggers ?? []) {
       await query(TARGET, `alter table public.${t.table} enable trigger "${t.trigger}"`, { env: { PGOPTIONS: '' } });
     }
