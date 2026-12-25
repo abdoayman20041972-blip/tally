@@ -30,11 +30,11 @@ begin
     return new;
   end if;
 
-  v_minutes := coalesce((new.value::jsonb->>'minutes')::int, 1440);
+  v_minutes := coalesce((new.value->>'minutes')::int, 1440);
   v_at := now();
 
   if tg_op = 'UPDATE' then
-    v_old := old.value::jsonb;
+    v_old := old.value;
     v_old_minutes := coalesce((v_old->>'minutes')::int, 1440);
     v_history := coalesce(v_old->'history', '[]'::jsonb);
     if v_old_minutes = v_minutes then
@@ -53,7 +53,7 @@ begin
     'minutes', v_minutes,
     'at', v_at,
     'history', v_history
-  )::text;
+  );
   return new;
 end;
 $$;
@@ -70,7 +70,7 @@ create trigger settings_undo_window_value
 -- 1440 دقيقة = يوم (بند 1)، والمدى المسموح 0..10080 (أسبوع).
 insert into public.settings (id, shop_id, key, value)
 select gen_random_uuid(), s.id, 'cashier_undo_minutes',
-       jsonb_build_object('minutes', 1440)::text
+       jsonb_build_object('minutes', 1440)
 from public.shops s
 on conflict (shop_id, key) do nothing;
 

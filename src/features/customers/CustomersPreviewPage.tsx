@@ -92,6 +92,8 @@ export function CustomersPreviewPage() {
         onQueryChange={() => undefined}
         onSortChange={() => undefined}
         onAdd={() => undefined}
+        onHistory={() => undefined}
+        onForgive={null}
         onRetry={() => undefined}
         onEdit={() => undefined}
         onToggle={() => undefined}

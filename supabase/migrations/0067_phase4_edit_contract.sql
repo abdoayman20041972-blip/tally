@@ -230,7 +230,7 @@ declare
   v jsonb;
   v_entry jsonb;
 begin
-  select s.value::jsonb into v
+  select s.value into v
   from public.settings s
   where s.shop_id = p_shop and s.key = 'cashier_undo_minutes';
   if v is null then
@@ -1635,7 +1635,7 @@ begin
 
   return jsonb_build_object(
     'status', 'applied', 'op_id', v_op_id, 'rows', v_rows,
-    'value', (select s.value::jsonb from public.settings s
+    'value', (select s.value from public.settings s
               where s.shop_id = v_shop and s.key = 'cashier_undo_minutes')
   );
 end;
