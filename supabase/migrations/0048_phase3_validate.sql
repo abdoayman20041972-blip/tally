@@ -815,8 +815,13 @@ begin
     ) then
       return 'bad_payload';
     end if;
-    if not public.is_valid_signed_piastres(p_payload->'amount', 100000000)
-       or (p_payload->>'amount')::bigint = 0 then
+    -- فحص الشكل الأول، والتحويل بعده في فرع مستقل: الاعتماد على ترتيب تقييم
+    -- OR في تحويل مباشر بيسيب احتمال استثناء لو الشرط الأول ما اتنفذش
+    -- (مراجعة خارجية، Gemini).
+    if not public.is_valid_signed_piastres(p_payload->'amount', 100000000) then
+      return 'bad_payload';
+    end if;
+    if (p_payload->>'amount')::bigint = 0 then
       return 'bad_payload';
     end if;
     if jsonb_typeof(p_payload->'reason') <> 'string'
