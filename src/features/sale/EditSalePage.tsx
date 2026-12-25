@@ -18,7 +18,7 @@ import { MoneyText } from '../../ui/MoneyText';
 import { showToast } from '../../ui/toast-store';
 import { ar, t, type Messages } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
-import { canEdit, type Unit } from '../../domain/edit';
+import { canEdit } from '../../domain/edit';
 import { customerBalance } from '../../data/repos/sales';
 import { currentShopId } from '../../data/repos/op-log';
 import { listCustomers } from '../../data/repos/customers';
