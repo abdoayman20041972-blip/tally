@@ -430,29 +430,36 @@ begin
   if v_row.state <> 'stale' then
     return jsonb_build_object('status', 'rejected', 'reason', 'not_stale');
   end if;
-  if not (v_row.payload ? 'sale_id') then
-    return jsonb_build_object('status', 'rejected', 'reason', 'not_stale');
-  end if;
-  begin
-    v_sale_id := (v_row.payload->>'sale_id')::uuid;
-  exception when others then
-    v_sale_id := null;
-  end;
-  if v_sale_id is null then
-    return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload');
-  end if;
+  -- بطاقة تحصيل (مفيش sale_id): مفيش أساس فاتورة يتأسس من جديد، فاللي بيحصل
+  -- إنها تتبدّل ببطاقة جديدة مفتوحة والمالك يقرر. قبل كده كانت بترجع not_stale
+  -- وتعلق للأبد و`applied_ops` بيفضل review.
+  if v_row.payload ? 'sale_id' then
+    begin
+      v_sale_id := (v_row.payload->>'sale_id')::uuid;
+    exception when others then
+      v_sale_id := null;
+    end;
+    if v_sale_id is null then
+      return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload');
+    end if;
 
-  v_base := public.sale_base_snapshot(v_sale_id);
-  if v_base is null then
-    return jsonb_build_object('status', 'rejected', 'reason', 'sale_not_found');
+    v_base := public.sale_base_snapshot(v_sale_id);
+    if v_base is null then
+      return jsonb_build_object('status', 'rejected', 'reason', 'sale_not_found');
+    end if;
+    v_current := public.sale_current_state(v_shop, v_sale_id);
+    v_payload := jsonb_set(
+      jsonb_set(v_row.payload, '{base_snapshot}', v_base),
+      '{base_rev}', to_jsonb((v_base->>'rev')::int)
+    );
+  else
+    v_base := v_row.payload->'base_snapshot';
+    v_current := v_row.before_snapshot;
+    v_payload := v_row.payload;
   end if;
-  v_current := public.sale_current_state(v_shop, v_sale_id);
-  v_payload := jsonb_set(
-    jsonb_set(v_row.payload, '{base_snapshot}', v_base),
-    '{base_rev}', to_jsonb((v_base->>'rev')::int)
-  );
   v_payload := jsonb_set(v_payload, '{op_id}', to_jsonb(v_new_op::text));
-  v_payload := jsonb_set(v_payload, '{performed_at}', to_jsonb(now()::text));
+  -- `performed_at` بيفضل زي ما الكاشير عمله. تحويله لـ`now()` كان بيخلي العملية
+  -- المتأخرة تعدّي المهلة بحساب غلط، والمالك هو اللي بيعدّي المهلة بقراره.
 
   update public.review_queue r
   set state = 'superseded'
@@ -467,7 +474,8 @@ begin
      received_at, reason, status, state, supersedes_op_id)
   values (
     gen_random_uuid(), v_shop, v_new_op, v_row.kind, v_payload, v_current,
-    (v_base->>'rev')::int, v_row."by", now(), now(), v_row.reason, 'pending', 'open', p_op_id
+    coalesce((v_base->>'rev')::int, v_row.base_rev), v_row."by", v_row.performed_at, now(),
+    v_row.reason, 'pending', 'open', p_op_id
   );
 
   insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
