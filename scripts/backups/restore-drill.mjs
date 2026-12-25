@@ -57,18 +57,20 @@ async function capabilityCheck() {
   return { ok: true };
 }
 
+// القايمة اللي بتتعطّل في المسار الاحتياطي: كل جداول public (المفاتيح الخارجية
+// بتتنفّذ كتريجرز داخلية، فتعطيل التريجرز العادية مش كفاية) + identities.
 async function listSeedTriggers() {
   const rows = await query(
     TARGET,
-    `select c.relname, t.tgname
-       from pg_trigger t
-       join pg_class c on c.oid = t.tgrelid
+    `select c.relname
+       from pg_class c
        join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and not t.tgisinternal
-        and c.relname not in ('service_pings', 'backup_runs')
-      order by 1, 2`,
+      where n.nspname = 'public' and c.relkind = 'r'
+      order by 1`,
   );
-  return rows.map(([table, trigger]) => ({ table, trigger }));
+  const out = rows.map(([table]) => ({ schema: 'public', table }));
+  out.push({ schema: 'auth', table: 'identities' });
+  return out;
 }
 
 async function applyMigrations(manifest) {
@@ -134,7 +136,10 @@ async function restoreData(dumpPath, { disableTriggers }) {
   // الأرشيف بيكسر (identities قبل users). بنعطّل تريجرز الجدولين وقت التحميل
   // وبعدين نرجّعها.
   if (NO_REPLICA) {
-    await query(TARGET, 'alter table auth.identities disable trigger all', { env: { PGOPTIONS: '' } });
+    for (const t of disableTriggers) {
+      await query(TARGET, `alter table ${t.schema}.${t.table} disable trigger all`, { env: { PGOPTIONS: '' } });
+    }
+    log(`drill: disabled triggers on ${disableTriggers.length} table(s) (fallback)`);
   }
   try {
     await run(
@@ -169,10 +174,9 @@ async function restoreData(dumpPath, { disableTriggers }) {
     log('drill: public data restored (schema scope, sequences included)');
   } finally {
     if (NO_REPLICA) {
-      await query(TARGET, 'alter table auth.identities enable trigger all', { env: { PGOPTIONS: '' } });
-    }
-    for (const t of disableTriggers ?? []) {
-      await query(TARGET, `alter table public.${t.table} enable trigger "${t.trigger}"`, { env: { PGOPTIONS: '' } });
+      for (const t of disableTriggers) {
+        await query(TARGET, `alter table ${t.schema}.${t.table} enable trigger all`, { env: { PGOPTIONS: '' } });
+      }
     }
   }
 }
