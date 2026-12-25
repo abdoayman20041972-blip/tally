@@ -60,7 +60,8 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
         source.counts(),
         source.pendingCounts(),
       ]);
-      setProducts(list.filter((product) => product.active));
+      // الأصناف غير النشطة بتتعدّ برضه: الجرد بيقيس الموجود فعلًا (بند 2).
+      setProducts(list);
       setCounts(history);
       setPending(waiting);
       setStatus('ready');
@@ -110,7 +111,9 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
     try {
       await source.recordCount({
         targetMonth: month,
-        countedAt: `${countedAt}T12:00:00.000Z`,
+        // لو العد النهاردة، بنبعت الوقت الحالي — وقت ثابت في النهار ممكن يبقى
+        // في المستقبل بتوقيت القاهرة الصبح فيترفض.
+        countedAt: countedAt === today ? new Date().toISOString() : `${countedAt}T12:00:00.000Z`,
         liveHeads: Number(heads || '0'),
         liveGrams: Number(grams || '0'),
         liveValue: Number(liveValue || '0'),

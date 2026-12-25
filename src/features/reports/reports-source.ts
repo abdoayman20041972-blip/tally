@@ -78,7 +78,7 @@ export const reportsSource: ReportsSource = {
       readCreditTotal(shopId, date, date),
       readPurchasesTotal(shopId, date, date),
       readExpensesTotal(shopId, date, date),
-      readBadDates(shopId, date, date),
+      readBadDates(shopId, date, date, todayInCairo()),
       queueState(),
     ]);
     return dailySummary({
@@ -126,7 +126,7 @@ export const reportsSource: ReportsSource = {
       readRetroAdjustments(shopId, from, to),
       readWaste(shopId, from, to),
       readDebts(shopId, todayInCairo()),
-      readBadDates(shopId, from, to),
+      readBadDates(shopId, from, to, todayInCairo()),
       queueState(),
       listPendingStockCounts(),
     ]);

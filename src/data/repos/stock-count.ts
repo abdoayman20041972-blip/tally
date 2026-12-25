@@ -46,6 +46,9 @@ export async function recordStockCount(
   input: StockCountInput,
   deps: StockWriteDeps = {},
 ): Promise<string> {
+  const total = input.liveValue + input.lines.reduce((sum, line) => sum + line.value, 0);
+  // سقف العمود `integer`: مجموع قيم السطور ممكن يعدّي السقف حتى لو كل سطر جوه حدوده.
+  if (total > 2147483647) throw new Error('stock_total_overflow');
   const countId = (deps.newId ?? (() => crypto.randomUUID()))();
   const values = {
     stock_count_id: countId,

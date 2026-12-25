@@ -199,22 +199,33 @@ export async function readDebts(
   };
 }
 
-/** عدد الصفوف اللي تاريخها ناقص/مستحيل في الفترة (بتتستبعد وموسومة). */
+/**
+ * عدد الصفوف اللي تاريخها مش صالح (بند 0): ناقص، أو شكله غلط، أو في المستقبل
+ * بتوقيت القاهرة، أو فرقها عن وقت التسجيل على السيرفر أكتر من 7 أيام (الحد
+ * اللي بيسمح بأسبوع أوفلاين كامل). دي بتتستبعد من الحساب والتقرير بيتعلم.
+ */
 export async function readBadDates(
   shopId: string,
   from: string,
   to: string,
+  today: string,
   db?: ReportReadDb,
 ): Promise<number> {
   const rows = await readDb(db).getAll<{ cnt: number }>(
     `SELECT COUNT(*) AS cnt FROM (
-       SELECT business_date, shop_id FROM sales
-       UNION ALL SELECT business_date, shop_id FROM purchases
-       UNION ALL SELECT business_date, shop_id FROM expenses
+       SELECT business_date, created_at, shop_id FROM sales
+       UNION ALL SELECT business_date, created_at, shop_id FROM purchases
+       UNION ALL SELECT business_date, created_at, shop_id FROM expenses
      )
-     WHERE shop_id = ? AND business_date BETWEEN ? AND ?
-       AND business_date NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`,
-    [shopId, from, to],
+     WHERE shop_id = ?
+       AND business_date BETWEEN ? AND ?
+       AND (
+         business_date IS NULL
+         OR business_date NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+         OR business_date > ?
+         OR (created_at IS NOT NULL AND date(created_at) > date(business_date, '+7 days'))
+       )`,
+    [shopId, from, to, today],
   );
   return Number(rows[0]?.cnt ?? 0);
 }

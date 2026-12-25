@@ -18,15 +18,23 @@ const REASON_KEYS: Record<IncompleteReason, Parameters<typeof t>[0]> = {
   no_sync: 'reasonNoSync',
 };
 
-export function CompletenessBanner({ completeness }: { completeness: Completeness }) {
-  if (!completeness.incomplete) {
+export function CompletenessBanner({
+  completeness,
+  extra = [],
+}: {
+  completeness: Completeness;
+  /** أسباب خاصة بالشهر (جرد ناقص، فجوة، افتتاحي غايب) مش جزء من الاكتمال العام. */
+  extra?: IncompleteReason[];
+}) {
+  const reasons = [...new Set([...completeness.reasons, ...extra])];
+  if (reasons.length === 0) {
     return <p className="muted">{t('completeNumbers')}</p>;
   }
   return (
     <div className="banner banner--warning" role="status">
       <strong>{t('temporaryNumbers')}</strong>
       <ul>
-        {[...new Set(completeness.reasons)].map((reason) => (
+        {reasons.map((reason) => (
           <li key={reason}>{t(REASON_KEYS[reason])}</li>
         ))}
       </ul>

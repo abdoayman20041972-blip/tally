@@ -69,7 +69,7 @@ export function MonthlyReportScreen({ source }: { source: ReportsSource }) {
         <Field label={t('reportsMonth')} type="month" value={month} onChange={setMonth} />
         <p className="muted">{monthLabel(report.month)}</p>
       </div>
-      <CompletenessBanner completeness={report.completeness} />
+      <CompletenessBanner completeness={report.completeness} extra={report.reasons} />
       <div className="card">
         <h2 className="card__title">{t('monthlyLines')}</h2>
         <div className="product-list">
