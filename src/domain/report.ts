@@ -233,10 +233,12 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
   if (opening.gapDays > 0) reasons.push('gap_before');
   if (closing === null) reasons.push('closing_missing');
   if (closingRow?.partial) reasons.push('count_partial');
-  const blocking = opening.value === null || opening.gapDays > 0 || closing === null;
-  const profit = blocking
-    ? null
-    : input.sales - input.purchases - input.expenses + closing - opening.value;
+  const openingValue: number | null = opening.value;
+  const closingValue: number | null = closing;
+  const profit =
+    openingValue === null || opening.gapDays > 0 || closingValue === null
+      ? null
+      : input.sales - input.purchases - input.expenses + closingValue - openingValue;
   return {
     month: input.month,
     sales: input.sales,
