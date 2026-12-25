@@ -7,6 +7,17 @@ begin;
 set search_path = public, extensions;
 select plan(36);
 
+-- الشيم ده للاختبار بس: `sale_base_snapshot` مقفولة على العميل (بترجع أرقام
+-- فاتورة بأي معرّف من غير فحص محل)، فالتست بيقراها من دالة بتشتغل بصلاحية
+-- المالك. الملف كله بيترجع (rollback) في الآخر.
+create or replace function public.test_sale_base(p_sale uuid)
+returns jsonb
+language sql
+security definer
+set search_path = public, pg_temp
+as $$ select public.sale_base_snapshot(p_sale) $$;
+grant execute on function public.test_sale_base(uuid) to authenticated;
+
 insert into public.shops (id, name) values
   ('a4a4a4a4-0000-4000-8000-000000000001', 'shop-p4');
 
@@ -80,7 +91,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000001',
      'device_code', 'A1',
      'base_rev', 0,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000001'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000001'),
      'lines', jsonb_build_array(jsonb_build_object(
        'line_id', 'd4d4d4d4-0000-4000-8000-000000000011',
        'product_id', 'b4b4b4b4-0000-4000-8000-000000000001',
@@ -175,7 +186,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000001',
      'device_code', 'A1',
      'base_rev', 1,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000001'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000001'),
      'lines', jsonb_build_array(jsonb_build_object(
        'line_id', 'd4d4d4d4-0000-4000-8000-000000000011',
        'product_id', 'b4b4b4b4-0000-4000-8000-000000000001',
@@ -229,7 +240,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000002',
      'device_code', 'A1',
      'base_rev', 0,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000002'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000002'),
      'lines', jsonb_build_array(jsonb_build_object(
        'line_id', 'd4d4d4d4-0000-4000-8000-000000000012',
        'product_id', 'b4b4b4b4-0000-4000-8000-000000000001',
@@ -270,7 +281,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000002',
      'device_code', 'A1',
      'base_rev', 1,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000002'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000002'),
      'settle', 'refund',
      'refund_amount', 6000
    ))->>'status'),
@@ -314,7 +325,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000002',
      'device_code', 'A1',
      'base_rev', 2,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000002'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000002'),
      'settle', 'credit'
    ))->>'reason'),
   'sale_already_void',
@@ -375,7 +386,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000001',
      'device_code', 'A1',
      'base_rev', 1,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000001'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000001'),
      'customer_id', 'c4c4c4c4-0000-4000-8000-000000000002',
      'settle', 'credit'
    ))->>'status'),
@@ -444,7 +455,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000003',
      'device_code', 'B1',
      'base_rev', 0,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000003'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000003'),
      'lines', jsonb_build_array(jsonb_build_object(
        'line_id', 'd4d4d4d4-0000-4000-8000-000000000013',
        'product_id', 'b4b4b4b4-0000-4000-8000-000000000001',
@@ -476,7 +487,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000003',
      'device_code', 'B1',
      'base_rev', 1,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000003'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000003'),
      'lines', jsonb_build_array(jsonb_build_object(
        'line_id', 'd4d4d4d4-0000-4000-8000-000000000013',
        'product_id', 'b4b4b4b4-0000-4000-8000-000000000001',
@@ -498,7 +509,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000001',
      'device_code', 'B1',
      'base_rev', 2,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000001'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000001'),
      'lines', jsonb_build_array(jsonb_build_object(
        'line_id', 'd4d4d4d4-0000-4000-8000-000000000011',
        'product_id', 'b4b4b4b4-0000-4000-8000-000000000001',
@@ -529,7 +540,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000003',
      'device_code', 'B1',
      'base_rev', 1,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000003'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000003'),
      'lines', jsonb_build_array(jsonb_build_object(
        'line_id', 'd4d4d4d4-0000-4000-8000-000000000013',
        'product_id', 'b4b4b4b4-0000-4000-8000-000000000001',
@@ -584,7 +595,7 @@ select is(
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000004',
      'device_code', 'B1',
      'base_rev', 0,
-     'base_snapshot', public.sale_base_snapshot('d4d4d4d4-0000-4000-8000-000000000004'),
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000004'),
      'lines', jsonb_build_array(jsonb_build_object(
        'line_id', 'd4d4d4d4-0000-4000-8000-000000000014',
        'product_id', 'b4b4b4b4-0000-4000-8000-000000000001',

@@ -161,7 +161,7 @@ function clientKeys(kind: string): string[] {
   return Object.keys(built).filter((key) => !['op_id', 'kind', 'performed_at'].includes(key));
 }
 
-const i18nSource = ['ar.ts', 'ar-phase1.ts', 'ar-phase2.ts']
+const i18nSource = ['ar.ts', 'ar-phase1.ts', 'ar-phase2.ts', 'ar-phase4.ts']
   .map((file) => fs.readFileSync(path.resolve('src/i18n', file), 'utf8'))
   .join('\n');
 

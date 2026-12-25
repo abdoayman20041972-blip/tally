@@ -6,6 +6,17 @@ begin;
 set search_path = public, extensions;
 select plan(28);
 
+-- الشيم ده للاختبار بس: `sale_base_snapshot` مقفولة على العميل (بترجع أرقام
+-- فاتورة بأي معرّف من غير فحص محل)، فالتست بيقراها من دالة بتشتغل بصلاحية
+-- المالك. الملف كله بيترجع (rollback) في الآخر.
+create or replace function public.test_sale_base(p_sale uuid)
+returns jsonb
+language sql
+security definer
+set search_path = public, pg_temp
+as $$ select public.sale_base_snapshot(p_sale) $$;
+grant execute on function public.test_sale_base(uuid) to authenticated;
+
 insert into public.shops (id, name) values
   ('a5a5a5a5-0000-4000-8000-000000000001', 'shop-p4b');
 
@@ -22,8 +33,9 @@ insert into public.shop_members (id, user_id, shop_id, display_name, role) value
   ('f5f5f5f5-0000-4000-8000-000000000003', 'e5e5e5e5-0000-4000-8000-000000000003',
    'a5a5a5a5-0000-4000-8000-000000000001', 'كاشير 2', 'cashier');
 
--- كاشير 2 ممنوح full_edit_history، وكاشير 1 لأ.
-update public.cashier_permissions set allowed = true
+-- `full_edit_history` مفتاح على مستوى المحل مش على مستوى الكاشير (0011)، فحالة
+-- «الكاشير الممنوح» بتتجرّب بقلب المفتاح للمحل كله بعد أول مجموعة قياسات.
+update public.cashier_permissions set allowed = false
 where shop_id = 'a5a5a5a5-0000-4000-8000-000000000001' and action = 'full_edit_history';
 
 insert into public.products (id, shop_id, name, unit, price, sort) values
@@ -128,7 +140,11 @@ select is(
   'الكاشير شايف صف المراجعة بتاعه بس'
 );
 
--- الكاشير 2 (ممنوح full_edit_history).
+-- الكاشير 2 (المحل ممنوح full_edit_history).
+reset role;
+update public.cashier_permissions set allowed = true
+where shop_id = 'a5a5a5a5-0000-4000-8000-000000000001' and action = 'full_edit_history';
+set local role authenticated;
 set local request.jwt.claims = '{"sub":"e5e5e5e5-0000-4000-8000-000000000003"}';
 select is(
   (select count(*)::int from public.entity_revisions r
