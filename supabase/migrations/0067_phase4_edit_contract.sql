@@ -1584,8 +1584,18 @@ begin
   end if;
 
   v_reason := public.validate_edit_operation(v_shop, v_user, v_role, v_kind, payload);
-  v_current := case when v_sale_id is null then null
-                    else public.sale_current_state(v_shop, v_sale_id) end;
+  -- حالة الفاتورة في الرد للقارئ المسموح له بس (بند 1). قبل كده الرد كان بيرجع
+  -- الفاتورة وكل سطورها ودفعاتها وقيود دفتر عميلها مع أي رفض — حتى
+  -- `not_sale_owner` — فكاشير كان يقدر يقرا فاتورة زميله وعميله بمعرفة المعرّف.
+  v_current := case
+    when v_sale_id is null then null
+    when v_role = 'owner' then public.sale_current_state(v_shop, v_sale_id)
+    when exists (
+      select 1 from public.sales s
+      where s.id = v_sale_id and s.shop_id = v_shop and s.created_by = v_user
+    ) then public.sale_current_state(v_shop, v_sale_id)
+    else null
+  end;
 
   if v_reason is not null and v_reason = any (v_review) then
     v_before := v_current;

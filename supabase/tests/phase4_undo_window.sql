@@ -6,20 +6,23 @@
 -- بيخلي «تعديل بعد المهلة» يعدّي من غير ما حد ياخد باله.
 begin;
 set search_path = public, extensions;
-select plan(8);
+select plan(10);
 
 insert into public.shops (id, name) values
   ('a5a5a5a5-0000-4000-8000-000000000001', 'shop-p4-window');
 
 insert into auth.users (id, email) values
   ('e5e5e5e5-0000-4000-8000-000000000001', 'p4w-owner@test.local'),
-  ('e5e5e5e5-0000-4000-8000-000000000002', 'p4w-cash@test.local');
+  ('e5e5e5e5-0000-4000-8000-000000000002', 'p4w-cash@test.local'),
+  ('e5e5e5e5-0000-4000-8000-000000000003', 'p4w-cash2@test.local');
 
 insert into public.shop_members (id, user_id, shop_id, display_name, role) values
   ('f5f5f5f5-0000-4000-8000-000000000001', 'e5e5e5e5-0000-4000-8000-000000000001',
    'a5a5a5a5-0000-4000-8000-000000000001', 'مالك', 'owner'),
   ('f5f5f5f5-0000-4000-8000-000000000002', 'e5e5e5e5-0000-4000-8000-000000000002',
-   'a5a5a5a5-0000-4000-8000-000000000001', 'كاشير', 'cashier');
+   'a5a5a5a5-0000-4000-8000-000000000001', 'كاشير', 'cashier'),
+  ('f5f5f5f5-0000-4000-8000-000000000003', 'e5e5e5e5-0000-4000-8000-000000000003',
+   'a5a5a5a5-0000-4000-8000-000000000001', 'كاشير 2', 'cashier');
 
 insert into public.products (id, shop_id, name, unit, price, sort) values
   ('b5b5b5b5-0000-4000-8000-000000000001', 'a5a5a5a5-0000-4000-8000-000000000001',
@@ -324,6 +327,51 @@ select isnt(
   'line_removed',
   'فاتورة فيها سطر مشال تقبل تعديل لاحق (الحمولة بتبعت المشال معاها)'
 );
+
+-- ---------- كاشير مايشوفش فاتورة زميله في الرد (بند 1) ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e5e5e5e5-0000-4000-8000-000000000003"}';
+select is(
+  public.apply_operation(jsonb_build_object(
+    'kind', 'edit_sale',
+    'op_id', 'a5a5a5a5-0000-4000-8000-0000000000b1',
+    'performed_at', now(),
+    'sale_id', 'd5d5d5d5-0000-4000-8000-000000000001',
+    'device_code', 'C1',
+    'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000001'),
+    'lines', jsonb_build_array(jsonb_build_object(
+      'line_id', 'd5d5d5d5-0000-4000-8000-000000000011',
+      'product_id', 'b5b5b5b5-0000-4000-8000-000000000001',
+      'qty', 500, 'unit', 'kg', 'price', 10000, 'original_price', 10000,
+      'removed', false)),
+    'total', 5000, 'paid_cash', 5000, 'on_credit', 0,
+    'customer_id', null, 'settle', 'credit'
+  ))->>'reason',
+  'not_sale_owner',
+  'كاشير يعدّل فاتورة زميله → not_sale_owner'
+);
+
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'edit_sale',
+    'op_id', 'a5a5a5a5-0000-4000-8000-0000000000b2',
+    'performed_at', now(),
+    'sale_id', 'd5d5d5d5-0000-4000-8000-000000000001',
+    'device_code', 'C1',
+    'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000001'),
+    'lines', jsonb_build_array(jsonb_build_object(
+      'line_id', 'd5d5d5d5-0000-4000-8000-000000000011',
+      'product_id', 'b5b5b5b5-0000-4000-8000-000000000001',
+      'qty', 500, 'unit', 'kg', 'price', 10000, 'original_price', 10000,
+      'removed', false)),
+    'total', 5000, 'paid_cash', 5000, 'on_credit', 0,
+    'customer_id', null, 'settle', 'credit'
+  ))->'current')::text,
+  null,
+  'رد الرفض مافيهوش حالة الفاتورة لكاشير مش صاحبها'
+);
+
+reset role;
 
 select * from finish();
 rollback;
