@@ -29,8 +29,10 @@ const sql = CONTRACT_FILES.map((file) =>
  * الأخيرة (0033 بيعيد تعريفها، و0070 كذلك).
  */
 function serverKinds(): string[] {
+  // قايمة الأنواع هي اللي فيها `record_opening_balance`؛ فيه `p_kind not in`
+  // تانية في نهاية `execute_operation` (استثناء الدفعات) مش هي القايمة.
   const blocks = [...sql.matchAll(/p_kind not in \(([\s\S]*?)\)\s*then/g)];
-  const block = blocks[blocks.length - 1];
+  const block = blocks.find((match) => (match[1] ?? '').includes('record_opening_balance'));
   return [...(block?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map((match) => match[1] as string);
 }
 
@@ -103,7 +105,7 @@ function clientKeys(kind: string): string[] {
   return Object.keys(built).filter((key) => !['op_id', 'kind', 'performed_at'].includes(key));
 }
 
-const i18nSource = ['ar.ts', 'ar-phase1.ts', 'ar-phase2.ts']
+const i18nSource = ['ar.ts', 'ar-phase1.ts', 'ar-phase2.ts', 'ar-phase6.ts']
   .map((file) => fs.readFileSync(path.resolve('src/i18n', file), 'utf8'))
   .join('\n');
 

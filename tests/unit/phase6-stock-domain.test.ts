@@ -101,7 +101,8 @@ describe('دومين الجرد (بند 1)', () => {
     const opening = openingForMonth('2026-01', rows, []);
     expect(opening.value).toBe(5000);
     expect(opening.sourceMonth).toBe('2025-11');
-    expect(opening.gapDays).toBe(31);
+    // من آخر يوم في نوفمبر (30) لأول يوم في يناير = 32 يوم مش مغطيين بجرد.
+    expect(opening.gapDays).toBe(32);
   });
 
   it('البصمة حتمية وبتتغير بالشهر والسطور', () => {

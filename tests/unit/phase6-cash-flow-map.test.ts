@@ -56,9 +56,12 @@ describe('خريطة cash_flow (بند 1 و2)', () => {
   });
 
   it('الكاش كله من الـview: مفيش تقرير بيجمع من الجداول مباشرة', () => {
-    const reports = ['report-data.ts', 'reports-source.ts'];
+    const reports = [
+      path.resolve('src/data/repos/report-data.ts'),
+      path.resolve('src/features/reports/reports-source.ts'),
+    ];
     for (const file of reports) {
-      const source = fs.readFileSync(path.resolve('src/data/repos', file), 'utf8');
+      const source = fs.readFileSync(file, 'utf8');
       // ممنوع SUM على sale_payments/supplier_ledger/customer_ledger في ملف التقارير.
       expect(source).not.toMatch(/SUM\([^)]*\)[^`]*FROM sale_payments/i);
     }

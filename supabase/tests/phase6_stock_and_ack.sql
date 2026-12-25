@@ -161,8 +161,8 @@ select is(
                                       '0', '0', '0', ''),
      'lines', '[]'::jsonb
   )))->>'reason',
-  'permission_denied',
-  'الكاشير مرفوض من الجرد'
+  'owner_only',
+  'الكاشير مرفوض من الجرد (مالك بس)'
 );
 
 -- 8. كمية فوق السقف → bad_payload.
