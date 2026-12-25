@@ -126,17 +126,11 @@ async function emptyPublicTables() {
 
 async function restoreData(dumpPath, { disableTriggers }) {
   const env = NO_REPLICA ? { PGOPTIONS: '' } : { PGOPTIONS };
-  if (disableTriggers) {
-    for (const t of disableTriggers) {
-      await query(TARGET, `alter table public.${t.table} disable trigger "${t.trigger}"`, { env: { PGOPTIONS: '' } });
-    }
-    log(`drill: disabled ${disableTriggers.length} seed trigger(s) (named fallback)`);
-  }
   // في المسار الاحتياطي مفيش replica، فمفاتيح auth الخارجية شغالة وترتيب
   // الأرشيف بيكسر (identities قبل users). بنعطّل تريجرز الجدولين وقت التحميل
   // وبعدين نرجّعها.
   if (NO_REPLICA) {
-    for (const t of disableTriggers) {
+    for (const t of disableTriggers ?? []) {
       await query(TARGET, `alter table ${t.schema}.${t.table} disable trigger all`, { env: { PGOPTIONS: '' } });
     }
     log(`drill: disabled triggers on ${disableTriggers.length} table(s) (fallback)`);
