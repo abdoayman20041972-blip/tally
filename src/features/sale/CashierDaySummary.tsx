@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
-import { daySummary, type DaySummary } from '../../domain/report';
+import type { DaySummary } from '../../domain/report';
 import { loadDayData, type DayData } from './day-data';
 
 const EMPTY: DaySummary = {
