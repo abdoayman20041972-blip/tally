@@ -5,7 +5,7 @@
 -- اللي كانت بتتخطى فحوص الشكل، والـcascade اللي كان بيمسح عمليات مستقلة.
 begin;
 set search_path = public, extensions;
-select plan(16);
+select plan(17);
 
 insert into public.shops (id, name) values
   ('a5555555-5555-4555-8555-555555555551', 'shop-guards'),
@@ -301,6 +301,25 @@ select is(
   (public.decide_review('a7555555-0000-4000-8000-000000000010', 'approve', 'موافق'))->>'status',
   'decided',
   'موافقة المالك على business_date_skew بتنفّذ'
+);
+
+-- 13. ع-10: الجهاز المربوط بعضو ما يشتغلش باسم عضو تاني.
+reset role;
+update public.devices set member_id = 'c5555555-0000-4000-8000-000000000002'
+ where id = 'd5555555-0000-4000-8000-000000000001';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"b5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'set_sale_note',
+    'op_id', 'a7555555-0000-4000-8000-000000000013',
+    'sale_id', 'a6555555-0000-4000-8000-000000000002',
+    'device_code', 'G1',
+    'base_rev', 2,
+    'note', 'باسم جهاز حد تاني'
+  )))->>'reason',
+  'device_not_sale',
+  'جهاز مربوط بعضو تاني → device_not_sale'
 );
 
 reset role;

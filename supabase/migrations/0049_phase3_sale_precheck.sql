@@ -62,6 +62,11 @@ begin
     if not found then
       return 'device_not_sale';
     end if;
+    -- كود الجهاز ادعاء من العميل: الجهاز المربوط بعضو ما يشتغلش باسم عضو تاني
+    -- (ع-١٠). الأجهزة غير المربوطة بتفضل شغالة زي قبل كده.
+    if not public.device_member_ok(p_shop, v_code, p_user) then
+      return 'device_not_sale';
+    end if;
   end if;
 
   if p_kind = 'open_sale' then
