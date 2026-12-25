@@ -148,7 +148,7 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
           { label: t('voidPurchaseRefund'), settle: 'refund', variant: 'danger' },
           { label: t('voidPurchaseCredit'), settle: 'credit' },
         ]}
-        onClose={() => onVoidPurchase(null)}
+        onClose={() => setVoidingPurchase(null)}
         onConfirm={(reason, settle) => {
           const row = voidingPurchase;
           if (row && settle) onVoidPurchaseSettle(row, settle, reason);
@@ -160,7 +160,7 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
         title={t('paymentVoid')}
         body={t('paymentVoidBody')}
         actions={[{ label: t('paymentVoidConfirm'), variant: 'danger' }]}
-        onClose={() => onVoidPayment(null)}
+        onClose={() => setVoidingPayment(null)}
         onConfirm={(reason) => {
           const row = voidingPayment;
           if (row) onVoidPaymentConfirm(row, reason);
