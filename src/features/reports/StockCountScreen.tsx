@@ -17,7 +17,13 @@ import { showToast } from '../../ui/toast-store';
 import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
 import { monthLabel } from '../../domain/report-copy';
-import { monthEnd, pickCountForMonth, stockValue, type CountRow } from '../../domain/stock';
+import {
+  defaultCountMonth,
+  monthEnd,
+  pickCountForMonth,
+  stockValue,
+  type CountRow,
+} from '../../domain/stock';
 import type { ProductRow } from '../../data/repos/products';
 import { todayInCairo, type ReportsSource } from './reports-source';
 
@@ -33,17 +39,6 @@ function daysBetween(left: string, right: string): number {
   const start = new Date(`${left}T00:00:00Z`).getTime();
   const end = new Date(`${right}T00:00:00Z`).getTime();
   return Math.round(Math.abs(start - end) / 86400000);
-}
-
-/** افتراضي الشهر: اللي فات لو إحنا في أول 5 أيام، وإلا الشهر الجاري. */
-export function defaultCountMonth(today: string): string {
-  const day = Number(today.slice(8, 10));
-  if (day > 5) return today.slice(0, 7);
-  const [year, month] = today.slice(0, 7).split('-').map(Number);
-  if (!year || !month) return today.slice(0, 7);
-  return month === 1
-    ? `${String(year - 1).padStart(4, '0')}-12`
-    : `${year}-${String(month - 1).padStart(2, '0')}`;
 }
 
 export function StockCountScreen({ source }: { source: ReportsSource }) {

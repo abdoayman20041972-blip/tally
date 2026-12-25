@@ -203,6 +203,20 @@ export function isPartialCount(linesCount: number, activeProducts: number): bool
   return linesCount < activeProducts;
 }
 
+/**
+ * افتراضي شاشة الجرد: الشهر اللي فات في أول 5 أيام من الشهر، وإلا الشهر الجاري
+ * (بند 3) — لأن الجرد بيتعمل غالبًا في بداية الشهر عن اللي فات.
+ */
+export function defaultCountMonth(today: string): string {
+  const day = Number(today.slice(8, 10));
+  if (day > 5) return today.slice(0, 7);
+  const [year, month] = today.slice(0, 7).split('-').map(Number);
+  if (!year || !month) return today.slice(0, 7);
+  return month === 1
+    ? `${String(year - 1).padStart(4, '0')}-12`
+    : `${year}-${String(month - 1).padStart(2, '0')}`;
+}
+
 /** إجمالي الجرد = قيمة الفراخ الحية + مجموع قيم السطور. */
 export function stockValue(liveValue: number, lines: { value: number }[]): number {
   return lines.reduce((total, line) => total + line.value, liveValue);

@@ -39,8 +39,8 @@ select ok(
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r'),
-  29,
-  '29 tables in public (25 plan tables + poc_notes + المرحلة 6)'
+  27,
+  '27 tables in public (25 plan tables + poc_notes + opening_zero_acks)'
 );
 
 -- ---------- الصلاحيات: anon ممنوع تمامًا ----------
@@ -72,9 +72,9 @@ select is(
     'devices:SELECT',
     'entity_revisions:SELECT',
     'op_log:SELECT',
+    'opening_zero_acks:SELECT',
     'poc_notes:SELECT',
     'products:SELECT',
-    'opening_zero_acks:SELECT',
     'review_queue:SELECT',
     'settings:SELECT',
     'shop_members:SELECT',
@@ -241,8 +241,8 @@ select is(
     'poc_notes.poc_notes_read:SELECT:authenticated',
     'poc_notes.poc_notes_update:UPDATE:authenticated',
     'poc_notes.poc_notes_write:INSERT:authenticated',
-    'products.products_select:SELECT:authenticated',
     'opening_zero_acks.opening_zero_acks_select:SELECT:authenticated',
+    'products.products_select:SELECT:authenticated',
     'review_queue.review_queue_select:SELECT:authenticated',
     'settings.settings_select:SELECT:authenticated',
     'shop_members.shop_members_select:SELECT:authenticated',

@@ -34,14 +34,17 @@ insert into public.products (id, shop_id, name, unit, price, sort) values
    'لحمة', 'kg', 12000, 1);
 
 -- حمولة الجرد الحالية: الشهر الحالي (بتوقيت القاهرة) وعد أمس.
-create temporary table p6 as
+-- جدول عادي (مش temp) عشان الدور `authenticated` يقراه جوه الاختبار.
+create table public.p6_inputs as
 select to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM') as m,
        to_char((now() at time zone 'Africa/Cairo') - interval '1 day', 'YYYY-MM-DD')
          || 'T12:00:00.000Z' as c,
        'e6e6e6e6-0000-4000-8000-000000000001'::text as product;
 
-create function pg_temp.p6_digest(p_month text, p_counted text, p_heads text, p_grams text,
-                                  p_value text, p_tail text)
+grant select on public.p6_inputs to authenticated;
+
+create function public.p6_digest(p_month text, p_counted text, p_heads text, p_grams text,
+                                 p_value text, p_tail text)
 returns text language sql immutable as $$
   select encode(sha256(convert_to(
     p_month || '|' || p_counted || '|' || p_heads || '|' || p_grams || '|' || p_value
@@ -57,14 +60,14 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_stock_count', 'op_id', 'f6000000-0000-4000-8000-000000000001',
      'stock_count_id', 'a6000000-0000-4000-8000-000000000001',
-     'target_month', (select m from p6),
-     'counted_at', (select c from p6),
+     'target_month', (select m from public.p6_inputs),
+     'counted_at', (select c from public.p6_inputs),
      'live_heads', 12, 'live_grams', 24000, 'live_value', 30000,
-     'count_digest', pg_temp.p6_digest((select m from p6), (select c from p6),
+     'count_digest', public.p6_digest((select m from public.p6_inputs), (select c from public.p6_inputs),
                                       '12', '24000', '30000',
-                                      (select product from p6) || '|3|500'),
+                                      (select product from public.p6_inputs) || '|3|500'),
      'lines', jsonb_build_array(jsonb_build_object(
-       'product_id', (select product from p6), 'qty', 3, 'value', 500))
+       'product_id', (select product from public.p6_inputs), 'qty', 3, 'value', 500))
   )))->>'status',
   'applied',
   'المالك يسجل جرد → applied'
@@ -94,13 +97,13 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_stock_count', 'op_id', 'f6000000-0000-4000-8000-000000000002',
      'stock_count_id', 'a6000000-0000-4000-8000-000000000001',
-     'target_month', (select m from p6), 'counted_at', (select c from p6),
+     'target_month', (select m from public.p6_inputs), 'counted_at', (select c from public.p6_inputs),
      'live_heads', 12, 'live_grams', 24000, 'live_value', 30000,
-     'count_digest', pg_temp.p6_digest((select m from p6), (select c from p6),
+     'count_digest', public.p6_digest((select m from public.p6_inputs), (select c from public.p6_inputs),
                                       '12', '24000', '30000',
-                                      (select product from p6) || '|3|500'),
+                                      (select product from public.p6_inputs) || '|3|500'),
      'lines', jsonb_build_array(jsonb_build_object(
-       'product_id', (select product from p6), 'qty', 3, 'value', 500))
+       'product_id', (select product from public.p6_inputs), 'qty', 3, 'value', 500))
   )))->>'status',
   'applied',
   'إعادة نفس المعرّف بنفس البصمة → نجاح'
@@ -120,13 +123,13 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_stock_count', 'op_id', 'f6000000-0000-4000-8000-000000000003',
      'stock_count_id', 'a6000000-0000-4000-8000-000000000001',
-     'target_month', (select m from p6), 'counted_at', (select c from p6),
+     'target_month', (select m from public.p6_inputs), 'counted_at', (select c from public.p6_inputs),
      'live_heads', 12, 'live_grams', 24000, 'live_value', 30000,
-     'count_digest', pg_temp.p6_digest((select m from p6), (select c from p6),
+     'count_digest', public.p6_digest((select m from public.p6_inputs), (select c from public.p6_inputs),
                                       '12', '24000', '30000',
-                                      (select product from p6) || '|4|500'),
+                                      (select product from public.p6_inputs) || '|4|500'),
      'lines', jsonb_build_array(jsonb_build_object(
-       'product_id', (select product from p6), 'qty', 4, 'value', 500))
+       'product_id', (select product from public.p6_inputs), 'qty', 4, 'value', 500))
   )))->>'reason',
   'stock_count_conflict',
   'نفس المعرّف ببصمة مختلفة → stock_count_conflict'
@@ -137,7 +140,7 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_stock_count', 'op_id', 'f6000000-0000-4000-8000-000000000004',
      'stock_count_id', 'a6000000-0000-4000-8000-000000000002',
-     'target_month', (select m from p6), 'counted_at', (select c from p6),
+     'target_month', (select m from public.p6_inputs), 'counted_at', (select c from public.p6_inputs),
      'live_heads', 0, 'live_grams', 0, 'live_value', 0,
      'count_digest', repeat('a', 64),
      'lines', '[]'::jsonb
@@ -152,9 +155,9 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_stock_count', 'op_id', 'f6000000-0000-4000-8000-000000000005',
      'stock_count_id', 'a6000000-0000-4000-8000-000000000003',
-     'target_month', (select m from p6), 'counted_at', (select c from p6),
+     'target_month', (select m from public.p6_inputs), 'counted_at', (select c from public.p6_inputs),
      'live_heads', 0, 'live_grams', 0, 'live_value', 0,
-     'count_digest', pg_temp.p6_digest((select m from p6), (select c from p6),
+     'count_digest', public.p6_digest((select m from public.p6_inputs), (select c from public.p6_inputs),
                                       '0', '0', '0', ''),
      'lines', '[]'::jsonb
   )))->>'reason',
@@ -168,13 +171,13 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_stock_count', 'op_id', 'f6000000-0000-4000-8000-000000000006',
      'stock_count_id', 'a6000000-0000-4000-8000-000000000004',
-     'target_month', (select m from p6), 'counted_at', (select c from p6),
+     'target_month', (select m from public.p6_inputs), 'counted_at', (select c from public.p6_inputs),
      'live_heads', 0, 'live_grams', 0, 'live_value', 0,
-     'count_digest', pg_temp.p6_digest((select m from p6), (select c from p6),
+     'count_digest', public.p6_digest((select m from public.p6_inputs), (select c from public.p6_inputs),
                                       '0', '0', '0',
-                                      (select product from p6) || '|1000001|500'),
+                                      (select product from public.p6_inputs) || '|1000001|500'),
      'lines', jsonb_build_array(jsonb_build_object(
-       'product_id', (select product from p6), 'qty', 1000001, 'value', 500))
+       'product_id', (select product from public.p6_inputs), 'qty', 1000001, 'value', 500))
   )))->>'reason',
   'bad_payload',
   'كمية فوق السقف → bad_payload'
@@ -185,9 +188,9 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_stock_count', 'op_id', 'f6000000-0000-4000-8000-000000000007',
      'stock_count_id', 'a6000000-0000-4000-8000-000000000005',
-     'target_month', (select m from p6), 'counted_at', (select c from p6),
+     'target_month', (select m from public.p6_inputs), 'counted_at', (select c from public.p6_inputs),
      'live_heads', 0, 'live_grams', 0, 'live_value', 0,
-     'count_digest', pg_temp.p6_digest((select m from p6), (select c from p6),
+     'count_digest', public.p6_digest((select m from public.p6_inputs), (select c from public.p6_inputs),
                                       '0', '0', '0',
                                       'e6e6e6e6-0000-4000-8000-000000000002|1|100'),
      'lines', jsonb_build_array(jsonb_build_object(
@@ -203,7 +206,7 @@ select is(
      'kind', 'record_stock_count', 'op_id', 'f6000000-0000-4000-8000-000000000008',
      'stock_count_id', 'a6000000-0000-4000-8000-000000000006',
      'target_month', to_char((now() at time zone 'Africa/Cairo') + interval '2 months', 'YYYY-MM'),
-     'counted_at', (select c from p6),
+     'counted_at', (select c from public.p6_inputs),
      'live_heads', 0, 'live_grams', 0, 'live_value', 0,
      'count_digest', repeat('b', 64), 'lines', '[]'::jsonb
   )))->>'reason',
@@ -217,7 +220,7 @@ select is(
 select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'set_opening_zero_ack', 'op_id', 'f6000000-0000-4000-8000-000000000009',
-     'month', (select m from p6)
+     'month', (select m from public.p6_inputs)
   )))->>'reason',
   'ack_not_past',
   'إقرار للشهر الجاري → ack_not_past'
@@ -231,7 +234,7 @@ select is(
      'stock_count_id', 'a6000000-0000-4000-8000-000000000007',
      'target_month', '2025-11', 'counted_at', '2025-11-30T12:00:00.000Z',
      'live_heads', 0, 'live_grams', 0, 'live_value', 0,
-     'count_digest', pg_temp.p6_digest('2025-11', '2025-11-30T12:00:00.000Z', '0', '0', '0',
+     'count_digest', public.p6_digest('2025-11', '2025-11-30T12:00:00.000Z', '0', '0', '0',
                                       'e6e6e6e6-0000-4000-8000-000000000002|2|7000'),
      'lines', jsonb_build_array(jsonb_build_object(
        'product_id', 'e6e6e6e6-0000-4000-8000-000000000002', 'qty', 2, 'value', 7000))
