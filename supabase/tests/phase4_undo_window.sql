@@ -377,8 +377,8 @@ select is(
       'removed', false)),
     'total', 5000, 'paid_cash', 5000, 'on_credit', 0,
     'customer_id', null, 'settle', 'credit'
-  ))->'current')::text,
-  null,
+  ))->'current'),
+  'null'::jsonb,
   'رد الرفض مافيهوش حالة الفاتورة لكاشير مش صاحبها'
 );
 
