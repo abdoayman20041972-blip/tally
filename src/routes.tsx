@@ -17,6 +17,7 @@ import { ReviewPage } from './features/review/ReviewPage';
 import { CustomersPage } from './features/customers/CustomersPage';
 import { SalePage } from './features/sale/SalePage';
 import { InvoicesPage } from './features/invoices/InvoicesPage';
+import { CashierDaySummary } from './features/sale/CashierDaySummary';
 import { DeviceSetupPage } from './features/device/DeviceSetupPage';
 
 /**
@@ -160,6 +161,16 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <InvoicesPage />
+          </RequireSession>
+        }
+      />
+      {/* ملخص اليوم (بند 11): كان مبني ومش موصول بأي مسار — كاشير من غير
+          إجمالي يومه ما يقدرش يقفل وردية بأمانة. */}
+      <Route
+        path="/day"
+        element={
+          <RequireSession>
+            <CashierDaySummary />
           </RequireSession>
         }
       />

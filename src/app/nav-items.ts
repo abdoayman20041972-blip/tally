@@ -28,6 +28,8 @@ export const NAV_PRIMARY: NavItemSpec[] = [
   { to: '/', labelKey: 'navHome', visibility: { kind: 'session' } },
   // المرحلة 3: البيع أول مدخل بعد الرئيسية لكل من عنده sale_open.
   { to: '/sale', labelKey: 'navSale', visibility: { kind: 'permission', permission: 'sale_open' } },
+  // ملخص اليوم: كل دور محتاجه — الكاشير بيقفل ورديته بإجماليه.
+  { to: '/day', labelKey: 'navDay', visibility: { kind: 'session' } },
   { to: '/invoices', labelKey: 'navInvoices', visibility: { kind: 'session' } },
   { to: '/products', labelKey: 'navProducts', visibility: { kind: 'owner' } },
   { to: '/customers', labelKey: 'navCustomers', visibility: { kind: 'session' } },
