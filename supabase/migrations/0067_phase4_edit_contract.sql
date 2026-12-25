@@ -845,6 +845,9 @@ begin
   -- ---------- الصلاحيات ----------
   if p_kind = 'edit_sale' then
     v_required := public.edit_required_permissions(p_shop, v_sale_id, p_payload);
+  elsif p_kind = 'void_sale' then
+    -- بند 6: الإلغاء صلاحية صريحة (void_sale)، ومكانها التحقق مش الشاشة.
+    v_required := array['void_sale']::text[];
   elsif p_kind = 'change_customer' then
     v_required := array['change_customer']::text[];
   else

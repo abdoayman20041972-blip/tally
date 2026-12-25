@@ -20,6 +20,7 @@ import {
   type Unit,
 } from '../../domain/edit';
 import type { PermissionKey, Role } from '../../domain/permissions';
+import { readDeviceCode } from '../../data/repos/device';
 import { submitOp } from '../../data/write-gate';
 import {
   baseSnapshotOf,
@@ -200,7 +201,9 @@ export function useEditSale(input: {
     try {
       await submitOp('edit_sale', {
         saleId: saleState.saleId,
-        deviceCode: state.sale.sale.owner_device_code,
+        // كود الجهاز اللي بيكتب، مش كود مالك الفاتورة: السيرفر بيقارن
+        // الاتنين ويرجّع owner_changed لو مختلفين (بند 1).
+        deviceCode: readDeviceCode(),
         baseRev: snapshot.rev,
         baseSnapshot: snapshot,
         lines: nextState.lines.map((line) => ({

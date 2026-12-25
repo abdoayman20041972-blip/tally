@@ -10,6 +10,7 @@ import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
 import { surplusFor, type Settle } from '../../domain/edit';
+import { readDeviceCode } from '../../data/repos/device';
 import { baseSnapshotOf, customerBalance, loadSale } from '../../data/repos/sales';
 import { submitOp } from '../../data/write-gate';
 
@@ -59,7 +60,7 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone }: VoidSaleDialog
       if (!loaded) throw new Error('missing');
       await submitOp('void_sale', {
         saleId,
-        deviceCode: loaded.sale.owner_device_code,
+        deviceCode: readDeviceCode(),
         baseRev: Number(loaded.sale.rev),
         baseSnapshot: baseSnapshotOf(loaded),
         settle,

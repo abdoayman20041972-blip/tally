@@ -503,6 +503,20 @@ select is(
 
 select is(
   (public.apply_operation(jsonb_build_object(
+     'kind', 'void_sale',
+     'op_id', 'a4000000-0000-4000-8000-00000000000e',
+     'performed_at', now(),
+     'sale_id', 'd4d4d4d4-0000-4000-8000-000000000003',
+     'device_code', 'B1',
+     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000003'),
+     'settle', 'credit'
+   ))->>'reason'),
+  'permission_denied',
+  'إلغاء فاتورة من غير صلاحية void_sale → permission_denied'
+);
+
+select is(
+  (public.apply_operation(jsonb_build_object(
      'kind', 'edit_sale',
      'op_id', 'a4000000-0000-4000-8000-00000000000d',
      'performed_at', now(),
