@@ -52,7 +52,10 @@ export async function adjustBalance(input: {
   const adjusted = await adjustedTotal(input.customerId);
   if (Math.abs(input.amount) > Math.abs(opening.amount))
     throw new SaleError('adjust_exceeds_opening');
-  if (Math.abs(adjusted + input.amount) > Math.abs(opening.amount)) {
+  // نفس معادلة السيرفر (0049): السقف على الرصيد الناتج كامل — الافتتاحي +
+  // التصحيحات المسجلة + الجديد. من غير الافتتاحي العميل كان بيسمح بتصحيح
+  // السيرفر بيرفضه، فالرفض كان ييجي بعد الرفع برسالة عامة (مراجعة GLM، متوسط-1).
+  if (Math.abs(opening.amount + adjusted + input.amount) > Math.abs(opening.amount)) {
     throw new SaleError('adjust_exceeds_opening');
   }
   await submitOp('adjust_customer_balance', {

@@ -21,7 +21,7 @@ export interface SaleInvoiceColumnProps {
   onNote: (value: string) => void;
   onSaveNote: () => void;
   total: number;
-  onVoid: () => void;
+  onVoid: (reason: 'mistake' | 'abandoned') => void;
   onPay: () => void;
 }
 
@@ -101,13 +101,20 @@ export function SaleInvoiceColumn({
       </div>
 
       <div className="sale__actions">
-        <Button
-          variant="ghost"
-          onClick={() => (askVoid ? onVoid() : setAskVoid(true))}
-          disabled={busy || locked}
-        >
-          {askVoid ? t('saleVoidConfirm') : t('saleVoid')}
-        </Button>
+        {askVoid ? (
+          <>
+            <Button variant="ghost" onClick={() => onVoid('mistake')} disabled={busy || locked}>
+              {t('saleVoidMistake')}
+            </Button>
+            <Button variant="ghost" onClick={() => onVoid('abandoned')} disabled={busy || locked}>
+              {t('saleVoidAbandoned')}
+            </Button>
+          </>
+        ) : (
+          <Button variant="ghost" onClick={() => setAskVoid(true)} disabled={busy || locked}>
+            {t('saleVoid')}
+          </Button>
+        )}
         <Button size="lg" onClick={onPay} disabled={busy || locked || lines.length === 0}>
           {t('saleFinish')}
         </Button>

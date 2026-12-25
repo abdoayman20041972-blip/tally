@@ -166,15 +166,18 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     }
   }, [bumpRev, nextRev, noteDraft, refreshLines, sale, saleId, source]);
 
-  const handleVoid = useCallback(async () => {
-    if (!saleId || !sale) return;
-    try {
-      await source.voidSale({ saleId, baseRev: nextRev(), reason: 'mistake' });
-      await reload(null);
-    } catch (error) {
-      setMessage(t(errorCodeKey(error)));
-    }
-  }, [nextRev, reload, sale, saleId, source]);
+  const handleVoid = useCallback(
+    async (reason: 'mistake' | 'abandoned') => {
+      if (!saleId || !sale) return;
+      try {
+        await source.voidSale({ saleId, baseRev: nextRev(), reason });
+        await reload(null);
+      } catch (error) {
+        setMessage(t(errorCodeKey(error)));
+      }
+    },
+    [nextRev, reload, sale, saleId, source],
+  );
 
   if (status === 'loading') return <Loading rows={4} />;
   if (status === 'error') {
@@ -242,7 +245,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             onNote={setNoteDraft}
             onSaveNote={() => void handleSaveNote()}
             total={total}
-            onVoid={() => void handleVoid()}
+            onVoid={(reason) => void handleVoid(reason)}
             onPay={() => setPayOpen(true)}
           />
         </div>
