@@ -31,6 +31,10 @@ export interface CustomerListProps {
   onOpeningBalance: (row: CustomerRow) => void;
   /** إلغاء الرصيد الافتتاحي (مالك بس، وقيد افتتاحي وبس في الدفتر). */
   onCancelOpeningBalance: (row: CustomerRow) => void;
+  /** كشف العميل وتاريخ قيوده (المرحلة 4، بند 8). */
+  onHistory: (row: CustomerRow) => void;
+  /** مسامحة دين (المرحلة 4، بند 11): مالك بس. */
+  onForgive: ((row: CustomerRow) => void) | null;
   openingDoneIds: string[];
   /** عليهم قيد افتتاحي لسه في الطابور. */
   openingPendingIds: string[];
@@ -52,6 +56,8 @@ export function CustomerList({
   onCreditLimit,
   onOpeningBalance,
   onCancelOpeningBalance,
+  onHistory,
+  onForgive,
   openingDoneIds,
   openingPendingIds,
   openingCancelIds,
@@ -147,6 +153,14 @@ export function CustomerList({
               ) : null}
               {canSetLimit && cancelState === 'pending' ? (
                 <span className="muted">{t('openingCancelPendingHint')}</span>
+              ) : null}
+              <Button variant="ghost" onClick={() => onHistory(row)}>
+                {t('customerHistoryTitle')}
+              </Button>
+              {onForgive && row.balance > 0 ? (
+                <Button variant="ghost" onClick={() => onForgive(row)}>
+                  {t('forgiveTitle')}
+                </Button>
               ) : null}
               {canSetLimit && cancelState === 'locked' ? (
                 <span className="muted">{t('openingCancelLockedHint')}</span>
