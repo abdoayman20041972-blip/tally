@@ -57,6 +57,17 @@ values
 update public.cashier_permissions set allowed = true
 where shop_id = 'a5a5a5a5-0000-4000-8000-000000000001';
 
+-- شيم للاختبار بس: `sale_base_snapshot` مقفولة على العميل (بترجع أرقام أي فاتورة)،
+-- والاختبار بيدخل بدور authenticated في اختبار التسريب، فبيقراها من هنا.
+create or replace function public.test_window_base(p_sale uuid)
+returns jsonb
+language sql
+security definer
+set search_path = public, pg_temp
+as $$ select public.sale_base_snapshot(p_sale) $$;
+
+grant execute on function public.test_window_base(uuid) to authenticated;
+
 -- المهلة دقيقة واحدة، مكتوبة مباشرة (الـtrigger في 0068 بيصون الشكل).
 insert into public.settings (id, shop_id, key, value, created_by) values
   ('f5f5f5f5-0000-4000-8000-0000000000f1', 'a5a5a5a5-0000-4000-8000-000000000001',
@@ -77,7 +88,7 @@ as $$
     'performed_at', p_performed,
     'sale_id', p_sale,
     'device_code', 'C1',
-    'base_snapshot', public.sale_base_snapshot(p_sale),
+    'base_snapshot', public.test_window_base(p_sale),
     'lines', jsonb_build_array(jsonb_build_object(
       'line_id', 'd5d5d5d5-0000-4000-8000-000000000011',
       'product_id', 'b5b5b5b5-0000-4000-8000-000000000001',
@@ -154,7 +165,7 @@ select is(
       'performed_at', now(),
       'sale_id', 'd5d5d5d5-0000-4000-8000-000000000001',
       'device_code', 'C1',
-      'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000001'),
+      'base_snapshot', public.test_window_base('d5d5d5d5-0000-4000-8000-000000000001'),
       'settle', 'credit'
     )
   ),
@@ -208,7 +219,7 @@ select is(
       'performed_at', now(),
       'sale_id', 'd5d5d5d5-0000-4000-8000-000000000002',
       'device_code', 'C1',
-      'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000002'),
+      'base_snapshot', public.test_window_base('d5d5d5d5-0000-4000-8000-000000000002'),
       'customer_id', 'c5c5c5c5-0000-4000-8000-000000000002',
       'settle', 'refund', 'refund_amount', 4000
     )
@@ -228,7 +239,7 @@ select public.execute_edit_operation(
     'performed_at', now(),
     'sale_id', 'd5d5d5d5-0000-4000-8000-000000000002',
     'device_code', 'C1',
-    'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000002'),
+    'base_snapshot', public.test_window_base('d5d5d5d5-0000-4000-8000-000000000002'),
     'customer_id', 'c5c5c5c5-0000-4000-8000-000000000002',
     'settle', 'refund', 'refund_amount', 4000
   ),
@@ -281,7 +292,7 @@ select is(
       'performed_at', now(),
       'sale_id', 'd5d5d5d5-0000-4000-8000-000000000003',
       'device_code', 'C1',
-      'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000003'),
+      'base_snapshot', public.test_window_base('d5d5d5d5-0000-4000-8000-000000000003'),
       'lines', jsonb_build_array(jsonb_build_object(
         'line_id', 'd5d5d5d5-0000-4000-8000-000000000013',
         'product_id', 'b5b5b5b5-0000-4000-8000-000000000001',
@@ -308,7 +319,7 @@ select isnt(
       'performed_at', now(),
       'sale_id', 'd5d5d5d5-0000-4000-8000-000000000004',
       'device_code', 'C1',
-      'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000004'),
+      'base_snapshot', public.test_window_base('d5d5d5d5-0000-4000-8000-000000000004'),
       'lines', jsonb_build_array(
         jsonb_build_object(
           'line_id', 'd5d5d5d5-0000-4000-8000-000000000015',
@@ -338,7 +349,7 @@ select is(
     'performed_at', now(),
     'sale_id', 'd5d5d5d5-0000-4000-8000-000000000001',
     'device_code', 'C1',
-    'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000001'),
+    'base_snapshot', public.test_window_base('d5d5d5d5-0000-4000-8000-000000000001'),
     'lines', jsonb_build_array(jsonb_build_object(
       'line_id', 'd5d5d5d5-0000-4000-8000-000000000011',
       'product_id', 'b5b5b5b5-0000-4000-8000-000000000001',
@@ -358,7 +369,7 @@ select is(
     'performed_at', now(),
     'sale_id', 'd5d5d5d5-0000-4000-8000-000000000001',
     'device_code', 'C1',
-    'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000001'),
+    'base_snapshot', public.test_window_base('d5d5d5d5-0000-4000-8000-000000000001'),
     'lines', jsonb_build_array(jsonb_build_object(
       'line_id', 'd5d5d5d5-0000-4000-8000-000000000011',
       'product_id', 'b5b5b5b5-0000-4000-8000-000000000001',
