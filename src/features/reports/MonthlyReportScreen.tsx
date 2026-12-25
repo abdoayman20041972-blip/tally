@@ -1,0 +1,138 @@
+/**
+ * التقرير الشهري (المرحلة 6، بند 5): السطور الستة، «غير مكتمل» بأسبابه،
+ * «لا يُحسب» بدل صفر كاذب، سطر «تعديلات واردة»، والهالك، والديون بتاريخ الحساب،
+ * وزر «نسخ أرقام الشهر».
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { Button } from '../../ui/Button';
+import { ErrorState } from '../../ui/ErrorState';
+import { Field } from '../../ui/Field';
+import { Loading } from '../../ui/Loading';
+import { MoneyText } from '../../ui/MoneyText';
+import { t } from '../../i18n/ar';
+import { amountOrDash, monthCopyText, monthLabel } from '../../domain/report-copy';
+import type { MonthlyReport } from '../../domain/report';
+import { currentMonthInCairo, type ReportsSource } from './reports-source';
+import { CompletenessBanner } from './CompletenessBanner';
+
+type Status = 'loading' | 'ready' | 'error' | 'empty';
+
+function previousMonthOf(month: string): string {
+  const [year, value] = month.split('-').map(Number);
+  if (!year || !value) return month;
+  return value === 1
+    ? `${String(year - 1).padStart(4, '0')}-12`
+    : `${year}-${String(value - 1).padStart(2, '0')}`;
+}
+
+export function MonthlyReportScreen({ source }: { source: ReportsSource }) {
+  const [month, setMonth] = useState(previousMonthOf(currentMonthInCairo()));
+  const [status, setStatus] = useState<Status>('loading');
+  const [report, setReport] = useState<MonthlyReport | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const load = useCallback(async () => {
+    setStatus('loading');
+    try {
+      const next = await source.monthly(month);
+      setReport(next);
+      setStatus(next ? 'ready' : 'empty');
+    } catch {
+      setStatus('error');
+    }
+  }, [source, month]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (status === 'loading') return <Loading rows={3} />;
+  if (status === 'error')
+    return <ErrorState title={t('reportsFailed')} onRetry={() => void load()} />;
+  if (status === 'empty' || !report) return <p className="muted">{t('reportsNoShop')}</p>;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(monthCopyText(report));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <section className="page">
+      <div className="screen-head">
+        <h1 className="screen-title">{t('monthlyTitle')}</h1>
+      </div>
+      <div className="card">
+        <Field label={t('reportsMonth')} type="month" value={month} onChange={setMonth} />
+        <p className="muted">{monthLabel(report.month)}</p>
+      </div>
+      <CompletenessBanner completeness={report.completeness} />
+      <div className="card">
+        <h2 className="card__title">{t('monthlyLines')}</h2>
+        <div className="product-list">
+          <Line label={t('monthlySales')} value={report.sales} />
+          <Line label={t('monthlyPurchases')} value={report.purchases} />
+          <Line label={t('monthlyExpenses')} value={report.expenses} />
+          <Line
+            label={t('monthlyOpening')}
+            value={report.opening.value}
+            hint={
+              report.opening.assumedZero
+                ? t('monthlyAssumedZero')
+                : report.opening.sourceMonth
+                  ? t('monthlyOpeningFrom', { month: monthLabel(report.opening.sourceMonth) })
+                  : undefined
+            }
+          />
+          <Line label={t('monthlyClosing')} value={report.closing} />
+          <Line label={t('monthlyProfit')} value={report.profit} strong />
+        </div>
+        {report.partialCount ? (
+          <p className="muted">{t('monthlyPartial', { count: report.partialCount.linesCount })}</p>
+        ) : null}
+      </div>
+      <div className="card">
+        <h2 className="card__title">{t('monthlyExtras')}</h2>
+        <div className="product-list">
+          <Line
+            label={t('monthlyRetro')}
+            value={report.retro.amount}
+            hint={t('monthlyRetroHint', { count: report.retro.count })}
+          />
+          <Line label={t('monthlyWaste')} value={report.waste.value} hint={t('monthlyWasteHint')} />
+          <Line label={t('monthlyDebts')} value={report.debts.customers} hint={report.debts.asOf} />
+          <Line label={t('monthlySupplierDue')} value={report.debts.suppliers} />
+        </div>
+      </div>
+      <div className="save-bar">
+        <Button onClick={() => void copy()}>{copied ? t('copyDone') : t('copyMonth')}</Button>
+        <span className="muted">{t('computedAt', { at: report.computedAt })}</span>
+      </div>
+    </section>
+  );
+}
+
+function Line({
+  label,
+  value,
+  hint,
+  strong = false,
+}: {
+  label: string;
+  value: number | null;
+  hint?: string;
+  strong?: boolean;
+}) {
+  return (
+    <div className="product-row">
+      <span>{label}</span>
+      <span>
+        {value === null ? amountOrDash(null) : <MoneyText piastres={value} strong={strong} />}
+      </span>
+      {hint ? <span className="muted">{hint}</span> : null}
+    </div>
+  );
+}

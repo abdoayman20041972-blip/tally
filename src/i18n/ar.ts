@@ -4,6 +4,7 @@
 import { arPhase1 } from './ar-phase1';
 import { arPhase2 } from './ar-phase2';
 import { arCustomers } from './ar-customers';
+import { arPhase6 } from './ar-phase6';
 import { arPhase2Review } from './ar-phase2-review';
 import { arPhase2Screens } from './ar-phase2-screens';
 export const ar = {
@@ -12,6 +13,7 @@ export const ar = {
   ...arPhase2Review,
   ...arPhase2Screens,
   ...arCustomers,
+  ...arPhase6,
   appName: 'Tally',
   tagline: 'بيع ومخزون وديون — أوفلاين أولاً',
 

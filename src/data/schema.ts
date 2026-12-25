@@ -191,6 +191,52 @@ const localReceiptCounter = new Table(
   { localOnly: true },
 );
 
+/**
+ * الجرد (المرحلة 6، بند 2) — المالك بس (0070). `counted_at` هو وقت العد،
+ * و`status` بيقول مقبول/مرفوض/في المراجعة، والاختيار بيمشي على المعتمد بس.
+ */
+const stockCounts = new Table({
+  shop_id: column.text,
+  target_month: column.text,
+  counted_at: column.text,
+  live_heads: column.integer,
+  live_grams: column.integer,
+  live_value: column.integer,
+  total_value: column.integer,
+  status: column.text,
+  count_digest: column.text,
+  lines_count: column.integer,
+  partial: column.integer,
+  supersedes_id: column.text,
+  at: column.text,
+  by: column.text,
+  note: column.text,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/** سطور الجرد — القيمة يدوية لكل سطر (الجرد بيقيس قيمة مش تكلفة). */
+const stockCountLines = new Table({
+  shop_id: column.text,
+  stock_count_id: column.text,
+  product_id: column.text,
+  qty: column.integer,
+  unit_value: column.integer,
+  line_value: column.integer,
+  created_at: column.text,
+  created_by: column.text,
+});
+
+/** إقرار «ختامي الشهر اللي قبله = صفر» — صف لكل إقرار، والتصحيح بصف جديد. */
+const openingZeroAcks = new Table({
+  shop_id: column.text,
+  month: column.text,
+  supersedes_id: column.text,
+  superseded_by: column.text,
+  decided_at: column.text,
+  decided_by: column.text,
+});
+
 export const AppSchema = new Schema({
   shops,
   shop_members: shopMembers,
@@ -206,4 +252,7 @@ export const AppSchema = new Schema({
   poc_notes: pocNotes,
   local_receipt_counter: localReceiptCounter,
   pending_ops: pendingOps,
+  stock_counts: stockCounts,
+  stock_count_lines: stockCountLines,
+  opening_zero_acks: openingZeroAcks,
 });
