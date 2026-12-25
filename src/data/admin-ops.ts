@@ -160,6 +160,10 @@ export const REJECTION_KEYS: Record<string, string> = {
   duplicate_name: 'rejectDuplicateName',
   category_inactive: 'rejectCategoryInactive',
   over_correction: 'rejectOverCorrection',
+  // جولة موس 1 (عالي-1/2/3): سقف الرجوع النقدي، مورد الدفعة، وصحة صف الدفعة.
+  refund_over_cap: 'rejectRefundOverCap',
+  supplier_mismatch: 'rejectSupplierMismatch',
+  not_reversible: 'rejectNotReversible',
   // إلغاء الرصيد الافتتاحي (0033): القيد مش موجود، أو على العميل قيود تانية.
   opening_balance_missing: 'rejectOpeningBalanceMissing',
   opening_balance_has_entries: 'rejectOpeningBalanceHasEntries',

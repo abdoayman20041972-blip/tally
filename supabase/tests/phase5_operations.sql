@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(44);
+select plan(49);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -514,6 +514,65 @@ select is(
      'amount', 1000, 'business_date', '2026-12-24', 'note', null, 'extra', 1)))->>'reason',
   'bad_payload',
   'مفتاح زيادة في الحمولة → bad_payload'
+);
+reset role;
+
+-- ---------- 9ب. جولة موس 1: سقوف الرجوع وتحقق مورد الدفعة ----------
+-- شراء جديد بإجمالي 1000 من غير أي دفعة: الرجوع النقدي عليه لازم يكون صفر.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000030',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'business_date', '2026-12-24', 'heads', null, 'net_grams', null,
+     'price_per_kg', null, 'total', 100000, 'paid', 0, 'payment_id', null,
+     'note', null)))->>'status',
+  'applied',
+  'شراء 1000 من غير دفعة → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000031',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005', 'base_rev', 0,
+     'settle', 'refund', 'refund_amount', 50000, 'reason', null)))->>'reason',
+  'refund_over_cap',
+  'إلغاء برجوع نقدي أكبر من المدفوع → refund_over_cap'
+);
+
+-- مورد تاني في نفس المحل: دفعة عليه مربوطة بشراء المورد الأول مرفوضة.
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'create_supplier', 'op_id', 'f0000000-0000-4000-8000-000000000032',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000002',
+     'name', 'مورد تاني', 'phone', null, 'note', null)))->>'status',
+  'applied',
+  'مورد تاني في نفس المحل → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000033',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000aa',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000002',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005',
+     'amount', 1000, 'business_date', '2026-12-24', 'note', null)))->>'reason',
+  'supplier_mismatch',
+  'دفعة على مورد مختلف عن مورد الشراء → supplier_mismatch'
+);
+
+-- صف الرجوع مش دفعة: إلغاؤه مرفوض.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000034',
+     'payment_id', (select id from public.supplier_payments
+                     where shop_id = 'a5555555-5555-4555-8555-555555555555'
+                       and kind = 'purchase_refund' limit 1),
+     'base_rev', 0, 'reason', null)))->>'reason',
+  'not_reversible',
+  'إلغاء صف رجوع → not_reversible'
 );
 reset role;
 

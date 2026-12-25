@@ -33,6 +33,7 @@ declare
   v_payment public.supplier_payments%rowtype;
   v_base_rev int;
   v_settle text;
+  v_cap int;
 begin
   -- `base_rev` إلزامي في أنواع التعديل، ورقم صحيح غير سالب.
   if p_kind in ('update_supplier', 'set_supplier_active', 'edit_purchase', 'void_purchase',
@@ -257,6 +258,25 @@ begin
          and not public.is_valid_piastres(p_payload->'refund_amount', 0, 100000000) then
         return 'bad_amount';
       end if;
+      -- جولة موس 1 (عالي-1): السقف ما كانش بيتطبق على المبلغ الصريح، فكان ممكن
+      -- يترجع نقد أكتر من اللي اتدفع. السقف في الإلغاء = صافي المدفوع على الشراء،
+      -- وفي التعديل = الأقل من (صافي المدفوع، الفرق اللي الإجمالي قلّ بيه).
+      if public.p5_has(p_payload, 'refund_amount')
+         and jsonb_typeof(p_payload->'refund_amount') <> 'null' then
+        if p_kind = 'void_purchase' then
+          v_cap := greatest(public.purchase_paid_net(p_shop, v_purchase.id), 0);
+        elsif p_payload->>'settle' = 'refund' and public.p5_has(p_payload, 'total') then
+          v_cap := least(
+            greatest(public.purchase_paid_net(p_shop, v_purchase.id), 0),
+            greatest(v_purchase.total - (p_payload->>'total')::int, 0)
+          );
+        else
+          v_cap := 0;
+        end if;
+        if (p_payload->>'refund_amount')::int > v_cap then
+          return 'refund_over_cap';
+        end if;
+      end if;
       if public.p5_has(p_payload, 'reason') and not public.is_valid_optional_text(p_payload->'reason', 500) then
         return 'bad_payload';
       end if;
@@ -275,6 +295,18 @@ begin
     if not public.is_valid_date_text(p_payload->'business_date') then
       return 'bad_payload';
     end if;
+    -- جولة موس 1 (عالي-2): المورد نفسه ما كانش بيتفحص — مورد من محل تاني كان
+    -- بيعدّي الـFK ويكتب قيد في محلنا، ودفعة على شراء مورد مختلف كانت بتلخبط
+    -- `purchase_paid_net` وحساب الإلغاء.
+    if not public.is_valid_uuid_text(p_payload->'supplier_id') then
+      return 'bad_payload';
+    end if;
+    if not exists (
+      select 1 from public.suppliers s
+      where s.id = (p_payload->>'supplier_id')::uuid and s.shop_id = p_shop
+    ) then
+      return 'not_found';
+    end if;
     if public.p5_has(p_payload, 'purchase_id') and jsonb_typeof(p_payload->'purchase_id') <> 'null' then
       if not public.is_valid_uuid_text(p_payload->'purchase_id') then
         return 'bad_payload';
@@ -284,6 +316,13 @@ begin
         where p.id = (p_payload->>'purchase_id')::uuid and p.shop_id = p_shop and p.status = 'final'
       ) then
         return 'not_found';
+      end if;
+      if not exists (
+        select 1 from public.purchases p
+        where p.id = (p_payload->>'purchase_id')::uuid and p.shop_id = p_shop
+          and p.supplier_id = (p_payload->>'supplier_id')::uuid
+      ) then
+        return 'supplier_mismatch';
       end if;
     end if;
     if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
@@ -311,6 +350,11 @@ begin
     end if;
     if p_role is distinct from 'owner' and v_payment.created_by is distinct from auth.uid() then
       return 'not_owner_row';
+    end if;
+    -- جولة موس 1 (عالي-3): صفوف الرجوع (`in`) مش دفعات، فإلغاؤها أو تعديلها كان
+    -- بيكتب رجوع تاني ويكسر الرصيد. القابل للتعديل والإلغاء هو الدفعة الأصلية بس.
+    if v_payment.direction <> 'out' then
+      return 'not_reversible';
     end if;
     -- الإلغاء مرة واحدة: القيد المقابل بيربط بـ`reversed_ref_id`، والفهرس الفريد
     -- على العمود ده هو اللي بيمنع الإلغاء المزدوج.

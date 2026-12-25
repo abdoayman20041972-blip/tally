@@ -190,5 +190,8 @@ export const arPhase5 = {
   rejectDuplicatePayment: 'الدفعة دي متسجلة بالفعل.',
   rejectDuplicateName: 'فيه فئة بالاسم ده بالفعل.',
   rejectCategoryInactive: 'الفئة موقوفة — اختار فئة تانية.',
+  rejectRefundOverCap: 'الرجوع النقدي أكبر من المبلغ اللي اتدفع فعلًا على الشراء.',
+  rejectSupplierMismatch: 'المورد مش صاحب الشراء المربوط بالدفعة.',
+  rejectNotReversible: 'ده صف رجوع مش دفعة — ما ينفعش يتعدل أو يتلغى.',
   rejectOverCorrection: 'مجموع التصحيحات أكبر من كمية الهالك الأصلية.',
 } as const;
