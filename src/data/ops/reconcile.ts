@@ -122,11 +122,15 @@ export async function reconcileOp(
     // مالهاش صف في اللقطة العملية أنشأته فيتشال، واللي ليها صف (سطر اتعدّل في
     // `update_sale_line`) بترجع أعمدة `touched` بتاعته — من غير ده السطر المعدّل
     // بيفضل بالقيمة المتفائلة (مراجعة ميوز جولة 3).
-    for (const target of op.targets) {
-      if (!(target.table in op.before)) continue;
-      const snapshot = op.before[target.table]?.find((row) => row.id === target.id);
-      if (snapshot) await restoreRow(tx, target, snapshot, touched);
-      else if (spec.dropCreated) await dropRow(tx, target);
+    if (spec.dropCreated) {
+      for (const target of op.targets) {
+        // صف الفاتورة بيتولّاه `restoreCurrent` من `current` (أحدث من اللقطة).
+        if (target.table === 'sales') continue;
+        if (!(target.table in op.before)) continue;
+        const snapshot = op.before[target.table]?.find((row) => row.id === target.id);
+        if (snapshot) await restoreRow(tx, target, snapshot, touched);
+        else await dropRow(tx, target);
+      }
     }
     return restored;
   }
