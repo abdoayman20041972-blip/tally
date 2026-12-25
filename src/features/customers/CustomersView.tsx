@@ -25,7 +25,8 @@ export interface CustomersViewProps {
   query: string;
   sort: SortMode;
   status: 'loading' | 'ready' | 'error';
-  canManage: boolean;
+  canAdd: boolean;
+  canEdit: boolean;
   canSetLimit: boolean;
   busyId: string | null;
   onQueryChange: (value: string) => void;
@@ -40,7 +41,7 @@ export interface CustomersViewProps {
 }
 
 export function CustomersView(props: CustomersViewProps) {
-  const { status, rows, pending, query, canManage, canSetLimit } = props;
+  const { status, rows, pending, query, canAdd, canEdit, canSetLimit } = props;
 
   return (
     <div className="page">
@@ -66,8 +67,9 @@ export function CustomersView(props: CustomersViewProps) {
           />
         </div>
         <div className="row">
-          {canManage ? <Button onClick={props.onAdd}>{t('customersAdd')}</Button> : null}
+          {canAdd ? <Button onClick={props.onAdd}>{t('customersAdd')}</Button> : null}
         </div>
+        {canEdit ? null : <p className="muted">{t('customersCashierEditHint')}</p>}
         {canSetLimit ? null : <p className="muted">{t('customersCashierLimitHint')}</p>}
       </section>
 
@@ -94,7 +96,7 @@ export function CustomersView(props: CustomersViewProps) {
             openingPendingIds={props.openingPendingIds}
             openingCancelIds={props.openingCancelIds}
             openingCancelPendingIds={props.openingCancelPendingIds}
-            canManage={canManage}
+            canEdit={canEdit}
             canSetLimit={canSetLimit}
             busyId={props.busyId}
             onEdit={props.onEdit}
