@@ -1535,6 +1535,7 @@ declare
   v_sale_id uuid;
   v_current jsonb;
   v_before jsonb;
+  v_replay_current jsonb;
   v_dep jsonb;
   v_item jsonb;
   v_missing text;
@@ -1555,10 +1556,31 @@ begin
   get diagnostics v_marked = row_count;
   if v_marked = 0 then
     select a.status into v_stored from public.applied_ops a where a.id = v_op_id;
+    -- إعادة إرسال عملية قديمة: الرد لازم يطابق رد 0032 في إنه بيرجّع حالة الفاتورة
+    -- لصاحبها (المصالحة على الجهاز بتعتمد عليها)، ومن غيرها العملية تفضل بقيمها
+    -- المتفائلة (مراجعة ميوز، متوسط).
+    v_replay_current := null;
+    if payload ? 'sale_id' and jsonb_typeof(payload->'sale_id') <> 'null' then
+      begin
+        v_sale_id := (payload->>'sale_id')::uuid;
+      exception when others then
+        v_sale_id := null;
+      end;
+      if v_sale_id is not null then
+        select s.shop_id into v_shop
+        from public.sales s
+        where s.id = v_sale_id
+          and (s.created_by = v_user or public.is_shop_owner(s.shop_id));
+        if v_shop is not null then
+          v_replay_current := public.sale_current_state(v_shop, v_sale_id);
+        end if;
+      end if;
+    end if;
     return jsonb_build_object(
       'status', coalesce(v_stored, 'applied'),
       'reason', 'already_' || coalesce(v_stored, 'applied'),
-      'op_id', v_op_id
+      'op_id', v_op_id,
+      'current', v_replay_current
     );
   end if;
 
@@ -1792,6 +1814,12 @@ alter function public.validate_operation(uuid, text, text, jsonb)
 alter function public.execute_operation(uuid, uuid, text, text, jsonb, uuid)
   rename to execute_operation_0031;
 alter function public.apply_operation(jsonb) rename to apply_operation_0033;
+
+-- النداء المباشر للنسخة القديمة بعد إعادة التسمية كان بيفضل ممنوح لـauthenticated
+-- (0032/0033 كانوا بيسحبوا المنح بعد التسمية). نداء مباشر بعملية مرحلة 4 كان
+-- بيحرق op_id معروف ويوصفها `unknown_kind` (مراجعة ميوز، متوسط).
+revoke all on function public.apply_operation_0033(jsonb) from public;
+revoke all on function public.apply_operation_0033(jsonb) from anon, authenticated;
 
 create or replace function public.validate_operation(
   p_shop uuid, p_role text, p_kind text, p_payload jsonb
