@@ -1014,6 +1014,11 @@ begin
     v_amount := (p_payload->>'amount')::int;
     -- القفل على صف العميل: بيمنع مسامحة وتحصيل متزامنين (بند 11).
     perform 1 from public.customers c where c.id = v_customer for update;
+    -- إعادة الفحص بعد القفل: الرصيد اللي التحقق شافه ممكن يكون اتغير قبل القفل،
+    -- ومسامحتان بنفس الرصيد كانت بتنزّل الرصيد سالب.
+    if public.customer_balance(p_shop, v_customer) < v_amount then
+      raise exception 'forgive_exceeds_balance';
+    end if;
     v_ledger_id := gen_random_uuid();
     insert into public.customer_ledger
       (id, shop_id, customer_id, amount, reason, ref_id, business_date, at, note, created_by)
@@ -1091,6 +1096,17 @@ begin
 
   -- ترتيب الأقفال ثابت: الفاتورة الأولى، وبعدها العملاء بترتيب المعرّف.
   perform pg_advisory_xact_lock(hashtext('sale_edit:' || v_sale_id::text));
+  -- إعادة القراءة بعد القفل: عملية تانية كانت مستنية القفل بتنفّذ على أساس مات،
+  -- والتحقق اللي عدّى قبل القفل مش حجة بعده. الأساس اللي اتبنى عليه الطلب لازم
+  -- يكون لسه هو الحالي، وإلا رفض نظيف بدل قيود محسوبة من أساس ميت.
+  select * into v_sale from public.sales s where s.id = v_sale_id and s.shop_id = p_shop;
+  if jsonb_typeof(p_payload->'base_snapshot') = 'object'
+     and coalesce((p_payload->'base_snapshot'->>'rev')::int, -1) <> v_sale.rev then
+    raise exception 'sale_rev_conflict';
+  end if;
+  v_old_paid := v_sale.paid_cash;
+  v_old_credit := v_sale.on_credit;
+  v_old_customer := v_sale.customer_id;
   if v_old_customer is not null then
     perform pg_advisory_xact_lock(hashtext('customer:' || v_old_customer::text));
   end if;
@@ -1618,6 +1634,21 @@ begin
       raise exception 'apply_edit_operation: لم يتم كتابة أي صف للعملية %', v_op_id;
     end if;
   exception when others then
+    -- الحالتان اللي بيكشفهما القفل (بند 1 و11): تعارض الأساس بيروح مراجعة زي
+    -- `sale_rev_conflict` في التحقق، والمسامحة اللي عدّت الرصيد بترجع رفض نظيف.
+    if sqlerrm = 'sale_rev_conflict' then
+      perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, v_current, sqlerrm);
+      return jsonb_build_object(
+        'status', 'review', 'reason', sqlerrm, 'op_id', v_op_id, 'current', v_current
+      );
+    end if;
+    if sqlerrm = 'forgive_exceeds_balance' then
+      perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, sqlerrm,
+                                  public.operation_reason_scope(sqlerrm));
+      return jsonb_build_object(
+        'status', 'rejected', 'reason', sqlerrm, 'op_id', v_op_id, 'current', v_current
+      );
+    end if;
     perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, v_current, sqlerrm);
     return jsonb_build_object('status', 'review', 'reason', 'server_error', 'op_id', v_op_id);
   end;
