@@ -194,7 +194,7 @@ export interface FinalizeInput {
 
 /**
  * الإتمام: السطور من المخزن المحلي، والبصمة والإجمالي من نفس الحالة اللي
- * السيرفر هيقراها. أي اختلاف بيرجع `lines_diverged` (مراجعة) مش إتمام غلط.
+ * السيرفر هيقراها. أي اختلاف بيرجع `lines_diverged` (رفض صريح + لقطة أسطر) مش إتمام غلط.
  */
 export async function finalizeSale(input: FinalizeInput): Promise<{ total: number }> {
   const { shopId, userId, deviceCode } = await context();

@@ -22,6 +22,7 @@ export function errorCodeKey(error: unknown): Parameters<typeof t>[0] {
     sale_rev_conflict: 'saleErrRevConflict',
     owner_changed: 'saleErrOwnerChanged',
     lines_diverged: 'saleErrLinesDiverged',
+    business_date_skew: 'saleErrBusinessDate',
     total_mismatch: 'saleErrTotal',
     rows_mismatch: 'saleErrRows',
     permission_denied: 'saleErrPermission',

@@ -22,6 +22,7 @@ as $$
                       'line_qty_out_of_range', 'line_price_out_of_range', 'unit_mismatch',
                       'credit_without_customer', 'payment_exceeds_total',
                       'lines_diverged', 'rows_mismatch', 'bad_payload',
+                      'business_date_skew',
                       'collection_duplicate', 'entry_not_found', 'entry_not_voidable',
                       'already_reversed', 'device_not_sale', 'customer_not_found') then 'shared'
     else 'owner'

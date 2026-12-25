@@ -5,7 +5,7 @@
 -- اللي كانت بتتخطى فحوص الشكل، والـcascade اللي كان بيمسح عمليات مستقلة.
 begin;
 set search_path = public, extensions;
-select plan(10);
+select plan(15);
 
 insert into public.shops (id, name) values
   ('a5555555-5555-4555-8555-555555555551', 'shop-guards'),
@@ -25,7 +25,8 @@ insert into public.shop_members (id, user_id, shop_id, display_name, role) value
    'a5555555-5555-4555-8555-555555555552', 'مالك تاني', 'owner');
 
 insert into public.devices (id, shop_id, code, name) values
-  ('d5555555-0000-4000-8000-000000000001', 'a5555555-5555-4555-8555-555555555551', 'G1', 'جهاز');
+  ('d5555555-0000-4000-8000-000000000001', 'a5555555-5555-4555-8555-555555555551', 'G1', 'جهاز'),
+  ('d5555555-0000-4000-8000-000000000002', 'a5555555-5555-4555-8555-555555555551', 'G2', 'جهاز تاني');
 
 insert into public.products (id, shop_id, name, unit, price, sort) values
   ('e5555555-0000-4000-8000-000000000001', 'a5555555-5555-4555-8555-555555555551',
@@ -217,6 +218,83 @@ select is(
    where op_id = 'a7555555-0000-4000-8000-000000000012'),
   'rejected',
   'اللاحقة اتقفلت معاها (cascade)'
+);
+
+-- 10. owner_changed: استلام حصل على جهاز تاني → مراجعة، والموافقة بتنفّذ.
+-- (الكتابة على الفاتورة بحساب المالك قبل تبديل الدور: مفيش UPDATE grant.)
+reset role;
+update public.sales
+   set owner_device_code = 'G2', taken_over_by = 'b5555555-0000-4000-8000-000000000001',
+       taken_over_at = now()
+ where id = 'a6555555-0000-4000-8000-000000000002';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"b5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'set_sale_note',
+    'op_id', 'a7555555-0000-4000-8000-000000000008',
+    'sale_id', 'a6555555-0000-4000-8000-000000000002',
+    'device_code', 'G1',
+    'base_rev', 1,
+    'note', 'بعد الاستلام'
+  )))->>'reason',
+  'owner_changed',
+  'تعديل من الجهاز القديم بعد الاستلام → owner_changed (مراجعة)'
+);
+
+select is(
+  (public.decide_review('a7555555-0000-4000-8000-000000000008', 'approve', 'موافق'))->>'status',
+  'decided',
+  'موافقة المالك على owner_changed بتنفّذ'
+);
+
+-- 11. lines_diverged: رفض صريح، ومفيش صف مراجعة يتولد.
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'finalize_sale',
+    'op_id', 'a7555555-0000-4000-8000-000000000009',
+    'sale_id', 'a6555555-0000-4000-8000-000000000001',
+    'device_code', 'G1',
+    'base_rev', 1,
+    'total', 10000,
+    'lines_count', 5,
+    'lines_digest', repeat('0', 64),
+    'paid_cash', 10000,
+    'on_credit', 0,
+    'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD'),
+    'performed_at', now(),
+    'finalized_at', now()
+  )))->>'reason',
+  'lines_diverged',
+  'أسطر مختلفة → رفض صريح lines_diverged'
+);
+
+select is(
+  (select count(*)::int from public.review_queue
+   where op_id = 'a7555555-0000-4000-8000-000000000009'),
+  0,
+  'lines_diverged ما بيعملش صف مراجعة'
+);
+
+-- 12. business_date_skew: رفض صريح كمان، مش مراجعة.
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'finalize_sale',
+    'op_id', 'a7555555-0000-4000-8000-000000000010',
+    'sale_id', 'a6555555-0000-4000-8000-000000000001',
+    'device_code', 'G1',
+    'base_rev', 1,
+    'total', 10000,
+    'lines_count', 1,
+    'lines_digest', pg_temp.g_digest('a6555555-0000-4000-8000-000000000001'),
+    'paid_cash', 10000,
+    'on_credit', 0,
+    'business_date', to_char(now() at time zone 'Africa/Cairo' - interval '4 days', 'YYYY-MM-DD'),
+    'performed_at', now(),
+    'finalized_at', now()
+  )))->>'reason',
+  'business_date_skew',
+  'تاريخ منحرف → رفض صريح business_date_skew'
 );
 
 reset role;

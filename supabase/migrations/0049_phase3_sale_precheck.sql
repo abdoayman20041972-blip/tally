@@ -9,8 +9,12 @@
 -- `p_approved` = true لما المالك يوافق على عملية في المراجعة: فحصا انحراف السعر
 -- ونافذة إلغاء التحصيل بيتخطوا (الموافقة نفسها هي القرار)، والباقي بيتحقق عادي.
 --
--- الأكواد اللي بترجع مراجعة: owner_changed, sale_rev_conflict, lines_diverged,
--- business_date_skew, price_drift, void_window_expired. الباقي رفض.
+-- الأكواد اللي بترجع مراجعة: owner_changed, sale_rev_conflict, price_drift,
+-- void_window_expired. الباقي رفض.
+--
+-- قاعدة المراجعة: المراجعة للحاجات اللي المالك له حق القرار فيها. اللي السيرفر
+-- قادر يثبت إنه غلط (الأسطر مختلفة، التاريخ منحرف) رفض صريح مش مراجعة، لأن صف
+-- مراجعة شكله قابل للموافقة وبعدين بيرفض أسوأ من رفض واضح.
 
 create or replace function public.sale_precheck(
   p_shop uuid, p_user uuid, p_role text, p_kind text, p_payload jsonb,
@@ -113,7 +117,10 @@ begin
     end if;
     -- owner_changed: جهاز مختلف + استلام حصل فعلًا. جهاز مختلف بلا استلام مش
     -- owner_changed — ده كاشير على جهاز تاني بيفتح فاتورته هو.
-    if v_code is distinct from v_sale.owner_device_code
+    -- الموافقة بتنفّذ: المالك هو السلطة اللي الفحص ده بيحميها، فموافقته بتحل
+    -- السبب نفسه. (صف المراجعة بيسجّل اللي طالب واللي اتغيّر.)
+    if not p_approved
+       and v_code is distinct from v_sale.owner_device_code
        and v_sale.taken_over_by is not null then
       return 'owner_changed';
     end if;

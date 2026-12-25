@@ -167,8 +167,11 @@ begin
   v_reason := public.sale_precheck(v_shop, v_user, v_role, v_kind, payload);
   if v_reason is not null then
     v_current := case when v_sale_id is null then null else public.sale_snapshot(v_sale_id) end;
-    if v_reason in ('sale_rev_conflict', 'owner_changed', 'lines_diverged',
-                    'business_date_skew', 'price_drift', 'void_window_expired') then
+    -- المراجعة للحاجات اللي المالك له حق القرار فيها بس. `lines_diverged` و
+    -- `business_date_skew` رفض صريح: الموافقة ما بتصلحش أسطر مختلفة ولا تاريخ
+    -- غلط، فصف مراجعة ليهم كان بيوعد بقرار السيرفر بيرفضه بعدين.
+    if v_reason in ('sale_rev_conflict', 'owner_changed',
+                    'price_drift', 'void_window_expired') then
       perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, v_before, v_reason);
       update public.review_queue q
       set sale_id = v_sale_id,
@@ -184,8 +187,12 @@ begin
     end if;
     perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, v_reason,
                                 public.operation_reason_scope(v_reason));
+    -- لقطة الأسطر بترجع مع الرفض برضه: الجهاز بيعيد المزامنة من السيرفر بدل ما
+    -- يفضل شايف حاجة تانية.
     return jsonb_build_object('status', 'rejected', 'reason', v_reason, 'op_id', v_op_id,
-                              'current', v_current);
+                              'current', v_current,
+                              'lines', case when v_reason = 'lines_diverged' and v_sale_id is not null
+                                            then public.sale_lines_snapshot(v_sale_id) else null end);
   end if;
 
   -- (٣) التنفيذ. عدد الصفوف المعلن في العقد هو الفحص الأخير.
