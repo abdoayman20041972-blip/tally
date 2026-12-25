@@ -25,44 +25,60 @@ const EMPTY: DaySummary = {
   voidCount: 0,
 };
 
-export function CashierDaySummary() {
+export interface DayData {
+  date: string;
+  summary: DaySummary;
+  pending: number;
+}
+
+/** المحمّل الافتراضي: القاعدة المحلية. المعرض بيحقن محمّل بديل. */
+export async function loadDayData(): Promise<DayData | null> {
+  const shopId = await currentShopId();
+  if (!shopId) return null;
+  const today = businessDate(new Date());
+  const [sales, payments, ledger] = await Promise.all([
+    listSalesForDay(shopId, today),
+    listPaymentsForDay(shopId, today),
+    listLedgerForDay(shopId, today),
+  ]);
+  const summary = daySummary({
+    date: today,
+    sales: sales.map((sale) => ({
+      id: sale.id,
+      status: sale.status,
+      businessDate: sale.business_date,
+      total: sale.total,
+      onCredit: sale.on_credit,
+    })),
+    payments: payments.map((row) => ({
+      amount: row.amount,
+      businessDate: row.business_date,
+    })),
+    ledger: ledger.map((row) => ({
+      amount: row.amount,
+      reason: row.reason,
+      businessDate: row.business_date,
+    })),
+  });
+  return { date: today, summary, pending: await pendingOpCountOrMissing() };
+}
+
+export function CashierDaySummary({
+  loadData = loadDayData,
+}: {
+  loadData?: () => Promise<DayData | null>;
+} = {}) {
   const [summary, setSummary] = useState<DaySummary>(EMPTY);
   const [pending, setPending] = useState(0);
   const [date, setDate] = useState('');
 
   const load = useCallback(async () => {
-    const shopId = await currentShopId();
-    if (!shopId) return;
-    const today = businessDate(new Date());
-    setDate(today);
-    const [sales, payments, ledger] = await Promise.all([
-      listSalesForDay(shopId, today),
-      listPaymentsForDay(shopId, today),
-      listLedgerForDay(shopId, today),
-    ]);
-    setSummary(
-      daySummary({
-        date: today,
-        sales: sales.map((sale) => ({
-          id: sale.id,
-          status: sale.status,
-          businessDate: sale.business_date,
-          total: sale.total,
-          onCredit: sale.on_credit,
-        })),
-        payments: payments.map((row) => ({
-          amount: row.amount,
-          businessDate: row.business_date,
-        })),
-        ledger: ledger.map((row) => ({
-          amount: row.amount,
-          reason: row.reason,
-          businessDate: row.business_date,
-        })),
-      }),
-    );
-    setPending(await pendingOpCountOrMissing());
-  }, []);
+    const data = await loadData();
+    if (!data) return;
+    setDate(data.date);
+    setSummary(data.summary);
+    setPending(data.pending);
+  }, [loadData]);
 
   useEffect(() => {
     void load();

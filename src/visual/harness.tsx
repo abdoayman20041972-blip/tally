@@ -16,10 +16,11 @@ import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { PricesScreen } from '../features/prices/PricesScreen';
 import { SaleScreen } from '../features/sale/SaleScreen';
+import { CashierDaySummary, type DayData } from '../features/sale/CashierDaySummary';
 import { demoSaleSource } from './fake-sale-source';
 import { demoPricesSource, demoProductsSource } from './fake-source';
 
-type Screen = 'products' | 'prices' | 'sale';
+type Screen = 'products' | 'prices' | 'sale' | 'day';
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine !== false);
@@ -36,10 +37,26 @@ function useOnline(): boolean {
   return online;
 }
 
+/** ملخص يوم للمعرض: أرقام عرض، مش نصوص واجهة. */
+const demoDay = async (): Promise<DayData> => ({
+  date: '2026-12-25',
+  summary: {
+    salesTotal: 184500,
+    salesCount: 12,
+    cashTotal: 120000,
+    creditTotal: 64500,
+    cashReturns: 5000,
+    collections: 30000,
+    openCount: 2,
+    voidCount: 1,
+  },
+  pending: 1,
+});
+
 export function Harness() {
   const params = new URLSearchParams(window.location.search);
   const raw = params.get('screen');
-  const screen: Screen = raw === 'prices' || raw === 'sale' ? raw : 'products';
+  const screen: Screen = raw === 'prices' || raw === 'sale' || raw === 'day' ? raw : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
   const fail = params.get('fail') === '1';
   const review = params.get('review') === '1';
@@ -75,6 +92,8 @@ export function Harness() {
             <ProductsScreen source={demoProductsSource({ failSave: fail })} />
           ) : screen === 'prices' ? (
             <PricesScreen source={demoPricesSource({ failSave: fail })} />
+          ) : screen === 'day' ? (
+            <CashierDaySummary loadData={demoDay} />
           ) : (
             <SaleScreen source={demoSaleSource({ underReview: review })} />
           )}

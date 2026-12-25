@@ -44,5 +44,7 @@ await shot('sale-390-locked', '?screen=sale&theme=light&review=1', 390, 844, asy
     .catch(() => 'n/a');
   console.log('  lock message:', status, '| finish disabled:', disabled);
 });
+await shot('day-390-light', '?screen=day&theme=light', 390, 844);
+await shot('day-1280-light', '?screen=day&theme=light', 1280, 800);
 await browser.close();
 console.log('done');
