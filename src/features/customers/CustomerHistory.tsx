@@ -6,6 +6,7 @@
  * الحسم على السيرفر في سياسة `entity_revisions` (0069).
  */
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { Loading } from '../../ui/Loading';
@@ -88,6 +89,14 @@ export function CustomerHistory({
               <span className="history__running">
                 <MoneyText piastres={row.running} />
               </span>
+              {/* مدخل شاشة التعديل: من قيد الفاتورة في كشف العميل، لأن قايمة
+                  المبيعات ملك المرحلة 3 ومفيش لينك منها في الفرع ده
+                  (مراجعة ميوز، جولة ٢ عالي-1). */}
+              {row.ref_id && row.reason === 'sale_credit' ? (
+                <Link className="history__edit" to={`/invoices/${row.ref_id}/edit`}>
+                  {t('editTitle')}
+                </Link>
+              ) : null}
               {canVoid ? (
                 <Button variant="danger" onClick={() => setTarget(row)}>
                   {t('voidCollectionTitle')}
