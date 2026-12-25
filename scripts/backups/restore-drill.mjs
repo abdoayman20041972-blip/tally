@@ -1,0 +1,256 @@
+#!/usr/bin/env node
+// الـdrill: استعادة حقيقية لنسخة حقيقية على قاعدة نضيفة، ومقارنة صفر فروق.
+//
+// المسار (خطة المرحلة ٧، بند ٢) — مسار واحد محسوم:
+//   1) السكيما من الترحيلات، متوقفة عند رأس النسخة نفسه (مش أعلى رأس على main).
+//   2) بيانات auth: users + identities بس.
+//   3) بيانات public: نطاق السكيما كامل (بالسيكونسات)، مش فلتر جدول.
+//   4) المقارنة **قبل** أي ترحيل لقدام: أي ترحيل بيغيّر قيم بيطلّع فروق على
+//      استعادة صحيحة (الملحق، بند ٢)، فالترقية خطوة منفصلة وبعد المقارنة.
+//
+// نسخة العميل (pg_dump/pg_restore) لازم تكون نفس الـmajor بتاع السيرفر: أرشيف
+// pg_dump 17 فيه `SET transaction_timeout`، وسيرفر 16 بيرفضه. في الـworkflow
+// بنثبّت postgresql-client-16 صراحةً.
+//
+// ليه كل أمر استعادة بيتنفذ بـPGOPTIONS="-c session_replication_role=replica":
+// السكيما بتيجي من الترحيلات، يعني التريجرز موجودة أثناء التحميل. من غير كده
+// تريجر بذرة الصلاحيات على shops بيزرع صفوف ويصطدم ببيانات النسخة. وكل
+// pg_restore جلسة منفصلة، فالإعداد لازم يبقى في الأمر نفسه.
+
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { log, run } from './lib/exec.mjs';
+import { openSession, query, quoteLiteral } from './lib/pg.mjs';
+import { redactDbUrl } from './lib/config.mjs';
+import { compareTarget, printComparison } from './compare.mjs';
+import { migrationFileFor } from './lib/manifest.mjs';
+import { migrationFilesAt, showFile } from './lib/git.mjs';
+
+const argv = process.argv.slice(2);
+const get = (flag, fallback = null) => {
+  const i = argv.indexOf(flag);
+  return i === -1 ? fallback : argv[i + 1];
+};
+const has = (flag) => argv.includes(flag);
+
+const MANIFEST = get('--manifest');
+const DUMP = get('--dump');
+const TARGET = get('--target-url') ?? process.env.TARGET_DB_URL;
+const APP_REPO = get('--app-repo', process.env.APP_REPO_DIR ?? '.app-repo');
+const RESTORE_ROLE = get('--restore-role', 'postgres');
+const EXPECT_DIFF = has('--expect-diff');
+const PUSH_FORWARD = has('--push-forward');
+// --no-replica: المسار الاحتياطي (مفيش session_replication_role، فالتريجرز شغالة
+// والتحميل بيعدي بتعطيلها). على Supabase ده المسار الواقعي، ولازم يتجرّب.
+const NO_REPLICA = has('--no-replica');
+
+const PGOPTIONS = '-c session_replication_role=replica';
+
+async function capabilityCheck() {
+  // أول خطوة: الدور بيقدر يضبط session_replication_role؟ استعلام واحد.
+  const rows = await query(
+    TARGET,
+    "begin; select set_config('session_replication_role','replica',true); rollback;",
+    { env: { PGOPTIONS: '' } },
+  ).catch((e) => ({ error: e.message }));
+  if (!Array.isArray(rows)) return { ok: false, reason: rows.error };
+  return { ok: true };
+}
+
+// القايمة اللي بتتعطّل في المسار الاحتياطي: كل جداول public (المفاتيح الخارجية
+// بتتنفّذ كتريجرز داخلية، فتعطيل التريجرز العادية مش كفاية) + كل جداول auth،
+// لأن الأرشيف بيحمّل auth.users وauth.identities وتريجرز users في مشروع حقيقي
+// شغالة. القايمة من الكتالوج مش مكتوبة بإيد: جدول جديد (أو مقسّم) بيتغطى لوحده.
+async function listSeedTriggers() {
+  const rows = await query(
+    TARGET,
+    `select n.nspname, c.relname
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname in ('public', 'auth') and c.relkind in ('r', 'p')
+      order by 1, 2`,
+  );
+  return rows.map(([schema, table]) => ({ schema, table }));
+}
+
+async function applyMigrations(manifest) {
+  const commit = manifest.app.commit;
+  const files = await migrationFilesAt(APP_REPO, commit);
+  const ordered = [];
+  for (const row of manifest.schema.applied_migrations) {
+    const file = migrationFileFor(row, files);
+    if (!file) throw new Error(`migration file for ${row.version}_${row.name} is not in ${commit}`);
+    ordered.push({ row, file });
+  }
+  const headIndex = ordered.findIndex((m) => m.file === manifest.schema.migration_head);
+  if (headIndex === -1) throw new Error('migration_head is not among the applied migrations');
+  const slice = ordered.slice(0, headIndex + 1);
+
+  log(`drill: applying ${slice.length} migrations from ${commit} (head ${manifest.schema.migration_head})`);
+  for (const { row, file } of slice) {
+    const sql = await showFile(APP_REPO, commit, `supabase/migrations/${file}`);
+    await run('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', TARGET, '-f', '-'], {
+      input: sql,
+      quiet: true,
+      env: { PGOPTIONS: '' },
+    });
+    await query(
+      TARGET,
+      `insert into supabase_migrations.schema_migrations (version, name)
+       values (${quoteLiteral(row.version)}, ${quoteLiteral(row.name)})
+       on conflict (version) do nothing`,
+      { env: { PGOPTIONS: '' } },
+    );
+  }
+  log(`drill: migrations applied and recorded in the ledger`);
+}
+
+// الترحيلات بتزرع صفوف بنفسها (زي صف `keepalive` في 0001). الاستعادة المنطقية
+// على سكيما مبنية من الترحيلات لازم تبدأ من جداول public فاضية، وإلا الصفوف
+// المزروعة تصطدم بصفوف النسخة بنفس المفتاح.
+async function emptyPublicTables() {
+  const rows = await query(
+    TARGET,
+    `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p') order by 1`,
+    { env: { PGOPTIONS: '' } },
+  );
+  const names = rows.map(([n]) => `public."${n}"`);
+  if (!names.length) return;
+  await query(TARGET, `truncate table ${names.join(', ')} restart identity cascade`, { env: { PGOPTIONS: '' } });
+  // auth كمان: هدف فيه حسابات (إعادة drill) كان بيوقف على تعارض الإيميل بعد ما
+  // public اتفضّت.
+  await query(TARGET, 'truncate table auth.identities, auth.users cascade', { env: { PGOPTIONS: '' } });
+  log(`drill: emptied ${names.length} public table(s) before loading the dump`);
+}
+
+async function restoreData(dumpPath, { disableTriggers }) {
+  const env = NO_REPLICA ? { PGOPTIONS: '' } : { PGOPTIONS };
+  // في المسار الاحتياطي مفيش replica، فمفاتيح auth الخارجية شغالة وترتيب
+  // الأرشيف بيكسر (identities قبل users). بنعطّل تريجرز الجداول وقت التحميل
+  // وبعدين نرجّعها.
+  //
+  // التعطيل جوه الـtry: لو `alter table` فشل في نص القايمة، الجداول اللي
+  // اتعطّلت قبله بترجع في finally. ولما الإرجاع نفسه يفشل على جدول، بيكمّل
+  // الباقي وبيبلّغ — مش بيقف عند أول خطأ ويسيب الباقي معطّل وبيغطي على خطأ
+  // التحميل الأصلي.
+  const disabled = [];
+  let loadError = null;
+  try {
+    if (NO_REPLICA) {
+      for (const t of disableTriggers ?? []) {
+        await query(TARGET, `alter table ${t.schema}.${t.table} disable trigger all`, { env: { PGOPTIONS: '' } });
+        disabled.push(t);
+      }
+      log(`drill: disabled triggers on ${disabled.length} table(s) (fallback)`);
+    }
+    await run(
+      'pg_restore',
+      [
+        '-d', TARGET,
+        '--no-owner',
+        '--no-privileges',
+        `--role=${RESTORE_ROLE}`,
+        '--exit-on-error',
+        '--data-only',
+        '--schema=auth',
+        dumpPath,
+      ],
+      { quiet: true, env },
+    );
+    log('drill: auth data restored (users + identities)');
+    await run(
+      'pg_restore',
+      [
+        '-d', TARGET,
+        '--no-owner',
+        '--no-privileges',
+        `--role=${RESTORE_ROLE}`,
+        '--exit-on-error',
+        '--data-only',
+        '--schema=public',
+        dumpPath,
+      ],
+      { quiet: true, env },
+    );
+    log('drill: public data restored (schema scope, sequences included)');
+  } catch (e) {
+    loadError = e;
+    throw e;
+  } finally {
+    const failures = [];
+    for (const t of [...disabled].reverse()) {
+      try {
+        await query(TARGET, `alter table ${t.schema}.${t.table} enable trigger all`, { env: { PGOPTIONS: '' } });
+      } catch (e) {
+        failures.push(`${t.schema}.${t.table}: ${e.message}`);
+      }
+    }
+    if (disabled.length) {
+      log(`drill: re-enabled triggers on ${disabled.length - failures.length}/${disabled.length} table(s)`);
+    }
+    if (failures.length) {
+      log(`drill: FAILED to re-enable triggers on ${failures.length} table(s): ${failures.join('; ')}`);
+      // لو التحميل نفسه فشل، الخطأ الأصلي هو اللي بيطلع؛ التعطيل المتبقي
+      // بيتسجل في اللوج ومش بيغطي عليه.
+      if (!loadError) throw new Error(`triggers left disabled on ${failures.join('; ')}`);
+    }
+  }
+}
+
+async function main() {
+  if (!MANIFEST || !DUMP || !TARGET) {
+    log('usage: restore-drill.mjs --manifest <file> --dump <plain dump> --target-url <url> [--app-repo dir] [--restore-role postgres] [--expect-diff] [--push-forward]');
+    process.exitCode = 2;
+    return;
+  }
+  const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'));
+  const started = Date.now();
+  log(`drill: restore ${manifest.backup.tag} -> ${redactDbUrl(TARGET)}${NO_REPLICA ? ' (no-replica)' : ''}`);
+
+  const cap = NO_REPLICA ? { ok: false, reason: '--no-replica' } : await capabilityCheck();
+  if (!cap.ok) {
+    log('drill: session_replication_role is not permitted; using the named fallback (disable seed triggers)');
+  }
+
+  await applyMigrations(manifest);
+  await emptyPublicTables();
+
+  // التريجرز بتتقرا بعد الترحيلات: قبلها مفيش جداول أصلاً.
+  let disableTriggers = [];
+  if (!cap.ok) {
+    disableTriggers = await listSeedTriggers();
+    log(`drill: fallback will disable ${disableTriggers.length} public trigger(s) during the load`);
+  }
+  await restoreData(path.resolve(DUMP), { disableTriggers });
+
+  const result = await compareTarget({ manifest, targetUrl: TARGET });
+  printComparison({ manifest, ...result });
+  const seconds = Math.round((Date.now() - started) / 1000);
+  log(`drill: finished in ${seconds}s`);
+
+  if (EXPECT_DIFF) {
+    if (result.diffs.length === 0) throw new Error('expected a diff and found none: the comparison has no teeth');
+    log(`drill: negative test passed (${result.diffs.length} diff(s) detected as expected)`);
+    process.exitCode = 0;
+    return;
+  }
+
+  if (result.diffs.length) {
+    process.exitCode = 1;
+    return;
+  }
+
+  if (PUSH_FORWARD) {
+    // خطوة منفصلة ومقصودة: بعد صفر فروق بس. في الإنتاج دي `supabase db push`
+    // من شجرة main — بتسجل في الـledger وبتوقف لو الترقيم اتغيّر.
+    log('drill: zero diffs — forward migrations are a separate, manual step (docs/restore.md)');
+  }
+
+  log('drill: ZERO DIFFS — restore proven');
+}
+
+main().catch((error) => {
+  log(`drill: FAILED ${error?.message ?? error}`);
+  process.exitCode = 1;
+});

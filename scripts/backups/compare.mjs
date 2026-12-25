@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// المقارنة: اللي في القاعدة المستعادة ضد المانيفست.
+//
+// بتقارن تلات حاجات: عدد صفوف كل جدول، هاش كل جدول، وسجل الترحيلات. أي فرق
+// بيرجع بكود خروج غير صفر — يعني «صفر فروق» شرط للنجاح، مش تقرير للقراءة.
+
+import { readFile } from 'node:fs/promises';
+import { log } from './lib/exec.mjs';
+import { openSession } from './lib/pg.mjs';
+import { appliedMigrations, compareFacts, compareLedgers, listScope, tableFacts } from './lib/manifest.mjs';
+
+export async function compareTarget({ manifest, targetUrl, env = {} }) {
+  const session = openSession(targetUrl, { env });
+  try {
+    await session.query("SET TimeZone = 'UTC'");
+    await session.query('SET extra_float_digits = 0');
+
+    const specs = await listScope(session);
+    const facts = [];
+    for (const spec of specs) facts.push(await tableFacts(session, spec));
+    const ledger = await appliedMigrations(session);
+
+    const factDiffs = compareFacts(manifest.tables, facts);
+    const ledgerDiffs = compareLedgers(manifest.schema.applied_migrations, ledger);
+
+    return { facts, ledger, diffs: [...factDiffs, ...ledgerDiffs] };
+  } finally {
+    await session.close();
+  }
+}
+
+export function printComparison({ manifest, facts, ledger, diffs }) {
+  log(`compare: manifest ${manifest.backup.tag}`);
+  log(`compare: tables expected ${manifest.tables.length}, found ${facts.length}`);
+  log(`compare: ledger expected ${manifest.schema.applied_migrations.length}, found ${ledger.length}`);
+  for (const t of manifest.tables) {
+    const got = facts.find((f) => f.schema === t.schema && f.table === t.table);
+    const ok = got && Number(got.rows) === Number(t.rows) && got.sha256 === t.sha256;
+    log(`  ${ok ? 'ok  ' : 'DIFF'} ${t.schema}.${t.table}: rows ${t.rows}${ok ? '' : ` -> ${got ? got.rows : 'missing'}`}`);
+  }
+  if (diffs.length === 0) {
+    log('compare: zero diffs');
+  } else {
+    log(`compare: ${diffs.length} diff(s)`);
+    for (const d of diffs) log(`  ${JSON.stringify(d)}`);
+  }
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const get = (flag, fallback = null) => {
+    const i = argv.indexOf(flag);
+    return i === -1 ? fallback : argv[i + 1];
+  };
+  const manifestPath = get('--manifest');
+  const targetUrl = get('--target-url') ?? process.env.TARGET_DB_URL;
+  if (!manifestPath || !targetUrl) {
+    log('usage: compare.mjs --manifest <file> --target-url <url>');
+    process.exitCode = 2;
+    return;
+  }
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const result = await compareTarget({ manifest, targetUrl });
+  printComparison({ manifest, ...result });
+  if (result.diffs.length) process.exitCode = 1;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((error) => {
+    log(`compare: FAILED ${error?.message ?? error}`);
+    process.exitCode = 1;
+  });
+}
