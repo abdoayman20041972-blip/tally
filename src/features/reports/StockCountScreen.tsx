@@ -1,9 +1,6 @@
 /**
- * شاشة الجرد (المرحلة 6، بند 3) — للمالك بس.
- *
- * اختيار الشهر (افتراضي الشهر اللي فات في أول 5 أيام)، وقت عد صريح، سطر فراخ
- * حية، سطر لكل صنف مع «ما اتعدّش» كحالة افتراضية، إجمالي ثابت، تحذير قبل
- * الحفظ، وتاريخ جرد بالفرق. الجرد الناقص مسموح وموسوم — مش خطأ.
+ * شاشة الجرد (المرحلة 6، بند 3) — للمالك بس: شهر ووقت عد صريح، سطر فراخ حية،
+ * سطر لكل صنف («ما اتعدّش» افتراضي)، إجمالي ثابت، تحذير قبل الحفظ، وتاريخ جرد.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../ui/Button';
@@ -26,6 +23,7 @@ import {
 } from '../../domain/stock';
 import type { ProductRow } from '../../data/repos/products';
 import { todayInCairo, type ReportsSource } from './reports-source';
+import { AckPanel } from './AckPanel';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -95,12 +93,11 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
   const total = stockValue(Number(liveValue || '0'), lines);
   const accepted = pickCountForMonth(counts, month);
 
-  function update(productId: string, patch: Partial<DraftLine>) {
+  const update = (productId: string, patch: Partial<DraftLine>) =>
     setDraft((current) => ({
       ...current,
       [productId]: { qty: '0', value: '0', counted: false, ...current[productId], ...patch },
     }));
-  }
 
   function warningsFor(): string[] {
     const out: string[] = [];
@@ -224,6 +221,13 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
           {error}
         </p>
       ) : null}
+      <AckPanel
+        source={source}
+        month={month}
+        counts={counts}
+        today={today}
+        onDone={() => void load()}
+      />
       <div className="card">
         <h2 className="card__title">{t('countHistory')}</h2>
         {pending.length > 0 ? (

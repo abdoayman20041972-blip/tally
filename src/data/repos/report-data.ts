@@ -112,14 +112,27 @@ export function readPurchasesTotal(shopId: string, from: string, to: string, db?
   );
 }
 
-/** Σ المصروفات غير الملغية. */
-export function readExpensesTotal(shopId: string, from: string, to: string, db?: ReportReadDb) {
-  return total(
-    `SELECT COALESCE(SUM(amount), 0) AS total FROM expenses
-      WHERE shop_id = ? AND status <> 'void' AND business_date BETWEEN ? AND ?`,
-    [shopId, from, to],
-    db,
+/**
+ * Σ المصروفات = مصروفات الفترة (كلها، ملغية أو لأ) ناقص الردود اللي حصلت في
+ * الفترة. الاستحقاق بيفضل في شهر المصروف (قرار 10)، والرد بيقلّل الشهر اللي
+ * اترد فيه — فنفس اللي بيتحرك في الكاش بالظبط، والجزء غير المردود ما بيختفيش.
+ */
+export async function readExpensesTotal(
+  shopId: string,
+  from: string,
+  to: string,
+  db?: ReportReadDb,
+): Promise<number> {
+  const rows = await readDb(db).getAll<{ total: number | null }>(
+    `SELECT
+       COALESCE((SELECT SUM(amount) FROM expenses
+                  WHERE shop_id = ? AND business_date BETWEEN ? AND ?), 0)
+       - COALESCE((SELECT SUM(refund_amount) FROM expenses
+                    WHERE shop_id = ? AND voided_at IS NOT NULL
+                      AND date(voided_at, 'localtime') BETWEEN ? AND ?), 0) AS total`,
+    [shopId, from, to, shopId, from, to],
   );
+  return Number(rows[0]?.total ?? 0);
 }
 
 /**

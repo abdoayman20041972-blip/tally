@@ -61,10 +61,14 @@ create table if not exists public.opening_zero_acks (
   decided_at timestamptz not null default now(),
   decided_by uuid not null,
   constraint opening_zero_acks_month_first_day check (month = date_trunc('month', month)::date),
+  -- الإقرار الجديد بيقفل القديم (`superseded_by`) قبل ما يتكتب هو نفسه — عشان
+  -- الفهرس الجزئي يسمح بصف حي واحد بس. القيدين مؤجلين عشان الترتيب ده يعدّي.
   constraint opening_zero_acks_supersedes_fk
-    foreign key (supersedes_id) references public.opening_zero_acks(id),
+    foreign key (supersedes_id) references public.opening_zero_acks(id)
+    deferrable initially deferred,
   constraint opening_zero_acks_superseded_by_fk
     foreign key (superseded_by) references public.opening_zero_acks(id)
+    deferrable initially deferred
 );
 
 -- إقرار حي واحد لكل شهر: التصحيح بإقرار جديد بيملأ `superseded_by` في القديم.
@@ -1393,7 +1397,18 @@ begin
     perform pg_advisory_xact_lock(hashtext('catalog:' || v_shop::text));
   end if;
 
+  -- قفل الجرد قبل التحقق مش بعده (زي قفل الكتالوج فوق): التحقق بيقرا وجود
+  -- الجرد السابق وبصمته، وقراءة برّه القفل بتدي نجاح كاذب على بصمة متعارضة.
+  if v_kind in ('record_stock_count', 'set_opening_zero_ack') then
+    perform pg_advisory_xact_lock(hashtext('stock:' || v_shop::text));
+  end if;
+
   -- نفس التحقق اللي decide_review بيستخدمه عند الموافقة (0029): مصدر واحد.
+  -- قفل الجرد قبل التحقق مش بعده (زي قفل الكتالوج في 0031): التحقق بيقرا
+  -- وجود الجرد السابق وبصمته، والقراءة برّه القفل بتدي نجاح كاذب على بصمة
+  -- متعارضة أو مراجعة معلّقة عند تكرار الإقرار.
+  perform pg_advisory_xact_lock(hashtext('stock:' || v_shop::text));
+
   v_reason := public.validate_operation(v_shop, v_role, v_kind, payload);
   if v_reason is not null then
     -- صلاحية اتقفلت والكاشير أوفلاين: دي حالة محتاجة قرار المالك مش رفض نهائي

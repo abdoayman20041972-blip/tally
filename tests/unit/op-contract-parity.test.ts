@@ -32,7 +32,8 @@ function serverKinds(): string[] {
   // قايمة الأنواع هي اللي فيها `record_opening_balance`؛ فيه `p_kind not in`
   // تانية في نهاية `execute_operation` (استثناء الدفعات) مش هي القايمة.
   const blocks = [...sql.matchAll(/p_kind not in \(([\s\S]*?)\)\s*then/g)];
-  const block = blocks.find((match) => (match[1] ?? '').includes('record_opening_balance'));
+  const candidates = blocks.filter((match) => (match[1] ?? '').includes('record_opening_balance'));
+  const block = candidates[candidates.length - 1];
   return [...(block?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map((match) => match[1] as string);
 }
 
