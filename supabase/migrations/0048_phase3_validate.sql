@@ -65,31 +65,31 @@ begin
     return 'unknown_kind';
   end if;
 
-  -- الصلاحيات والإعدادات وسجل العمليات والرصيد الافتتاحي للمالك بس.
+  -- المالك بس: الصلاحيات والإعدادات وسجل العمليات والرصيد الافتتاحي (0031)،
+  -- والأصناف وحد الدين وتعديل العميل وإيقافه (0034)، والاستلام وتصحيح الرصيد
+  -- الافتتاحي (المرحلة ٣). الاتجاه تضييق مش توسيع.
+  --
+  -- 0034 هو المرجع لبلوك الصلاحيات ده: إعادة تعريف الدالة هنا مبنية عليه، مش
+  -- على 0031، وأي ترحيل جاي بيعدّل `validate_operation` لازم يتبني على النسخة
+  -- اللي هنا. اختبار `supabase/tests/phase3_permission_scope.sql` (اللي جاي من
+  -- 0034) هو اللي بيمسك أي ارتداد للقواعد دي.
   if p_kind in ('set_cashier_permission', 'update_setting', 'set_member_log_access',
                 'record_opening_balance',
-                -- المرحلة ٣: الاستلام وتصحيح الرصيد الافتتاحي للمالك بس (بند ٢ و١٠)
+                'create_product', 'update_product', 'set_product_active', 'reorder_products',
+                'set_credit_limit', 'update_customer', 'set_customer_active',
                 'take_over_open_sale', 'adjust_customer_balance')
      and p_role is distinct from 'owner' then
     return 'owner_only';
   end if;
 
-  -- الأنواع اللي بتفتح بصلاحية كاشير (بند 1): إدارة الأصناف مقفولة، الأسعار
-  -- وإضافة العميل مفتوحين، وحد الدين مقفول افتراضيًا.
-  if p_kind in ('create_product', 'update_product', 'set_product_active', 'reorder_products') then
-    if not public.has_cashier_permission(p_shop, p_role, 'manage_products') then
-      return 'permission_denied';
-    end if;
-  elsif p_kind = 'set_prices' then
+  -- الأنواع اللي بتفتح بصلاحية كاشير: الأسعار وإضافة العميل (0034)، والبيع
+  -- والتحصيل (المرحلة ٣).
+  if p_kind = 'set_prices' then
     if not public.has_cashier_permission(p_shop, p_role, 'daily_prices') then
       return 'permission_denied';
     end if;
-  elsif p_kind in ('create_customer', 'update_customer', 'set_customer_active') then
+  elsif p_kind = 'create_customer' then
     if not public.has_cashier_permission(p_shop, p_role, 'add_customer') then
-      return 'permission_denied';
-    end if;
-  elsif p_kind = 'set_credit_limit' then
-    if not public.has_cashier_permission(p_shop, p_role, 'set_credit_limit') then
       return 'permission_denied';
     end if;
   elsif p_kind in ('open_sale', 'add_sale_line', 'update_sale_line', 'set_sale_customer',
@@ -98,9 +98,13 @@ begin
       return 'permission_denied';
     end if;
     -- تعديل سعر السطر صلاحية فوق sale_open (خريطة الصلاحيات، القسم ٣).
-    if p_kind in ('add_sale_line', 'update_sale_line')
-       and p_payload ? 'price'
-       and p_payload ? 'original_price'
+    -- `update_sale_line` مفاتيحه مافيهاش `original_price`، فأي `price` فيه =
+    -- تعديل سعر ومحتاج `edit_line_price`؛ و`add_sale_line` بيقارن بالسعر الأصلي.
+    if p_kind = 'update_sale_line' and p_payload ? 'price'
+       and not public.has_cashier_permission(p_shop, p_role, 'edit_line_price') then
+      return 'permission_denied';
+    end if;
+    if p_kind = 'add_sale_line' and p_payload ? 'price'
        and (p_payload->>'price') is distinct from (p_payload->>'original_price')
        and not public.has_cashier_permission(p_shop, p_role, 'edit_line_price') then
       return 'permission_denied';
