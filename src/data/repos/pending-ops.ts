@@ -173,7 +173,7 @@ export async function countQueued(db: QueueTx): Promise<number> {
  * شغل لسه مستني: اللي في الطابور + اللي محجوز ورا عملية في المراجعة.
  *
  * عدّاد الخروج لازم يشوف `blocked` كمان: العملية المحجوزة مالهاش مخرج لوحدها،
- * ولو مسحنا القاعدة أو خرجنا وهي محجوزة بتضيع بصمت (مراجعة ميوز، ع-١٩).
+ * ولو مسحنا القاعدة أو خرجنا وهي محجوزة بتضيع بصمت (مراجعة ميوز، ع-19).
  */
 export async function countPending(db: QueueTx): Promise<number> {
   const row = await db.getOptional<{ n: number }>(
