@@ -59,7 +59,7 @@ describe('قراءة سجل العمليات', () => {
   });
 
   it('بيجيب الاسم من shop_members عن طريق op_log.by', async () => {
-    await listOperations('shop-a');
+    await listOperations({ userId: 'user-a', shopId: 'shop-a', seeAll: true });
     expect(calls).toHaveLength(1);
     const sql = calls[0]?.sql ?? '';
     expect(sql).toMatch(/from\s+op_log/i);
@@ -71,12 +71,17 @@ describe('قراءة سجل العمليات', () => {
   });
 
   it('بيفلتر بالمحل ويمرّره كأول بارامتر', async () => {
-    await listOperations('shop-a');
-    expect(calls[0]?.params).toEqual(['shop-a']);
+    await listOperations({ userId: 'user-a', shopId: 'shop-a', seeAll: true });
+    expect(calls[0]?.params).toEqual(['shop-a', 1, 'user-a']);
+  });
+
+  it('الكاشير من غير منح بيتفلتر على عملياته هو', async () => {
+    await listOperations({ userId: 'user-b', shopId: 'shop-a', seeAll: false });
+    expect(calls[0]?.params).toEqual(['shop-a', 0, 'user-b']);
   });
 
   it('محل تاني ما بيرجّعش صفوف مش بتاعته', async () => {
-    const rows = await listOperations('shop-b');
+    const rows = await listOperations({ userId: 'user-a', shopId: 'shop-b', seeAll: true });
     expect(rows).toEqual([]);
   });
 });
