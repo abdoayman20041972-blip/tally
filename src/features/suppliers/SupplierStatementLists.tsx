@@ -63,8 +63,9 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
             {ledger.map((row) => (
               <li className="list__row list__row--wrap" key={row.id}>
                 <div className="list__body">
-                  <span>{t(REASON_KEYS[row.reason] ?? 'ledgerReasonAdjust')}</span>
-                  <span className="muted">{row.businessDate}</span>
+                  <span>
+                    {t(REASON_KEYS[row.reason] ?? 'ledgerReasonAdjust')} · {row.businessDate}
+                  </span>
                   {row.reasonText ? <span className="muted">{row.reasonText}</span> : null}
                 </div>
                 <MoneyText piastres={row.amount} />

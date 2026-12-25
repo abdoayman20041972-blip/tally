@@ -33,8 +33,14 @@ export const NAV_PRIMARY: NavItemSpec[] = [
     labelKey: 'navPrices',
     visibility: { kind: 'permission', permission: 'daily_prices' },
   },
-  // المرحلة 5: الموردين والمصروفات حسب صلاحية الكاشير، والهالك على manage_products
-  // (مفيش manage_waste — قرار مسجل في DECISIONS.md).
+  { to: '/settings', labelKey: 'settingsTitle', visibility: { kind: 'session' } },
+];
+
+/** الباقي: «المزيد» على الموبايل، والشريط الجانبي كامل على اللابتوب. */
+export const NAV_MORE: NavItemSpec[] = [
+  // المرحلة 5: الموردين والمصروفات في «المزيد» على الموبايل — الشريط السفلي
+  // على 390px بيسع 5 مداخل + «المزيد» بس (قاعدة العرض في ui-kit-states)، وزيادة
+  // مدخلين كانت بتقصّ الشريط. على 1280 بيظهروا مفرودين في الشريط الجانبي.
   {
     to: '/suppliers',
     labelKey: 'navSuppliers',
@@ -45,11 +51,6 @@ export const NAV_PRIMARY: NavItemSpec[] = [
     labelKey: 'navExpenses',
     visibility: { kind: 'permission', permission: 'manage_expenses' },
   },
-  { to: '/settings', labelKey: 'settingsTitle', visibility: { kind: 'session' } },
-];
-
-/** الباقي: «المزيد» على الموبايل، والشريط الجانبي كامل على اللابتوب. */
-export const NAV_MORE: NavItemSpec[] = [
   { to: '/operations', labelKey: 'settingsOperations', visibility: { kind: 'session' } },
   // مراجعة العمليات (بند 9): قرار المالك بس — الكاشير بيشوف سبب الرفض في
   // «فشل رفعه» على جهازه، مش طابور المراجعة.

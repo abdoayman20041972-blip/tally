@@ -18,6 +18,8 @@ import { ProductsScreen } from '../features/products/ProductsScreen';
 import { SupplierStatementLists } from '../features/suppliers/SupplierStatementLists';
 import { supplierBalance } from '../domain/suppliers';
 import { demoExpenses, demoLedger, demoPayments, demoPurchases } from './fake-phase5';
+import { NAV_MORE, NAV_PRIMARY, visibleNav } from '../app/nav-items';
+import type { PermissionMap } from '../domain/permissions';
 import { PricesScreen } from '../features/prices/PricesScreen';
 import { demoPricesSource, demoProductsSource } from './fake-source';
 
@@ -116,12 +118,19 @@ export function Harness() {
     document.documentElement.dataset['theme'] = theme;
   }, [theme]);
 
-  const nav = [
-    { to: '/', label: t('navHome') },
-    { to: '/products', label: t('navProducts') },
-    { to: '/prices', label: t('navPrices') },
-    { to: '/settings', label: t('settingsTitle') },
-  ];
+  // نفس تنقل التطبيق لمالك بكل الصلاحيات: المعرض بيوري المداخل زي ما هي،
+  // مش قايمة مكتوبة بإيد بتخفي شاشات (مراجعة مالك: الموردين والمصروفات ما كانوش ظاهرين).
+  const allOn: PermissionMap = {
+    daily_prices: true,
+    manage_products: true,
+    add_customer: true,
+    set_credit_limit: true,
+    manage_suppliers_purchases: true,
+    manage_expenses: true,
+  };
+  const navInput = { signedIn: true, role: 'owner' as const, permissions: allOn };
+  const nav = visibleNav(NAV_PRIMARY, navInput);
+  const more = visibleNav(NAV_MORE, navInput);
 
   return (
     <MemoryRouter initialEntries={[screen === 'prices' ? '/prices' : '/products']}>
@@ -146,7 +155,7 @@ export function Harness() {
           {screen === 'expenses' ? <ExpensesDemo /> : null}
         </main>
 
-        <NavBar items={nav} label={t('navMainLabel')} moreLabel={t('navMore')} />
+        <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />
         <ToastHost />
       </div>
     </MemoryRouter>
