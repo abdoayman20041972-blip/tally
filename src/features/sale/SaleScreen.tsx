@@ -7,7 +7,7 @@
  * الحساب في `domain/sale.ts`، والكتابة من `sale-source` (بوابة الكتابة)،
  * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn`.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
@@ -34,8 +34,7 @@ import type { ProductRow } from '../../data/repos/products';
 import { errorCodeKey } from './sale-errors';
 import { qtyForAdd } from './sale-add-qty';
 import { useSaleRev } from './use-sale-rev';
-
-const UNDO_MS = 5000;
+import { useUndoLine } from './use-undo-line';
 
 export interface SaleScreenProps {
   source: SaleSource;
@@ -70,10 +69,9 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const [payOpen, setPayOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
-  const [undo, setUndo] = useState<{ lineId: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const location = useLocation();
-  const undoTimer = useRef<number | null>(null);
+  const { undo, show: showUndo, clear: clearUndo } = useUndoLine(saleId);
 
   // رسالة الاستلام جاية مع التنقّل من شاشة الفواتير (مرة واحدة).
   useEffect(() => {
@@ -85,13 +83,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   useEffect(() => {
     setNoteDraft(sale?.note ?? '');
   }, [sale?.id, sale?.note]);
-
-  useEffect(
-    () => () => {
-      if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    },
-    [],
-  );
 
   const handleCreate = useCallback(async () => {
     setBusy(true);
@@ -145,19 +136,16 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
       await source.updateLine({ saleId, lineId: line.id, baseRev: nextRev(), removed: true });
       bumpRev();
       await refreshLines(saleId);
-      setUndo({ lineId: line.id, name: line.name_snapshot });
-      if (undoTimer.current) window.clearTimeout(undoTimer.current);
-      undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
+      showUndo(line.id, line.name_snapshot);
     },
     [bumpRev, nextRev, refreshLines, sale, saleId, source],
   );
 
   const handleUndo = useCallback(async () => {
     if (!saleId || !sale || !undo) return;
-    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    clearUndo();
     await source.updateLine({ saleId, lineId: undo.lineId, baseRev: nextRev(), removed: false });
     bumpRev();
-    setUndo(null);
     await refreshLines(saleId);
   }, [bumpRev, nextRev, refreshLines, sale, saleId, source, undo]);
 
