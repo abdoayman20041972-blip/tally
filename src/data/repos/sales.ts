@@ -132,12 +132,25 @@ export async function listInvoices(
 }
 
 /** أكبر `day_seq` للجهاز في اليوم — استعادة العداد بعد مسح التخزين (بند 7). */
-export async function maxDaySeq(deviceCode: string, openedDate: string): Promise<number> {
-  const rows = await getDb().getAll<{ max_seq: number | null }>(
-    `SELECT max(day_seq) AS max_seq FROM sales
-     WHERE owner_device_code = ? AND opened_date = ?`,
-    [deviceCode, openedDate],
-  );
+export async function maxDaySeq(
+  deviceCode: string,
+  openedDate: string,
+  shopId?: string,
+): Promise<number> {
+  // كود الجهاز مش فريد على مستوى الأجهزة كلها: نفس الجهاز ممكن يكون في أكتر
+  // من محل (عضو في اتنين)، فبلا `shop_id` كان ممكن نقرا أكبر تسلسل من محل تاني
+  // ونقفز أرقام (مراجعة ميوز، ع-20).
+  const rows = shopId
+    ? await getDb().getAll<{ max_seq: number | null }>(
+        `SELECT max(day_seq) AS max_seq FROM sales
+         WHERE shop_id = ? AND owner_device_code = ? AND opened_date = ?`,
+        [shopId, deviceCode, openedDate],
+      )
+    : await getDb().getAll<{ max_seq: number | null }>(
+        `SELECT max(day_seq) AS max_seq FROM sales
+         WHERE owner_device_code = ? AND opened_date = ?`,
+        [deviceCode, openedDate],
+      );
   return rows[0]?.max_seq ?? 0;
 }
 

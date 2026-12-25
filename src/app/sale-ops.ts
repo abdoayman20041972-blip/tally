@@ -50,7 +50,7 @@ export async function openNewSale(input: { note?: string } = {}): Promise<{
 }> {
   const { shopId, userId, deviceCode } = await context();
   const today = businessDate(new Date());
-  const seq = await nextSeqFor(deviceCode, today);
+  const seq = await nextSeqFor(deviceCode, today, shopId);
   const saleId = crypto.randomUUID();
   const receipt = receiptNo(deviceCode, today, seq);
   await submitOp('open_sale', {

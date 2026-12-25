@@ -43,10 +43,14 @@ export async function setCounter(input: {
  * في نفس اليوم من الفواتير المحلية والمتزامنة) + 1. الاستعادة بعد مسح التخزين
  * بتمشي من هنا، فمفيش رقم بيتكرر.
  */
-export async function nextSeqFor(deviceCode: string, openedDate: string): Promise<number> {
+export async function nextSeqFor(
+  deviceCode: string,
+  openedDate: string,
+  shopId?: string,
+): Promise<number> {
   const [stored, maxSeen] = await Promise.all([
     readCounter(deviceCode, openedDate),
-    maxDaySeq(deviceCode, openedDate),
+    maxDaySeq(deviceCode, openedDate, shopId),
   ]);
   return nextSeq(Math.max(stored, maxSeen));
 }
