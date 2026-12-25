@@ -311,6 +311,7 @@ declare
   v_line public.sale_lines%rowtype;
   v_qty int;
   v_price int;
+  v_product_price int;
   v_removed boolean;
   v_total int := 0;
   v_paid int;
@@ -334,9 +335,13 @@ begin
     v_removed := coalesce((v_item->>'removed')::boolean, false);
 
     if v_line.id is null then
-      -- سطر جديد.
+      -- سطر جديد: السعر الأصلي من الصنف، مش من الحمولة، وإلا `original_price`
+      -- المزوّر كان بيخفي التخفيض عن صلاحية fix_price (مراجعة ميوز، عالي-9).
       v_required := v_required || 'edit_saved_sale_items'::text;
-      if v_price is distinct from coalesce((v_item->>'original_price')::int, v_price) then
+      select p.price into v_product_price
+      from public.products p
+      where p.id = (v_item->>'product_id')::uuid and p.shop_id = p_shop;
+      if v_product_price is not null and v_price is distinct from v_product_price then
         v_required := v_required || 'fix_price'::text;
       end if;
     else
@@ -461,6 +466,7 @@ declare
   v_qty int;
   v_price int;
   v_orig int;
+  v_product_price int;
   v_removed boolean;
   v_seen uuid[] := array[]::uuid[];
   v_window text;
@@ -711,12 +717,15 @@ begin
         if v_item->>'product_id' is null then
           return 'bad_payload';
         end if;
-        select p.unit into v_product_unit
+        select p.unit, p.price into v_product_unit, v_product_price
         from public.products p
         where p.id = (v_item->>'product_id')::uuid and p.shop_id = p_shop;
         if v_product_unit is null then
           return 'bad_payload';
         end if;
+        -- السعر الأصلي لسطر جديد من الصنف نفسه مش من الحمولة (بند 1): القادم من
+        -- العميل كان يقدر يخفي تخفيضًا عن سعر المنتج بـ`original_price = price`.
+        v_orig := coalesce(v_product_price, v_orig);
         if v_unit is not null and v_unit <> v_product_unit then
           return 'unit_mismatch';
         end if;
@@ -1149,7 +1158,9 @@ begin
         from public.products p
         where p.id = (v_item->>'product_id')::uuid and p.shop_id = p_shop;
         v_unit := coalesce(v_unit, v_product.unit);
-        v_orig := coalesce((v_item->>'original_price')::int, v_product.price);
+        -- السعر الأصلي من الصنف دايمًا: الحمولة ما تقدرش تخفي تخفيضًا
+        -- (مراجعة ميوز، عالي-9).
+        v_orig := coalesce(v_product.price, (v_item->>'original_price')::int);
         insert into public.sale_lines
           (id, shop_id, sale_id, product_id, name_snapshot, unit, qty,
            original_price_snapshot, price_snapshot, price_overridden, price_overridden_at,
