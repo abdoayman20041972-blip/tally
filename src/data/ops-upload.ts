@@ -133,7 +133,7 @@ async function settle(
   status: 'done' | 'rejected' | 'review' | 'failed',
   reason: string,
   current: Record<string, unknown> | null,
-  lines: Record<string, unknown>[] | null = null,
+  lines: ApplyReply['lines'] = null,
 ): Promise<void> {
   await db.writeTransaction(async (tx: QueueTx) => {
     if (status !== 'done') await reconcileOp(tx, op, current, lines);

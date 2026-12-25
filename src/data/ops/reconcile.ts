@@ -15,6 +15,7 @@ import type { QueueTx } from '../repos/pending-ops';
 import type { OpTx, OpTarget } from './types';
 import { safeColumn, safeTable } from './types';
 import type { PendingOp } from '../repos/pending-ops';
+import type { SaleLinesSnapshot } from './types';
 
 async function restoreRow(
   tx: OpTx,
@@ -54,36 +55,36 @@ async function dropRow(tx: OpTx, target: OpTarget): Promise<void> {
  * رفض `lines_diverged` بيرجّع اللقطة دي، ومن غير الكتابة هنا الجهاز بيفضل شايف
  * أسطره القديمة — يعني السيرفر بيبعت حقيقة والجهاز بيرميها.
  */
-async function restoreLines(
-  tx: OpTx,
-  saleId: string,
-  rows: Record<string, unknown>[],
-): Promise<void> {
+async function restoreLines(tx: OpTx, saleId: string, snapshot: SaleLinesSnapshot): Promise<void> {
   if (!safeTable('sale_lines')) return;
-  await tx.execute('DELETE FROM sale_lines WHERE sale_id = ?', [saleId]);
+  const rows = Array.isArray(snapshot.lines) ? snapshot.lines : [];
+  const removedAt = new Date().toISOString();
+  const keep: string[] = [];
+
+  // السطور الموجودة بتتحدّث في مكانها (الاسم والوحدة محليين مش في اللقطة)،
+  // واللي مش في اللقطة بيتشال — يعني ما اترفعش للسيرفر.
   for (const row of rows) {
-    // `id` مقصي من `safeColumn` لأنه في `WHERE id = ?` وقت التحديث، وهنا عمود
-    // عادي في `INSERT` — فبيدخل صراحةً.
-    if (typeof row['id'] !== 'string') continue;
-    const columns = [
-      'id',
-      'sale_id',
-      ...Object.keys(row).filter(
-        (column) => column !== 'id' && column !== 'sale_id' && safeColumn(column),
-      ),
-    ];
-    const placeholders = columns.map(() => '?').join(', ');
-    const values = columns.map((column) => {
-      if (column === 'sale_id') return saleId;
-      const value = row[column];
-      if (typeof value === 'boolean') return value ? 1 : 0;
-      if (value === undefined) return null;
-      return value as string | number | null;
-    });
+    if (typeof row.line_id !== 'string') continue;
+    keep.push(row.line_id);
     await tx.execute(
-      `INSERT INTO sale_lines (${columns.join(', ')}) VALUES (${placeholders})`,
-      values,
+      `UPDATE sale_lines SET qty = ?, price_snapshot = ?, removed_at = ?
+       WHERE id = ? AND sale_id = ?`,
+      [row.qty ?? 0, row.price ?? 0, row.removed === true ? removedAt : null, row.line_id, saleId],
     );
+  }
+
+  const placeholders = keep.map(() => '?').join(', ');
+  if (keep.length === 0) {
+    await tx.execute('DELETE FROM sale_lines WHERE sale_id = ?', [saleId]);
+  } else {
+    await tx.execute(`DELETE FROM sale_lines WHERE sale_id = ? AND id NOT IN (${placeholders})`, [
+      saleId,
+      ...keep,
+    ]);
+  }
+
+  if (typeof snapshot.total === 'number') {
+    await tx.execute('UPDATE sales SET total = ? WHERE id = ?', [snapshot.total, saleId]);
   }
 }
 
@@ -145,7 +146,7 @@ export async function reconcileOp(
   tx: OpTx,
   op: PendingOp,
   current: Record<string, unknown> | null,
-  lines: Record<string, unknown>[] | null = null,
+  lines: SaleLinesSnapshot | null = null,
 ): Promise<number> {
   const spec = opSpec(op.kind);
   const touched = spec?.touched?.(op.payload) ?? null;

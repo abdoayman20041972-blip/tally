@@ -51,6 +51,16 @@ export interface OpSpec {
 }
 
 /** رد `apply_operation` زي ما 0031 بيرجّعه. */
+/**
+ * شكل لقطة الأسطر اللي `sale_lines_snapshot` بترجّعه: كائن فيه مصفوفة
+ * `lines` وعناصرها `{line_id, qty, price, removed}` — مش صفوف الجدول.
+ */
+export interface SaleLinesSnapshot {
+  lines?: { line_id?: string; qty?: number; price?: number; removed?: boolean }[];
+  total?: number;
+  lines_count?: number;
+}
+
 export interface ApplyReply {
   status?: string;
   reason?: string;
@@ -58,7 +68,7 @@ export interface ApplyReply {
   rows?: number;
   current?: Record<string, unknown>;
   /** لقطة أسطر السيرفر مع رفض `lines_diverged` — الجهاز بيزامن منها. */
-  lines?: Record<string, unknown>[] | null;
+  lines?: SaleLinesSnapshot | null;
   conflicts?: unknown;
 }
 

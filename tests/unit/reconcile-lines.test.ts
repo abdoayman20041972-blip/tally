@@ -42,10 +42,17 @@ describe('مصالحة رفض lines_diverged', () => {
       tx,
       op({ kind: 'finalize_sale', payload: { sale_id: 's1' } }),
       { id: 's1', status: 'open', rev: 2, total: 10000 },
-      [{ id: 'l1', sale_id: 's1', qty: 1000, price_snapshot: 10000, line_total: 10000 }],
+      // شكل السيرفر الحقيقي (sale_lines_snapshot): كائن فيه lines بعناصر
+      // {line_id, qty, price, removed} — مش صفوف الجدول (مراجعة ميوز جولة 7).
+      {
+        lines: [{ line_id: 'l1', qty: 1000, price: 10000, removed: false }],
+        total: 10000,
+        lines_count: 1,
+      },
     );
 
     expect(store.sale_lines).toHaveLength(1);
-    expect(store.sale_lines?.[0]).toMatchObject({ id: 'l1', qty: 1000 });
+    expect(store.sale_lines?.[0]).toMatchObject({ id: 'l1', qty: 1000, price_snapshot: 10000 });
+    expect(store.sales?.[0]).toMatchObject({ total: 10000 });
   });
 });
