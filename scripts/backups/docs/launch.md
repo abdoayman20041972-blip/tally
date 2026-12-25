@@ -8,11 +8,14 @@
 1. **مفتاح age**: `age-keygen -o tally-age.key` → المفتاح العام (`age1…`) بيتحفظ
    كسر `AGE_PUBLIC_KEY`. المفتاح الخاص **مش** بيدخل GitHub: نسخة مع صاحب المشروع
    offline، ونسخة في مكان تاني (docs/secrets-rotation.md).
-2. **الأدوار**: `provision-backup-role.sql` بيتنفذ بدور إداري على المشروع الحي،
+2. **الترحيلات الأول**: `supabase db push` بيطبّق 0040–0042 (الدورين بيتعملوا
+   في الترحيل نفسه). لازم ده يحصل **قبل** خطوة ٣، لأن provision بيمنح صلاحيات
+   على دوال 0042.
+3. **الأدوار**: `provision-backup-role.sql` بيتنفذ بدور إداري على المشروع الحي،
    بأربع قيم من `openssl rand -hex 32` (`pw`, `ping_pw`, `ping_token`,
    `ping_token_ps`). بيعمل باسورد الدورين وبيدخل التوكنين هاش. الأمر كامل في أول
    الملف.
-3. **الأسرار على ريبو `tally` العام** (Settings → Secrets and variables → Actions):
+4. **الأسرار على ريبو `tally` العام** (Settings → Secrets and variables → Actions):
 
 | السر | إيه ده | مين بيستخدمه |
 | --- | --- | --- |
@@ -22,14 +25,16 @@
 | `BACKUP_TOKEN` | توكن صاحب المشروع بصلاحيتين على `tally-backups` بس: **Contents: Read and write** (Releases والوسوم) و**Issues: Read and write** (issue التنبيه والـdeadman). مفيش صلاحية على أي ريبو تاني | backup + prune + deadman |
 | `HEALTHCHECK_URL` | رابط البينج | ping |
 | `PING_DB_URL` | اتصال `ping_role` | keepalive + deadman |
-| `PING_TOKEN` | التوكن الخام اللي بيتقارن بالهاش | keepalive |
+| `PING_TOKEN` | التوكن الخام لمصدر supabase (بيتقارن بالهاش) | keepalive |
+| `PING_TOKEN_PS` | التوكن الخام لمصدر powersync | keepalive |
 | `SUPABASE_URL` + `SUPABASE_ANON_KEY` | نداء `keepalive_ping()` | keepalive |
 | `POWERSYNC_URL` | عنوان الـinstance | keepalive |
 
-4. **تأكيد نسخة Postgres على الحي** قبل `db push`: `0040` بيعمل دور `bypassrls`،
+5. **تأكيد نسخة Postgres على الحي** قبل `db push`: `0040` بيعمل دور `bypassrls`،
    وده محتاج صلاحية إنشاء أدوار بخصائصها. لو المشروع على نسخة أقدم، الترحيل
    بيفشل بصوت عالي — وقتها الدور بيتعمل من الداشبورد والسكربت بيتخطى خطوة الإنشاء.
-5. **ريبو `tally-backups`**: خاص، وفاضي من الملفات (النسخ في Releases بس).
+6. **ريبو `tally-backups`**: خاص، وفيه كوميت أولي على `main` (الـRelease بيتعمل
+   عليه)، وفاضي من الملفات (النسخ في Releases بس).
 
 ## 2) الدمج
 

@@ -156,6 +156,16 @@ async function main() {
   let dumpPath;
   try {
     log(`backup: snapshot ${session.snapshotId}`);
+    // كل جداول auth ما عدا users وidentities: بياناتها ما بتتحطش في الأرشيف.
+    const authTables = (await session.query(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'auth' and c.relkind = 'r' order by 1`,
+    )).map(([name]) => name);
+    const authDataExclusions = authTables
+      .filter((name) => !['users', 'identities'].includes(name))
+      .map((name) => `--exclude-table-data=auth.${name}`);
+    log(`backup: auth data scope: users + identities (${authDataExclusions.length} other auth tables carry no data)`);
+
     dumpPath = path.join(work, 'dump.pgcustom');
     await rm(dumpPath, { force: true });
     await run(
@@ -169,16 +179,9 @@ async function main() {
         '--schema=public',
         '--schema=auth',
         '--schema=supabase_migrations',
-        // بيانات auth اللي مش محتاجينها للاستعادة ومش عايزينها في الأرشيف:
-        // جلسات وتوكنات تجديد وعوامل MFA. الحسابات (users/identities) بتفضل.
-        '--exclude-table-data=auth.sessions',
-        '--exclude-table-data=auth.refresh_tokens',
-        '--exclude-table-data=auth.mfa_factors',
-        '--exclude-table-data=auth.mfa_challenges',
-        '--exclude-table-data=auth.mfa_amr_claims',
-        '--exclude-table-data=auth.one_time_tokens',
-        '--exclude-table-data=auth.flow_state',
-        '--exclude-table-data=auth.audit_log_entries',
+        // بيانات auth: users وidentities بس. القايمة بتتولّد من الكتالوج وقت
+        // الـdump، فأي جدول auth جديد بيدخل الاستثناء لوحده بدل ما يتنسى.
+        ...authDataExclusions,
         '-f',
         dumpPath,
       ],
@@ -270,7 +273,11 @@ async function main() {
 
 main().catch(async (error) => {
   const message = redact(error?.message ?? String(error));
-  log(`backup: FAILED ${message}`);
+  log(`backup: FAILED${dryRun ? ' (dry run: nothing was written)' : ''} ${message}`);
+  if (dryRun || skipRecord) {
+    process.exitCode = 1;
+    return;
+  }
   try {
     const cfg = loadConfig({ needGithub: false, needAge: false });
     // اسم فشل مطابق للنمط (الدالة بترفض غيره) — مفيش ادعاء تاريخ نسخة هنا.
