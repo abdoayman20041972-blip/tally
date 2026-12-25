@@ -23,7 +23,7 @@ function moneyCell(value: unknown): FieldValue {
  * مقارنة عمليات المرحلة 4 (بند 7): قبل/بعد بالفلوس والسطور، مش حمولة خام.
  * كانت البطاقة بتعرض `payload` كما هو، والمالك كان بيوافق على JSON (عالي-16).
  */
-function compareSalePhase4(item: ReviewItem): ComparisonRow[] {
+export function compareSalePhase4(item: ReviewItem): ComparisonRow[] {
   const sale = saleRowOf(item.before);
   const payload = item.payload;
   const rows: ComparisonRow[] = [];
