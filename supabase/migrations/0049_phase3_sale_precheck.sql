@@ -112,7 +112,11 @@ begin
       return 'sale_not_open';
     end if;
     -- الملكية = created_by (قرار ٤)، والمالك بيعدّل أي فاتورة.
-    if v_sale.created_by is distinct from p_user and p_role is distinct from 'owner' then
+    -- الاستلام بيمنع المنشئ الأصلي: بعد ما حد يستلم الفاتورة، المنشئ ما بيفضلش
+    -- مالكها — وإلا يقدر يلغي أو يقفل فاتورة مستلَمة بادعاء كود جهاز المالك.
+    if v_sale.created_by is distinct from p_user
+       and v_sale.taken_over_by is distinct from p_user
+       and p_role is distinct from 'owner' then
       return 'not_sale_owner';
     end if;
     -- owner_changed: جهاز مختلف + استلام حصل فعلًا. جهاز مختلف بلا استلام مش
