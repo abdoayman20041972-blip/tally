@@ -195,6 +195,16 @@ export function useEditSale(input: {
     if (!saleState || !nextState || !state.sale || !diff) return { ok: false, problem: 'loading' };
     if (diff.empty) return { ok: false, problem: 'no_change' };
     if (state.window === 'past_window') return { ok: false, problem: 'past_window' };
+    // إعادة الفحص لحظة الحفظ (مراجعة ميوز، عالي-20): القفل كان بيتقرأ عند فتح
+    // الشاشة بس، فتبويب تاني على نفس الفاتورة كان بيكتب فوق الأساس الأول.
+    try {
+      const live = await pendingOpsForSale(input.saleId);
+      if (live.some((op) => op.status === 'queued' || op.status === 'review')) {
+        return { ok: false, problem: 'pending_exists' };
+      }
+    } catch {
+      return { ok: false, problem: 'unknown' };
+    }
     const snapshot = baseSnapshotOf(state.sale);
     const refund = parseMoneyInput(state.refundText);
     setBusy(true);

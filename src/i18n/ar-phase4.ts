@@ -12,6 +12,7 @@ export const arPhase4 = {
   rejectSaleRevConflict: 'الفاتورة اتغيرت من جهاز تاني — راجع التاني قبل ما تعدّل',
   rejectStaleBase: 'الأساس اتغير — راجع الفاتورة تاني',
   rejectOwnerChanged: 'الفاتورة اتفتحت على جهاز تاني — محتاجة مراجعة المالك',
+  rejectPendingExists: 'فيه عملية معلقة على الفاتورة — استنى المزامنة الأول',
   rejectDependencyPending: 'فيه عملية قبلها لسه ما اترفعتش — جرّب تاني بعد المزامنة',
   rejectPastWindow: 'المهلة خلصت — مش مسموح بالتراجع بعد كده',
   rejectLateArrival: 'التراجع وصل بعد المهلة — محتاج موافقة المالك',

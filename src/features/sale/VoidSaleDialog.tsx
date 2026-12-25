@@ -12,7 +12,12 @@ import { t } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
 import { surplusFor, type Settle } from '../../domain/edit';
 import { readDeviceCode } from '../../data/repos/device';
-import { baseSnapshotOf, customerBalance, loadSale } from '../../data/repos/sales';
+import {
+  baseSnapshotOf,
+  customerBalance,
+  loadSale,
+  pendingOpsForSale,
+} from '../../data/repos/sales';
 import { submitOp } from '../../data/write-gate';
 
 export interface VoidSaleDialogProps {
@@ -61,6 +66,11 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone }: VoidSaleDialog
     try {
       const loaded = await loadSale(saleId);
       if (!loaded) throw new Error('missing');
+      // مفيش إلغاء وفاتورة عليها عملية معلقة أو في المراجعة (مراجعة ميوز، عالي-20).
+      const pending = await pendingOpsForSale(saleId);
+      if (pending.some((op) => op.status === 'queued' || op.status === 'review')) {
+        throw new Error('pending_exists');
+      }
       await submitOp('void_sale', {
         saleId,
         deviceCode: readDeviceCode(),
