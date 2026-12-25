@@ -128,6 +128,18 @@ export async function insertOp(
     targets: { table: string; id: string }[];
   },
 ): Promise<void> {
+  // ختم زمني متزايد بالبناء: عمليتان في نفس الميلي ثانية كان ترتيبهما بيقع على
+  // `op_id` العشوائي (UUID v4)، والجداول WITHOUT ROWID فمفيش rowid. بنبص على
+  // آخر ختم ونزوّد عليه ميلي واحد، فترتيب الإدخال محفوظ دايمًا.
+  const last = await tx.getOptional<{ last: string | null }>(
+    'SELECT max(created_at) AS last FROM pending_ops',
+    [],
+  );
+  const nowMs = Date.now();
+  const lastMs = last?.last ? Date.parse(last.last) : Number.NaN;
+  const createdAt = new Date(
+    Number.isFinite(lastMs) && lastMs >= nowMs ? lastMs + 1 : nowMs,
+  ).toISOString();
   await tx.execute(
     `INSERT OR IGNORE INTO pending_ops
        (id, op_id, kind, performed_at, payload, before_json, targets, status, attempts, last_error, created_at)
@@ -140,7 +152,7 @@ export async function insertOp(
       JSON.stringify(op.payload),
       JSON.stringify(op.before),
       JSON.stringify(op.targets),
-      new Date().toISOString(),
+      createdAt,
     ],
   );
 }
@@ -152,8 +164,8 @@ function defaultDb(): QueueDb {
 export async function listQueued(db: QueueTx, limit = 50): Promise<PendingOp[]> {
   // الترتيب بـ`op_id` مش بـ`rowid`: جداول PowerSync المحلية بتتعمل `WITHOUT
   // ROWID`، فـ`rowid` مش موجود والاستعلام بيرمي «no such column: rowid».
-  // الترتيب الحقيقي هو `created_at`، و`op_id` فاصل تعادل ثابت بس — البوابة
-  // بتولّده بـ`crypto.randomUUID()` (إصدار 4)، فترتيبه النصي عشوائي مش زمني.
+  // `created_at` بقى متزايد بالبناء في `insertOp` (ميلي واحد على الأقل بين كل
+  // عمليتين)، فـ`op_id` فاصل تعادل نظري بس مش عملي.
   const rows = await db.getAll<OpRow>(
     `SELECT * FROM pending_ops WHERE status = 'queued' ORDER BY created_at, op_id LIMIT ?`,
     [limit],
