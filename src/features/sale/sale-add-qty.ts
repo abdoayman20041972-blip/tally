@@ -11,7 +11,10 @@
 import { parseMoneyInput } from '../../domain/amount-input';
 import { gramsForAmount, parseQtyInput, type Unit } from '../../domain/sale';
 
-export type AddQty = { ok: true; qty: number } | { ok: false; error: string };
+/** رسايل الخطأ اللي الشاشة بتعرضها — مفاتيح i18n بالحرف عشان `t()` يتحقق منها. */
+export type AddQtyError = 'saleErrQty' | 'saleErrPrice' | 'saleErrAmountKg';
+
+export type AddQty = { ok: true; qty: number } | { ok: false; error: AddQtyError };
 
 export function qtyForAdd(
   mode: 'weight' | 'amount',
