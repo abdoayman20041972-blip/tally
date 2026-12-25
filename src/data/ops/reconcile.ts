@@ -118,15 +118,15 @@ export async function reconcileOp(
     // `current` بيرجّع صف الفاتورة بس. الصفوف اللي العملية أنشأتها (دفعة، قيد
     // آجل، سطر متفائل) مالهاش لقطة في `before_json`، فبتتشال هنا — من غير كده
     // الجهاز بيفضل شايف فلوس ودين مش موجودين على السيرفر.
-    if (spec.dropCreated) {
-      for (const target of op.targets) {
-        // البوابة بتسجّل مفتاح الجدول دايمًا (مصفوفة فاضية لو الصف مش موجود)،
-        // فغياب المفتاح معناه صف قديم من كلاينت أقدم — ما يتلمسش. اللي بيتشال
-        // هو الصف اللي العملية أنشأته: مفيش صف بالمعرّف ده في اللقطة.
-        if (!(target.table in op.before)) continue;
-        const snapshot = op.before[target.table]?.find((row) => row.id === target.id);
-        if (!snapshot) await dropRow(tx, target);
-      }
+    // `current` بيرجّع صف الفاتورة بس. باقي الـtargets بترجع من لقطتها: اللي
+    // مالهاش صف في اللقطة العملية أنشأته فيتشال، واللي ليها صف (سطر اتعدّل في
+    // `update_sale_line`) بترجع أعمدة `touched` بتاعته — من غير ده السطر المعدّل
+    // بيفضل بالقيمة المتفائلة (مراجعة ميوز جولة 3).
+    for (const target of op.targets) {
+      if (!(target.table in op.before)) continue;
+      const snapshot = op.before[target.table]?.find((row) => row.id === target.id);
+      if (snapshot) await restoreRow(tx, target, snapshot, touched);
+      else if (spec.dropCreated) await dropRow(tx, target);
     }
     return restored;
   }

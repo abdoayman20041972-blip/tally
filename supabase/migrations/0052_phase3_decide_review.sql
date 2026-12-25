@@ -22,7 +22,8 @@ revoke all on function public.decide_review_0031(uuid, text, text) from anon, au
 -- التحقق أو التنفيذ وقت الموافقة. المسارين التانيين كانوا بيسيبوا التابعة
 -- قابلة للموافقة بعد ما الجهاز شالها (مراجعة ميوز جولة 3).
 create or replace function public.cascade_reject_sale(
-  p_shop uuid, p_sale uuid, p_op uuid, p_user uuid, p_rev_after int, p_note text
+  p_shop uuid, p_sale uuid, p_op uuid, p_user uuid, p_rev_after int, p_note text,
+  p_after timestamptz
 )
 returns void
 language plpgsql
@@ -39,6 +40,9 @@ begin
   from public.review_queue q
   where q.shop_id = p_shop and q.sale_id = p_sale
     and q.status = 'pending' and q.op_id <> p_op
+    -- التابعة بس: اللي وصلت بعد العملية المرفوضة. العمليات الأقدم أو المستقلة
+    -- على نفس الفاتورة مالهاش ذنب، وما ينفعش تتشال من غير ما المالك يشوفها.
+    and q.created_at > p_after
   on conflict (op_id) do nothing;
 
   update public.applied_ops a
@@ -47,18 +51,20 @@ begin
     select q.op_id from public.review_queue q
     where q.shop_id = p_shop and q.sale_id = p_sale
       and q.status = 'pending' and q.op_id <> p_op
+      and q.created_at > p_after
   );
 
   update public.review_queue q
   set status = 'rejected', decided_by = p_user,
       decision_note = coalesce(p_note, 'cascade_of:' || p_op)
   where q.shop_id = p_shop and q.sale_id = p_sale
-    and q.status = 'pending' and q.op_id <> p_op;
+    and q.status = 'pending' and q.op_id <> p_op
+    and q.created_at > p_after;
 end;
 $$;
 
-revoke all on function public.cascade_reject_sale(uuid, uuid, uuid, uuid, int, text) from public;
-revoke all on function public.cascade_reject_sale(uuid, uuid, uuid, uuid, int, text) from anon, authenticated;
+revoke all on function public.cascade_reject_sale(uuid, uuid, uuid, uuid, int, text, timestamptz) from public;
+revoke all on function public.cascade_reject_sale(uuid, uuid, uuid, uuid, int, text, timestamptz) from anon, authenticated;
 
 create or replace function public.decide_review(p_op_id uuid, p_decision text, p_note text)
 returns jsonb
@@ -143,7 +149,7 @@ begin
       on conflict (op_id) do nothing;
       perform public.cascade_reject_sale(v_row.shop_id, v_row.sale_id, p_op_id, v_user,
                                         (select s.rev from public.sales s where s.id = v_row.sale_id),
-                                        null);
+                                        null, v_row.created_at);
       insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
       values (
         gen_random_uuid(), v_row.shop_id, now(), v_user, 'review_decision', 'review', p_op_id,
@@ -177,7 +183,7 @@ begin
       on conflict (op_id) do nothing;
       perform public.cascade_reject_sale(v_row.shop_id, v_row.sale_id, p_op_id, v_user,
                                         (select s.rev from public.sales s where s.id = v_row.sale_id),
-                                        null);
+                                        null, v_row.created_at);
       insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
       values (
         gen_random_uuid(), v_row.shop_id, now(), v_user, 'review_decision', 'review', p_op_id,
@@ -212,7 +218,7 @@ begin
   -- سلسلة الفاتورة على السيرفر (نفس دالة الرفض التلقائي).
   if p_decision = 'reject' then
     perform public.cascade_reject_sale(v_row.shop_id, v_row.sale_id, p_op_id, v_user, v_rev_after,
-                                      'cascade_of:' || p_op_id);
+                                      'cascade_of:' || p_op_id, v_row.created_at);
   end if;
 
   insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)

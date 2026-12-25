@@ -96,6 +96,18 @@ begin
       return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload', 'op_id', v_op_id);
     end if;
     perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, null, 'member_inactive');
+    -- `sale_id` لازم يتسجّل هنا كمان: الـcascade بيلف على عمليات نفس الفاتورة،
+    -- وعملية عضو موقوف من غير sale_id بتفضل pending برّه الـcascade (مراجعة
+    -- ميوز جولة 3).
+    if payload ? 'sale_id' then
+      begin
+        update public.review_queue q
+        set sale_id = (payload->>'sale_id')::uuid
+        where q.op_id = v_op_id;
+      exception when others then
+        null;
+      end;
+    end if;
     return jsonb_build_object('status', 'review', 'reason', 'member_inactive', 'op_id', v_op_id);
   end if;
   if v_memberships > 1 then
