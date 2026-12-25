@@ -5,7 +5,7 @@
 -- (past_window مقابل late_arrival)، وأسباب الرفض، والمسامحة.
 begin;
 set search_path = public, extensions;
-select plan(36);
+select plan(37);
 
 -- الشيم ده للاختبار بس: `sale_base_snapshot` مقفولة على العميل (بترجع أرقام
 -- فاتورة بأي معرّف من غير فحص محل)، فالتست بيقراها من دالة بتشتغل بصلاحية
@@ -416,7 +416,8 @@ reset role;
 update public.cashier_permissions set allowed = false
 where shop_id = 'a4a4a4a4-0000-4000-8000-000000000001'
   and action in ('fix_price', 'edit_saved_sale_items', 'change_customer_or_payment',
-                 'change_customer', 'void_collection', 'refund_customer_credit');
+                 'change_customer', 'void_collection', 'refund_customer_credit',
+                 'void_sale');
 update public.cashier_permissions set allowed = true
 where shop_id = 'a4a4a4a4-0000-4000-8000-000000000001' and action = 'fix_weight';
 
