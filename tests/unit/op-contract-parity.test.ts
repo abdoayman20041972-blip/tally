@@ -13,15 +13,24 @@ import * as limits from '../../src/data/ops/limits';
  * بالمرآة (`src/data/ops/`)، فأي نوع أو مفتاح بيتغيّر في ناحية لوحده بيرجع أحمر
  * هنا بدل ما يظهر على الجهاز كرفض من السيرفر بعد ما القيمة المتفائلة اتكتبت.
  */
-/** عقد العمليات موزّع على ترحيلين: 0031 (الأنواع الخمسة عشر) و0033 (الإلغاء). */
-const CONTRACT_FILES = ['0031_phase2_operations.sql', '0033_cancel_opening_balance.sql'];
+/** عقد العمليات موزّع على ثلاث ترحيلات: 0031 و0033 (المرحلة 2) و0070 (المرحلة 6). */
+const CONTRACT_FILES = [
+  '0031_phase2_operations.sql',
+  '0033_cancel_opening_balance.sql',
+  '0070_phase6_reports.sql',
+];
 const sql = CONTRACT_FILES.map((file) =>
   fs.readFileSync(path.resolve('supabase/migrations', file), 'utf8'),
 ).join('\n');
 
-/** أنواع `apply_operation` من `p_kind not in (...)` في `validate_operation`. */
+/**
+ * أنواع `apply_operation` من `p_kind not in (...)` في `validate_operation`.
+ * بناخد **آخر** تعريف: كل ترحيل بيعيد تعريف الدالة كاملة، فالنسخة السارية هي
+ * الأخيرة (0033 بيعيد تعريفها، و0070 كذلك).
+ */
 function serverKinds(): string[] {
-  const block = sql.match(/p_kind not in \(([\s\S]*?)\)\s*then/);
+  const blocks = [...sql.matchAll(/p_kind not in \(([\s\S]*?)\)\s*then/g)];
+  const block = blocks[blocks.length - 1];
   return [...(block?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map((match) => match[1] as string);
 }
 
@@ -53,6 +62,19 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
     note: 'رصيد افتتاحي',
   },
   cancel_opening_balance: { customer_id: 'c1', ledger_id: 'l1' },
+  record_stock_count: {
+    stock_count_id: '11111111-1111-4111-8111-111111111111',
+    target_month: '2026-01',
+    counted_at: '2026-01-31T18:00:00.000Z',
+    live_heads: 12,
+    live_grams: 24000,
+    live_value: 30000,
+    count_digest: 'a'.repeat(64),
+    lines: [{ product_id: 'p1', qty: 3, value: 500 }],
+    note: null,
+    supersedes_id: null,
+  },
+  set_opening_zero_ack: { month: '2026-01', supersedes_id: null },
   set_cashier_permission: { action: 'daily_prices', allowed: true },
   set_member_log_access: { member_id: 'm1', allowed: false },
   update_setting: { key: 'shop_name', value: { text: 'المحل' } },
@@ -96,13 +118,15 @@ describe('مرآة عقد 0031 + 0033', () => {
   const kinds = [...keys.keys()];
   const whitelist = [...new Set(serverKinds())];
 
-  it('0031 بتقبل 15 نوع في قايمة `validate_operation`، والعقد كله 16', () => {
-    expect(whitelist).toHaveLength(15);
-    expect(kinds).toHaveLength(16);
-    expect(keys.size).toBe(16);
-    // النوع الجديد مالوش مسار في `validate_operation` (بيتحقق في 0033)، فقايمة
-    // 0031 لازم تفضل 15 ومتكونش فيه لخبطة بين الملفين.
+  it('0070 بتقبل 17 نوع في قايمة `validate_operation`، والعقد كله 18', () => {
+    expect(whitelist).toHaveLength(17);
+    expect(kinds).toHaveLength(18);
+    expect(keys.size).toBe(18);
+    // الإلغاء ليه مسار تحقق في 0033 مش في القايمة العامة.
     expect(whitelist).not.toContain('cancel_opening_balance');
+    // نوعا المرحلة 6 في القايمة السارية.
+    expect(whitelist).toContain('record_stock_count');
+    expect(whitelist).toContain('set_opening_zero_ack');
   });
 
   it('أنواع المرآة = أنواع العقد', () => {
@@ -154,6 +178,15 @@ describe('مرآة عقد 0031 + 0033', () => {
       // إلغاء الرصيد الافتتاحي (0033).
       'opening_balance_missing',
       'opening_balance_has_entries',
+      // المرحلة 6 (0070): الجرد والإقرار.
+      'stock_count_conflict',
+      'digest_mismatch',
+      'product_not_in_shop',
+      'month_out_of_range',
+      'month_in_future',
+      'ack_not_past',
+      'ack_conflicts_count',
+      'ack_exists',
     ];
     const problems: string[] = [];
     for (const code of codes) {
