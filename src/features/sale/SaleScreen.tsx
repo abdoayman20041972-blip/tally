@@ -60,8 +60,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     headProduct,
   } = data;
 
-  // حالة الشاشة المحلية: الوضع (وزن/مبلغ)، لوحة الأرقام، الصنف المختار،
-  // رسالة الخطأ، أوراق الدفع/الملخص، مؤقت الـUndo.
+  // حالة الشاشة المحلية: الوضع، لوحة الأرقام، الصنف، الرسالة، الأوراق.
   const [mode, setMode] = useState<SaleMode>('weight');
   const [numpad, setNumpad] = useState<NumpadState>(EMPTY_NUMPAD);
   const [selected, setSelected] = useState<ProductRow | null>(null);
@@ -83,7 +82,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   useEffect(() => {
     setNoteDraft(sale?.note ?? '');
   }, [sale?.id, sale?.note]);
-
   const handleCreate = useCallback(async () => {
     setBusy(true);
     setMessage(null);
@@ -133,10 +131,14 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const handleRemove = useCallback(
     async (line: SaleLineRow) => {
       if (!saleId || !sale) return;
-      await source.updateLine({ saleId, lineId: line.id, baseRev: nextRev(), removed: true });
-      bumpRev();
-      await refreshLines(saleId);
-      showUndo(line.id, line.name_snapshot);
+      try {
+        await source.updateLine({ saleId, lineId: line.id, baseRev: nextRev(), removed: true });
+        bumpRev();
+        await refreshLines(saleId);
+        showUndo(line.id, line.name_snapshot);
+      } catch (error) {
+        setMessage(t(errorCodeKey(error)));
+      }
     },
     [bumpRev, nextRev, refreshLines, sale, saleId, showUndo, source],
   );
@@ -144,22 +146,35 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const handleUndo = useCallback(async () => {
     if (!saleId || !sale || !undo) return;
     clearUndo();
-    await source.updateLine({ saleId, lineId: undo.lineId, baseRev: nextRev(), removed: false });
-    bumpRev();
-    await refreshLines(saleId);
+    try {
+      await source.updateLine({ saleId, lineId: undo.lineId, baseRev: nextRev(), removed: false });
+      bumpRev();
+      await refreshLines(saleId);
+    } catch (error) {
+      setMessage(t(errorCodeKey(error)));
+    }
   }, [bumpRev, clearUndo, nextRev, refreshLines, sale, saleId, source, undo]);
 
   const handleSaveNote = useCallback(async () => {
     if (!saleId || !sale) return;
-    await source.setNote({ saleId, baseRev: nextRev(), note: noteDraft.trim() || null });
-    bumpRev();
-    await refreshLines(saleId);
+    try {
+      await source.setNote({ saleId, baseRev: nextRev(), note: noteDraft.trim() || null });
+      bumpRev();
+      await refreshLines(saleId);
+    } catch (error) {
+      setMessage(t(errorCodeKey(error)));
+    }
   }, [bumpRev, nextRev, noteDraft, refreshLines, sale, saleId, source]);
 
   const handleVoid = useCallback(async () => {
     if (!saleId || !sale) return;
-    await source.voidSale({ saleId, baseRev: nextRev(), reason: 'mistake' });
-    await reload(null);
+    if (!window.confirm(t('saleVoidConfirm'))) return;
+    try {
+      await source.voidSale({ saleId, baseRev: nextRev(), reason: 'mistake' });
+      await reload(null);
+    } catch (error) {
+      setMessage(t(errorCodeKey(error)));
+    }
   }, [nextRev, reload, sale, saleId, source]);
 
   if (status === 'loading') return <Loading rows={4} />;
