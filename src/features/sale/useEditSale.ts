@@ -20,8 +20,7 @@ import {
   type Unit,
 } from '../../domain/edit';
 import type { PermissionKey, Role } from '../../domain/permissions';
-import { readDeviceCode } from '../../data/repos/device';
-import { submitOp } from '../../data/write-gate';
+import { submitEdit } from './edit-submit';
 import {
   baseSnapshotOf,
   loadSale,
@@ -219,7 +218,6 @@ export function useEditSale(input: {
       return { ok: false, problem: 'unknown' };
     }
     const snapshot = baseSnapshotOf(state.sale);
-    const refund = parseMoneyInput(state.refundText);
     // تغيير العميل لوحده نوع عملية مستقل (بند 1)، مش تعديل سطور.
     const customerOnly =
       diff.customerChanged &&
@@ -230,45 +228,17 @@ export function useEditSale(input: {
       !diff.paymentChanged;
     setBusy(true);
     try {
-      if (customerOnly) {
-        await submitOp('change_customer', {
-          saleId: saleState.saleId,
-          deviceCode: readDeviceCode(),
-          baseRev: snapshot.rev,
-          baseSnapshot: snapshot,
-          customerId: nextState.customerId,
-          settle: state.settle,
-          refundAmount: refund.ok ? refund.piastres : 0,
-          reason: null,
-          dependsOn: [],
-        });
-        setAttempt((value) => value + 1);
-        return { ok: true };
-      }
-      await submitOp('edit_sale', {
+      await submitEdit({
         saleId: saleState.saleId,
-        // كود الجهاز اللي بيكتب، مش كود مالك الفاتورة: السيرفر بيقارن
-        // الاتنين ويرجّع owner_changed لو مختلفين (بند 1).
-        deviceCode: readDeviceCode(),
-        baseRev: snapshot.rev,
-        baseSnapshot: snapshot,
-        lines: nextState.lines.map((line) => ({
-          lineId: line.lineId,
-          productId: line.productId,
-          qty: line.qty,
-          unit: line.unit,
-          price: line.price,
-          originalPrice: line.originalPrice,
-          removed: line.removed,
-        })),
+        snapshot,
+        customerOnly,
+        lines: nextState.lines,
         total: saleTotal(nextState.lines),
         paidCash: nextState.paidCash,
         onCredit: nextState.onCredit,
         customerId: nextState.customerId,
         settle: state.settle,
-        refundAmount: refund.ok ? refund.piastres : 0,
-        reason: null,
-        dependsOn: [],
+        refundText: state.refundText,
       });
       setAttempt((value) => value + 1);
       return { ok: true };
