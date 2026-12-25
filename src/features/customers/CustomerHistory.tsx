@@ -54,13 +54,14 @@ export function CustomerHistory({
     };
   }, [customerId, attempt]);
 
-  const reversedIds = new Set(
-    rows.map((row) => row.reversed_ref_id).filter((id): id is string => typeof id === 'string'),
-  );
-
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
 
   if (rows === null) return <Loading rows={3} />;
+
+  // الأصلي اللي ليه صف عكس: زر إلغاء التحصيل يختفي بعد الإلغاء وبعد المزامنة.
+  const reversedIds = new Set(
+    rows.map((row) => row.reversed_ref_id).filter((id): id is string => typeof id === 'string'),
+  );
 
   return (
     <section className="card">
