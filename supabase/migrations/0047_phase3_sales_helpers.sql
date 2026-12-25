@@ -159,6 +159,9 @@ revoke all on function public.sale_device(uuid, text) from anon, authenticated;
 
 -- الملكية (قرار ٤): الملكية = `created_by` (المستخدم)، والجهاز مجرد مكان.
 -- المالك بيعدّل أي فاتورة، والكاشير فواتيره هو بس.
+--
+-- الاستلام بينقل الملكية: فاتورة عليها `taken_over_by` مالكها المستلِم مش
+-- المنشئ (مراجعة ميوز جولة ٨). نفس قاعدة `sale_precheck` في 0049.
 create or replace function public.sale_is_owner(p_shop uuid, p_sale uuid, p_user uuid, p_role text)
 returns boolean
 language sql
@@ -169,7 +172,13 @@ as $$
   select exists (
     select 1 from public.sales s
     where s.id = p_sale and s.shop_id = p_shop
-      and (s.created_by = p_user or p_role = 'owner')
+      and (
+        p_role = 'owner'
+        or case
+          when s.taken_over_by is not null then s.taken_over_by = p_user
+          else s.created_by = p_user
+        end
+      )
   );
 $$;
 
