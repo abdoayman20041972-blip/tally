@@ -90,6 +90,17 @@ export function EditSalePage() {
     void customerBalance(edit.customerId).then(setBalance);
   }, [edit.customerId, edit.status]);
 
+  // رصيد العميل القديم: فائض تغيير العميل بيتحسب عليه هو (جولة 2 عالي-11).
+  const [oldBalance, setOldBalance] = useState(0);
+  const originalCustomerId = edit.sale?.sale.customer_id ?? null;
+  useEffect(() => {
+    if (!originalCustomerId) {
+      setOldBalance(0);
+      return;
+    }
+    void customerBalance(originalCustomerId).then(setOldBalance);
+  }, [originalCustomerId, edit.status]);
+
   if (permissions.status === 'loading' || edit.status === 'loading') return <Loading rows={3} />;
   if (edit.status === 'failed') {
     return <ErrorState title={t('editLoadFailed')} onRetry={edit.reload} />;
@@ -107,8 +118,10 @@ export function EditSalePage() {
   });
   const locked = edit.pending || edit.reviewPending || windowState === 'past_window';
   const creditAfter = parseMoneyInput(edit.creditText);
-  const balanceAfter =
-    balance + (creditAfter.ok ? creditAfter.piastres : 0) - edit.sale.sale.on_credit;
+  const customerChanged = edit.customerId !== originalCustomerId;
+  const balanceAfter = customerChanged
+    ? oldBalance - edit.sale.sale.on_credit
+    : balance + (creditAfter.ok ? creditAfter.piastres : 0) - edit.sale.sale.on_credit;
 
   async function confirmSave() {
     const result = await edit.save();

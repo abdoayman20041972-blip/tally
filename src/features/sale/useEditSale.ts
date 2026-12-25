@@ -225,7 +225,10 @@ export function useEditSale(input: {
       diff.linesRemoved === 0 &&
       !diff.qtyChanged &&
       !diff.priceChanged &&
-      !diff.paymentChanged;
+      !diff.paymentChanged &&
+      // الآجل جزء من التعديل مش من تغيير العميل: من غير الشرط ده كان تغيير
+      // عميل مع تعديل آجل بيتبعت change_customer والتعديل يضيع (جولة 2 عالي-11).
+      diff.creditDelta === 0;
     setBusy(true);
     try {
       await submitEdit({
