@@ -259,7 +259,7 @@ begin
   -- ومراجعة سببها مهلة أو جهاز: المالك هو اللي بيعدّي المهلة/الجهاز بقراره،
   -- فالتحقق بيتم بصلاحيته وبجهاز الفاتورة — وإلا نفس السبب يرجع للأبد.
   v_role_for_check := case
-    when v_row.reason in ('permission_pending', 'late_arrival', 'owner_changed') then 'owner'
+    when v_row.reason = 'permission_pending' then 'owner'
     else v_performer_role
   end;
   if v_row.reason in ('late_arrival', 'owner_changed') and v_sale_id is not null then
@@ -310,7 +310,13 @@ begin
       perform pg_advisory_xact_lock(hashtext('catalog:' || v_shop::text));
     end if;
     perform set_config('app.acting_user', v_performer::text, true);
+    -- موافقة المالك على بطاقة تأخر/جهاز: بتعدّي المهلة والجهاز بس، وبصلاحية
+    -- المنفّذ نفسه (مراجعة ميوز، جولة 2 عالي-5).
+    if v_row.reason in ('late_arrival', 'owner_changed') then
+      perform set_config('app.review_approval', 'on', true);
+    end if;
     v_reason := public.validate_operation(v_shop, v_role_for_check, v_row.kind, v_payload);
+    perform set_config('app.review_approval', '', true);
     perform set_config('app.acting_user', '', true);
 
     if v_reason is not null and v_reason = any (v_review_codes) then

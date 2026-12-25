@@ -472,6 +472,7 @@ declare
   v_window text;
   v_performed timestamptz;
   v_received timestamptz := now();
+  v_approval boolean := false;
   v_required text[];
   v_perm text;
   v_dep jsonb;
@@ -867,14 +868,19 @@ begin
   end if;
 
   -- ---------- النافذة الزمنية ----------
+  -- موافقة المالك على بطاقة تأخر/جهاز بتعدّي المهلة والجهاز بقراره، وبصلاحية
+  -- الكاشير نفسها — مش بصلاحية المالك، وإلا القرار بيمنح صلاحيات ما كانتش
+  -- عنده (مراجعة ميوز، جولة 2 عالي-5).
+  v_approval := coalesce(current_setting('app.review_approval', true), '') = 'on';
   v_window := public.edit_window_state(p_shop, p_role, v_anchor, v_performed, v_received);
-  if v_window = 'past_window' then
+  if v_window = 'past_window' and not v_approval then
     return 'past_window';
   end if;
-  v_late := (v_window = 'late_arrival');
+  v_late := (v_window = 'late_arrival') and not v_approval;
 
   -- تعديل من جهاز تاني (بند 1): مراجعة، مش رفض.
-  if v_device is not null and v_sale.owner_device_code is not null
+  if not v_approval
+     and v_device is not null and v_sale.owner_device_code is not null
      and v_device <> v_sale.owner_device_code then
     return 'owner_changed';
   end if;
