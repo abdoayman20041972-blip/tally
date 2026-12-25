@@ -62,13 +62,20 @@ async function restoreLines(
   if (!safeTable('sale_lines')) return;
   await tx.execute('DELETE FROM sale_lines WHERE sale_id = ?', [saleId]);
   for (const row of rows) {
+    // `id` مقصي من `safeColumn` لأنه في `WHERE id = ?` وقت التحديث، وهنا عمود
+    // عادي في `INSERT` — فبيدخل صراحةً.
+    if (typeof row['id'] !== 'string') continue;
     const columns = [
+      'id',
       'sale_id',
-      ...Object.keys(row).filter((column) => column !== 'sale_id' && safeColumn(column)),
+      ...Object.keys(row).filter(
+        (column) => column !== 'id' && column !== 'sale_id' && safeColumn(column),
+      ),
     ];
     const placeholders = columns.map(() => '?').join(', ');
     const values = columns.map((column) => {
-      const value = column === 'sale_id' ? saleId : row[column];
+      if (column === 'sale_id') return saleId;
+      const value = row[column];
       if (typeof value === 'boolean') return value ? 1 : 0;
       if (value === undefined) return null;
       return value as string | number | null;
