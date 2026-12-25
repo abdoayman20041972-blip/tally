@@ -364,6 +364,15 @@ begin
     update public.applied_ops set status = 'rejected' where id = p_op_id;
   end if;
 
+  -- البطاقة اللي اتبدل أساسها بتتقفل بقرار البطاقة الجديدة: من غير كده عملية
+  -- الجهاز الأصلية تفضل `review` في `pending_ops` والفاتورة مقفولة على صاحبها
+  -- للأبد (مراجعة ميوز، عالي-14).
+  if v_row.supersedes_op_id is not null then
+    update public.applied_ops a
+    set status = case when p_decision = 'approve' then 'applied' else 'rejected' end
+    where a.id = v_row.supersedes_op_id;
+  end if;
+
   update public.review_queue r
   set status = case when p_decision = 'approve' then 'approved' else 'rejected' end,
       state = 'decided',

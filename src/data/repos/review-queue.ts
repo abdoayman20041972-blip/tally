@@ -79,7 +79,12 @@ export async function listReviewItems(
   shopId: string,
   filter: 'pending' | 'decided',
 ): Promise<ReviewItem[]> {
-  const where = filter === 'pending' ? "r.status = 'pending'" : "r.status <> 'pending'";
+  // البطاقة المستبدَلة (superseded) مش شغل مفتوح: بعد إعادة تأسيس الأساس بتظهر
+  // بطاقة جديدة، والقديمة كانت بتظهر جنبها وتفضل معلقة (مراجعة ميوز، عالي-14).
+  const where =
+    filter === 'pending'
+      ? "r.status = 'pending' AND r.state <> 'superseded'"
+      : "r.status <> 'pending' OR r.state = 'superseded'";
   const rows = await getDb().getAll<ReviewRow>(
     `SELECT r.op_id, r.kind, r.payload, r.before_snapshot, r."by", r.performed_at,
             r.reason, r.status, r.state, r.decision_note, r.decided_at,

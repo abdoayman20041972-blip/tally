@@ -54,6 +54,10 @@ export function CustomerHistory({
     };
   }, [customerId, attempt]);
 
+  const reversedIds = new Set(
+    rows.map((row) => row.reversed_ref_id).filter((id): id is string => typeof id === 'string'),
+  );
+
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
 
   if (rows === null) return <Loading rows={3} />;
@@ -67,8 +71,14 @@ export function CustomerHistory({
       {rows.length === 0 ? <EmptyState title={t('customerHistoryEmpty')} /> : null}
       <ul className="history">
         {rows.map((row) => {
+          // السيرفر بيكتب `reversed_ref_id` على صف العكس الجديد مش على الأصلي،
+          // فالشرط القديم كان بيسيب زر الإلغاء ظاهر بعد الإلغاء وبعد المزامنة
+          // (مراجعة ميوز، عالي-17).
           const canVoid =
-            canVoidCollection && row.reason === 'collection' && row.reversed_ref_id === null;
+            canVoidCollection &&
+            row.reason === 'collection' &&
+            row.reversed_ref_id === null &&
+            !reversedIds.has(row.id);
           return (
             <li key={row.id} className="history__row">
               <span className="history__action">{row.reason}</span>
