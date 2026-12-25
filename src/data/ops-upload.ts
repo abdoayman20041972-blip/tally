@@ -18,6 +18,7 @@ import { recordFailedUpload } from './failed-uploads';
 import { recordSyncIssue } from './sync-errors';
 import { logError } from '../infra/logger';
 import { reconcileOp } from './ops/reconcile';
+import { isPendingParent, pendingParentExpired } from './ops/pending-parent';
 import { readReply, type ApplyReply } from './ops/types';
 import {
   bumpAttempt,
@@ -50,6 +51,8 @@ export interface DrainResult {
   rejected: number;
   review: number;
   failed: number;
+  /** عمليات مستنية الأب (شراء/مورد) ترفع الأول — مش فشل. */
+  pendingParent: number;
   remaining: number;
 }
 
@@ -94,6 +97,7 @@ export function requestDrain(deps: DrainDeps): Promise<DrainResult> {
         rejected: result.rejected + pass.rejected,
         review: result.review + pass.review,
         failed: result.failed + pass.failed,
+        pendingParent: result.pendingParent + pass.pendingParent,
         remaining: pass.remaining,
       };
       passes += 1;
@@ -140,7 +144,14 @@ async function settle(
 }
 
 export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
-  const result: DrainResult = { applied: 0, rejected: 0, review: 0, failed: 0, remaining: 0 };
+  const result: DrainResult = {
+    applied: 0,
+    rejected: 0,
+    review: 0,
+    failed: 0,
+    pendingParent: 0,
+    remaining: 0,
+  };
   const ops = await listQueued(deps.db);
 
   for (const op of ops) {
@@ -191,6 +202,16 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       continue;
     }
     if (outcome === 'rejected') {
+      // الأب لسه ما اترفعش (شراء/مورد): العملية بتفضل في الطابور ومحاولة تانية
+      // بعد ما الأب ينزل. بعد 24 ساعة بترجع رفض عادي وبتظهر في «فشل رفعه».
+      if (
+        isPendingParent(op.kind, op.payload, reason) &&
+        !pendingParentExpired(op.createdAt, Date.now())
+      ) {
+        await markOp(deps.db, op.opId, 'queued', 'pending_parent');
+        result.pendingParent += 1;
+        continue;
+      }
       await settle(deps.db, op, 'rejected', reason, null);
       recordOpFailure(op, reason || 'rejected', op.attempts);
       result.rejected += 1;
