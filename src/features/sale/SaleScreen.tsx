@@ -8,6 +8,7 @@
  * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn`.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
@@ -70,7 +71,14 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const [noteDraft, setNoteDraft] = useState('');
   const [undo, setUndo] = useState<{ lineId: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const location = useLocation();
   const undoTimer = useRef<number | null>(null);
+
+  // رسالة الاستلام جاية مع التنقّل من شاشة الفواتير (مرة واحدة).
+  useEffect(() => {
+    const taken = (location.state as { takenOver?: string } | null)?.takenOver;
+    if (taken) setMessage(`${t('saleTakenOver')} ${taken}`);
+  }, [location.state]);
 
   // الملاحظة بتتبع الفاتورة المعروضة (تبديل تبويب أو إعادة قراءة).
   useEffect(() => {

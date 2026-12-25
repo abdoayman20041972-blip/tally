@@ -156,6 +156,7 @@ export const arPhase3 = {
   saleErrQty: 'الكمية بره المدى المسموح.',
   saleErrPrice: 'السعر بره المدى المسموح.',
   saleErrAmountKg: '«بالمبلغ» للكيلو بس — الصنف ده بالعدد.',
+  saleTakenOver: 'الفاتورة اتستلمت على الجهاز ده: رقم',
   saleErrUnit: 'الوحدة مختلفة عن وحدة الصنف.',
   saleErrCreditCustomer: 'الآجل محتاج عميل.',
   saleErrPayment: 'المدفوع أكبر من الإجمالي.',

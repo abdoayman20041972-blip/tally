@@ -11,6 +11,7 @@ import { currentShopId } from '../../data/repos/op-log';
 import { listInvoices, listLines, type SaleLineRow, type SaleRow } from '../../data/repos/sales';
 import { listCustomers } from '../../data/repos/customers';
 import { takeOverSale } from '../../app/sale-ops';
+import { useNavigate } from 'react-router-dom';
 import { usePermissions } from '../permissions/usePermissions';
 import { ReceiptView } from './ReceiptView';
 
@@ -56,6 +57,11 @@ export function InvoicesPage() {
     [customers],
   );
 
+  // بعد الاستلام: بنروح لشاشة البيع على نفس الفاتورة، والرسالة بتظهر هناك.
+  // الاستلام من غير تنقّل ولا رسالة كان بيخلّي المستخدم مش عارف حصل إيه
+  // (مراجعة ميوز جولة 1، حرج-9).
+  const navigate = useNavigate();
+
   const open = async (sale: SaleRow) => {
     const lines = await listLines(sale.id);
     setSelected({ sale, lines });
@@ -74,9 +80,11 @@ export function InvoicesPage() {
           lines={selected.lines}
           canTakeOver={permissions.role === 'owner' && selected.sale.status === 'open'}
           onTakeOver={async () => {
-            await takeOverSale({ saleId: selected.sale.id, baseRev: selected.sale.rev });
+            const sale = selected.sale;
+            await takeOverSale({ saleId: sale.id, baseRev: sale.rev });
             setSelected(null);
             await load();
+            navigate('/sale', { state: { takenOver: sale.receipt_no } });
           }}
           customerName={
             selected.sale.customer_id ? (names.get(selected.sale.customer_id) ?? null) : null
