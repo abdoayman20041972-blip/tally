@@ -42,7 +42,7 @@ alter table public.review_queue
 alter table public.review_queue
   add column if not exists supersedes_op_id uuid;
 alter table public.review_queue
-  add column if not exists rev_after int;
+  add column if not exists rev_after integer;
 alter table public.review_queue
   add column if not exists decided_at timestamptz;
 
