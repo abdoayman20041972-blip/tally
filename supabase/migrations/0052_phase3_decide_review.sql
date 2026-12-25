@@ -37,7 +37,9 @@ begin
     return jsonb_build_object('status', 'rejected', 'reason', 'no_session');
   end if;
 
-  select * into v_row from public.review_queue r where r.op_id = p_op_id;
+  -- القفل زي 0031: من غيره موافقتان متزامنتان بيقروا الصف pending سوا وينفّذوا
+  -- العملية مرتين. القفل بيمسك لحد آخر المعاملة، فالتانية بتلاقي الحالة اتقررت.
+  select * into v_row from public.review_queue r where r.op_id = p_op_id for update;
   if not found then
     return jsonb_build_object('status', 'rejected', 'reason', 'not_found');
   end if;
