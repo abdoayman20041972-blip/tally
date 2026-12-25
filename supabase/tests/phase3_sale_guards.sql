@@ -5,7 +5,7 @@
 -- اللي كانت بتتخطى فحوص الشكل، والـcascade اللي كان بيمسح عمليات مستقلة.
 begin;
 set search_path = public, extensions;
-select plan(9);
+select plan(10);
 
 insert into public.shops (id, name) values
   ('a5555555-5555-4555-8555-555555555551', 'shop-guards'),
@@ -183,6 +183,26 @@ select is(
   (public.decide_review('a7555555-0000-4000-8000-000000000006', 'approve', 'موافق'))->>'status',
   'decided',
   'موافقة المالك بتنفّذ عملية الصلاحية'
+);
+
+-- 9. رفض الشكل لسه شغّال مع موافقة المالك (p_approved بيتخطى فروع الصلاحية بس):
+-- كمية صفر بترجع رفض، ومش بتمر كـrev_mismatch.
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'add_sale_line',
+    'op_id', 'a7555555-0000-4000-8000-000000000007',
+    'sale_id', 'a6555555-0000-4000-8000-000000000001',
+    'line_id', 'a9555555-0000-4000-8000-000000000003',
+    'device_code', 'G1',
+    'base_rev', 1,
+    'product_id', 'e5555555-0000-4000-8000-000000000001',
+    'qty', 0,
+    'unit', 'kg',
+    'price', 10000,
+    'original_price', 10000
+  )))->>'reason',
+  'line_qty_out_of_range',
+  'كمية صفر → line_qty_out_of_range (رفض الشكل)'
 );
 
 -- 8. الـcascade: رفض عملية بيقفل اللاحقة على نفس الفاتورة.
