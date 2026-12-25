@@ -118,15 +118,20 @@ begin
       return 'sale_not_open';
     end if;
     -- الملكية = created_by (قرار ٤)، والمالك بيعدّل أي فاتورة.
-    -- الاستلام بيمنع المنشئ الأصلي: بعد ما حد يستلم الفاتورة، المنشئ ما بيفضلش
-    -- مالكها — وإلا يقدر يلغي أو يقفل فاتورة مستلَمة بادعاء كود جهاز المالك.
-    -- الاستلام بموافقة المالك بيتخطى الفحص: الملكية هي بالظبط الحاجة اللي
-    -- المالك بيقررها، ومن غير كده المنح بيبقى شكلي (الطلب بيموت قبل التنفيذ).
-    if v_sale.created_by is distinct from p_user
-       and v_sale.taken_over_by is distinct from p_user
-       and p_role is distinct from 'owner'
-       and not (p_approved and p_kind = 'take_over_open_sale') then
-      return 'not_sale_owner';
+    --
+    -- الاستلام بيغيّر المالك فعلاً: بعد ما حد يستلم الفاتورة، المستلِم هو المالك
+    -- والمنشئ الأصلي بيخرج — وإلا يقدر يلغي أو يقفل فاتورة مستلَمة. الشرط القديم
+    -- كان AND بين «مش المنشئ» و«مش المستلِم»، فالمنشئ كان بيعدّي دايمًا
+    -- (مراجعة ميوز جولة ٨). الموافقة على الاستلام نفسه بتتخطى الفحص لأن
+    -- الملكية هي الحاجة اللي المالك بيقررها.
+    if not (p_approved and p_kind = 'take_over_open_sale') then
+      if v_sale.taken_over_by is not null then
+        if v_sale.taken_over_by is distinct from p_user and p_role is distinct from 'owner' then
+          return 'not_sale_owner';
+        end if;
+      elsif v_sale.created_by is distinct from p_user and p_role is distinct from 'owner' then
+        return 'not_sale_owner';
+      end if;
     end if;
     -- owner_changed: جهاز مختلف + استلام حصل فعلًا. جهاز مختلف بلا استلام مش
     -- owner_changed — ده كاشير على جهاز تاني بيفتح فاتورته هو.
