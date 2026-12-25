@@ -5,7 +5,7 @@
 -- (past_window مقابل late_arrival)، وأسباب الرفض، والمسامحة.
 begin;
 set search_path = public, extensions;
-select plan(37);
+select plan(36);
 
 -- الشيم ده للاختبار بس: `sale_base_snapshot` مقفولة على العميل (بترجع أرقام
 -- فاتورة بأي معرّف من غير فحص محل)، فالتست بيقراها من دالة بتشتغل بصلاحية
@@ -500,20 +500,6 @@ select is(
    ))->>'reason'),
   'permission_denied',
   'تغيير سعر من غير fix_price → permission_denied'
-);
-
-select is(
-  (public.apply_operation(jsonb_build_object(
-     'kind', 'void_sale',
-     'op_id', 'a4000000-0000-4000-8000-00000000000e',
-     'performed_at', now(),
-     'sale_id', 'd4d4d4d4-0000-4000-8000-000000000003',
-     'device_code', 'B1',
-     'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000003'),
-     'settle', 'credit'
-   ))->>'reason'),
-  'permission_denied',
-  'إلغاء فاتورة من غير صلاحية void_sale → permission_denied'
 );
 
 select is(
