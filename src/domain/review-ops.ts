@@ -7,6 +7,8 @@
  */
 
 /** العملية زي ما الشاشة محتاجاها، مجموعة من صف `review_queue`. */
+import { compareSalePhase4 } from './review-compare-sale';
+
 export interface ReviewItem {
   opId: string;
   kind: string;
@@ -207,81 +209,6 @@ function compareGeneric(item: ReviewItem): ComparisonRow[] {
   return rows;
 }
 
-/** صف الفاتورة من `current` بتاع المرحلة 4 (`{tables: {sales: [...]}}`). */
-function saleRowOf(before: Record<string, unknown> | null): Record<string, unknown> | null {
-  const tables = before?.tables as Record<string, unknown> | undefined;
-  const sales = tables?.sales;
-  if (!Array.isArray(sales) || sales.length === 0) return null;
-  const row = sales[0];
-  return row && typeof row === 'object' ? (row as Record<string, unknown>) : null;
-}
-
-function moneyCell(value: unknown): FieldValue {
-  if (value === null || value === undefined || value === '') return { kind: 'empty' };
-  const piastres = Number(value);
-  return Number.isFinite(piastres) ? { kind: 'money', piastres } : { kind: 'empty' };
-}
-
-/**
- * مقارنة عمليات المرحلة 4 (بند 7): قبل/بعد بالفلوس والسطور، مش حمولة خام.
- * كانت البطاقة بتعرض `payload` كما هو، والمالك كان بيوافق على JSON (عالي-16).
- */
-function comparePhase4(item: ReviewItem): ComparisonRow[] {
-  const sale = saleRowOf(item.before);
-  const payload = item.payload;
-  const rows: ComparisonRow[] = [];
-  if (item.kind === 'edit_sale') {
-    rows.push(
-      {
-        labelKey: 'reviewSaleTotal',
-        before: moneyCell(sale?.total),
-        after: moneyCell(payload.total),
-      },
-      {
-        labelKey: 'reviewSalePaid',
-        before: moneyCell(sale?.paid_cash),
-        after: moneyCell(payload.paid_cash),
-      },
-      {
-        labelKey: 'reviewSaleCredit',
-        before: moneyCell(sale?.on_credit),
-        after: moneyCell(payload.on_credit),
-      },
-    );
-    const lines = Array.isArray(payload.lines) ? payload.lines : [];
-    const openBefore = Array.isArray((item.before?.tables as Record<string, unknown>)?.sale_lines)
-      ? ((item.before?.tables as Record<string, unknown>).sale_lines as unknown[]).filter(
-          (line) => (line as { removed_at?: string | null }).removed_at == null,
-        ).length
-      : null;
-    const openAfter = lines.filter((line) => !(line as { removed?: boolean }).removed).length;
-    rows.push({
-      labelKey: 'reviewSaleLines',
-      before: openBefore === null ? { kind: 'empty' } : { kind: 'text', text: String(openBefore) },
-      after: { kind: 'text', text: String(openAfter) },
-    });
-  } else if (item.kind === 'void_sale') {
-    rows.push({
-      labelKey: 'reviewSaleStatus',
-      before: { kind: 'text', text: 'final' },
-      after: { kind: 'text', text: 'void' },
-    });
-  } else if (item.kind === 'change_customer') {
-    rows.push({
-      labelKey: 'reviewCustomer',
-      before: { kind: 'text', text: String(sale?.customer_id ?? '—') },
-      after: { kind: 'text', text: String(payload.customer_id ?? '—') },
-    });
-  } else {
-    rows.push({
-      labelKey: 'reviewAmount',
-      before: { kind: 'empty' },
-      after: moneyCell(payload.amount),
-    });
-  }
-  return rows;
-}
-
 /** مقارنة قبل/بعد للبطاقة. */
 export function compareReview(item: ReviewItem): ComparisonRow[] {
   if (item.kind === 'set_prices') return comparePrices(item);
@@ -293,7 +220,7 @@ export function compareReview(item: ReviewItem): ComparisonRow[] {
     item.kind === 'void_collection' ||
     item.kind === 'forgive_customer_debt'
   ) {
-    return comparePhase4(item);
+    return compareSalePhase4(item);
   }
   return compareGeneric(item);
 }
