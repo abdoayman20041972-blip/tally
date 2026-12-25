@@ -1,15 +1,20 @@
 /**
- * شاشة «مراجعة العمليات» (المرحلة 2، بند 9) — حد أدنى قبل شاشة المرحلة 4.
+ * شاشة «مراجعة العمليات» الكاملة (المرحلة 4، بند 7).
  *
- * عدّاد، وبطاقة لكل عملية مستنية القرار، وزرار موافقة ورفض (الرفض بملاحظة).
- * القرار بيتبعت للسيرفر (`decide_review`)، واللي بيحصل بعده على الجهاز
- * (الموافقة بتنزل بالمزامنة، والرفض بيرجع القيمة ويظهر السبب في «فشل رفعه»)
- * مش من الشاشة دي — `settleReviewDecisions` هي اللي بتقفل عملية الجهاز.
+ * تاب «مستنية» وتاب «محسومة»، وبطاقة لكل عملية فيها الاسم والوقت والسبب
+ * ومقارنة قبل/بعد. الملاحظة اختيارية (بند 1 والملزمة 9.3). البطاقة اللي
+ * أساسها اتغير بتبقى `stale` وبينزل عليها زر «إعادة تأسيس الأساس» (للمالك).
+ *
+ * القرار على السيرفر (`decide_review`)، واللي بيحصل على الجهاز بعد القرار
+ * (`settleReviewDecisions`) مش من الشاشة دي.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
+import { Chip } from '../../ui/Chip';
 import { Dialog } from '../../ui/Dialog';
+import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Field } from '../../ui/Field';
 import { Loading } from '../../ui/Loading';
@@ -18,7 +23,8 @@ import { t } from '../../i18n/ar';
 import { currentShopId } from '../../data/repos/op-log';
 import {
   decideReview,
-  listPendingReviewItems,
+  listReviewItems,
+  resetReviewBase,
   watchReviewQueue,
 } from '../../data/repos/review-queue';
 import type { ReviewItem } from '../../domain/review-ops';
@@ -27,18 +33,17 @@ import { ReviewList } from './ReviewList';
 import { reasonLabel } from './review-text';
 
 type Load = 'loading' | 'ready' | 'failed';
+type Tab = 'pending' | 'decided';
 
 export function ReviewPage() {
   const permissions = usePermissions();
+  const [tab, setTab] = useState<Tab>('pending');
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [load, setLoad] = useState<Load>('loading');
   const [busyOpId, setBusyOpId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<ReviewItem | null>(null);
   const [note, setNote] = useState('');
-  const [noteError, setNoteError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // قرار راح السيرفر: الصف المحلي ممكن يفضل `pending` لحد المزامنة الجاية،
-  // فالبطاقة ما ترجعش للعرض في النص ده.
   const decided = useRef(new Set<string>());
 
   const reload = useCallback(() => setAttempt((current) => current + 1), []);
@@ -49,7 +54,7 @@ export function ReviewPage() {
       try {
         const shopId = await currentShopId();
         if (!alive) return;
-        const rows = shopId ? await listPendingReviewItems(shopId) : [];
+        const rows = shopId ? await listReviewItems(shopId, tab) : [];
         if (!alive) return;
         setItems(rows.filter((row) => !decided.current.has(row.opId)));
         setLoad('ready');
@@ -61,13 +66,11 @@ export function ReviewPage() {
     return () => {
       alive = false;
     };
-  }, [attempt]);
+  }, [attempt, tab]);
 
-  // صف مراجعة جديد بينزل بالمزامنة = القايمة بتتحدّث من غير ما تخرج وتدخل.
   useEffect(() => watchReviewQueue(reload), [reload]);
 
   if (permissions.status === 'loading') return <Loading rows={2} />;
-  // المراجعة قرار مالك بس — والكاشير ما بيشوفش صفوف غيره أصلًا على السيرفر.
   if (permissions.role !== 'owner') return <Navigate to="/" replace />;
 
   async function submit(item: ReviewItem, decision: 'approve' | 'reject', noteText: string | null) {
@@ -77,14 +80,16 @@ export function ReviewPage() {
 
     if (!reply.ok) {
       if (reply.reason === 'already_decided' || reply.reason === 'not_found') {
-        // العملية اتحسمت من جهاز تاني: القايمة تتحدّث بدل ما القرار يتكرر.
         showToast(reasonLabel(reply.reason), { tone: 'warning' });
         reload();
         return;
       }
-      // الرد `rejected` من `decide_review` مش فشل شبكة: القرار وصل، والتنفيذ
-      // اترفض لسبب (وحدة مقفولة، حمولة غلط). الرسالة القديمة كانت بتقول «القرار
-      // ما وصلش السيرفر» وده كذب (مراجعة جيمناي هليوم، متوسط-11).
+      if (reply.reason === 'stale_base') {
+        // الأساس اتغير: البطاقة بتفضل مفتوحة بحالتها الجديدة.
+        showToast(t('reviewStaleTitle'), { tone: 'warning' });
+        reload();
+        return;
+      }
       const transport = new Set(['offline', 'request_failed', 'no_client', 'unknown']);
       if (!transport.has(reply.reason)) {
         showToast(t('reviewRejectedByServer', { reason: reasonLabel(reply.reason) }), {
@@ -100,7 +105,6 @@ export function ReviewPage() {
       return;
     }
 
-    // الشاشة بتشيل البطاقة على طول؛ الصف على السيرفر اتقفل والقرار نهائي.
     decided.current.add(item.opId);
     setItems((prev) => prev.filter((row) => row.opId !== item.opId));
     showToast(decision === 'approve' ? t('reviewApproved') : t('reviewRejected'), {
@@ -108,44 +112,60 @@ export function ReviewPage() {
     });
   }
 
-  function openReject(item: ReviewItem) {
-    setRejecting(item);
-    setNote('');
-    setNoteError(null);
-  }
-
-  function confirmReject() {
-    if (!rejecting) return;
-    if (note.trim() === '') {
-      // السيرفر بيرفض رفض من غير سبب (`note_required`)، فبنمنعه من هنا بدري.
-      setNoteError(t('reviewRejectNoteRequired'));
-      return;
+  async function resetBase(item: ReviewItem) {
+    setBusyOpId(item.opId);
+    const reply = await resetReviewBase(item.opId);
+    setBusyOpId(null);
+    if (reply.ok) {
+      showToast(t('reviewResetDone'), { tone: 'success' });
+    } else {
+      showToast(reasonLabel(reply.reason), { tone: 'danger' });
     }
-    const item = rejecting;
-    setRejecting(null);
-    void submit(item, 'reject', note.trim());
+    reload();
   }
 
-  const count = items.length;
+  const staleItems = items.filter((item) => item.state === 'stale');
 
   return (
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('reviewTitle')}</h1>
         <p className="muted">{t('reviewIntro')}</p>
+        <div className="row" role="tablist">
+          <Chip active={tab === 'pending'} onClick={() => setTab('pending')}>
+            {t('reviewTabsPending')}
+          </Chip>
+          <Chip active={tab === 'decided'} onClick={() => setTab('decided')}>
+            {t('reviewTabsDecided')}
+          </Chip>
+        </div>
         <p className="review-counter">
-          {count > 0 ? t('reviewCount', { count }) : t('reviewCountZero')}
+          {items.length > 0 ? t('reviewCount', { count: items.length }) : t('reviewCountZero')}
         </p>
       </section>
 
+      {staleItems.length > 0 ? (
+        <Banner tone="warning" title={t('reviewStaleTitle')}>
+          {t('reviewStaleHint')}
+        </Banner>
+      ) : null}
+
       {load === 'loading' ? <Loading rows={2} /> : null}
       {load === 'failed' ? <ErrorState title={t('reviewLoadFailed')} onRetry={reload} /> : null}
+      {load === 'ready' && items.length === 0 && tab === 'decided' ? (
+        <EmptyState title={t('reviewEmptyDecided')} />
+      ) : null}
       {load === 'ready' ? (
         <ReviewList
           items={items}
           busyOpId={busyOpId}
           onApprove={(item) => void submit(item, 'approve', null)}
-          onReject={openReject}
+          onReject={(item) => {
+            setRejecting(item);
+            setNote('');
+          }}
+          onResetBase={(item) => void resetBase(item)}
+          decided={tab === 'decided'}
         />
       ) : null}
 
@@ -155,7 +175,15 @@ export function ReviewPage() {
         onClose={() => setRejecting(null)}
         actions={
           <>
-            <Button variant="danger" onClick={confirmReject}>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (!rejecting) return;
+                const item = rejecting;
+                setRejecting(null);
+                void submit(item, 'reject', note.trim() === '' ? null : note.trim());
+              }}
+            >
               {t('reviewReject')}
             </Button>
             <Button variant="ghost" onClick={() => setRejecting(null)}>
@@ -165,15 +193,7 @@ export function ReviewPage() {
         }
       >
         <p className="muted">{t('reviewRejectHint')}</p>
-        <Field
-          label={t('reviewRejectNote')}
-          value={note}
-          {...(noteError ? { error: noteError } : {})}
-          onChange={(value) => {
-            setNote(value);
-            if (noteError) setNoteError(null);
-          }}
-        />
+        <Field label={t('reviewNoteOptional')} value={note} onChange={setNote} />
       </Dialog>
     </div>
   );

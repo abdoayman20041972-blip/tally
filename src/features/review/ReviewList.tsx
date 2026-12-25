@@ -14,9 +14,20 @@ export interface ReviewListProps {
   busyOpId?: string | null;
   onApprove: (item: ReviewItem) => void;
   onReject: (item: ReviewItem) => void;
+  /** «إعادة تأسيس الأساس» على بطاقة stale (بند 7). */
+  onResetBase?: (item: ReviewItem) => void;
+  /** تاب «محسومة»: مفيش أزرار قرار. */
+  decided?: boolean;
 }
 
-export function ReviewList({ items, busyOpId = null, onApprove, onReject }: ReviewListProps) {
+export function ReviewList({
+  items,
+  busyOpId = null,
+  onApprove,
+  onReject,
+  onResetBase,
+  decided = false,
+}: ReviewListProps) {
   if (items.length === 0) {
     return <EmptyState title={t('reviewEmptyTitle')} hint={t('reviewEmptyHint')} />;
   }
@@ -30,6 +41,8 @@ export function ReviewList({ items, busyOpId = null, onApprove, onReject }: Revi
           busy={busyOpId === item.opId}
           onApprove={() => onApprove(item)}
           onReject={() => onReject(item)}
+          {...(onResetBase ? { onResetBase: () => onResetBase(item) } : {})}
+          decided={decided}
         />
       ))}
     </>

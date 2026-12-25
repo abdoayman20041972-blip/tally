@@ -58,7 +58,7 @@ select is(
   'القرار ما يتكررش'
 );
 
--- 5. رفض بدون ملاحظة مرفوض.
+-- 5. رفض بدون ملاحظة مسموح (بند 1 و7 من خطة المرحلة 4: الملاحظة اختيارية).
 reset role;
 insert into public.review_queue (id, shop_id, op_id, kind, payload, "by", performed_at, received_at, reason, status)
 values ('eeeeeeee-1111-4000-8000-000000000002', '66666666-6666-4666-8666-666666666666',
@@ -68,9 +68,9 @@ values ('eeeeeeee-1111-4000-8000-000000000002', '66666666-6666-4666-8666-6666666
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"cccccccc-1111-4000-8000-000000000001"}';
 select is(
-  (public.decide_review('ffffffff-1111-4000-8000-000000000002', 'reject', '  '))->>'reason',
-  'note_required',
-  'الرفض محتاج ملاحظة'
+  (public.decide_review('ffffffff-1111-4000-8000-000000000002', 'reject', '  '))->>'decision',
+  'reject',
+  'الرفض بدون ملاحظة مسموح'
 );
 
 -- 6. الرفض بينفّذ ولا حاجة.

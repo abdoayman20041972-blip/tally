@@ -1,0 +1,186 @@
+/**
+ * شاشة تعديل الفاتورة (بند 5): شريط «وضع التعديل»، سطور قابلة للتعديل والشيل
+ * مع رجوع، وحوار قبل/بعد قبل الحفظ.
+ *
+ * الشاشة بتقرا من قاعدة الجهاز (repo)، وبتحفظ من البوابة (`submitOp`) — يعني
+ * التعديل بيتكتب محليًا في معاملة واحدة وبيترفع بعدين، والحقل بيتقفل لو فيه
+ * عملية معلقة على الفاتورة (بند 2).
+ */
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { Banner } from '../../ui/Banner';
+import { Button } from '../../ui/Button';
+import { EmptyState } from '../../ui/EmptyState';
+import { ErrorState } from '../../ui/ErrorState';
+import { Field } from '../../ui/Field';
+import { Loading } from '../../ui/Loading';
+import { MoneyText } from '../../ui/MoneyText';
+import { showToast } from '../../ui/toast-store';
+import { t } from '../../i18n/ar';
+import { moneyInputText, parseMoneyInput } from '../../domain/amount-input';
+import { canEdit } from '../../domain/edit';
+import { customerBalance } from '../../data/repos/sales';
+import { readUndoMinutes } from '../../data/repos/undo-window';
+import { usePermissions } from '../permissions/usePermissions';
+import { EditSummaryDialog } from './EditSummaryDialog';
+import { useEditSale } from './useEditSale';
+
+export function EditSalePage() {
+  const params = useParams<{ id: string }>();
+  const permissions = usePermissions();
+  const [undoMinutes, setUndoMinutes] = useState(1440);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [balance, setBalance] = useState(0);
+
+  useEffect(() => {
+    void readUndoMinutes().then(setUndoMinutes);
+  }, []);
+
+  const edit = useEditSale({
+    saleId: params.id ?? '',
+    role: permissions.role,
+    allowed: permissions.can,
+    undoMinutes,
+  });
+
+  useEffect(() => {
+    void customerBalance(edit.customerId).then(setBalance);
+  }, [edit.customerId, edit.status]);
+
+  if (permissions.status === 'loading' || edit.status === 'loading') return <Loading rows={3} />;
+  if (edit.status === 'failed') {
+    return <ErrorState title={t('editLoadFailed')} onRetry={edit.reload} />;
+  }
+  if (edit.status === 'missing' || !edit.sale) {
+    return <EmptyState title={t('editNotFound')} />;
+  }
+
+  const windowState = canEdit({
+    role: permissions.role,
+    anchorAt: edit.sale.sale.finalized_at,
+    performedAt: new Date().toISOString(),
+    receivedAt: new Date().toISOString(),
+    undoMinutes,
+  });
+  const locked = edit.pending || edit.reviewPending || windowState === 'past_window';
+  const creditAfter = parseMoneyInput(edit.creditText);
+  const balanceAfter = balance + (creditAfter.ok ? creditAfter.piastres : 0) - edit.sale.sale.on_credit;
+
+  async function confirmSave() {
+    const result = await edit.save();
+    setSummaryOpen(false);
+    if (result.ok) {
+      showToast(t('editSaved'), { tone: 'success' });
+      return;
+    }
+    const problem = result.problem ?? 'unknown';
+    showToast(problem === 'no_change' ? t('editNoChange') : t(`reject${problem}` as never), {
+      tone: 'danger',
+    });
+  }
+
+  return (
+    <div className="page">
+      <section className="card card--edit">
+        <h1 className="card__title">{t('editTitle')}</h1>
+        <p className="banner banner--warning">
+          {t('editBanner', { receipt: edit.sale.sale.receipt_no })}
+        </p>
+        {edit.reviewPending ? <Banner tone="warning">{t('editReviewBanner')}</Banner> : null}
+        {edit.pending ? <Banner tone="warning">{t('editPendingBanner')}</Banner> : null}
+        {windowState === 'past_window' ? (
+          <Banner tone="danger">{t('editPastWindow')}</Banner>
+        ) : null}
+      </section>
+
+      <section className="card">
+        <ul className="edit-lines">
+          {edit.lines.map((line) => (
+            <li key={line.lineId} className={`edit-line ${line.removed ? 'is-removed' : ''}`}>
+              <span className="edit-line__name">{line.name}</span>
+              <Field
+                label={t('editQty')}
+                value={String(line.qty)}
+                numeric
+                disabled={locked || line.removed}
+                onChange={(value) => edit.setLine(line.lineId, { qty: Number(value) || 0 })}
+              />
+              <Field
+                label={t('editPrice')}
+                value={moneyInputText(line.price)}
+                numeric
+                disabled={locked || line.removed}
+                onChange={(value) => {
+                  const parsed = parseMoneyInput(value);
+                  if (parsed.ok) edit.setLine(line.lineId, { price: parsed.piastres });
+                }}
+              />
+              <span className="edit-line__total">
+                <MoneyText piastres={edit.lineTotalOf(line.unit, line.qty, line.price)} />
+              </span>
+              <Button
+                variant={line.removed ? 'ghost' : 'danger'}
+                disabled={locked}
+                onClick={() => edit.setLine(line.lineId, { removed: !line.removed })}
+              >
+                {line.removed ? t('editUndo') : t('editRemove')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="card">
+        <div className="row">
+          <Field
+            label={t('editSummaryCash')}
+            value={edit.paidText}
+            numeric
+            disabled={locked}
+            onChange={(value) => edit.update({ paidText: value })}
+          />
+          <Field
+            label={t('editSummaryCredit')}
+            value={edit.creditText}
+            numeric
+            disabled={locked}
+            onChange={(value) => edit.update({ creditText: value })}
+          />
+        </div>
+        <p className="muted">
+          <MoneyText piastres={edit.linesTotal} />
+        </p>
+        <div className="row">
+          <Button
+            onClick={() => setSummaryOpen(true)}
+            disabled={!edit.canSave || locked}
+            loading={edit.busy}
+          >
+            {t('editSave')}
+          </Button>
+          <Button variant="ghost" onClick={() => history.back()}>
+            {t('editCancel')}
+          </Button>
+        </div>
+        {edit.missing.length > 0 ? (
+          <p className="muted">
+            {t('editLocked')}: {edit.missing.join(', ')}
+          </p>
+        ) : null}
+      </section>
+
+      <EditSummaryDialog
+        open={summaryOpen}
+        diff={edit.diff}
+        balanceAfter={balanceAfter}
+        settle={edit.settle}
+        refundText={edit.refundText}
+        onSettle={(settle) => edit.update({ settle })}
+        onRefundText={(value) => edit.update({ refundText: value })}
+        onConfirm={() => void confirmSave()}
+        onClose={() => setSummaryOpen(false)}
+        busy={edit.busy}
+      />
+    </div>
+  );
+}

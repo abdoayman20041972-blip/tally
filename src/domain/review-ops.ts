@@ -14,6 +14,10 @@ export interface ReviewItem {
   /** اسم صاحب المحاولة من `shop_members.display_name`. */
   byName: string | null;
   performedAt: string;
+  /** حالة البطاقة (بند 7): open / stale / superseded / decided. */
+  state?: string;
+  /** وقت القرار لو البطاقة محسومة. */
+  decidedAt?: string | null;
   /** ملاحظة القرار لو العملية اتحسمت (الشاشة بتعرض المعلّق بس). */
   note: string | null;
   payload: Record<string, unknown>;
@@ -73,6 +77,12 @@ const KIND_KEYS: Record<string, string> = {
   cancel_opening_balance: 'reviewKindCancelOpeningBalance',
   update_setting: 'reviewKindUpdateSetting',
   set_cashier_permission: 'reviewKindSetCashierPermission',
+  // المرحلة 4 (0067).
+  edit_sale: 'reviewKindEditSale',
+  void_sale: 'reviewKindVoidSale',
+  void_collection: 'reviewKindVoidCollection',
+  change_customer: 'reviewKindChangeCustomer',
+  forgive_customer_debt: 'reviewKindForgiveDebt',
 };
 
 export function kindKey(kind: string): string {
@@ -90,6 +100,12 @@ export const REVIEW_REASON_KEYS: Record<string, string> = {
   bad_decision: 'reviewReasonBadDecision',
   queue_full: 'reviewReasonQueueFull',
   owner_only: 'reviewReasonOwnerOnly',
+  // المرحلة 4 (0067 و0069).
+  stale_base: 'reviewReasonStaleBase',
+  sale_rev_conflict: 'reviewReasonSaleRevConflict',
+  owner_changed: 'reviewReasonOwnerChanged',
+  late_arrival: 'reviewReasonLateArrival',
+  superseded: 'reviewReasonSuperseded',
 };
 
 function asRecord(value: unknown): Record<string, unknown> {

@@ -31,6 +31,8 @@ interface ReviewRow {
   performed_at: string | null;
   reason: string | null;
   status: string;
+  state: string | null;
+  decided_at: string | null;
   decision_note: string | null;
 }
 
@@ -53,6 +55,8 @@ function toItem(row: ReviewRow): ReviewItem {
     reason: row.reason ?? '',
     byName: row.by_name,
     performedAt: row.performed_at ?? '',
+    state: row.state ?? 'open',
+    decidedAt: row.decided_at ?? null,
     note: row.decision_note,
     payload: parseJson(row.payload) ?? {},
     before: parseJson(row.before_snapshot),
@@ -64,16 +68,50 @@ function toItem(row: ReviewRow): ReviewItem {
  * الاسم من `shop_members` بنفس طريقة سجل العمليات (0028).
  */
 export async function listPendingReviewItems(shopId: string): Promise<ReviewItem[]> {
+  return listReviewItems(shopId, 'pending');
+}
+
+/**
+ * بطاقات المراجعة بحالتها (بند 7): «مستنية» = status pending (سواء state
+ * open أو stale)، و«محسومة» = approved/rejected.
+ */
+export async function listReviewItems(
+  shopId: string,
+  filter: 'pending' | 'decided',
+): Promise<ReviewItem[]> {
+  const where = filter === 'pending' ? "r.status = 'pending'" : "r.status <> 'pending'";
   const rows = await getDb().getAll<ReviewRow>(
     `SELECT r.op_id, r.kind, r.payload, r.before_snapshot, r."by", r.performed_at,
-            r.reason, r.status, r.decision_note, m.display_name AS by_name
+            r.reason, r.status, r.state, r.decision_note, r.decided_at,
+            m.display_name AS by_name
        FROM review_queue r
        LEFT JOIN shop_members m ON m.user_id = r."by" AND m.shop_id = r.shop_id
-      WHERE r.shop_id = ? AND r.status = 'pending'
-      ORDER BY r.performed_at`,
+      WHERE r.shop_id = ? AND ` + where + `
+      ORDER BY r.performed_at DESC`,
     [shopId],
   );
   return rows.map(toItem);
+}
+
+/**
+ * «إعادة تأسيس الأساس» (بند 7): المالك بس، على بطاقة stale. السيرفر بيقرا
+ * الأساس من جديد ويولّد محاولة جديدة مربوطة بالقديمة.
+ */
+export async function resetReviewBase(opId: string): Promise<DecisionReply> {
+  if (!supabase) return { ok: false, reason: 'no_client' };
+  try {
+    const { data, error, status } = await supabase.rpc('reset_review_base', { p_op_id: opId });
+    if (error) {
+      logError('review.reset', error);
+      return { ok: false, reason: status ? 'request_failed' : 'offline' };
+    }
+    const reply = (data ?? null) as { status?: string; reason?: string } | null;
+    if (reply?.status === 'reset') return { ok: true, reason: '' };
+    return { ok: false, reason: reply?.reason ?? 'unknown' };
+  } catch (error) {
+    logError('review.reset', error);
+    return { ok: false, reason: navigator.onLine ? 'request_failed' : 'offline' };
+  }
 }
 
 export type ReviewDecision = 'approve' | 'reject';
