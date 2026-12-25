@@ -73,6 +73,17 @@ const KIND_KEYS: Record<string, string> = {
   cancel_opening_balance: 'reviewKindCancelOpeningBalance',
   update_setting: 'reviewKindUpdateSetting',
   set_cashier_permission: 'reviewKindSetCashierPermission',
+  open_sale: 'reviewKindOpenSale',
+  add_sale_line: 'reviewKindAddSaleLine',
+  update_sale_line: 'reviewKindUpdateSaleLine',
+  set_sale_customer: 'reviewKindSetSaleCustomer',
+  finalize_sale: 'reviewKindFinalizeSale',
+  void_open_sale: 'reviewKindVoidOpenSale',
+  take_over_open_sale: 'reviewKindTakeOverOpenSale',
+  set_sale_note: 'reviewKindSetSaleNote',
+  collect_debt: 'reviewKindCollectDebt',
+  adjust_customer_balance: 'reviewKindAdjustCustomerBalance',
+  void_collection: 'reviewKindVoidCollection',
 };
 
 export function kindKey(kind: string): string {
@@ -90,6 +101,11 @@ export const REVIEW_REASON_KEYS: Record<string, string> = {
   bad_decision: 'reviewReasonBadDecision',
   queue_full: 'reviewReasonQueueFull',
   owner_only: 'reviewReasonOwnerOnly',
+  owner_changed: 'reviewReasonOwnerChanged',
+  business_date_skew: 'reviewReasonBusinessDateSkew',
+  price_drift: 'reviewReasonPriceDrift',
+  void_window_expired: 'reviewReasonVoidWindowExpired',
+  sale_rev_conflict: 'reviewReasonSaleRevConflict',
 };
 
 function asRecord(value: unknown): Record<string, unknown> {

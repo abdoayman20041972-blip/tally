@@ -173,4 +173,23 @@ export const arPhase3 = {
   saleErrCollectionNotVoidable: 'القيد ده مش تحصيل.',
   saleErrCollectionWindow: 'نافذة الإلغاء (30 يوم) خلصت — محتاج موافقة المالك.',
   saleErrRows: 'حصل خطأ في التسجيل — بنعيد مرة واحدة.',
+  reviewKindOpenSale: 'فتح فاتورة',
+  reviewKindAddSaleLine: 'إضافة سطر',
+  reviewKindUpdateSaleLine: 'تعديل سطر',
+  reviewKindSetSaleCustomer: 'عميل الفاتورة',
+  reviewKindFinalizeSale: 'إقفال فاتورة',
+  reviewKindVoidOpenSale: 'إلغاء فاتورة مفتوحة',
+  reviewKindTakeOverOpenSale: 'استلام فاتورة',
+  reviewKindSetSaleNote: 'ملاحظة على الفاتورة',
+  reviewKindCollectDebt: 'تحصيل دين',
+  reviewKindAdjustCustomerBalance: 'تصحيح رصيد عميل',
+  reviewKindVoidCollection: 'إلغاء تحصيل',
+  reviewReasonOwnerChanged:
+    'الفاتورة اتستلمت على جهاز تاني بعد ما اتعملت — القرار: تنفّذ على الجهاز الجديد ولا لأ.',
+  reviewReasonBusinessDateSkew:
+    'تاريخ العمل مختلف عن تاريخ التنفيذ بأكتر من يوم — راجع التاريخين قبل ما توافق.',
+  reviewReasonPriceDrift: 'السعر المستخدم بعيد عن سعر السيرفر — راجع السعرين قبل ما توافق.',
+  reviewReasonVoidWindowExpired: 'نافذة الإلغاء (30 يوم) خلصت — الموافقة بتلغي التحصيل برغم كده.',
+  reviewReasonSaleRevConflict:
+    'حد تاني عدّل الفاتورة في نفس الوقت — راجع الحالة الحالية قبل ما توافق.',
 } as const;

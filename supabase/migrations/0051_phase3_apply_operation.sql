@@ -148,7 +148,13 @@ begin
   v_before := case when v_sale_id is null then null else public.sale_snapshot(v_sale_id) end;
 
   -- (١) الشكل والحدود والصلاحيات.
-  v_reason := public.validate_operation(v_shop, v_role, v_kind, payload);
+  -- استثناء جوه الفحص (تحويل أو قراءة) بيتحول رفضًا نظيفًا: من غير الحارس ده
+  -- المعاملة كلها بترجع، والجهاز بيعيد الإرسال في حلقة (مراجعة ميوز جولة ٦).
+  begin
+    v_reason := public.validate_operation(v_shop, v_role, v_kind, payload);
+  exception when others then
+    v_reason := 'bad_payload';
+  end;
   if v_reason is not null then
     if v_reason = 'permission_denied' then
       perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, v_before,
@@ -164,7 +170,11 @@ begin
   end if;
 
   -- (٢) فحوص الحالة، بترتيب الخطة.
-  v_reason := public.sale_precheck(v_shop, v_user, v_role, v_kind, payload);
+  begin
+    v_reason := public.sale_precheck(v_shop, v_user, v_role, v_kind, payload);
+  exception when others then
+    v_reason := 'bad_payload';
+  end;
   if v_reason is not null then
     v_current := case when v_sale_id is null then null else public.sale_snapshot(v_sale_id) end;
     -- المراجعة للحاجات اللي المالك له حق القرار فيها، بما فيها حقائق بايتة

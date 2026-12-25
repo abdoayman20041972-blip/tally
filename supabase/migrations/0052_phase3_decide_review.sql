@@ -136,12 +136,21 @@ begin
     ) then
       v_reason := 'member_inactive';
     else
-      v_reason := public.validate_operation(v_row.shop_id, v_performer_role, v_row.kind,
-                                            v_row.payload, true);
+      -- نفس حارس 0051: استثناء في الفحص يبقى رفضًا نظيفًا، مش معاملة تاكل القرار.
+      begin
+        v_reason := public.validate_operation(v_row.shop_id, v_performer_role, v_row.kind,
+                                              v_row.payload, true);
+      exception when others then
+        v_reason := 'bad_payload';
+      end;
     end if;
     if v_reason is null then
-      v_reason := public.sale_precheck(v_row.shop_id, v_performer, v_performer_role,
-                                       v_row.kind, v_row.payload, true);
+      begin
+        v_reason := public.sale_precheck(v_row.shop_id, v_performer, v_performer_role,
+                                         v_row.kind, v_row.payload, true);
+      exception when others then
+        v_reason := 'bad_payload';
+      end;
     end if;
     if v_reason is not null then
       -- عملية مش هتتنفذ أبدًا: بتتقفل برفض صريح بالسبب بدل ما تفضل pending.
