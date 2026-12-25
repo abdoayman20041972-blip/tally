@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(75);
+select plan(74);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
