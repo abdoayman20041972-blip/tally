@@ -16,6 +16,8 @@ import type { OpTx, OpTarget } from './types';
 import { safeColumn, safeTable } from './types';
 import type { PendingOp } from '../repos/pending-ops';
 import type { SaleLinesSnapshot } from './types';
+import { lineTotal } from '../../domain/sale';
+import type { Unit } from '../../domain/sale';
 
 async function restoreRow(
   tx: OpTx,
@@ -61,15 +63,64 @@ async function restoreLines(tx: OpTx, saleId: string, snapshot: SaleLinesSnapsho
   const removedAt = new Date().toISOString();
   const keep: string[] = [];
 
-  // السطور الموجودة بتتحدّث في مكانها (الاسم والوحدة محليين مش في اللقطة)،
-  // واللي مش في اللقطة بيتشال — يعني ما اترفعش للسيرفر.
+  const sale = await tx.getOptional<{ shop_id: string | null; created_by: string | null }>(
+    'SELECT shop_id, created_by FROM sales WHERE id = ?',
+    [saleId],
+  );
+
+  // السطور الموجودة بتتحدّث في مكانها (الاسم والوحدة محليين)، واللي مش في
+  // اللقطة بيتشال — يعني ما اترفعش للسيرفر. السطر اللي في اللقطة ومش موجود
+  // محليًا بيتكتب (مراجعة ميوز جولة ١٠: كان بيتجاهل فيفضل غايب للأبد)،
+  // و`line_total` بيتحسب من جديد بعد كل تعديل.
   for (const row of rows) {
     if (typeof row.line_id !== 'string') continue;
     keep.push(row.line_id);
+    const qty = Number(row.qty ?? 0);
+    const price = Number(row.price ?? 0);
+    const existing = await tx.getOptional<{ unit: string | null }>(
+      'SELECT unit FROM sale_lines WHERE id = ? AND sale_id = ?',
+      [row.line_id, saleId],
+    );
+    const rawUnit = existing?.unit ?? row.unit ?? null;
+    const unit = rawUnit === 'kg' || rawUnit === 'piece' ? (rawUnit as Unit) : null;
+    const removed = row.removed === true ? removedAt : null;
+    if (existing) {
+      // الوحدة مش معروفة؟ منغيّرش `line_total` بدل ما نحسبه بتربيع غلط.
+      if (unit) {
+        await tx.execute(
+          `UPDATE sale_lines SET qty = ?, price_snapshot = ?, line_total = ?, removed_at = ?
+           WHERE id = ? AND sale_id = ?`,
+          [qty, price, lineTotal(unit, qty, price), removed, row.line_id, saleId],
+        );
+      } else {
+        await tx.execute(
+          `UPDATE sale_lines SET qty = ?, price_snapshot = ?, removed_at = ?
+           WHERE id = ? AND sale_id = ?`,
+          [qty, price, removed, row.line_id, saleId],
+        );
+      }
+      continue;
+    }
     await tx.execute(
-      `UPDATE sale_lines SET qty = ?, price_snapshot = ?, removed_at = ?
-       WHERE id = ? AND sale_id = ?`,
-      [row.qty ?? 0, row.price ?? 0, row.removed === true ? removedAt : null, row.line_id, saleId],
+      `INSERT INTO sale_lines (id, shop_id, sale_id, product_id, name_snapshot, unit, qty, ` +
+        `original_price_snapshot, price_snapshot, price_overridden, line_total, removed_at, ` +
+        `created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.line_id,
+        sale?.shop_id ?? null,
+        saleId,
+        row.product_id ?? null,
+        row.name ?? null,
+        unit,
+        qty,
+        price,
+        price,
+        0,
+        unit ? lineTotal(unit, qty, price) : 0,
+        removed,
+        new Date().toISOString(),
+        sale?.created_by ?? null,
+      ],
     );
   }
 
@@ -81,10 +132,6 @@ async function restoreLines(tx: OpTx, saleId: string, snapshot: SaleLinesSnapsho
       saleId,
       ...keep,
     ]);
-  }
-
-  if (typeof snapshot.total === 'number') {
-    await tx.execute('UPDATE sales SET total = ? WHERE id = ?', [snapshot.total, saleId]);
   }
 }
 
@@ -153,9 +200,15 @@ export async function reconcileOp(
   let restored = 0;
 
   // 0) لقطة أسطر السيرفر (رفض `lines_diverged`): الأسطر المحلية بتتستبدل بيها.
+  let linesSaleId: string | null = null;
+  let snapshotTotal: number | null = null;
   if (lines) {
     const saleId = (op.payload as { sale_id?: unknown }).sale_id;
-    if (typeof saleId === 'string') await restoreLines(tx, saleId, lines);
+    if (typeof saleId === 'string') {
+      linesSaleId = saleId;
+      if (typeof lines.total === 'number') snapshotTotal = lines.total;
+      await restoreLines(tx, saleId, lines);
+    }
   }
 
   // 1) `current` لو النوع بيعرف يقراه (أسعار/حد دين).
@@ -169,6 +222,12 @@ export async function reconcileOp(
     // مالهاش صف في اللقطة العملية أنشأته فيتشال، واللي ليها صف (سطر اتعدّل في
     // `update_sale_line`) بترجع أعمدة `touched` بتاعته — من غير ده السطر المعدّل
     // بيفضل بالقيمة المتفائلة (مراجعة ميوز جولة 3).
+    // `current` بيجيب صف الفاتورة من السيرفر، و`total` فيه لسه صفر لأن الفاتورة
+    // مفتوحة (بيتكتب عند الإتمام). كتابته بعد لقطة الأسطر كانت بتمسح الإجمالي
+    // اللي اللقطة جابته (مراجعة ميوز جولة ١٠)، فبنرجّع إجمالي اللقطة بعده.
+    if (snapshotTotal !== null && linesSaleId !== null) {
+      await tx.execute('UPDATE sales SET total = ? WHERE id = ?', [snapshotTotal, linesSaleId]);
+    }
     if (spec.dropCreated) {
       for (const target of op.targets) {
         // صف الفاتورة بيتولّاه `restoreCurrent` من `current` (أحدث من اللقطة).

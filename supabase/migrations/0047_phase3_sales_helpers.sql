@@ -126,6 +126,9 @@ as $$
   select jsonb_build_object(
     'lines', coalesce(jsonb_agg(jsonb_build_object(
       'line_id', l.id,
+      'product_id', l.product_id,
+      'name', l.name_snapshot,
+      'unit', l.unit,
       'qty', l.qty,
       'price', l.price_snapshot,
       'removed', (l.removed_at is not null)

@@ -54,9 +54,20 @@ export interface OpSpec {
 /**
  * شكل لقطة الأسطر اللي `sale_lines_snapshot` بترجّعه: كائن فيه مصفوفة
  * `lines` وعناصرها `{line_id, qty, price, removed}` — مش صفوف الجدول.
+ *
+ * `product_id` و`name` و`unit` بيخلوا الجهاز يقدر يكتب سطر السيرفر الغائب
+ * محليًا (مراجعة ميوز جولة ١٠: السطر الغائب كان بيتجاهل فيفضل مش موجود).
  */
 export interface SaleLinesSnapshot {
-  lines?: { line_id?: string; qty?: number; price?: number; removed?: boolean }[];
+  lines?: {
+    line_id?: string;
+    product_id?: string | null;
+    name?: string | null;
+    unit?: string | null;
+    qty?: number;
+    price?: number;
+    removed?: boolean;
+  }[];
   total?: number;
   lines_count?: number;
 }

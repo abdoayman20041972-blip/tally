@@ -166,6 +166,21 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         });
         return { rowsAffected: 1 };
       }
+      // UPDATE بسيط بمفتاح id (إرجاع إجمالي لقطة الأسطر بعد `current`).
+      const updById = sql.match(/^UPDATE (\w+) SET ([\s\S]+?) WHERE id = \?$/i);
+      if (updById) {
+        const table = updById[1] as string;
+        const columns = [...(updById[2] as string).matchAll(/(\w+) = \?/g)].map(
+          (m) => m[1] as string,
+        );
+        const id = params[params.length - 1];
+        const row = rows(table).find((item) => item.id === id);
+        if (!row) return { rowsAffected: 0 };
+        columns.forEach((column, index) => {
+          row[column] = params[index];
+        });
+        return { rowsAffected: 1 };
+      }
       const del = sql.match(/^DELETE FROM (\w+) WHERE id = \?/i);
       if (del) {
         const table = del[1] as string;
@@ -264,6 +279,20 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
       if (byId) {
         const row = rows(byId[1] as string).find((item) => item.id === params[0]);
         return (row ?? null) as T | null;
+      }
+      // SELECT بأعمدة محددة بمفتاح id، وبشرط sale_id اختياري (مصالحة الأسطر).
+      const byIdCols = sql.match(
+        /^SELECT ([\w, ]+) FROM (\w+) WHERE id = \?(?: AND sale_id = \?)?$/i,
+      );
+      if (byIdCols) {
+        const columns = (byIdCols[1] as string).split(',').map((column) => column.trim());
+        const row = rows(byIdCols[2] as string).find(
+          (item) => item.id === params[0] && (params.length < 2 || item.sale_id === params[1]),
+        );
+        if (!row) return null;
+        const out: Record<string, unknown> = {};
+        for (const column of columns) out[column] = row[column] ?? null;
+        return out as T;
       }
       throw new Error(`unhandled getOptional: ${sql}`);
     },
