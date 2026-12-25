@@ -937,11 +937,16 @@ begin
 
   -- ---------- التسوية: الفائض ----------
   if p_kind = 'edit_sale' then
-    v_balance_after := public.customer_balance(p_shop, v_customer);
-    if v_customer = v_sale.customer_id then
-      v_balance_after := v_balance_after + (v_credit - v_old_credit);
+    if v_customer is distinct from v_sale.customer_id then
+      -- تعديل بيغيّر العميل: الدين اللي بيتشال هو دين العميل القديم، فالفائض
+      -- بيتحسب عليه هو مش على الجديد (مراجعة ميوز، جولة ٢ عالي-3).
+      v_balance_after := public.customer_balance(p_shop, v_sale.customer_id);
+      if v_sale.customer_id is not null then
+        v_balance_after := v_balance_after - v_old_credit;
+      end if;
     else
-      v_balance_after := v_balance_after + v_credit;
+      v_balance_after := public.customer_balance(p_shop, v_customer);
+      v_balance_after := v_balance_after + (v_credit - v_old_credit);
     end if;
   elsif p_kind = 'void_sale' then
     v_balance_after := public.customer_balance(p_shop, v_sale.customer_id);
@@ -1333,6 +1338,7 @@ begin
   -- ---------- الفائض: رصيد دائن أو رد نقدي (القسم 2) ----------
   v_surplus_customer := case
     when p_kind = 'change_customer' then v_old_customer
+    when v_customer is distinct from v_old_customer then v_old_customer
     else v_customer
   end;
   if v_surplus_customer is not null then
