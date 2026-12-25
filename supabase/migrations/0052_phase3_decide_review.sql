@@ -128,12 +128,6 @@ begin
   if p_decision = 'approve' then
     v_reason := public.validate_operation(v_row.shop_id, v_performer_role, v_row.kind,
                                           v_row.payload, true);
-    -- الموافقة هي المنح (سلوك 0031): العملية اللي وصلت مراجعة بسبب صلاحية ناقصة
-    -- بتتنفذ بموافقة المالك، مش تترفض تاني بنفس السبب — وإلا `permission_pending`
-    -- مالوش موافقة ممكنة خالص (مراجعة ميوز، ع-2).
-    if v_reason = 'permission_denied' then
-      v_reason := null;
-    end if;
     if v_reason is null then
       v_reason := public.sale_precheck(v_row.shop_id, v_performer, v_performer_role,
                                        v_row.kind, v_row.payload, true);

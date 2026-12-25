@@ -202,6 +202,11 @@ begin
     -- العميل لازم يكون بتاع نفس المحل: من غير الفحص ده آجل لعميل من محل تاني
     -- بيمشي، والتنفيذ بيكتب قيد في دفتر عميل مش بتاع المحل (مراجعة ميوز، ع-3).
     if p_payload ? 'customer_id' and jsonb_typeof(p_payload->'customer_id') <> 'null' then
+      -- شكل المعرّف الأول: `::uuid` على معرّف مشوّه بيرمي استثناء، والعملية
+      -- تفضل معلّقة في إعادة محاولة بدل رفض نظيف (مراجعة ميوز جولة 4).
+      if (p_payload->>'customer_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+        return 'bad_payload';
+      end if;
       if not exists (
         select 1 from public.customers c
         where c.id = (p_payload->>'customer_id')::uuid and c.shop_id = p_shop

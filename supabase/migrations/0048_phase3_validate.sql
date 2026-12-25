@@ -78,43 +78,46 @@ begin
                 'create_product', 'update_product', 'set_product_active', 'reorder_products',
                 'set_credit_limit', 'update_customer', 'set_customer_active',
                 'take_over_open_sale', 'adjust_customer_balance')
-     and p_role is distinct from 'owner' then
+     and p_role is distinct from 'owner'
+     -- الموافقة هي المنح: لما المالك يوافق، فحص الصلاحية بيتخطى — لكن فحوص
+     -- الشكل والحدود اللي بعده بتفضل شغالة (مراجعة ميوز جولة 4، ع-2).
+     and not p_approved then
     return 'owner_only';
   end if;
 
   -- الأنواع اللي بتفتح بصلاحية كاشير: الأسعار وإضافة العميل (0034)، والبيع
   -- والتحصيل (المرحلة ٣).
   if p_kind = 'set_prices' then
-    if not public.has_cashier_permission(p_shop, p_role, 'daily_prices') then
+    if not p_approved and not public.has_cashier_permission(p_shop, p_role, 'daily_prices') then
       return 'permission_denied';
     end if;
   elsif p_kind = 'create_customer' then
-    if not public.has_cashier_permission(p_shop, p_role, 'add_customer') then
+    if not p_approved and not public.has_cashier_permission(p_shop, p_role, 'add_customer') then
       return 'permission_denied';
     end if;
   elsif p_kind in ('open_sale', 'add_sale_line', 'update_sale_line', 'set_sale_customer',
                    'finalize_sale', 'void_open_sale', 'set_sale_note') then
-    if not public.has_cashier_permission(p_shop, p_role, 'sale_open') then
+    if not p_approved and not public.has_cashier_permission(p_shop, p_role, 'sale_open') then
       return 'permission_denied';
     end if;
     -- تعديل سعر السطر صلاحية فوق sale_open (خريطة الصلاحيات، القسم ٣).
     -- `update_sale_line` مفاتيحه مافيهاش `original_price`، فأي `price` فيه =
     -- تعديل سعر ومحتاج `edit_line_price`؛ و`add_sale_line` بيقارن بالسعر الأصلي.
     if p_kind = 'update_sale_line' and p_payload ? 'price'
-       and not public.has_cashier_permission(p_shop, p_role, 'edit_line_price') then
+       and not p_approved and not public.has_cashier_permission(p_shop, p_role, 'edit_line_price') then
       return 'permission_denied';
     end if;
     if p_kind = 'add_sale_line' and p_payload ? 'price'
        and (p_payload->>'price') is distinct from (p_payload->>'original_price')
-       and not public.has_cashier_permission(p_shop, p_role, 'edit_line_price') then
+       and not p_approved and not public.has_cashier_permission(p_shop, p_role, 'edit_line_price') then
       return 'permission_denied';
     end if;
   elsif p_kind = 'collect_debt' then
-    if not public.has_cashier_permission(p_shop, p_role, 'collect_debt') then
+    if not p_approved and not public.has_cashier_permission(p_shop, p_role, 'collect_debt') then
       return 'permission_denied';
     end if;
   elsif p_kind = 'void_collection' then
-    if not public.has_cashier_permission(p_shop, p_role, 'void_collection') then
+    if not p_approved and not public.has_cashier_permission(p_shop, p_role, 'void_collection') then
       return 'permission_denied';
     end if;
   end if;
