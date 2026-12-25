@@ -74,11 +74,18 @@ begin
   -- على 0031، وأي ترحيل جاي بيعدّل `validate_operation` لازم يتبني على النسخة
   -- اللي هنا. اختبار `supabase/tests/phase3_permission_scope.sql` (اللي جاي من
   -- 0034) هو اللي بيمسك أي ارتداد للقواعد دي.
+  -- الاستلام استثناء مقصود: طلب الكاشير بيتبعت لمراجعة المالك بسبب خاص
+  -- (`take_over_request`) بدل رفض نهائي، والموافقة بتنفّذه. البند نفسه في
+  -- قايمة owner_only تحت كان بيرفض الطلب قبل ما المالك يشوفه.
+  if p_kind = 'take_over_open_sale' and p_role is distinct from 'owner' and not p_approved then
+    return 'take_over_request';
+  end if;
+
   if p_kind in ('set_cashier_permission', 'update_setting', 'set_member_log_access',
                 'record_opening_balance',
                 'create_product', 'update_product', 'set_product_active', 'reorder_products',
                 'set_credit_limit', 'update_customer', 'set_customer_active',
-                'take_over_open_sale', 'adjust_customer_balance')
+                'adjust_customer_balance')
      and p_role is distinct from 'owner'
      -- الموافقة هي المنح: لما المالك يوافق، فحص الصلاحية بيتخطى — لكن فحوص
      -- الشكل والحدود اللي بعده بتفضل شغالة (مراجعة ميوز جولة 4، ع-2).

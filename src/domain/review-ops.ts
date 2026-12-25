@@ -106,6 +106,7 @@ export const REVIEW_REASON_KEYS: Record<string, string> = {
   price_drift: 'reviewReasonPriceDrift',
   void_window_expired: 'reviewReasonVoidWindowExpired',
   sale_rev_conflict: 'reviewReasonSaleRevConflict',
+  take_over_request: 'reviewReasonTakeOverRequest',
 };
 
 function asRecord(value: unknown): Record<string, unknown> {

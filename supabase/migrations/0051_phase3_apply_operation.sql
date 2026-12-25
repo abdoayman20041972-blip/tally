@@ -181,7 +181,7 @@ begin
     -- (استلام حصل، ساعة جهاز). `lines_diverged` رفض صريح: الحمولة اتبنت على
     -- أسطر مبقاش لها وجود، فالموافقة هتنفّذ إجمالي محدش اتفق عليه.
     if v_reason in ('sale_rev_conflict', 'owner_changed', 'business_date_skew',
-                    'price_drift', 'void_window_expired') then
+                    'price_drift', 'void_window_expired', 'take_over_request') then
       perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, v_before, v_reason);
       update public.review_queue q
       set sale_id = v_sale_id,
