@@ -56,7 +56,7 @@ export interface OpSpec {
  * `lines` وعناصرها `{line_id, qty, price, removed}` — مش صفوف الجدول.
  *
  * `product_id` و`name` و`unit` بيخلوا الجهاز يقدر يكتب سطر السيرفر الغائب
- * محليًا (مراجعة ميوز جولة ١٠: السطر الغائب كان بيتجاهل فيفضل مش موجود).
+ * محليًا (مراجعة ميوز جولة 10: السطر الغائب كان بيتجاهل فيفضل مش موجود).
  */
 export interface SaleLinesSnapshot {
   lines?: {

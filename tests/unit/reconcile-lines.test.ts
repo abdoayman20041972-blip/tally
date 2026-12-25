@@ -49,7 +49,7 @@ describe('مصالحة رفض lines_diverged', () => {
       tx,
       op({ kind: 'finalize_sale', payload: { sale_id: 's1' } }),
       // `current` بيرجّع `total` المخزّن على السيرفر، وده صفر لحد الإتمام —
-      // فلو كتبناه بعد اللقطة كان بيمسح إجمالي اللقطة (مراجعة ميوز جولة ١٠).
+      // فلو كتبناه بعد اللقطة كان بيمسح إجمالي اللقطة (مراجعة ميوز جولة 10).
       { id: 's1', status: 'open', rev: 2, total: 0 },
       // شكل السيرفر الحقيقي (sale_lines_snapshot): كائن فيه lines بعناصر
       // {line_id, qty, price, removed} — مش صفوف الجدول (مراجعة ميوز جولة 7).
@@ -71,7 +71,7 @@ describe('مصالحة رفض lines_diverged', () => {
     );
 
     expect(store.sale_lines).toHaveLength(1);
-    // الكمية اتعدّلت، و`line_total` اتحسب من جديد (١.٥ كجم × ١٠٠ ج = ١٥٠ ج).
+    // الكمية اتعدّلت، و`line_total` اتحسب من جديد (1.5 كجم × 100 ج = 150 ج).
     expect(store.sale_lines?.[0]).toMatchObject({
       id: 'l1',
       qty: 1500,
