@@ -49,6 +49,11 @@ values
    'd5d5d5d5-0000-4000-8000-000000000001', 10000, 'sale_cash', current_date,
    now() - interval '30 minutes', 'e5e5e5e5-0000-4000-8000-000000000002');
 
+-- الكاشير هنا كامل الصلاحيات عمدًا: الملف بيقيس المهلة بس، ومصفوفة الصلاحيات
+-- لها ملفها. من غير كده الرد بيبقى permission_denied قبل ما نوصل للمهلة.
+update public.cashier_permissions set allowed = true
+where shop_id = 'a5a5a5a5-0000-4000-8000-000000000001';
+
 -- المهلة دقيقة واحدة، مكتوبة مباشرة (الـtrigger في 0068 بيصون الشكل).
 insert into public.settings (id, shop_id, key, value, created_by) values
   ('f5f5f5f5-0000-4000-8000-0000000000f1', 'a5a5a5a5-0000-4000-8000-000000000001',
