@@ -95,7 +95,12 @@ begin
     exception when others then
       return 'bad_payload';
     end;
-    select * into v_sale from public.sales s where s.id = v_sale_id and s.shop_id = p_shop;
+    -- القفل هنا، مش في التنفيذ بس: الفحص والتنفيذ في نفس المعاملة، فالقفل بيفضل
+    -- ماسك لحد ما العملية تخلص. من غيره عمليتان متزامنتان بيعدّوا الفحص سوا
+    -- (الاتنين شايفين الفاتورة open وبنفس rev) وبعدين ينفّذوا الاتنين.
+    select * into v_sale from public.sales s
+    where s.id = v_sale_id and s.shop_id = p_shop
+    for update;
     if not found then
       return 'sale_not_found';
     end if;

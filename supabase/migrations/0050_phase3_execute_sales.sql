@@ -196,8 +196,12 @@ begin
         business_date = (p_payload->>'business_date')::date,
         finalized_at = (p_payload->>'finalized_at')::timestamptz,
         status = 'final', customer_id = v_customer_id, rev = s.rev + 1
-    where s.id = v_sale_id;
+    -- الشرط جزء من التحديث نفسه: فاتورة اتقفلت في اللحظة دي ما بتتحدّثش.
+    where s.id = v_sale_id and s.status = 'open';
     get diagnostics v_rows = row_count;
+    if v_rows <> 1 then
+      raise exception 'rows_mismatch';
+    end if;
 
     if v_paid > 0 then
       insert into public.sale_payments
