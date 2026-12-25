@@ -60,11 +60,12 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"eeee0000-0000-4000-8000-000000000001"}';
 select is(
-  (public.validate_operation(
-     '55555555-5555-4555-8555-555555555555', 'owner', 'create_supplier',
-     '{"supplier_id":"a1000000-0000-4000-8000-0000000000cc","name":"مورد","phone":null,"note":null}'::jsonb)),
-  null::text,
-  'المالك بيسجّل مورد جديد (نوع المرحلة 5) من غير رفض'
+  (public.apply_operation(
+     '{"kind":"create_supplier","op_id":"a4000000-0000-4000-8000-000000000003",
+       "supplier_id":"a1000000-0000-4000-8000-0000000000cc","name":"مورد",
+       "phone":null,"note":null}'::jsonb))->>'status',
+  'applied',
+  'المالك بيسجّل مورد جديد (نوع المرحلة 5) عادي'
 );
 reset role;
 
