@@ -701,12 +701,15 @@ begin
     v_credit := (p_payload->>'on_credit')::int;
     -- مقارنة الدفع والآجل بالإجمالي، وتباعد الأسطر، وترتيبها (بند ٢: أسبقية
     -- الفحص) في `sale_precheck` — عشان تيجي بعد فحص الأسطر المخزنة بالظبط.
+    -- المعرّفين دول بيتكتبوا كمفاتيح صفوف، فشكلهم لازم يبقى UUID: نص مش UUID
+    -- كان بيوصل للتنفيذ ويرمي استثناء تحويل، والفحص هنا بيرجّعه bad_payload
+    -- (مراجعة خارجية، Gemini).
     if v_paid > 0 and (not (p_payload ? 'payment_id')
-                       or jsonb_typeof(p_payload->'payment_id') <> 'string') then
+                       or (p_payload->>'payment_id') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') then
       return 'bad_payload';
     end if;
     if v_credit > 0 and (not (p_payload ? 'ledger_entry_id')
-                         or jsonb_typeof(p_payload->'ledger_entry_id') <> 'string') then
+                         or (p_payload->>'ledger_entry_id') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') then
       return 'bad_payload';
     end if;
     if not (p_payload ? 'lines_count') or jsonb_typeof(p_payload->'lines_count') <> 'number' then
