@@ -206,8 +206,8 @@ language sql
 immutable
 as $$
   select case
-    when p_unit = 'kg' then ((p_qty::bigint * p_price::bigint + 500) / 1000)::int
-    else (p_qty::bigint * p_price::bigint)::int
+    when p_unit = 'kg' then (((p_qty::bigint * p_price::bigint) + 50000) / 100000)::int * 100
+    else (((p_qty::bigint * p_price::bigint) + 50) / 100)::int * 100
   end;
 $$;
 

@@ -63,10 +63,16 @@ export interface SaleDiff {
   creditDelta: number;
 }
 
-/** إجمالي السطر: كيلو بالجرام (qty بالجرام والسعر لكل كيلو)، والباقي بالعدد. */
+/**
+ * إجمالي السطر: نفس صيغة `public.sale_line_total` في 0047 (المرحلة 3) بالحرف:
+ * كيلو (qty بالجرام والسعر قروش/كيلو): ((qty*price + 50000) / 100000) * 100
+ * قطعة/راس: ((qty*price + 50) / 100) * 100
+ * قسمة صحيحة = تقريب لجنيه كامل لكل سطر، والنتيجة بالقروش. الإجمالي مجموع
+ * السطور المقربة، مش تقريب المجموع.
+ */
 export function lineTotal(unit: Unit, qty: number, price: number): number {
-  if (unit === 'kg') return Math.round((qty * price) / 1000);
-  return qty * price;
+  if (unit === 'kg') return Math.floor((qty * price + 50000) / 100000) * 100;
+  return Math.floor((qty * price + 50) / 100) * 100;
 }
 
 export function saleTotal(lines: EditLine[]): number {
