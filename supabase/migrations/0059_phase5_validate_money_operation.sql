@@ -202,7 +202,9 @@ begin
       end if;
       -- مورد موقوف ما يقبلش شراء جديد، ولا استقبال شراء قائم منقول ليه
       -- (جولة موس 2، متوسط): المورد الموقوف كان بيستقبل شراء منقول في التعديل.
-      if not exists (
+      if (p_kind = 'record_purchase'
+          or (p_payload->>'supplier_id')::uuid is distinct from v_purchase.supplier_id)
+         and not exists (
         select 1 from public.suppliers s
         where s.id = (p_payload->>'supplier_id')::uuid and s.shop_id = p_shop and s.active
       ) then
@@ -308,6 +310,7 @@ begin
       -- تغيير المورد مع settle/refund_amount: الفرع بيحوّل النقد للمورد الجديد
       -- كله، فالطلب النقدي كان بيتنفذ كرصيد في صمت (جولة موس 2، متوسط).
       if p_kind = 'edit_purchase' and public.p5_has(p_payload, 'supplier_id')
+         and (p_payload->>'supplier_id')::uuid is distinct from v_purchase.supplier_id
          and (public.p5_has(p_payload, 'settle')
               or (public.p5_has(p_payload, 'refund_amount')
                   and jsonb_typeof(p_payload->'refund_amount') <> 'null')) then
@@ -391,9 +394,19 @@ begin
     end if;
     -- جولة موس 2 (عالي-1): إلغاء الشراء بيرجّع صافي المدفوع، فالدفعة الأصلية
     -- لوحدها كانت لسه قابلة للإلغاء بعده — رجوع نقدي مرتين لنفس الفلوس.
-    if v_payment.purchase_id is not null and exists (
-      select 1 from public.purchases p
-      where p.id = v_payment.purchase_id and p.shop_id = p_shop and p.status = 'void'
+    -- جولة موس 3: الشراء الملغي مش الحالة الوحيدة. تعديل الإجمالي وتغيير المورد
+    -- بيكتبوا رجوع نقدي (`in`) على نفس الشراء، والدفعة الأصلية كانت لسه قابلة
+    -- للعكس بعده — نفس الفلوس بترجع مرتين. أي رجوع سابق على الشراء بيقفل الباب.
+    if v_payment.purchase_id is not null and (
+      exists (
+        select 1 from public.purchases p
+        where p.id = v_payment.purchase_id and p.shop_id = p_shop and p.status = 'void'
+      )
+      or exists (
+        select 1 from public.supplier_payments r
+        where r.purchase_id = v_payment.purchase_id and r.shop_id = p_shop
+          and r.direction = 'in'
+      )
     ) then
       return 'purchase_voided';
     end if;

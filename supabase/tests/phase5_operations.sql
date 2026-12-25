@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(57);
+select plan(58);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -683,6 +683,26 @@ select is(
   'تعديل صف رجوع → not_reversible'
 );
 reset role;
+
+-- كاش `purchases.paid` بيتبع الدفعة المربوطة (جولة موس 3).
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000043',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000ad',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005',
+     'amount', 25000, 'business_date', '2026-12-24', 'note', null)))->>'status',
+  'applied',
+  'دفعة مربوطة بشراء → applied'
+);
+reset role;
+select is(
+  (select paid from public.purchases where id = 'a2000000-0000-4000-8000-000000000005'),
+  25000,
+  'كاش purchases.paid اتبع الدفعة المربوطة'
+);
 
 -- ---------- 10. الأثر ----------
 select is(

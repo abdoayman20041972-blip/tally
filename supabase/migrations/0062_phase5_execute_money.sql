@@ -212,7 +212,8 @@ begin
       if v_paid > 0 then
         perform public.write_supplier_payment(
           gen_random_uuid(), p_shop, p_user, v_new_supplier, v_entity,
-          'payment', 'out', v_paid, v_date, v_at, 'دفعة على المورد الجديد'
+          'payment', 'out', v_paid,
+          (v_at at time zone 'Africa/Cairo')::date, v_at, 'دفعة على المورد الجديد'
         );
       end if;
     elsif v_new_total <> v_purchase.total then
@@ -320,6 +321,13 @@ begin
       (p_payload->>'purchase_id')::uuid, 'payment', 'out', v_amount, v_date, v_at, v_note
     );
     v_rows := 1;
+    -- جولة موس 3: الدفعة المربوطة بشراء لازم تحدّث كاش `purchases.paid`، وإلا
+    -- الشاشة بتعرض مدفوع قديم بعد دفعة تانية على نفس الشراء.
+    if (p_payload->>'purchase_id') is not null then
+      update public.purchases p
+      set paid = public.purchase_paid_net(p_shop, (p_payload->>'purchase_id')::uuid)
+      where p.id = (p_payload->>'purchase_id')::uuid and p.shop_id = p_shop;
+    end if;
     v_after := jsonb_build_object('supplier_id', v_supplier, 'amount', v_amount,
                                   'purchase_id', p_payload->'purchase_id', 'direction', 'out');
     perform public.write_entity_revision(p_shop, 'supplier_payment', v_entity, null, v_after, p_kind, p_user, p_op_id);
@@ -367,6 +375,13 @@ begin
       v_rows := 1;
     end if;
 
+    -- كاش `purchases.paid` بيتحدّث هنا كمان: تعديل أو إلغاء دفعة مربوطة بشراء
+    -- بيغيّر صافي المدفوع على الشراء.
+    if v_payment.purchase_id is not null then
+      update public.purchases p
+      set paid = public.purchase_paid_net(p_shop, v_payment.purchase_id)
+      where p.id = v_payment.purchase_id and p.shop_id = p_shop;
+    end if;
     v_before := jsonb_build_object('payment_id', v_entity, 'amount', v_payment.amount);
     v_after := jsonb_build_object('payment_id', v_new_payment, 'amount', (p_payload->>'amount')::int);
     perform public.write_entity_revision(
