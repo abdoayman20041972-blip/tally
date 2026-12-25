@@ -32,6 +32,9 @@ declare
   v_reason text;
 begin
   v_at := public.safe_timestamptz(p_payload->>'performed_at');
+  -- تاريخ العمل بتوقيت القاهرة، مش منطقة جلسة القاعدة: `v_at::date` كان بيحسب
+  -- بتوقيت السيرفر، فهالك 11 مساءً كان ممكن يقع في يوم تاني (جولة موس 1، منخفض-3).
+  v_date := (v_at at time zone 'Africa/Cairo')::date;
   v_note := nullif(btrim(coalesce(p_payload->>'note', '')), '');
   v_reason := nullif(btrim(coalesce(p_payload->>'reason', '')), '');
 
@@ -150,7 +153,7 @@ begin
       (id, shop_id, product_id, qty, unit, business_date, at, "by", note, created_by, kind, rev)
     values
       (v_entity, p_shop, (p_payload->>'product_id')::uuid, (p_payload->>'qty')::int,
-       p_payload->>'unit', v_at::date, v_at, p_user, v_note, p_user, 'waste', 0);
+       p_payload->>'unit', v_date, v_at, p_user, v_note, p_user, 'waste', 0);
     get diagnostics v_rows = row_count;
     v_after := jsonb_build_object(
       'product_id', p_payload->>'product_id', 'qty', (p_payload->>'qty')::int,
@@ -176,7 +179,7 @@ begin
        kind, correction_of, rev)
     values
       (v_entity, p_shop, v_waste.product_id, (p_payload->>'qty')::int, v_waste.unit,
-       v_at::date, v_at, p_user, v_note, p_user, 'correction', v_waste.id, 0);
+       v_date, v_at, p_user, v_note, p_user, 'correction', v_waste.id, 0);
     get diagnostics v_rows = row_count;
     -- عدّاد الأصل بيتحرك: تصحيحين متزامنين على نفس الأصل ما يعدّوش السقف سوا.
     update public.waste_logs w set rev = w.rev + 1 where w.id = v_waste.id;
