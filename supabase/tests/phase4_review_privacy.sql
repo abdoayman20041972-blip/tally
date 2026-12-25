@@ -344,10 +344,12 @@ select is(
   'إعادة التأسيس اتسجلت في سجل العمليات'
 );
 
+-- البطاقة المستبدَلة بتتقفل مع قرار البديلة، فقرار جديد عليها بيرجع
+-- `already_decided` مش `superseded` (مراجعة ميوز، جولة 2 عالي-2).
 select is(
   (select public.decide_review('a5000000-0000-4000-8000-000000000013', 'approve', null))->>'status',
-  'rejected',
-  'قرار على بطاقة superseded مرفوض'
+  'decided',
+  'قرار على بطاقة superseded بيرجع محسومة مش مرفوضة'
 );
 
 select * from finish();
