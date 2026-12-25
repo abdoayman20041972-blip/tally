@@ -101,9 +101,15 @@ begin
     -- ميوز جولة 3).
     if payload ? 'sale_id' then
       begin
+        -- الفاتورة لازم تكون من نفس المحل: من غير الشرط ده العملية بتتعلّق
+        -- بفاتورة محل تاني، والـcascade بيرجّع `rev_after` بتاعها (تسريب بين
+        -- المحلات، مراجعة ميوز جولة 4).
         update public.review_queue q
-        set sale_id = (payload->>'sale_id')::uuid
-        where q.op_id = v_op_id;
+        set sale_id = s.id
+        from public.sales s
+        where q.op_id = v_op_id
+          and s.id = (payload->>'sale_id')::uuid
+          and s.shop_id = v_shop;
       exception when others then
         null;
       end;

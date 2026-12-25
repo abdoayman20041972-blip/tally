@@ -1,0 +1,183 @@
+-- المرحلة 3: حراس الأمان والصلاحيات اللي اتكشفت في مراجعات Muse (جولات 1-4).
+--
+-- كل تأكيد هنا بيقفل ثغرة حقيقية اتلقطت في المراجعة، ووجودها هنا هو اللي يمنع
+-- رجوعها: تسريب `current` بين المحلات، عميل إتمام من محل تاني، موافقة المالك
+-- اللي كانت بتتخطى فحوص الشكل، والـcascade اللي كان بيمسح عمليات مستقلة.
+begin;
+set search_path = public, extensions;
+select plan(8);
+
+insert into public.shops (id, name) values
+  ('a5555555-5555-4555-8555-555555555551', 'shop-guards'),
+  ('a5555555-5555-4555-8555-555555555552', 'shop-guards-other');
+
+insert into auth.users (id, email) values
+  ('b5555555-0000-4000-8000-000000000001', 'g-owner@test.local'),
+  ('b5555555-0000-4000-8000-000000000002', 'g-cashier@test.local'),
+  ('b5555555-0000-4000-8000-000000000003', 'g-other@test.local');
+
+insert into public.shop_members (id, user_id, shop_id, display_name, role) values
+  ('c5555555-0000-4000-8000-000000000001', 'b5555555-0000-4000-8000-000000000001',
+   'a5555555-5555-4555-8555-555555555551', 'مالك', 'owner'),
+  ('c5555555-0000-4000-8000-000000000002', 'b5555555-0000-4000-8000-000000000002',
+   'a5555555-5555-4555-8555-555555555551', 'كاشير', 'cashier'),
+  ('c5555555-0000-4000-8000-000000000003', 'b5555555-0000-4000-8000-000000000003',
+   'a5555555-5555-4555-8555-555555555552', 'مالك تاني', 'owner');
+
+insert into public.devices (id, shop_id, code, name) values
+  ('d5555555-0000-4000-8000-000000000001', 'a5555555-5555-4555-8555-555555555551', 'G1', 'جهاز');
+
+insert into public.products (id, shop_id, name, unit, price, sort) values
+  ('e5555555-0000-4000-8000-000000000001', 'a5555555-5555-4555-8555-555555555551',
+   'لحمة', 'kg', 10000, 1);
+
+insert into public.customers (id, shop_id, name) values
+  ('f5555555-0000-4000-8000-000000000001', 'a5555555-5555-4555-8555-555555555551', 'عميل المحل'),
+  ('f5555555-0000-4000-8000-000000000002', 'a5555555-5555-4555-8555-555555555552', 'عميل بره');
+
+-- فاتورة مفتوحة في المحل التاني، وصفوف مراجعة جاهزة للـcascade.
+-- (كلهم قبل تبديل الدور: مفيش INSERT grant لـauthenticated.)
+insert into public.sales (id, shop_id, receipt_no, day_seq, opened_date, status, owner_device_code)
+values ('a6555555-0000-4000-8000-000000000099', 'a5555555-5555-4555-8555-555555555552',
+        'G9-261225-0001', 1, current_date, 'open', 'G9');
+
+insert into public.review_queue (id, shop_id, op_id, kind, payload, status, sale_id, created_at)
+values
+  ('a1555555-0000-4000-8000-000000000001', 'a5555555-5555-4555-8555-555555555551',
+   'a7555555-0000-4000-8000-000000000011', 'set_sale_note',
+   jsonb_build_object('sale_id', 'a6555555-0000-4000-8000-000000000001'), 'pending',
+   'a6555555-0000-4000-8000-000000000001', now() - interval '2 minutes'),
+  ('a1555555-0000-4000-8000-000000000002', 'a5555555-5555-4555-8555-555555555551',
+   'a7555555-0000-4000-8000-000000000012', 'set_sale_note',
+   jsonb_build_object('sale_id', 'a6555555-0000-4000-8000-000000000001'), 'pending',
+   'a6555555-0000-4000-8000-000000000001', now() - interval '1 minute');
+
+-- بصمة الأسطر: نفس صيغة 0047، متعرّفة هنا لأن الدالة مسحوبة من authenticated.
+create function pg_temp.g_digest(p_sale uuid) returns text language sql stable as $$
+  select encode(extensions.digest(coalesce(string_agg(
+    l.id::text || '|' || l.qty::text || '|' || l.price_snapshot::text || '|' ||
+    case when l.removed_at is null then '0' else '1' end, E'\n' order by l.id), ''),
+    'sha256'), 'hex')
+  from public.sale_lines l where l.sale_id = p_sale;
+$$;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"b5555555-0000-4000-8000-000000000001"}';
+
+-- 1. فاتورة في محلّي.
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'open_sale',
+    'op_id', 'a7555555-0000-4000-8000-000000000001',
+    'sale_id', 'a6555555-0000-4000-8000-000000000001',
+    'receipt_no', 'G1-261225-0001',
+    'day_seq', 1,
+    'opened_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD'),
+    'opened_at', now(),
+    'device_code', 'G1'
+  )))->>'status',
+  'applied',
+  'open_sale → applied'
+);
+
+-- 2. سطر واحد بسعره الأصلي (من غير تجاوز صلاحية).
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'add_sale_line',
+    'op_id', 'a7555555-0000-4000-8000-000000000002',
+    'sale_id', 'a6555555-0000-4000-8000-000000000001',
+    'line_id', 'a9555555-0000-4000-8000-000000000001',
+    'device_code', 'G1',
+    'base_rev', 0,
+    'product_id', 'e5555555-0000-4000-8000-000000000001',
+    'qty', 1000,
+    'unit', 'kg',
+    'price', 10000,
+    'original_price', 10000
+  )))->>'status',
+  'applied',
+  'add_sale_line → applied'
+);
+
+-- 3. ع-3: آجل لعميل من محل تاني → customer_not_found قبل أي فلوس.
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'finalize_sale',
+    'op_id', 'a7555555-0000-4000-8000-000000000003',
+    'sale_id', 'a6555555-0000-4000-8000-000000000001',
+    'device_code', 'G1',
+    'base_rev', 1,
+    'total', 10000,
+    'lines_count', 1,
+    'lines_digest', pg_temp.g_digest('a6555555-0000-4000-8000-000000000001'),
+    'paid_cash', 9000,
+    'on_credit', 1000,
+    'customer_id', 'f5555555-0000-4000-8000-000000000002',
+    'ledger_entry_id', 'a8555555-0000-4000-8000-000000000001',
+    'payment_id', 'a8555555-0000-4000-8000-000000000002',
+    'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD'),
+    'finalized_at', now()
+  )))->>'reason',
+  'customer_not_found',
+  'آجل لعميل من محل تاني → customer_not_found'
+);
+
+-- 4. ع-8: فاتورة محل تاني — الرد ما بيرجّعش `current` خالص.
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'set_sale_note',
+    'op_id', 'a7555555-0000-4000-8000-000000000004',
+    'sale_id', 'a6555555-0000-4000-8000-000000000099',
+    'device_code', 'G1',
+    'base_rev', 0,
+    'note', 'اختراق'
+  ))) ? 'current',
+  false,
+  'فاتورة محل تاني: مفيش current في الرد'
+);
+
+-- 5. ع-2: كاشير من غير edit_line_price يعدّل سعر → مراجعة.
+set local request.jwt.claims = '{"sub":"b5555555-0000-4000-8000-000000000002"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'add_sale_line',
+    'op_id', 'a7555555-0000-4000-8000-000000000005',
+    'sale_id', 'a6555555-0000-4000-8000-000000000001',
+    'line_id', 'a9555555-0000-4000-8000-000000000002',
+    'device_code', 'G1',
+    'base_rev', 1,
+    'product_id', 'e5555555-0000-4000-8000-000000000001',
+    'qty', 1000,
+    'unit', 'kg',
+    'price', 5000,
+    'original_price', 10000
+  )))->>'reason',
+  'permission_pending',
+  'كاشير بيعدّل سعر → permission_pending'
+);
+
+-- 6. ع-2: موافقة المالك بتنفّذها (الموافقة هي المنح).
+set local request.jwt.claims = '{"sub":"b5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.decide_review('a7555555-0000-4000-8000-000000000005', 'approve', 'موافق'))->>'status',
+  'decided',
+  'موافقة المالك بتنفّذ عملية الصلاحية'
+);
+
+-- 7. الـcascade: رفض عملية بيقفل اللاحقة على نفس الفاتورة.
+select is(
+  (public.decide_review('a7555555-0000-4000-8000-000000000011', 'reject', 'مش صح'))->>'status',
+  'decided',
+  'رفض العملية الأولى → decided'
+);
+
+select is(
+  (select status from public.review_queue
+   where op_id = 'a7555555-0000-4000-8000-000000000012'),
+  'rejected',
+  'اللاحقة اتقفلت معاها (cascade)'
+);
+
+reset role;
+select * from finish();
+rollback;

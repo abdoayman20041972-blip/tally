@@ -20,6 +20,8 @@ export interface SaleMobileBarProps {
   onNote: (value: string) => void;
   onSaveNote: () => void;
   onPay: () => void;
+  /** قفل المراجعة: العملية مستنية قرار المالك، فالفاتورة ما تتقفلش من هنا (ع-6). */
+  locked: boolean;
 }
 
 export function SaleMobileBar({
@@ -33,6 +35,7 @@ export function SaleMobileBar({
   onNote,
   onSaveNote,
   onPay,
+  locked,
 }: SaleMobileBarProps) {
   return (
     <>
@@ -60,7 +63,12 @@ export function SaleMobileBar({
             onBlur={onSaveNote}
           />
         </label>
-        <Button onClick={onPay} disabled={lines.length === 0}>
+        {locked ? (
+          <p className="sale__message" role="status">
+            {t('saleUnderReview')}
+          </p>
+        ) : null}
+        <Button onClick={onPay} disabled={lines.length === 0 || locked}>
           {t('saleFinish')}
         </Button>
       </Sheet>

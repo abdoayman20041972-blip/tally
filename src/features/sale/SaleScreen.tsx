@@ -250,6 +250,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
         onNote={setNoteDraft}
         onSaveNote={() => void handleSaveNote()}
         onPay={() => setPayOpen(true)}
+        locked={locked}
       />
 
       {sale ? (
