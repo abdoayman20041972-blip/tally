@@ -133,7 +133,11 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
       }
       if (!saleId) return;
       const later = await listOpsForSale(tx, saleId);
-      const chain = later.filter((next) => next.status === 'blocked' || next.status === 'queued');
+      // `review` معاهم: العملية اللي بعدها ممكن تكون دخلت المراجعة هي كمان قبل
+      // ما القرار ده يوصل، ولو ما اتشالتش بتفضل معلّقة على فاتورة اترفضت.
+      const chain = later.filter(
+        (next) => next.status === 'blocked' || next.status === 'queued' || next.status === 'review',
+      );
       // بالعكس: آخر عملية هي اللي بتترجع الأول، فكل مصالحة تلاقي لقطتها.
       for (const next of [...chain].reverse()) {
         await reconcileOp(tx, next, null);

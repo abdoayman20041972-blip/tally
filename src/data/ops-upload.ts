@@ -148,8 +148,13 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
   // (2) حارس الترتيب: اللي ورا عملية في المراجعة بيتحجز (بند 5).
   await gateBlockedOps(deps.db);
   const ops = await listQueued(deps.db);
+  // الفواتير اللي دخلت المراجعة في الدورة دي: اللي بعدها اتحجز في القاعدة، لكن
+  // اللقطة فوق اتعملت قبل الحجز — فبنعدّيها هنا بدل ما تترفع وراها في نفس الدورة.
+  const blockedSales = new Set<string>();
 
   for (const op of ops) {
+    const saleId = typeof op.payload.sale_id === 'string' ? op.payload.sale_id : null;
+    if (saleId && blockedSales.has(saleId)) continue;
     if (op.attempts >= MAX_OP_ATTEMPTS) {
       // فشل نهائي = مصالحة زي الرفض: القيمة المتفائلة ما تفضلش حقيقة على الجهاز.
       await settle(deps.db, op, 'failed', op.lastError ?? 'max-attempts', null);
@@ -217,11 +222,8 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       await settle(deps.db, op, 'review', reason, current);
       // مش فشل: العملية اتحفظت للمالك، والطابور بيكمّل — بس مش على نفس
       // الفاتورة: اللي بعدها بيتحجز لحد القرار (بند 5).
-      await blockLaterForSale(
-        deps.db,
-        typeof op.payload.sale_id === 'string' ? op.payload.sale_id : null,
-        op.opId,
-      );
+      await blockLaterForSale(deps.db, saleId, op.opId);
+      if (saleId) blockedSales.add(saleId);
       markUploadOk();
       result.review += 1;
       continue;
