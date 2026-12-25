@@ -36,9 +36,7 @@ function rejectKey(problem: string): keyof Messages {
   const camel = problem
     .split('_')
     .filter(Boolean)
-    .map((part, index) =>
-      index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1),
-    )
+    .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
     .join('');
   const key = `reject${camel.charAt(0).toUpperCase()}${camel.slice(1)}` as keyof Messages;
   return (key in ar ? key : 'editUnknownError') as keyof Messages;
