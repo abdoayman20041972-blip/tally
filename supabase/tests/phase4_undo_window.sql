@@ -6,7 +6,7 @@
 -- بيخلي «تعديل بعد المهلة» يعدّي من غير ما حد ياخد باله.
 begin;
 set search_path = public, extensions;
-select plan(10);
+select plan(11);
 
 insert into public.shops (id, name) values
   ('a5a5a5a5-0000-4000-8000-000000000001', 'shop-p4-window');
@@ -383,6 +383,33 @@ select is(
 );
 
 reset role;
+
+-- ---------- حمولة شكلها غلط بترفض بدل ما تعلّق الطابور (بند 1) ----------
+select is(
+  public.validate_edit_operation(
+    'a5a5a5a5-0000-4000-8000-000000000001',
+    'e5e5e5e5-0000-4000-8000-000000000001',
+    'owner',
+    'edit_sale',
+    jsonb_build_object(
+      'kind', 'edit_sale',
+      'op_id', gen_random_uuid(),
+      'performed_at', now(),
+      'sale_id', 'd5d5d5d5-0000-4000-8000-000000000001',
+      'device_code', 'C1',
+      'base_snapshot', public.test_window_base('d5d5d5d5-0000-4000-8000-000000000001'),
+      'lines', jsonb_build_array(jsonb_build_object(
+        'line_id', 'd5d5d5d5-0000-4000-8000-000000000011',
+        'product_id', 'b5b5b5b5-0000-4000-8000-000000000001',
+        'qty', 1000, 'unit', 'kg', 'price', 10000, 'original_price', 10000,
+        'removed', false)),
+      'total', 10000, 'paid_cash', 'abc', 'on_credit', 0,
+      'customer_id', null, 'settle', 'credit'
+    )
+  ),
+  'bad_payload',
+  'paid_cash غير رقمي → bad_payload مش استثناء بيعلّق الطابور'
+);
 
 select * from finish();
 rollback;

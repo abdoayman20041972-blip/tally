@@ -775,14 +775,16 @@ begin
       return 'lines_incomplete';
     end if;
 
-    v_paid := coalesce((p_payload->>'paid_cash')::int, v_sale.paid_cash);
-    v_credit := coalesce((p_payload->>'on_credit')::int, v_sale.on_credit);
+    -- الفحص قبل التحويل: `::int` على "abc" أو 1.5 كان بيرمي استثناء ويعلّق
+    -- طابور الجهاز بدل ما يرفض (مراجعة ميوز، عالي-7).
     if p_payload ? 'paid_cash' and not public.is_valid_piastres(p_payload->'paid_cash', 0, 100000000) then
       return 'bad_payload';
     end if;
     if p_payload ? 'on_credit' and not public.is_valid_piastres(p_payload->'on_credit', 0, 100000000) then
       return 'bad_payload';
     end if;
+    v_paid := coalesce((p_payload->>'paid_cash')::int, v_sale.paid_cash);
+    v_credit := coalesce((p_payload->>'on_credit')::int, v_sale.on_credit);
     if p_payload ? 'total' and jsonb_typeof(p_payload->'total') <> 'null' then
       if not public.is_valid_piastres(p_payload->'total', 0, 100000000) then
         return 'bad_payload';
@@ -879,12 +881,25 @@ begin
     if jsonb_typeof(p_payload->'base_rev') <> 'number' then
       return 'bad_payload';
     end if;
+    -- رقم عشري أو أكبر من int كان بيرمي استثناء جوه التحقق (مراجعة ميوز، عالي-7).
+    if (p_payload->>'base_rev') !~ '^[0-9]{1,9}$' then
+      return 'bad_payload';
+    end if;
     if (p_payload->>'base_rev')::int <> v_sale.rev then
       return 'sale_rev_conflict';
     end if;
   end if;
   v_base := p_payload->'base_snapshot';
   if v_base is null or jsonb_typeof(v_base) <> 'object' then
+    return 'bad_payload';
+  end if;
+  -- حقول اللقطة لازم تكون أرقام صحيحة، وإلا التحويل بيرمي (مراجعة ميوز، عالي-7).
+  if not (
+    coalesce(v_base->>'rev', '') ~ '^[0-9]{1,9}$'
+    and coalesce(v_base->>'total', '') ~ '^[0-9]{1,9}$'
+    and coalesce(v_base->>'paid_cash', '') ~ '^[0-9]{1,9}$'
+    and coalesce(v_base->>'on_credit', '') ~ '^[0-9]{1,9}$'
+  ) then
     return 'bad_payload';
   end if;
   v_digest := public.sale_lines_digest(v_sale_id);
@@ -956,6 +971,11 @@ begin
     return 'late_arrival';
   end if;
   return null;
+exception when others then
+  -- شبكة أمان (مراجعة ميوز، عالي-7): أي استثناء شكلي — تحويل uuid أو رقم غلط —
+  -- كان بيلغي المعاملة كلها بما فيها صف `applied_ops`، فالجهاز يعيد المحاولة
+  -- بلا نهاية والعملية تعلّق. الرفض النظيف بيخرج من الطابور.
+  return 'bad_payload';
 end;
 $$;
 
