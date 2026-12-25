@@ -45,7 +45,7 @@ export interface ReportsSource {
   customers(): Promise<{ id: string; name: string }[]>;
   statement(customerId: string, from: string, to: string): Promise<Statement | null>;
   recordCount(input: StockCountInput): Promise<string>;
-  ack(month: string): Promise<string>;
+  ack(month: string, supersedesId?: string | null): Promise<string>;
 }
 
 /** «النهاردة» بتوقيت القاهرة — التاريخ التجاري مش تاريخ UTC. */
@@ -192,5 +192,5 @@ export const reportsSource: ReportsSource = {
   },
 
   recordCount: recordStockCount,
-  ack: (month) => setOpeningZeroAck(month),
+  ack: (month, supersedesId) => setOpeningZeroAck(month, supersedesId ?? null),
 };

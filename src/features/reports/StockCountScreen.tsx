@@ -231,7 +231,7 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
         today={today}
         onDone={() => void load()}
       />
-      <CountHistory counts={history} pending={pending} />
+      <CountHistory counts={counts} pending={pending} />
       <Dialog
         open={warning !== null}
         title={t('countWarnTitle')}
