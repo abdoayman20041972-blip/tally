@@ -15,6 +15,7 @@ import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
 import { monthLabel } from '../../domain/report-copy';
 import {
+  daysBetweenDates,
   defaultCountMonth,
   monthEnd,
   pickCountForMonth,
@@ -31,12 +32,6 @@ interface DraftLine {
   qty: string;
   value: string;
   counted: boolean;
-}
-
-function daysBetween(left: string, right: string): number {
-  const start = new Date(`${left}T00:00:00Z`).getTime();
-  const end = new Date(`${right}T00:00:00Z`).getTime();
-  return Math.round(Math.abs(start - end) / 86400000);
 }
 
 export function StockCountScreen({ source }: { source: ReportsSource }) {
@@ -92,6 +87,7 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
 
   const total = stockValue(Number(liveValue || '0'), lines);
   const accepted = pickCountForMonth(counts, month);
+  const history = [...counts].sort((left, right) => (left.countedAt < right.countedAt ? 1 : -1));
 
   const update = (productId: string, patch: Partial<DraftLine>) =>
     setDraft((current) => ({
@@ -104,7 +100,7 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
     for (const line of lines) {
       if (line.value === 0 && line.qty > 0) out.push(t('countWarnZeroValue'));
     }
-    if (daysBetween(countedAt, monthEnd(month)) > 3) out.push(t('countWarnFarDate'));
+    if (daysBetweenDates(countedAt, monthEnd(month)) > 3) out.push(t('countWarnFarDate'));
     return [...new Set(out)];
   }
 
@@ -158,7 +154,6 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
       <div className="card">
         <Field label={t('reportsMonth')} type="month" value={month} onChange={setMonth} />
         <Field label={t('countDate')} type="date" value={countedAt} onChange={setCountedAt} />
-        <p className="muted">{t('countMonthHint', { month: monthLabel(month) })}</p>
       </div>
       <div className="card">
         <h2 className="card__title">{t('countLive')}</h2>

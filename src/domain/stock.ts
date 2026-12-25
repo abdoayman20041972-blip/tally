@@ -203,6 +203,13 @@ export function isPartialCount(linesCount: number, activeProducts: number): bool
   return linesCount < activeProducts;
 }
 
+/** عدد الأيام بين تاريخين `YYYY-MM-DD` (بالقيمة المطلقة). */
+export function daysBetweenDates(left: string, right: string): number {
+  const start = new Date(`${left}T00:00:00Z`).getTime();
+  const end = new Date(`${right}T00:00:00Z`).getTime();
+  return Math.round(Math.abs(start - end) / 86400000);
+}
+
 /**
  * افتراضي شاشة الجرد: الشهر اللي فات في أول 5 أيام من الشهر، وإلا الشهر الجاري
  * (بند 3) — لأن الجرد بيتعمل غالبًا في بداية الشهر عن اللي فات.

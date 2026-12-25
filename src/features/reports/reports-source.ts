@@ -10,19 +10,17 @@ import { readSyncStatus } from '../../data/repos/sync-status';
 import { listProducts, type ProductRow } from '../../data/repos/products';
 import { listCustomers } from '../../data/repos/customers';
 import {
-  readAcks,
   readBadDates,
   readCashFlow,
-  readCounts,
   readCreditTotal,
   readDebts,
   readExpensesTotal,
   readPurchasesTotal,
-  readQueueState,
   readRetroAdjustments,
   readSalesTotal,
   readWaste,
 } from '../../data/repos/report-data';
+import { readAcks, readCounts, readQueueState } from '../../data/repos/stock-read';
 import {
   listPendingStockCounts,
   recordStockCount,
