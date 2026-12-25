@@ -47,7 +47,10 @@ async function pingPowerSync() {
 
 async function record(ok, detail) {
   const dbUrl = requireEnv('PING_DB_URL');
-  const token = requireEnv('PING_TOKEN');
+  // لكل مصدر توكنه: provision بيزرع هاش ping_token لمصدر supabase وهاش
+  // ping_token_ps لمصدر powersync، وrecord_service_ping بيقارن التوكن بهاش
+  // المصدر اللي جاي في الوسيط الأول. توكن واحد للاتنين = نبض PowerSync فاشل.
+  const token = requireEnv(source === 'powersync' ? 'PING_TOKEN_PS' : 'PING_TOKEN');
   registerSecret(token);
   registerSecret(dbUrl);
   await query(

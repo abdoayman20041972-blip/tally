@@ -45,7 +45,7 @@ async function recordRun(cfg, status, tag, error, { required = true } = {}) {
   }
 }
 
-async function buildManifest(cfg, session, startedAt, dumpPath) {
+async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
   const dump = await readFile(dumpPath);
   const dumpSha256 = sha256Hex(dump);
   log(`backup: dump ${dump.length} bytes sha256=${dumpSha256}`);
@@ -98,9 +98,7 @@ async function buildManifest(cfg, session, startedAt, dumpPath) {
         tag: name,
         sha256_dump: dumpSha256,
         bytes_dump: dump.length,
-        dump_command:
-          'pg_dump --format=custom --no-owner --no-privileges --snapshot=<exported> ' +
-          '--schema=public --schema=auth --schema=supabase_migrations',
+        dump_command: dumpCommand,
         scopes: ['public', 'auth (users+identities; sessions/tokens/MFA data excluded)', 'supabase_migrations'],
       },
       source: {
@@ -157,9 +155,12 @@ async function main() {
   try {
     log(`backup: snapshot ${session.snapshotId}`);
     // كل جداول auth ما عدا users وidentities: بياناتها ما بتتحطش في الأرشيف.
+    // relkind: جدول عادي أو مقسّم أو matview — أي حاجة ليها بيانات في auth
+    // ومش users/identities بتخرج من الأرشيف. جدول مقسّم بيطلع بـ'p'، ولو
+    // القايمة اتقصرت على 'r' كان هيدخل بياناته.
     const authTables = (await session.query(
       `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-        where n.nspname = 'auth' and c.relkind = 'r' order by 1`,
+        where n.nspname = 'auth' and c.relkind in ('r', 'p', 'm') order by 1`,
     )).map(([name]) => name);
     const authDataExclusions = authTables
       .filter((name) => !['users', 'identities'].includes(name))
@@ -168,9 +169,7 @@ async function main() {
 
     dumpPath = path.join(work, 'dump.pgcustom');
     await rm(dumpPath, { force: true });
-    await run(
-      'pg_dump',
-      [
+    const dumpArgs = [
         cfg.dbUrl,
         '--format=custom',
         '--no-owner',
@@ -184,10 +183,14 @@ async function main() {
         ...authDataExclusions,
         '-f',
         dumpPath,
-      ],
-      { quiet: true },
-    );
-    built = await buildManifest(cfg, session, startedAt, dumpPath);
+    ];
+    await run('pg_dump', dumpArgs, { quiet: true });
+    // الأمر اللي بيتسجل في المانيفست هو اللي اتنفّذ فعلاً، بالاستثناءات بتاعته،
+    // من غير رابط الداتابيز (فيه باسورد) ومن غير مسار الملف.
+    const dumpCommand = ['pg_dump', ...dumpArgs]
+      .map((a) => (a === cfg.dbUrl ? '<db-url>' : a === dumpPath ? '<out>' : a))
+      .join(' ');
+    built = await buildManifest(cfg, session, startedAt, dumpPath, dumpCommand);
   } finally {
     await session.finish().catch(() => {});
   }

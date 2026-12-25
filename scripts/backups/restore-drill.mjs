@@ -58,19 +58,19 @@ async function capabilityCheck() {
 }
 
 // القايمة اللي بتتعطّل في المسار الاحتياطي: كل جداول public (المفاتيح الخارجية
-// بتتنفّذ كتريجرز داخلية، فتعطيل التريجرز العادية مش كفاية) + identities.
+// بتتنفّذ كتريجرز داخلية، فتعطيل التريجرز العادية مش كفاية) + كل جداول auth،
+// لأن الأرشيف بيحمّل auth.users وauth.identities وتريجرز users في مشروع حقيقي
+// شغالة. القايمة من الكتالوج مش مكتوبة بإيد: جدول جديد (أو مقسّم) بيتغطى لوحده.
 async function listSeedTriggers() {
   const rows = await query(
     TARGET,
-    `select c.relname
+    `select n.nspname, c.relname
        from pg_class c
        join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind = 'r'
-      order by 1`,
+      where n.nspname in ('public', 'auth') and c.relkind in ('r', 'p')
+      order by 1, 2`,
   );
-  const out = rows.map(([table]) => ({ schema: 'public', table }));
-  out.push({ schema: 'auth', table: 'identities' });
-  return out;
+  return rows.map(([schema, table]) => ({ schema, table }));
 }
 
 async function applyMigrations(manifest) {
@@ -112,7 +112,7 @@ async function emptyPublicTables() {
   const rows = await query(
     TARGET,
     `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind = 'r' order by 1`,
+      where n.nspname = 'public' and c.relkind in ('r', 'p') order by 1`,
     { env: { PGOPTIONS: '' } },
   );
   const names = rows.map(([n]) => `public."${n}"`);
@@ -127,15 +127,23 @@ async function emptyPublicTables() {
 async function restoreData(dumpPath, { disableTriggers }) {
   const env = NO_REPLICA ? { PGOPTIONS: '' } : { PGOPTIONS };
   // في المسار الاحتياطي مفيش replica، فمفاتيح auth الخارجية شغالة وترتيب
-  // الأرشيف بيكسر (identities قبل users). بنعطّل تريجرز الجدولين وقت التحميل
+  // الأرشيف بيكسر (identities قبل users). بنعطّل تريجرز الجداول وقت التحميل
   // وبعدين نرجّعها.
-  if (NO_REPLICA) {
-    for (const t of disableTriggers ?? []) {
-      await query(TARGET, `alter table ${t.schema}.${t.table} disable trigger all`, { env: { PGOPTIONS: '' } });
-    }
-    log(`drill: disabled triggers on ${disableTriggers.length} table(s) (fallback)`);
-  }
+  //
+  // التعطيل جوه الـtry: لو `alter table` فشل في نص القايمة، الجداول اللي
+  // اتعطّلت قبله بترجع في finally. ولما الإرجاع نفسه يفشل على جدول، بيكمّل
+  // الباقي وبيبلّغ — مش بيقف عند أول خطأ ويسيب الباقي معطّل وبيغطي على خطأ
+  // التحميل الأصلي.
+  const disabled = [];
+  let loadError = null;
   try {
+    if (NO_REPLICA) {
+      for (const t of disableTriggers ?? []) {
+        await query(TARGET, `alter table ${t.schema}.${t.table} disable trigger all`, { env: { PGOPTIONS: '' } });
+        disabled.push(t);
+      }
+      log(`drill: disabled triggers on ${disabled.length} table(s) (fallback)`);
+    }
     await run(
       'pg_restore',
       [
@@ -166,11 +174,26 @@ async function restoreData(dumpPath, { disableTriggers }) {
       { quiet: true, env },
     );
     log('drill: public data restored (schema scope, sequences included)');
+  } catch (e) {
+    loadError = e;
+    throw e;
   } finally {
-    if (NO_REPLICA) {
-      for (const t of disableTriggers) {
+    const failures = [];
+    for (const t of [...disabled].reverse()) {
+      try {
         await query(TARGET, `alter table ${t.schema}.${t.table} enable trigger all`, { env: { PGOPTIONS: '' } });
+      } catch (e) {
+        failures.push(`${t.schema}.${t.table}: ${e.message}`);
       }
+    }
+    if (disabled.length) {
+      log(`drill: re-enabled triggers on ${disabled.length - failures.length}/${disabled.length} table(s)`);
+    }
+    if (failures.length) {
+      log(`drill: FAILED to re-enable triggers on ${failures.length} table(s): ${failures.join('; ')}`);
+      // لو التحميل نفسه فشل، الخطأ الأصلي هو اللي بيطلع؛ التعطيل المتبقي
+      // بيتسجل في اللوج ومش بيغطي عليه.
+      if (!loadError) throw new Error(`triggers left disabled on ${failures.join('; ')}`);
     }
   }
 }
