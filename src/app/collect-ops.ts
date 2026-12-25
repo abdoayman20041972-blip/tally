@@ -7,7 +7,7 @@ import { submitOp } from '../data/write-gate';
 import { readDeviceCode } from '../data/repos/device';
 import { currentUserId } from '../data/repos/identity';
 import { currentShopId } from '../data/repos/op-log';
-import { nextSeqFor } from '../data/repos/receipt-counter';
+import { nextSeqFor, peekSeq } from '../data/repos/receipt-counter';
 import { adjustedTotal, openingBalance } from '../data/repos/customer-ledger';
 import { businessDate } from '../domain/report';
 import { nextSeq } from '../domain/receipt';
@@ -83,5 +83,5 @@ export async function voidCollection(input: { entryId: string; reason: string })
 export async function peekNextSeq(): Promise<{ deviceCode: string; date: string; seq: number }> {
   const deviceCode = readDeviceCode();
   const date = businessDate(new Date());
-  return { deviceCode, date, seq: nextSeq(await nextSeqFor(deviceCode, date)) };
+  return { deviceCode, date, seq: nextSeq(await peekSeq(deviceCode, date)) };
 }

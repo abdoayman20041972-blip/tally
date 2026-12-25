@@ -12,7 +12,7 @@ import { submitOp } from '../data/write-gate';
 import { readDeviceCode } from '../data/repos/device';
 import { currentUserId } from '../data/repos/identity';
 import { currentShopId } from '../data/repos/op-log';
-import { nextSeqFor, setCounter } from '../data/repos/receipt-counter';
+import { nextSeqFor, peekSeq, setCounter } from '../data/repos/receipt-counter';
 import { balance as ledgerBalance } from '../data/repos/customer-ledger';
 import { getSale, listLines } from '../data/repos/sales';
 import { businessDate } from '../domain/report';
@@ -253,5 +253,5 @@ export async function finalizeSale(input: FinalizeInput): Promise<{ total: numbe
 export async function peekNextSeq(): Promise<{ deviceCode: string; date: string; seq: number }> {
   const deviceCode = readDeviceCode();
   const date = businessDate(new Date());
-  return { deviceCode, date, seq: nextSeq(await nextSeqFor(deviceCode, date)) };
+  return { deviceCode, date, seq: nextSeq(await peekSeq(deviceCode, date)) };
 }

@@ -33,6 +33,7 @@ import type { SaleLineRow } from '../../data/repos/sales';
 import type { ProductRow } from '../../data/repos/products';
 import { errorCodeKey } from './sale-errors';
 import { qtyForAdd } from './sale-add-qty';
+import { useSaleRev } from './use-sale-rev';
 
 const UNDO_MS = 5000;
 
@@ -105,6 +106,8 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     }
   }, [reload, source]);
 
+  const { nextRev, bumpRev } = useSaleRev(sale);
+
   const handleAdd = useCallback(async () => {
     if (!saleId || !sale || !selected) return;
     const picked = qtyForAdd(mode, numpad.text, selected.unit as Unit, selected.price);
@@ -124,8 +127,9 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
         qty,
         price: selected.price,
         originalPrice: selected.price,
-        baseRev: sale.rev,
+        baseRev: nextRev(),
       });
+      bumpRev();
       setNumpad(reset());
       await refreshLines(saleId);
     } catch (error) {
@@ -138,7 +142,8 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const handleRemove = useCallback(
     async (line: SaleLineRow) => {
       if (!saleId || !sale) return;
-      await source.updateLine({ saleId, lineId: line.id, baseRev: sale.rev, removed: true });
+      await source.updateLine({ saleId, lineId: line.id, baseRev: nextRev(), removed: true });
+      bumpRev();
       await refreshLines(saleId);
       setUndo({ lineId: line.id, name: line.name_snapshot });
       if (undoTimer.current) window.clearTimeout(undoTimer.current);
@@ -150,20 +155,22 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const handleUndo = useCallback(async () => {
     if (!saleId || !sale || !undo) return;
     if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    await source.updateLine({ saleId, lineId: undo.lineId, baseRev: sale.rev, removed: false });
+    await source.updateLine({ saleId, lineId: undo.lineId, baseRev: nextRev(), removed: false });
+    bumpRev();
     setUndo(null);
     await refreshLines(saleId);
   }, [refreshLines, sale, saleId, source, undo]);
 
   const handleSaveNote = useCallback(async () => {
     if (!saleId || !sale) return;
-    await source.setNote({ saleId, baseRev: sale.rev, note: noteDraft.trim() || null });
+    await source.setNote({ saleId, baseRev: nextRev(), note: noteDraft.trim() || null });
+    bumpRev();
     await refreshLines(saleId);
   }, [noteDraft, refreshLines, sale, saleId, source]);
 
   const handleVoid = useCallback(async () => {
     if (!saleId || !sale) return;
-    await source.voidSale({ saleId, baseRev: sale.rev, reason: 'mistake' });
+    await source.voidSale({ saleId, baseRev: nextRev(), reason: 'mistake' });
     await reload(null);
   }, [reload, sale, saleId, source]);
 

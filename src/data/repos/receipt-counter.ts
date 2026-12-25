@@ -6,7 +6,6 @@
  * فاتورة بكرة لازم يبدأ من 1 مش يكمّل على رقم النهاردة.
  */
 import { getDb } from '../db';
-import { maxDaySeq } from './sales';
 import { nextSeq } from '../../domain/receipt';
 
 /** آخر تسلسل محفوظ للجهاز في اليوم ده (0 لو مفيش). */
@@ -43,14 +42,64 @@ export async function setCounter(input: {
  * في نفس اليوم من الفواتير المحلية والمتزامنة) + 1. الاستعادة بعد مسح التخزين
  * بتمشي من هنا، فمفيش رقم بيتكرر.
  */
+/** الرقم اللي الفاتورة الجاية هتاخده — قراءة بس، من غير حجز (للعرض). */
+export async function peekSeq(
+  deviceCode: string,
+  openedDate: string,
+  shopId?: string,
+): Promise<number> {
+  const db = getDb();
+  const stored = await db.getOptional<{ last_seq: number }>(
+    'SELECT last_seq FROM local_receipt_counter WHERE device_code = ? AND opened_date = ?',
+    [deviceCode, openedDate],
+  );
+  const seen = await db.getOptional<{ max_seq: number | null }>(
+    shopId
+      ? `SELECT max(day_seq) AS max_seq FROM sales
+         WHERE shop_id = ? AND owner_device_code = ? AND opened_date = ?`
+      : `SELECT max(day_seq) AS max_seq FROM sales
+         WHERE owner_device_code = ? AND opened_date = ?`,
+    shopId ? [shopId, deviceCode, openedDate] : [deviceCode, openedDate],
+  );
+  return nextSeq(Math.max(stored?.last_seq ?? 0, seen?.max_seq ?? 0));
+}
+
 export async function nextSeqFor(
   deviceCode: string,
   openedDate: string,
   shopId?: string,
 ): Promise<number> {
-  const [stored, maxSeen] = await Promise.all([
-    readCounter(deviceCode, openedDate),
-    maxDaySeq(deviceCode, openedDate, shopId),
-  ]);
-  return nextSeq(Math.max(stored, maxSeen));
+  const db = getDb();
+  // الحجز في معاملة واحدة: قراءة ثم إرسال ثم `setCounter` بخطوة منفصلة كانت
+  // بتسمح لفتحتين متزامنتين ياخدوا نفس الرقم (مراجعة ميوز، ع-20).
+  //
+  // الرقم المحجوز بيتحرق لو الفتح فشل، وده مقصود: رقمين لنفس الفاتورة شيء
+  // ما يتشرحش لعميل ولا لمفتش، وفجوة في الترقيم فاتورة ما حصلتش. الفجوة
+  // بتظهر في ملخص اليوم بدل ما تكون صامتة.
+  let reserved = 0;
+  await db.writeTransaction(async (tx) => {
+    const stored = await tx.getOptional<{ last_seq: number }>(
+      'SELECT last_seq FROM local_receipt_counter WHERE device_code = ? AND opened_date = ?',
+      [deviceCode, openedDate],
+    );
+    const seen = await tx.getOptional<{ max_seq: number | null }>(
+      shopId
+        ? `SELECT max(day_seq) AS max_seq FROM sales
+           WHERE shop_id = ? AND owner_device_code = ? AND opened_date = ?`
+        : `SELECT max(day_seq) AS max_seq FROM sales
+           WHERE owner_device_code = ? AND opened_date = ?`,
+      shopId ? [shopId, deviceCode, openedDate] : [deviceCode, openedDate],
+    );
+    const seq = nextSeq(Math.max(stored?.last_seq ?? 0, seen?.max_seq ?? 0));
+    await tx.execute(
+      'DELETE FROM local_receipt_counter WHERE device_code = ? AND opened_date = ?',
+      [deviceCode, openedDate],
+    );
+    await tx.execute(
+      'INSERT INTO local_receipt_counter (id, device_code, opened_date, last_seq) VALUES (?, ?, ?, ?)',
+      [crypto.randomUUID(), deviceCode, openedDate, seq],
+    );
+    reserved = seq;
+  });
+  return reserved;
 }
