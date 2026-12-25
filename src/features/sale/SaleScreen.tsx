@@ -168,7 +168,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   const handleVoid = useCallback(async () => {
     if (!saleId || !sale) return;
-    if (!window.confirm(t('saleVoidConfirm'))) return;
     try {
       await source.voidSale({ saleId, baseRev: nextRev(), reason: 'mistake' });
       await reload(null);

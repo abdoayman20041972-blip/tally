@@ -2,6 +2,7 @@
  * عمود الفاتورة في شاشة البيع (بند 6): الأسطر، الـUndo، الملاحظة، الإجمالي،
  * والإتمام/الإلغاء. عرض بس — الحالة والكتابة في `SaleScreen`.
  */
+import { useEffect, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
@@ -38,6 +39,11 @@ export function SaleInvoiceColumn({
   onVoid,
   onPay,
 }: SaleInvoiceColumnProps) {
+  // إلغاء الفاتورة بخطوتين: أول ضغطة بتسلّح، والتانية بتنفّذ (ع-12).
+  const [askVoid, setAskVoid] = useState(false);
+  // أي تغيير في إجمالي الفاتورة بيلغي التسليح، فما بتبقاش ضغطة واحدة على فاتورة تانية.
+  useEffect(() => setAskVoid(false), [total]);
+
   return (
     <section className="sale__invoice" aria-label={t('saleLines')}>
       {locked ? <p className="sale__locked">{t('saleLockedHint')}</p> : null}
@@ -95,8 +101,12 @@ export function SaleInvoiceColumn({
       </div>
 
       <div className="sale__actions">
-        <Button variant="ghost" onClick={onVoid} disabled={busy || locked}>
-          {t('saleVoid')}
+        <Button
+          variant="ghost"
+          onClick={() => (askVoid ? onVoid() : setAskVoid(true))}
+          disabled={busy || locked}
+        >
+          {askVoid ? t('saleVoidConfirm') : t('saleVoid')}
         </Button>
         <Button size="lg" onClick={onPay} disabled={busy || locked || lines.length === 0}>
           {t('saleFinish')}

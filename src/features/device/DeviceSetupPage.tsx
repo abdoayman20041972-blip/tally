@@ -5,6 +5,7 @@
  * أي بيع (رقم الفاتورة محجوز على السيرفر). الشاشة بتقترح أول كود فاضي وبتقول
  * «مستني موافقة» لو رجع review.
  */
+import { useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
@@ -12,6 +13,10 @@ import { useDeviceSetup } from './useDeviceSetup';
 
 export function DeviceSetupPage() {
   const setup = useDeviceSetup();
+  // تغيير كود مسجّل بيغيّر الجهاز اللي بياخد أرقام الفواتير: تأكيد بخطوتين،
+  // من غير نوافذ المتصفح الأصلية (ممنوعة في المشروع).
+  const [askChange, setAskChange] = useState(false);
+  const needsConfirm = setup.saved !== null && setup.code !== setup.saved;
   return (
     <div className="page">
       <section className="card">
@@ -33,8 +38,17 @@ export function DeviceSetupPage() {
             {setup.message}
           </p>
         ) : null}
-        <Button onClick={() => void setup.save()} loading={setup.busy}>
-          {t('deviceSave')}
+        <Button
+          onClick={() => {
+            if (needsConfirm && !askChange) {
+              setAskChange(true);
+              return;
+            }
+            void setup.save();
+          }}
+          loading={setup.busy}
+        >
+          {needsConfirm && askChange ? t('deviceChangeConfirm') : t('deviceSave')}
         </Button>
       </section>
     </div>

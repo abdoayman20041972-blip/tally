@@ -81,10 +81,6 @@ export function useDeviceSetup() {
   }, [load]);
 
   const save = useCallback(async () => {
-    // تغيير كود مسجّل بيغيّر الجهاز اللي بياخد أرقام الفواتير — يتأكد الأول.
-    if (state.saved && state.code !== state.saved && !window.confirm(t('deviceChangeConfirm'))) {
-      return;
-    }
     if (!CODE.test(state.code)) {
       setState((prev) => ({ ...prev, message: t('deviceCodeHint') }));
       return;
