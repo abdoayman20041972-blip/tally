@@ -92,7 +92,7 @@ export interface DemoSaleOptions {
 
 export function demoSaleSource(options: DemoSaleOptions = {}): SaleSource {
   const sale = { ...demoSale };
-  let lines = demoLines.map((line) => ({ ...line }));
+  const lines = demoLines.map((line) => ({ ...line }));
   const noop = async (): Promise<void> => undefined;
 
   return {

@@ -52,6 +52,11 @@ values
    jsonb_build_object('sale_id', 'a6555555-0000-4000-8000-000000000001'), 'pending',
    'a6555555-0000-4000-8000-000000000001', now() - interval '1 minute');
 
+-- صلاحية تعديل السعر: الافتراضي للكاشير مسموح (seed_cashier_permissions)،
+-- فبنسحبها هنا عشان مسار المراجعة (ع-2) يتحقق فعلاً.
+update public.cashier_permissions set allowed = false
+ where shop_id = 'a5555555-5555-4555-8555-555555555551' and action = 'edit_line_price';
+
 -- بصمة الأسطر: نفس صيغة 0047، متعرّفة هنا لأن الدالة مسحوبة من authenticated.
 create function pg_temp.g_digest(p_sale uuid) returns text language sql stable as $$
   select encode(extensions.digest(coalesce(string_agg(
