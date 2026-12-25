@@ -586,7 +586,8 @@ select is(
 select is(
   (select count(*)::int from public.entity_revisions
     where shop_id = 'a5555555-5555-4555-8555-555555555555'
-      and entity_type = 'supplier'),
+      and entity_type = 'supplier'
+      and entity_id = 'a1000000-0000-4000-8000-000000000001'),
   2,
   'سجل مراجعات المورد اتكتب مرة للإنشاء ومرة للتعديل'
 );
