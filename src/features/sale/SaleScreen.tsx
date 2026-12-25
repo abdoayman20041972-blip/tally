@@ -137,7 +137,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     } finally {
       setBusy(false);
     }
-  }, [mode, numpad.text, refreshLines, sale, saleId, selected, source]);
+  }, [bumpRev, mode, nextRev, numpad.text, refreshLines, sale, saleId, selected, source]);
 
   const handleRemove = useCallback(
     async (line: SaleLineRow) => {
@@ -149,7 +149,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
       if (undoTimer.current) window.clearTimeout(undoTimer.current);
       undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
     },
-    [refreshLines, sale, saleId, source],
+    [bumpRev, nextRev, refreshLines, sale, saleId, source],
   );
 
   const handleUndo = useCallback(async () => {
@@ -159,20 +159,20 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     bumpRev();
     setUndo(null);
     await refreshLines(saleId);
-  }, [refreshLines, sale, saleId, source, undo]);
+  }, [bumpRev, nextRev, refreshLines, sale, saleId, source, undo]);
 
   const handleSaveNote = useCallback(async () => {
     if (!saleId || !sale) return;
     await source.setNote({ saleId, baseRev: nextRev(), note: noteDraft.trim() || null });
     bumpRev();
     await refreshLines(saleId);
-  }, [noteDraft, refreshLines, sale, saleId, source]);
+  }, [bumpRev, nextRev, noteDraft, refreshLines, sale, saleId, source]);
 
   const handleVoid = useCallback(async () => {
     if (!saleId || !sale) return;
     await source.voidSale({ saleId, baseRev: nextRev(), reason: 'mistake' });
     await reload(null);
-  }, [reload, sale, saleId, source]);
+  }, [nextRev, reload, sale, saleId, source]);
 
   if (status === 'loading') return <Loading rows={4} />;
   if (status === 'error') {

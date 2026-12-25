@@ -6,7 +6,7 @@
  * كاذبة (مراجعة ميوز، ع-20). الهوك بيحتفظ بالـrev محليًا، بيتقدّم مع كل كتابة،
  * وبيسوّيه من صف السيرفر كل ما الصف يتغيّر — منفّذ أو مراجعة أو مرفوض.
  */
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { SaleRow } from '../../data/repos/sales';
 
 export interface SaleRev {
@@ -23,10 +23,10 @@ export function useSaleRev(sale: SaleRow | null): SaleRev {
     revRef.current = sale ? sale.rev : null;
   }, [sale]);
 
-  return {
-    nextRev: () => revRef.current ?? sale?.rev ?? 0,
-    bumpRev: () => {
-      if (revRef.current !== null) revRef.current += 1;
-    },
-  };
+  const nextRev = useCallback(() => revRef.current ?? sale?.rev ?? 0, [sale]);
+  const bumpRev = useCallback(() => {
+    if (revRef.current !== null) revRef.current += 1;
+  }, []);
+
+  return { nextRev, bumpRev };
 }
