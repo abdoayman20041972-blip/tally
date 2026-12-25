@@ -6,7 +6,7 @@
 -- بيخلي «تعديل بعد المهلة» يعدّي من غير ما حد ياخد باله.
 begin;
 set search_path = public, extensions;
-select plan(3);
+select plan(4);
 
 insert into public.shops (id, name) values
   ('a5a5a5a5-0000-4000-8000-000000000001', 'shop-p4-window');
@@ -125,6 +125,32 @@ select isnt(
   ),
   'past_window',
   'المالك بلا حد زمني → مش past_window'
+);
+
+-- (4) إلغاء فاتورة من غير صلاحية void_sale → permission_denied (بند 6).
+-- الاختبار ده كان في المصفوفة وبقى هنا: المحل هنا مستقل، فمفيش عملية تانية
+-- بتشارك نفس op_id ولا فاتورة سابقة بتغيّر النتيجة.
+update public.cashier_permissions set allowed = false
+where shop_id = 'a5a5a5a5-0000-4000-8000-000000000001' and action = 'void_sale';
+
+select is(
+  public.validate_edit_operation(
+    'a5a5a5a5-0000-4000-8000-000000000001',
+    'e5e5e5e5-0000-4000-8000-000000000002',
+    'cashier',
+    'void_sale',
+    jsonb_build_object(
+      'kind', 'void_sale',
+      'op_id', gen_random_uuid(),
+      'performed_at', now(),
+      'sale_id', 'd5d5d5d5-0000-4000-8000-000000000001',
+      'device_code', 'C1',
+      'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000001'),
+      'settle', 'credit'
+    )
+  ),
+  'permission_denied',
+  'إلغاء فاتورة من غير صلاحية void_sale → permission_denied'
 );
 
 select * from finish();
