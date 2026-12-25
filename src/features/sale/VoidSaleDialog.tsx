@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { Field } from '../../ui/Field';
+import { Select } from '../../ui/Select';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
@@ -26,7 +27,9 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone }: VoidSaleDialog
   const [credit, setCredit] = useState(0);
   const [balance, setBalance] = useState(0);
   const [reason, setReason] = useState('');
-  const [settle] = useState<Settle>('credit');
+  // التسوية كانت مقفولة على `credit` والحوار بيعرض «يرد نقدي» — وعد مش قابل
+  // للتنفيذ (مراجعة ميوز، عالي-18). الاختيار بقى بيد المالك.
+  const [settle, setSettle] = useState<Settle>('credit');
   const [refundText, setRefundText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +67,7 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone }: VoidSaleDialog
         baseRev: Number(loaded.sale.rev),
         baseSnapshot: baseSnapshotOf(loaded),
         settle,
-        refundAmount: refund.ok ? refund.piastres : 0,
+        refundAmount: settle === 'refund' && refund.ok ? refund.piastres : 0,
         reason: reason.trim() === '' ? null : reason.trim(),
         dependsOn: [],
       });
@@ -116,7 +119,25 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone }: VoidSaleDialog
         ) : null}
       </dl>
       {surplus > 0 ? (
-        <Field label={t('editSummaryRefund')} value={refundText} numeric onChange={setRefundText} />
+        <>
+          <Select
+            label={t('editSummaryCreditLeft')}
+            value={settle}
+            onChange={(value) => setSettle(value === 'refund' ? 'refund' : 'credit')}
+            options={[
+              { value: 'credit', label: t('editSummarySettleCredit') },
+              { value: 'refund', label: t('editSummarySettleRefund') },
+            ]}
+          />
+          {settle === 'refund' ? (
+            <Field
+              label={t('editSummaryRefund')}
+              value={refundText}
+              numeric
+              onChange={setRefundText}
+            />
+          ) : null}
+        </>
       ) : null}
       <Field label={t('voidReason')} value={reason} onChange={setReason} />
       {error ? <p className="field__error">{error}</p> : null}
