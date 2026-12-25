@@ -806,6 +806,32 @@ begin
     end if;
   end if;
 
+  -- ---------- تغيير العميل (بند 1): العميل الجديد لازم يكون عميل المحل ----------
+  -- قبل كده كان النوع ده بيعدّي من غير ما يقرا `customer_id` خالص: أي معرّف عميل
+  -- (حتى من محل تاني أو معرّف مش موجود) كان بيتقبل ويتبعت للتنفيذ.
+  if p_kind = 'change_customer' then
+    if jsonb_typeof(p_payload->'customer_id') = 'null'
+       or nullif(btrim(coalesce(p_payload->>'customer_id', '')), '') is null then
+      return 'bad_payload';
+    end if;
+    begin
+      v_customer_id := (p_payload->>'customer_id')::uuid;
+    exception when others then
+      return 'bad_payload';
+    end;
+    select * into v_customer_row
+    from public.customers c where c.id = v_customer_id and c.shop_id = p_shop;
+    if v_customer_row.id is null then
+      return 'bad_payload';
+    end if;
+    if v_customer_id = v_sale.customer_id then
+      return 'no_change';
+    end if;
+    v_customer := v_customer_id;
+    v_paid := v_sale.paid_cash;
+    v_credit := v_sale.on_credit;
+  end if;
+
   -- ---------- النافذة الزمنية ----------
   v_window := public.edit_window_state(p_shop, p_role, v_anchor, v_performed, v_received);
   if v_window = 'past_window' then
@@ -1235,16 +1261,16 @@ begin
   end if;
 
   -- ---------- الفائض: رصيد دائن أو رد نقدي (القسم 2) ----------
-  if v_customer is not null then
-    v_balance_after := public.customer_balance(p_shop, v_customer);
-  else
-    v_balance_after := 0;
-  end if;
-  v_surplus := greatest(0, -v_balance_after);
   v_surplus_customer := case
     when p_kind = 'change_customer' then v_old_customer
     else v_customer
   end;
+  if v_surplus_customer is not null then
+    v_balance_after := public.customer_balance(p_shop, v_surplus_customer);
+  else
+    v_balance_after := 0;
+  end if;
+  v_surplus := greatest(0, -v_balance_after);
   v_refund := coalesce((p_payload->>'refund_amount')::int, 0);
   if v_settle = 'refund' and v_refund > 0 then
     insert into public.sale_payments

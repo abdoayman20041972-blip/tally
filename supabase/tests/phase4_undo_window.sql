@@ -6,7 +6,7 @@
 -- بيخلي «تعديل بعد المهلة» يعدّي من غير ما حد ياخد باله.
 begin;
 set search_path = public, extensions;
-select plan(4);
+select plan(6);
 
 insert into public.shops (id, name) values
   ('a5a5a5a5-0000-4000-8000-000000000001', 'shop-p4-window');
@@ -157,6 +157,86 @@ select is(
   ),
   'permission_denied',
   'إلغاء فاتورة من غير صلاحية void_sale → permission_denied'
+);
+
+-- ---------- تغيير العميل: الفائض بيرد لصاحب الدين القديم (بند 4) ----------
+insert into public.customers (id, shop_id, name) values
+  ('c5c5c5c5-0000-4000-8000-000000000001', 'a5a5a5a5-0000-4000-8000-000000000001', 'قديم'),
+  ('c5c5c5c5-0000-4000-8000-000000000002', 'a5a5a5a5-0000-4000-8000-000000000001', 'جديد');
+
+-- فاتورة آجلة 100 جنيه على العميل القديم، ودفع 40 منها قبل التغيير.
+insert into public.sales
+  (id, shop_id, receipt_no, business_date, status, customer_id, owner_device_code,
+   finalized_at, total, paid_cash, on_credit, rev, created_by)
+values
+  ('d5d5d5d5-0000-4000-8000-000000000002', 'a5a5a5a5-0000-4000-8000-000000000001', 'W-2',
+   current_date, 'final', 'c5c5c5c5-0000-4000-8000-000000000001', 'C1',
+   now() - interval '10 minutes', 10000, 0, 10000, 0, 'e5e5e5e5-0000-4000-8000-000000000002');
+
+insert into public.sale_lines
+  (id, shop_id, sale_id, product_id, name_snapshot, unit, qty, original_price_snapshot,
+   price_snapshot, line_total)
+values
+  ('d5d5d5d5-0000-4000-8000-000000000012', 'a5a5a5a5-0000-4000-8000-000000000001',
+   'd5d5d5d5-0000-4000-8000-000000000002', 'b5b5b5b5-0000-4000-8000-000000000001',
+   'لحمة', 'kg', 1000, 10000, 10000, 10000);
+
+insert into public.customer_ledger
+  (id, shop_id, customer_id, amount, reason, ref_id, business_date, at, created_by)
+values
+  ('d5d5d5d5-0000-4000-8000-000000000031', 'a5a5a5a5-0000-4000-8000-000000000001',
+   'c5c5c5c5-0000-4000-8000-000000000001', 10000, 'sale_credit',
+   'd5d5d5d5-0000-4000-8000-000000000002', current_date, now() - interval '10 minutes',
+   'e5e5e5e5-0000-4000-8000-000000000002'),
+  ('d5d5d5d5-0000-4000-8000-000000000032', 'a5a5a5a5-0000-4000-8000-000000000001',
+   'c5c5c5c5-0000-4000-8000-000000000001', -4000, 'collection',
+   'd5d5d5d5-0000-4000-8000-0000000000aa', current_date, now() - interval '5 minutes',
+   'e5e5e5e5-0000-4000-8000-000000000002');
+
+select is(
+  public.validate_edit_operation(
+    'a5a5a5a5-0000-4000-8000-000000000001',
+    'e5e5e5e5-0000-4000-8000-000000000001',
+    'owner',
+    'change_customer',
+    jsonb_build_object(
+      'kind', 'change_customer',
+      'op_id', 'a5a5a5a5-0000-4000-8000-0000000000a1',
+      'performed_at', now(),
+      'sale_id', 'd5d5d5d5-0000-4000-8000-000000000002',
+      'device_code', 'C1',
+      'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000002'),
+      'customer_id', 'c5c5c5c5-0000-4000-8000-000000000002',
+      'settle', 'refund', 'refund_amount', 4000
+    )
+  ),
+  null,
+  'تغيير العميل لعميل من نفس المحل → مقبول'
+);
+
+select public.execute_edit_operation(
+  'a5a5a5a5-0000-4000-8000-000000000001',
+  'e5e5e5e5-0000-4000-8000-000000000001',
+  'owner',
+  'change_customer',
+  jsonb_build_object(
+    'kind', 'change_customer',
+    'op_id', 'a5a5a5a5-0000-4000-8000-0000000000a1',
+    'performed_at', now(),
+    'sale_id', 'd5d5d5d5-0000-4000-8000-000000000002',
+    'device_code', 'C1',
+    'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000002'),
+    'customer_id', 'c5c5c5c5-0000-4000-8000-000000000002',
+    'settle', 'refund', 'refund_amount', 4000
+  ),
+  'a5a5a5a5-0000-4000-8000-0000000000a1'
+);
+
+select is(
+  (select l.customer_id::text from public.customer_ledger l
+   where l.ref_id = 'a5a5a5a5-0000-4000-8000-0000000000a1' and l.amount = 4000),
+  'c5c5c5c5-0000-4000-8000-000000000001',
+  'رد الفائض اتحسب على العميل القديم اللي كان عليه الدين'
 );
 
 select * from finish();
