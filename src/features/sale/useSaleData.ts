@@ -19,6 +19,9 @@ export function useSaleData(source: SaleSource) {
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [openSales, setOpenSales] = useState<SaleRow[]>([]);
   const [underReview, setUnderReview] = useState<string[]>([]);
+  // لسه ما قُرأناش قايمة المراجعة؟ الفاتورة تتعامل مقفولة لحد ما نعرف — القفل
+  // كان بيسقط بين مرات reload فيبقى الإتمام متاح لفاتورة مستنية قرار (ع-6).
+  const [reviewLoaded, setReviewLoaded] = useState(false);
   const [saleId, setSaleId] = useState<string | null>(null);
   const [sale, setSale] = useState<SaleRow | null>(null);
   const [lines, setLines] = useState<SaleLineRow[]>([]);
@@ -35,6 +38,7 @@ export function useSaleData(source: SaleSource) {
       setProducts(productRows);
       setOpenSales(open);
       setUnderReview(review);
+      setReviewLoaded(true);
       setCustomers(customerRows);
       const id = targetId ?? open[0]?.id ?? null;
       setSaleId(id);
@@ -90,7 +94,7 @@ export function useSaleData(source: SaleSource) {
       ),
     [lines],
   );
-  const locked = saleId !== null && underReview.includes(saleId);
+  const locked = saleId !== null && (!reviewLoaded || underReview.includes(saleId));
   const headProduct = products.find((product) => product.unit === 'head') ?? null;
 
   return {
@@ -98,6 +102,7 @@ export function useSaleData(source: SaleSource) {
     products,
     openSales,
     underReview,
+    reviewLoaded,
     customers,
     saleId,
     sale,

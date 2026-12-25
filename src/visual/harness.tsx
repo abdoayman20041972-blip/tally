@@ -16,7 +16,8 @@ import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { PricesScreen } from '../features/prices/PricesScreen';
 import { SaleScreen } from '../features/sale/SaleScreen';
-import { CashierDaySummary, type DayData } from '../features/sale/CashierDaySummary';
+import { CashierDaySummary } from '../features/sale/CashierDaySummary';
+import type { DayData } from '../features/sale/day-data';
 import { demoSaleSource } from './fake-sale-source';
 import { demoPricesSource, demoProductsSource } from './fake-source';
 

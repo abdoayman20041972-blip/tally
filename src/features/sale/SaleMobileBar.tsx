@@ -57,6 +57,7 @@ export function SaleMobileBar({
         <label className="sale__note">
           <span>{t('saleNote')}</span>
           <textarea
+            disabled={locked}
             value={note}
             maxLength={500}
             onChange={(event) => onNote(event.target.value)}

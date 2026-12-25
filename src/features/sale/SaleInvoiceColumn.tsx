@@ -80,6 +80,7 @@ export function SaleInvoiceColumn({
       <label className="sale__note">
         <span>{t('saleNote')}</span>
         <textarea
+          disabled={locked}
           value={note}
           maxLength={500}
           placeholder={t('saleNotePlaceholder')}
