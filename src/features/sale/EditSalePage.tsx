@@ -17,7 +17,7 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { showToast } from '../../ui/toast-store';
 import { ar, t, type Messages } from '../../i18n/ar';
-import { moneyInputText, parseMoneyInput } from '../../domain/amount-input';
+import { parseMoneyInput } from '../../domain/amount-input';
 import { canEdit, type Unit } from '../../domain/edit';
 import { customerBalance } from '../../data/repos/sales';
 import { currentShopId } from '../../data/repos/op-log';
@@ -27,6 +27,7 @@ import { listProducts, type ProductRow } from '../../data/repos/products';
 import { Select } from '../../ui/Select';
 import { readUndoMinutes } from '../../data/repos/undo-window';
 import { usePermissions } from '../permissions/usePermissions';
+import { EditLinesCard } from './EditLinesCard';
 import { EditSummaryDialog } from './EditSummaryDialog';
 import { SaleHistory } from './SaleHistory';
 import { VoidSaleDialog } from './VoidSaleDialog';
@@ -55,7 +56,6 @@ export function EditSalePage() {
   const [voidOpen, setVoidOpen] = useState(false);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [products, setProducts] = useState<ProductRow[]>([]);
-  const [newProductId, setNewProductId] = useState('');
   const [balance, setBalance] = useState(0);
 
   useEffect(() => {
@@ -166,67 +166,14 @@ export function EditSalePage() {
         />
       </section>
 
-      <section className="card">
-        <ul className="edit-lines">
-          {edit.lines.map((line) => (
-            <li key={line.lineId} className={`edit-line ${line.removed ? 'is-removed' : ''}`}>
-              <span className="edit-line__name">{line.name}</span>
-              <span className="edit-line__unit">
-                {line.unit === 'kg' ? t('unitKg') : t('unitPieceLabel')}
-              </span>
-              <Field
-                label={t('editQty')}
-                value={String(line.qty)}
-                numeric
-                disabled={locked || line.removed}
-                onChange={(value) => edit.setLine(line.lineId, { qty: Number(value) || 0 })}
-              />
-              <Field
-                label={t('editPrice')}
-                value={moneyInputText(line.price)}
-                numeric
-                disabled={locked || line.removed}
-                onChange={(value) => {
-                  const parsed = parseMoneyInput(value);
-                  if (parsed.ok) edit.setLine(line.lineId, { price: parsed.piastres });
-                }}
-              />
-              <span className="edit-line__total">
-                <MoneyText piastres={edit.lineTotalOf(line.unit, line.qty, line.price)} />
-              </span>
-              <Button
-                variant={line.removed ? 'ghost' : 'danger'}
-                disabled={locked}
-                onClick={() => edit.setLine(line.lineId, { removed: !line.removed })}
-              >
-                {line.removed ? t('editUndo') : t('editRemove')}
-              </Button>
-            </li>
-          ))}
-        </ul>
-        {!locked ? (
-          <Select
-            label={t('editAddLine')}
-            value={newProductId}
-            onChange={(value) => {
-              setNewProductId('');
-              const product = products.find((item) => item.id === value);
-              if (!product) return;
-              edit.addLine({
-                lineId: crypto.randomUUID(),
-                productId: product.id,
-                name: product.name,
-                unit: product.unit as Unit,
-                qty: product.unit === 'kg' ? 1000 : 1,
-                price: product.price,
-                originalPrice: product.price,
-                removed: false,
-              });
-            }}
-            options={products.map((item) => ({ value: item.id, label: item.name }))}
-          />
-        ) : null}
-      </section>
+      <EditLinesCard
+        lines={edit.lines}
+        products={products}
+        locked={locked}
+        lineTotalOf={edit.lineTotalOf}
+        onSetLine={edit.setLine}
+        onAddLine={edit.addLine}
+      />
 
       <section className="card">
         <div className="row">
