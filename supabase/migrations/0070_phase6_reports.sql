@@ -158,7 +158,35 @@ create policy opening_zero_acks_select on public.opening_zero_acks
   for select to authenticated
   using (public.is_shop_owner(shop_id));
 
--- ---------- (6) العقد: نوعي المرحلة ٦ فوق نسخة 0031 ----------
+-- RLS مفعّل ومفروض على الجداول الجديدة زي الـ25 في 0001 (اختبار `permissions.sql`
+-- بيفشل لو جدول public من غير RLS). والـview مالوش RLS: أمانه من
+-- `security_invoker` + سياسات الجداول اللي تحته.
+alter table public.stock_counts enable row level security;
+alter table public.stock_counts force row level security;
+alter table public.stock_count_lines enable row level security;
+alter table public.stock_count_lines force row level security;
+alter table public.opening_zero_acks enable row level security;
+alter table public.opening_zero_acks force row level security;
+
+-- صلاحيات Supabase الافتراضية بتدي anon/authenticated كل حاجة على أي جدول جديد.
+-- بنشيلها ونرجّع SELECT بس — نفس قاعدة 0030 (الكتابة من البوابة، deny by default).
+revoke all on public.stock_counts from anon, authenticated;
+revoke all on public.stock_count_lines from anon, authenticated;
+revoke all on public.opening_zero_acks from anon, authenticated;
+revoke all on public.cash_flow from anon, authenticated;
+grant select on public.stock_counts to authenticated;
+grant select on public.stock_count_lines to authenticated;
+grant select on public.opening_zero_acks to authenticated;
+grant select on public.cash_flow to authenticated;
+
+-- ---------- (6) العقد: نوعي المرحلة ٦ فوق نسخة 0031 + 0033 ----------
+-- `apply_operation` الحالية هي نسخة 0033 (اللي بتتعامل مع `cancel_opening_balance`).
+-- بنحتفظ بيها باسم `apply_operation_0033` وبنسخة 0031 المعدّلة بتاعتنا بتحوّل
+-- النوع ده عليها — فمسار إلغاء الرصيد الافتتاحي ما بيتكسرش.
+alter function public.apply_operation(jsonb) rename to apply_operation_0033;
+revoke all on function public.apply_operation_0033(jsonb) from public;
+revoke all on function public.apply_operation_0033(jsonb) from anon, authenticated;
+
 -- التحقق مصدر واحد (`validate_operation`) زي 0029/0031، والتنفيذ كذلك،
 -- و`apply_operation` نسخة 0031 + النوعين. مفيش شرط تحقق في مكان تاني.
 
@@ -1254,6 +1282,10 @@ declare
   v_reason text;
   v_batch boolean;
 begin
+  -- نوع إلغاء الرصيد الافتتاحي ليه نسخته (0033): بنحوّله عليها بدل ما ننسخ منطقها.
+  if v_kind = 'cancel_opening_balance' then
+    return public.apply_operation_0033(payload);
+  end if;
   if v_user is null then
     return jsonb_build_object('status', 'rejected', 'reason', 'no_session');
   end if;

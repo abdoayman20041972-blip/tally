@@ -19,7 +19,7 @@ import { t } from '../../i18n/ar';
 import { monthLabel } from '../../domain/report-copy';
 import { monthEnd, pickCountForMonth, stockValue, type CountRow } from '../../domain/stock';
 import type { ProductRow } from '../../data/repos/products';
-import { currentMonthInCairo, todayInCairo, type ReportsSource } from './reports-source';
+import { todayInCairo, type ReportsSource } from './reports-source';
 
 type Status = 'loading' | 'ready' | 'error';
 

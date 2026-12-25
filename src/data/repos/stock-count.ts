@@ -23,6 +23,14 @@ export interface StockCountInput {
   supersedesId?: string | null;
 }
 
+/** `exactOptionalPropertyTypes`: الحقول الاختيارية ما تتبعتش كـundefined. */
+function submitDeps(deps: StockWriteDeps): { db?: QueueDb; nudge?: () => void } {
+  const out: { db?: QueueDb; nudge?: () => void } = {};
+  if (deps.db) out.db = deps.db;
+  if (deps.nudge) out.nudge = deps.nudge;
+  return out;
+}
+
 export interface StockWriteDeps {
   db?: QueueDb;
   nudge?: () => void;
@@ -62,10 +70,7 @@ export async function recordStockCount(
     note: input.note ?? null,
     supersedes_id: input.supersedesId ?? null,
   };
-  const { opId } = await submitOp('record_stock_count', values, {
-    db: deps.db,
-    nudge: deps.nudge,
-  });
+  const { opId } = await submitOp('record_stock_count', values, submitDeps(deps));
   return opId;
 }
 
@@ -78,7 +83,7 @@ export async function setOpeningZeroAck(
   const { opId } = await submitOp(
     'set_opening_zero_ack',
     { month, supersedes_id: supersedesId },
-    { db: deps.db, nudge: deps.nudge },
+    submitDeps(deps),
   );
   return opId;
 }

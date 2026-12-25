@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashMovement, completeness, dailySummary, monthlyReport } from '../../src/domain/report';
+import { completeness, dailySummary, monthlyReport } from '../../src/domain/report';
 import type { CashRow } from '../../src/domain/report';
 import type { AckRow, CountRow } from '../../src/domain/stock';
 import { customerStatement, type StatementEntry } from '../../src/domain/statement';

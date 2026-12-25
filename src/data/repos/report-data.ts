@@ -164,7 +164,6 @@ export async function readWaste(
        FROM waste_logs w LEFT JOIN products p ON p.id = w.product_id
       WHERE w.shop_id = ? AND w.business_date BETWEEN ? AND ?`,
     [shopId, from, to],
-    db,
   );
   return { qty: Number(rows[0]?.qty ?? 0), value: Number(rows[0]?.value ?? 0) };
 }

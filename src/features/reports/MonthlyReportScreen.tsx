@@ -123,7 +123,7 @@ function Line({
 }: {
   label: string;
   value: number | null;
-  hint?: string;
+  hint?: string | undefined;
   strong?: boolean;
 }) {
   return (

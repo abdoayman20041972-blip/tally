@@ -35,12 +35,12 @@ select ok(
   'RLS forced on every public table'
 );
 
--- 3. الـ25 جدول بتاعة الخطة + poc_notes.
+-- 3. الـ25 جدول بتاعة الخطة + poc_notes + 3 جداول المرحلة 6 (0070).
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r'),
-  26,
-  '26 tables in public (25 plan tables + poc_notes)'
+  29,
+  '29 tables in public (25 plan tables + poc_notes + المرحلة 6)'
 );
 
 -- ---------- الصلاحيات: anon ممنوع تمامًا ----------
@@ -73,11 +73,14 @@ select is(
     'op_log:SELECT',
     'poc_notes:SELECT',
     'products:SELECT',
+    'opening_zero_acks:SELECT',
     'review_queue:SELECT',
     'settings:SELECT',
-    'shop_members:SELECT'
+    'shop_members:SELECT',
+    'stock_count_lines:SELECT',
+    'stock_counts:SELECT'
   ]::text[],
-  'authenticated: exactly these 12 table privileges, nothing else'
+  'authenticated: exactly these 15 table privileges, nothing else'
 );
 
 -- 6-11. جداول المرحلة 1: قراءة بس، ومفيش كتابة مباشرة (الكتابة من apply_operation).
@@ -238,11 +241,14 @@ select is(
     'poc_notes.poc_notes_update:UPDATE:authenticated',
     'poc_notes.poc_notes_write:INSERT:authenticated',
     'products.products_select:SELECT:authenticated',
+    'opening_zero_acks.opening_zero_acks_select:SELECT:authenticated',
     'review_queue.review_queue_select:SELECT:authenticated',
     'settings.settings_select:SELECT:authenticated',
-    'shop_members.shop_members_select:SELECT:authenticated'
+    'shop_members.shop_members_select:SELECT:authenticated',
+    'stock_count_lines.stock_count_lines_select:SELECT:authenticated',
+    'stock_counts.stock_counts_select:SELECT:authenticated'
   ]::text[],
-  'public holds exactly these 14 policies, nothing else'
+  'public holds exactly these 17 policies, nothing else'
 );
 
 -- 22-31. كل سياسة باسمها: موجودة، على الأمر الصح، وللدور الصح.
