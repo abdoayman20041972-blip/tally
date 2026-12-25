@@ -152,7 +152,7 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         );
         return { rowsAffected: before - (store[table] as Record<string, unknown>[]).length };
       }
-      const updSale = sql.match(/^UPDATE (\w+) SET (.+) WHERE id = \? AND sale_id = \?/i);
+      const updSale = sql.match(/^UPDATE (\w+) SET ([\s\S]+?) WHERE id = \? AND sale_id = \?/i);
       if (updSale) {
         const table = updSale[1] as string;
         const columns = [...(updSale[2] as string).matchAll(/(\w+) = \?/g)].map(
