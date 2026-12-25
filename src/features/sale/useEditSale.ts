@@ -241,7 +241,16 @@ export function useEditSale(input: {
     } finally {
       setBusy(false);
     }
-  }, [saleState, nextState, state.sale, state.settle, state.refundText, state.window, diff]);
+  }, [
+    saleState,
+    nextState,
+    state.sale,
+    state.settle,
+    state.refundText,
+    state.window,
+    diff,
+    input.saleId,
+  ]);
 
   return {
     ...state,
