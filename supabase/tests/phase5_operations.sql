@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(51);
+select plan(54);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -605,6 +605,41 @@ select is(
      'note', null)))->>'reason',
   'supplier_inactive',
   'شراء على مورد موقوف → supplier_inactive'
+);
+reset role;
+
+-- جولة موس 2 (عالي-1): الدفعة الأصلية على شراء ملغي ما تتنعكش تاني.
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000037',
+     'payment_id', (select id from public.supplier_payments
+                     where shop_id = 'a5555555-5555-4555-8555-555555555555'
+                       and purchase_id = 'a2000000-0000-4000-8000-000000000001'
+                       and kind = 'payment' limit 1),
+     'base_rev', 0, 'reason', null)))->>'reason',
+  'purchase_voided',
+  'إلغاء دفعة على شراء ملغي → purchase_voided'
+);
+
+-- حمولة متناقضة: إلغاء بـcredit مع مبلغ رجوع نقدي.
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000038',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005', 'base_rev', 0,
+     'settle', 'credit', 'refund_amount', 1000, 'reason', null)))->>'reason',
+  'bad_payload',
+  'إلغاء بـcredit مع refund_amount → bad_payload'
+);
+
+-- تغيير المورد مع settle في نفس الطلب.
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000039',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005', 'base_rev', 0,
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'settle', 'refund', 'refund_amount', null, 'reason', null)))->>'reason',
+  'bad_payload',
+  'تعديل بتغيير مورد مع settle → bad_payload'
 );
 reset role;
 

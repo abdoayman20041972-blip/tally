@@ -35,6 +35,11 @@ declare
   v_settle text;
   v_cap int;
 begin
+  -- جولة موس 2 (عالي-2): مسار موافقة المالك (`decide_review`) بينادي التحقق
+  -- والتنفيذ من غير قفل المرحلة 5، فقرارين متزامنين كانوا يقدروا يكتبوا رجوع
+  -- نقدي مرتين. القفل هنا بيغطي المسارين: `apply_operation` قافل أصلًا والقفل
+  -- قابل لإعادة الدخول في نفس المعاملة، فالسلوك المباشر ما بيتغيرش.
+  perform pg_advisory_xact_lock(hashtext('suppliers:' || p_shop::text));
   -- `base_rev` إلزامي في أنواع التعديل، ورقم صحيح غير سالب.
   if p_kind in ('update_supplier', 'set_supplier_active', 'edit_purchase', 'void_purchase',
                 'edit_supplier_payment', 'void_supplier_payment') then
@@ -195,8 +200,9 @@ begin
       ) then
         return 'not_found';
       end if;
-      -- مورد موقوف ما يقبلش شراء جديد (زي فئة المصروف الموقوفة).
-      if p_kind = 'record_purchase' and not exists (
+      -- مورد موقوف ما يقبلش شراء جديد، ولا استقبال شراء قائم منقول ليه
+      -- (جولة موس 2، متوسط): المورد الموقوف كان بيستقبل شراء منقول في التعديل.
+      if not exists (
         select 1 from public.suppliers s
         where s.id = (p_payload->>'supplier_id')::uuid and s.shop_id = p_shop and s.active
       ) then
@@ -292,6 +298,21 @@ begin
       if public.p5_has(p_payload, 'reason') and not public.is_valid_optional_text(p_payload->'reason', 500) then
         return 'bad_payload';
       end if;
+      -- حمولة متناقضة: إلغاء بـcredit (رصيد) مع مبلغ رجوع نقدي صريح — التنفيذ
+      -- كان بيتجاهل المبلغ في صمت (جولة موس 2، منخفض).
+      if p_kind = 'void_purchase' and p_payload->>'settle' = 'credit'
+         and public.p5_has(p_payload, 'refund_amount')
+         and jsonb_typeof(p_payload->'refund_amount') <> 'null' then
+        return 'bad_payload';
+      end if;
+      -- تغيير المورد مع settle/refund_amount: الفرع بيحوّل النقد للمورد الجديد
+      -- كله، فالطلب النقدي كان بيتنفذ كرصيد في صمت (جولة موس 2، متوسط).
+      if p_kind = 'edit_purchase' and public.p5_has(p_payload, 'supplier_id')
+         and (public.p5_has(p_payload, 'settle')
+              or (public.p5_has(p_payload, 'refund_amount')
+                  and jsonb_typeof(p_payload->'refund_amount') <> 'null')) then
+        return 'bad_payload';
+      end if;
     end if;
     return null;
   end if;
@@ -367,6 +388,14 @@ begin
     -- بيكتب رجوع تاني ويكسر الرصيد. القابل للتعديل والإلغاء هو الدفعة الأصلية بس.
     if v_payment.direction <> 'out' then
       return 'not_reversible';
+    end if;
+    -- جولة موس 2 (عالي-1): إلغاء الشراء بيرجّع صافي المدفوع، فالدفعة الأصلية
+    -- لوحدها كانت لسه قابلة للإلغاء بعده — رجوع نقدي مرتين لنفس الفلوس.
+    if v_payment.purchase_id is not null and exists (
+      select 1 from public.purchases p
+      where p.id = v_payment.purchase_id and p.shop_id = p_shop and p.status = 'void'
+    ) then
+      return 'purchase_voided';
     end if;
     -- الإلغاء مرة واحدة: القيد المقابل بيربط بـ`reversed_ref_id`، والفهرس الفريد
     -- على العمود ده هو اللي بيمنع الإلغاء المزدوج.

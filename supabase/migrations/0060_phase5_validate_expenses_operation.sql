@@ -20,6 +20,9 @@ declare
   v_base_rev int;
   v_qty bigint;
 begin
+  -- جولة موس 2 (عالي-2): نفس سبب قفل 0059 — مسار موافقة المالك بيمر من هنا
+  -- من غير قفل المرحلة، فقفل المعاملة بيتاخد هنا (قابل لإعادة الدخول).
+  perform pg_advisory_xact_lock(hashtext('expenses:' || p_shop::text));
   if p_kind in ('edit_expense', 'void_expense', 'set_expense_category_active', 'correct_waste') then
     if not public.is_valid_piastres(p_payload->'base_rev', 0, 100000000) then
       return 'bad_payload';
