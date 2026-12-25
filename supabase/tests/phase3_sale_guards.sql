@@ -261,6 +261,7 @@ select is(
     'lines_digest', repeat('0', 64),
     'paid_cash', 10000,
     'on_credit', 0,
+    'payment_id', 'a8555555-0000-4000-8000-000000000011',
     'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD'),
     'finalized_at', now()
   )))->>'reason',
@@ -288,6 +289,7 @@ select is(
     'lines_digest', pg_temp.g_digest('a6555555-0000-4000-8000-000000000001'),
     'paid_cash', 10000,
     'on_credit', 0,
+    'payment_id', 'a8555555-0000-4000-8000-000000000012',
     'business_date', to_char(now() at time zone 'Africa/Cairo' - interval '4 days', 'YYYY-MM-DD'),
     'finalized_at', now()
   )))->>'reason',
