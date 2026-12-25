@@ -163,6 +163,11 @@ begin
         'payment', 'out', v_paid, v_date, v_at, null
       );
     end if;
+    -- `purchases.paid` كاش مشتق من الدفتر، مش مصدر تاني: بيتحدّث هنا من
+    -- `purchase_paid_net` وبس، ومفيش مسار بيكتبه من الحمولة بعد كده.
+    update public.purchases p
+    set paid = public.purchase_paid_net(p_shop, v_entity)
+    where p.id = v_entity and p.shop_id = p_shop;
     v_after := public.purchase_snapshot(v_entity);
     perform public.write_entity_revision(p_shop, 'purchase', v_entity, null, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object(
@@ -196,7 +201,8 @@ begin
       if v_paid > 0 then
         perform public.write_supplier_payment(
           gen_random_uuid(), p_shop, p_user, v_purchase.supplier_id, v_entity,
-          'supplier_refund', 'in', v_paid, v_date, v_at, 'رجوع فلوس من المورد القديم'
+          'supplier_refund', 'in', v_paid,
+          (v_at at time zone 'Africa/Cairo')::date, v_at, 'رجوع فلوس من المورد القديم'
         );
       end if;
       perform public.write_supplier_ledger(
@@ -223,9 +229,12 @@ begin
           least(greatest(public.purchase_paid_net(p_shop, v_entity), 0), v_purchase.total - v_new_total)
         );
         if v_refund > 0 then
+          -- النقد بيتأرخ وقت حدوثه (القاهرة) مش بتاريخ الشراء الأصلي؛ الرابط
+          -- للشراء محفوظ في `supplier_payments.purchase_id`.
           perform public.write_supplier_payment(
             gen_random_uuid(), p_shop, p_user, v_new_supplier, v_entity,
-            'purchase_refund', 'in', v_refund, v_date, v_at, 'فرق تعديل الشراء'
+            'purchase_refund', 'in', v_refund,
+            (v_at at time zone 'Africa/Cairo')::date, v_at, 'فرق تعديل الشراء'
           );
         end if;
       end if;
@@ -241,6 +250,9 @@ begin
         rev = p.rev + 1
     where p.id = v_entity and p.shop_id = p_shop;
     get diagnostics v_rows = row_count;
+    update public.purchases p
+    set paid = public.purchase_paid_net(p_shop, v_entity)
+    where p.id = v_entity and p.shop_id = p_shop;
     v_after := public.purchase_snapshot(v_entity);
     perform public.write_entity_revision(p_shop, 'purchase', v_entity, v_before, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object(
@@ -279,10 +291,14 @@ begin
       if v_refund > 0 then
         perform public.write_supplier_payment(
           gen_random_uuid(), p_shop, p_user, v_purchase.supplier_id, v_entity,
-          'purchase_refund', 'in', v_refund, v_date, v_at, 'إلغاء شراء — رجوع نقدي'
+          'purchase_refund', 'in', v_refund,
+          (v_at at time zone 'Africa/Cairo')::date, v_at, 'إلغاء شراء — رجوع نقدي'
         );
       end if;
     end if;
+    update public.purchases p
+    set paid = public.purchase_paid_net(p_shop, v_entity)
+    where p.id = v_entity and p.shop_id = p_shop;
     v_after := public.purchase_snapshot(v_entity);
     perform public.write_entity_revision(p_shop, 'purchase', v_entity, v_before, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object(
