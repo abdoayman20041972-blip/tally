@@ -475,6 +475,9 @@ declare
   v_refund int;
   v_balance_after int;
   v_surplus int;
+  -- صاحب الفائض: اللي عليه الدين اللي بيتشال. في تغيير العميل ده العميل القديم،
+  -- مش الجديد (بند 4): الفائض بيرد لصاحب الدين اللي اتشال.
+  v_surplus_customer uuid;
   v_customer_row public.customers%rowtype;
   v_anchor timestamptz;
   v_device text;
@@ -1238,6 +1241,10 @@ begin
     v_balance_after := 0;
   end if;
   v_surplus := greatest(0, -v_balance_after);
+  v_surplus_customer := case
+    when p_kind = 'change_customer' then v_old_customer
+    else v_customer
+  end;
   v_refund := coalesce((p_payload->>'refund_amount')::int, 0);
   if v_settle = 'refund' and v_refund > 0 then
     insert into public.sale_payments
@@ -1246,10 +1253,13 @@ begin
       gen_random_uuid(), p_shop, v_sale_id, -v_refund, 'customer_refund', v_today, now(), p_user,
       p_user
     );
+    -- الفائض بيرد على صاحب الدين اللي اتشال (بند 4). في تغيير العميل ده العميل
+    -- القديم؛ قبل كده كان القيد بيتكتب على الجديد، فالفلوس كانت بتتحسب لمين مكانش
+    -- عليه الدين أصلًا.
     insert into public.customer_ledger
       (id, shop_id, customer_id, amount, reason, ref_id, business_date, at, note, created_by)
     values (
-      gen_random_uuid(), p_shop, v_customer, v_refund, 'adjust', p_op_id, v_today, now(),
+      gen_random_uuid(), p_shop, v_surplus_customer, v_refund, 'adjust', p_op_id, v_today, now(),
       'رد فائض نقدي', p_user
     );
   end if;
