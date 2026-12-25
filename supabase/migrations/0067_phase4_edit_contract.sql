@@ -728,8 +728,14 @@ begin
         end if;
       else
         if v_line.removed_at is not null then
-          -- إرجاع سطر مشال من تاب التعديل ممنوع (بند 1).
-          return 'line_removed';
+          -- سطر مشال فعلًا: الحمولة اللي بتجيبه «مشال» برضه مفيش تغيير عليه،
+          -- وبنتخطاه. قبل كده أي فاتورة اتشال منها سطر كانت بتتقفل للأبد، لأن
+          -- العميل بيبعت كل سطوره — المشالة معاها — فكانت بترجع line_removed
+          -- في كل تعديل بعد كده. الإرجاع نفسه لسه ممنوع (بند 1).
+          if not v_removed then
+            return 'line_removed';
+          end if;
+          continue;
         end if;
         if v_unit is not null and v_unit <> v_line.unit then
           return 'unit_mismatch';
@@ -745,6 +751,20 @@ begin
         );
       end if;
     end loop;
+
+    -- سطر حيّ مش موجود في الحمولة = حذف صامت: كان بيخرج من الإجمالي ويفضل
+    -- حي في الفاتورة. الشيل لازم يكون صريح بـ`removed: true` (بند 1).
+    if exists (
+      select 1 from public.sale_lines l
+      where l.sale_id = v_sale_id
+        and l.removed_at is null
+        and not exists (
+          select 1 from jsonb_array_elements(v_lines) i
+          where (i->>'line_id')::uuid = l.id
+        )
+    ) then
+      return 'lines_incomplete';
+    end if;
 
     v_paid := coalesce((p_payload->>'paid_cash')::int, v_sale.paid_cash);
     v_credit := coalesce((p_payload->>'on_credit')::int, v_sale.on_credit);

@@ -19,6 +19,7 @@ export const arPhase4 = {
   rejectDuplicateLine: 'السطر مكرر في الفاتورة',
   rejectLineNotFound: 'سطر مش تابع للفاتورة دي',
   rejectLineRemoved: 'السطر ده مشال — الإرجاع من تاب التعديل مش مسموح',
+  rejectLinesIncomplete: 'سطر من الفاتورة ناقص في التعديل — الحفظ لازم يشمل كل السطور',
   rejectUnitMismatch: 'وحدة السطر مختلفة عن وحدة الصنف',
   rejectTotalMismatch: 'الإجمالي مش مطابق للسطور والدفع',
   rejectPaymentExceedsTotal: 'المدفوع أكتر من الإجمالي',

@@ -6,7 +6,7 @@
 -- بيخلي «تعديل بعد المهلة» يعدّي من غير ما حد ياخد باله.
 begin;
 set search_path = public, extensions;
-select plan(6);
+select plan(8);
 
 insert into public.shops (id, name) values
   ('a5a5a5a5-0000-4000-8000-000000000001', 'shop-p4-window');
@@ -237,6 +237,92 @@ select is(
    where l.ref_id = 'a5a5a5a5-0000-4000-8000-0000000000a1' and l.amount = 4000),
   'c5c5c5c5-0000-4000-8000-000000000001',
   'رد الفائض اتحسب على العميل القديم اللي كان عليه الدين'
+);
+
+-- ---------- السطور الناقصة والمشالة (بند 1) ----------
+-- فاتورة بسطرين مفتوحين، وحمولة فيها سطر واحد بس: الشيل لازم يكون صريح.
+insert into public.sales
+  (id, shop_id, receipt_no, business_date, status, customer_id, owner_device_code,
+   finalized_at, total, paid_cash, on_credit, rev, created_by)
+values
+  ('d5d5d5d5-0000-4000-8000-000000000003', 'a5a5a5a5-0000-4000-8000-000000000001', 'W-3',
+   current_date, 'final', null, 'C1', now(), 20000, 20000, 0, 0,
+   'e5e5e5e5-0000-4000-8000-000000000002'),
+  ('d5d5d5d5-0000-4000-8000-000000000004', 'a5a5a5a5-0000-4000-8000-000000000001', 'W-4',
+   current_date, 'final', null, 'C1', now(), 10000, 10000, 0, 0,
+   'e5e5e5e5-0000-4000-8000-000000000002');
+
+insert into public.sale_lines
+  (id, shop_id, sale_id, product_id, name_snapshot, unit, qty, original_price_snapshot,
+   price_snapshot, line_total, removed_at)
+values
+  ('d5d5d5d5-0000-4000-8000-000000000013', 'a5a5a5a5-0000-4000-8000-000000000001',
+   'd5d5d5d5-0000-4000-8000-000000000003', 'b5b5b5b5-0000-4000-8000-000000000001',
+   'لحمة', 'kg', 1000, 10000, 10000, 10000, null),
+  ('d5d5d5d5-0000-4000-8000-000000000014', 'a5a5a5a5-0000-4000-8000-000000000001',
+   'd5d5d5d5-0000-4000-8000-000000000003', 'b5b5b5b5-0000-4000-8000-000000000001',
+   'لحمة', 'kg', 1000, 10000, 10000, 10000, null),
+  ('d5d5d5d5-0000-4000-8000-000000000015', 'a5a5a5a5-0000-4000-8000-000000000001',
+   'd5d5d5d5-0000-4000-8000-000000000004', 'b5b5b5b5-0000-4000-8000-000000000001',
+   'لحمة', 'kg', 1000, 10000, 10000, 10000, now());
+
+select is(
+  public.validate_edit_operation(
+    'a5a5a5a5-0000-4000-8000-000000000001',
+    'e5e5e5e5-0000-4000-8000-000000000001',
+    'owner',
+    'edit_sale',
+    jsonb_build_object(
+      'kind', 'edit_sale',
+      'op_id', gen_random_uuid(),
+      'performed_at', now(),
+      'sale_id', 'd5d5d5d5-0000-4000-8000-000000000003',
+      'device_code', 'C1',
+      'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000003'),
+      'lines', jsonb_build_array(jsonb_build_object(
+        'line_id', 'd5d5d5d5-0000-4000-8000-000000000013',
+        'product_id', 'b5b5b5b5-0000-4000-8000-000000000001',
+        'qty', 1000, 'unit', 'kg', 'price', 10000, 'original_price', 10000,
+        'removed', false)),
+      'total', 10000, 'paid_cash', 10000, 'on_credit', 0,
+      'customer_id', null, 'settle', 'credit'
+    )
+  ),
+  'lines_incomplete',
+  'سطر حيّ غايب من الحمولة → lines_incomplete بدل حذف صامت'
+);
+
+-- فاتورة فيها سطر مشال أصلًا: الحمولة اللي بتجيبه «مشال» مش بترجع line_removed.
+select isnt(
+  public.validate_edit_operation(
+    'a5a5a5a5-0000-4000-8000-000000000001',
+    'e5e5e5e5-0000-4000-8000-000000000001',
+    'owner',
+    'edit_sale',
+    jsonb_build_object(
+      'kind', 'edit_sale',
+      'op_id', gen_random_uuid(),
+      'performed_at', now(),
+      'sale_id', 'd5d5d5d5-0000-4000-8000-000000000004',
+      'device_code', 'C1',
+      'base_snapshot', public.sale_base_snapshot('d5d5d5d5-0000-4000-8000-000000000004'),
+      'lines', jsonb_build_array(
+        jsonb_build_object(
+          'line_id', 'd5d5d5d5-0000-4000-8000-000000000015',
+          'product_id', 'b5b5b5b5-0000-4000-8000-000000000001',
+          'qty', 1000, 'unit', 'kg', 'price', 10000, 'original_price', 10000,
+          'removed', true),
+        jsonb_build_object(
+          'line_id', 'd5d5d5d5-0000-4000-8000-000000000016',
+          'product_id', 'b5b5b5b5-0000-4000-8000-000000000001',
+          'qty', 500, 'unit', 'kg', 'price', 10000, 'original_price', 10000,
+          'removed', false)),
+      'total', 5000, 'paid_cash', 5000, 'on_credit', 0,
+      'customer_id', null, 'settle', 'credit'
+    )
+  ),
+  'line_removed',
+  'فاتورة فيها سطر مشال تقبل تعديل لاحق (الحمولة بتبعت المشال معاها)'
 );
 
 select * from finish();
