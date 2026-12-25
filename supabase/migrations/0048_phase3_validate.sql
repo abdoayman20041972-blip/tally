@@ -111,7 +111,11 @@ begin
     -- الإضافة بتتقاس على سعر السيرفر، مش على `original_price` اللي الجهاز
     -- بيدّعيه: قبل كده كاشير يقدر ينزّل السعر ٥٠٠ قرش/سطر (جوّه عتبة الانحراف)
     -- بادعاء إن ده السعر الأصلي، من غير صلاحية ولا مراجعة.
-    if p_kind = 'add_sale_line' and p_payload ? 'price' and not p_approved then
+    -- الأرقام تتحول لـint بس لو شكلها أرقام: التحويل الأعمى بيرمي استثناء
+    -- بيلغي المعاملة (حلقة إعادة إرسال) بدل رفض نظيف.
+    if p_kind = 'add_sale_line' and p_payload ? 'price' and not p_approved
+       and (p_payload->>'price') ~ '^[0-9]{1,9}$'
+       and (p_payload->>'original_price') ~ '^[0-9]{1,9}$' then
       v_server_price := case
         when (p_payload->>'product_id') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
         then (select pr.price from public.products pr
