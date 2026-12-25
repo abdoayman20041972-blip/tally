@@ -7,7 +7,7 @@ import { submitOp } from '../data/write-gate';
 import { readDeviceCode } from '../data/repos/device';
 import { currentUserId } from '../data/repos/identity';
 import { currentShopId } from '../data/repos/op-log';
-import { nextSeqFor, peekSeq } from '../data/repos/receipt-counter';
+import { peekSeq } from '../data/repos/receipt-counter';
 import { adjustedTotal, openingBalance } from '../data/repos/customer-ledger';
 import { businessDate } from '../domain/report';
 import { nextSeq } from '../domain/receipt';
