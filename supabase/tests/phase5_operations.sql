@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(66);
+select plan(73);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -779,6 +779,83 @@ select is(
      'amount', 5000, 'reason', 'تصحيح')))->>'reason',
   'supplier_mismatch',
   'تعديل دفعة المورد القديم بعد تغيير المورد → supplier_mismatch'
+);
+reset role;
+
+-- دين اختبارات بعد حكم النشر (جولة 6): الدفعة حية وقت تغيير المورد،
+-- وإلغاء دفعة المورد الجديد، وتعديل نفس الدفعة مرتين.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000051',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000010',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000001',
+     'business_date', '2026-12-24', 'heads', null, 'net_grams', null,
+     'price_per_kg', null, 'total', 100000, 'paid', 50000,
+     'payment_id', 'a3000000-0000-4000-8000-0000000000b1', 'note', null)))->>'status',
+  'applied',
+  'شراء 1000 بدفعة حية 500 → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000052',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000010', 'base_rev', 0,
+     'supplier_id', 'a1000000-0000-4000-8000-000000000002',
+     'reason', 'نقل الشراء')))->>'status',
+  'applied',
+  'تغيير المورد والدفعة القديمة حية → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000053',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000b1', 'base_rev', 0,
+     'reason', 'خطأ إدخال')))->>'reason',
+  'supplier_mismatch',
+  'إلغاء دفعة حية لمورد قديم → supplier_mismatch'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000054',
+     'payment_id', (select id from public.supplier_payments
+                     where purchase_id = 'a2000000-0000-4000-8000-000000000010'
+                       and supplier_id = 'a1000000-0000-4000-8000-000000000002'
+                       and kind = 'payment' and direction = 'out' limit 1),
+     'base_rev', 0, 'reason', 'خطأ إدخال')))->>'status',
+  'applied',
+  'إلغاء دفعة المورد الجديد → applied'
+);
+-- تعديل نفس الدفعة مرتين: الأولى على الدفعة الأصلية، والتانية على اللي اتولدت منها.
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000055',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000b2',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000002',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000010',
+     'amount', 30000, 'business_date', '2026-12-24', 'note', null)))->>'status',
+  'applied',
+  'دفعة 300 على المورد الجديد → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000056',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000b2', 'base_rev', 0,
+     'amount', 20000, 'reason', 'تصحيح')))->>'status',
+  'applied',
+  'تعديل الدفعة أول مرة → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000057',
+     'payment_id', (select id from public.supplier_payments
+                     where purchase_id = 'a2000000-0000-4000-8000-000000000010'
+                       and supplier_id = 'a1000000-0000-4000-8000-000000000002'
+                       and kind = 'payment' and direction = 'out'
+                       and id <> 'a3000000-0000-4000-8000-0000000000b2'
+                     order by created_at desc limit 1),
+     'base_rev', 0, 'amount', 15000, 'reason', 'تصحيح تاني')))->>'status',
+  'applied',
+  'تعديل نفس الدفعة تاني مرة → applied'
 );
 reset role;
 
