@@ -205,6 +205,11 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         const row = rows(QUEUE).find((item) => item.op_id === params[0]);
         return (row ?? null) as T | null;
       }
+      if (/count\(\*\) AS n FROM pending_ops WHERE status IN \('queued', 'blocked'\)/i.test(sql)) {
+        const n = rows(QUEUE).filter((row) => ['queued', 'blocked'].includes(String(row.status)))
+          .length;
+        return { n } as T;
+      }
       if (/count\(\*\) AS n FROM pending_ops WHERE status = 'queued'/i.test(sql)) {
         const n = rows(QUEUE).filter((row) => row.status === 'queued').length;
         return { n } as T;

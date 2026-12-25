@@ -169,6 +169,20 @@ export async function countQueued(db: QueueTx): Promise<number> {
   return row?.n ?? 0;
 }
 
+/**
+ * شغل لسه مستني: اللي في الطابور + اللي محجوز ورا عملية في المراجعة.
+ *
+ * عدّاد الخروج لازم يشوف `blocked` كمان: العملية المحجوزة مالهاش مخرج لوحدها،
+ * ولو مسحنا القاعدة أو خرجنا وهي محجوزة بتضيع بصمت (مراجعة ميوز، ع-١٩).
+ */
+export async function countPending(db: QueueTx): Promise<number> {
+  const row = await db.getOptional<{ n: number }>(
+    `SELECT count(*) AS n FROM pending_ops WHERE status IN ('queued', 'blocked')`,
+    [],
+  );
+  return row?.n ?? 0;
+}
+
 export async function markOp(
   db: QueueTx,
   opId: string,

@@ -41,7 +41,7 @@ import { GATE_TABLES } from './ops/specs';
 import { requestDrain, type DrainDeps, type OpRpcResult } from './ops-upload';
 import {
   clearQueueDirty,
-  countQueued,
+  countPending,
   hasOpForTarget,
   insertOp,
   markQueueDirty,
@@ -166,7 +166,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
   private async hasQueuedWork(database: AbstractPowerSyncDatabase): Promise<boolean> {
     let queued: number | null = null;
     try {
-      queued = await countQueued(database as unknown as QueueDb);
+      queued = await countPending(database as unknown as QueueDb);
     } catch {
       queued = null;
     }
