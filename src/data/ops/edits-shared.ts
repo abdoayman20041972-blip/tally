@@ -93,4 +93,19 @@ export async function restoreTables(tx: OpTx, current: Record<string, unknown>):
       }
     }
   }
+  // السطور الشبحية: تعديل ضاف سطرًا وروح مراجعة كان بيسيب السطر في الفاتورة
+  // المحلية (الـupsert مش بيمسح الغايب)، فالسطر يدخل الأساس الجاي (مراجعة
+  // ميوز، عالي-19). اللي مش في `current` بيتشال.
+  const sale = Array.isArray(tables.sales)
+    ? (tables.sales[0] as Record<string, unknown> | undefined)
+    : undefined;
+  const saleId = typeof sale?.id === 'string' ? sale.id : null;
+  const lines = tables.sale_lines;
+  if (saleId && Array.isArray(lines)) {
+    const ids = lines
+      .map((row) => (row && typeof row === 'object' ? (row as Record<string, unknown>).id : null))
+      .filter((id): id is string => typeof id === 'string');
+    const keep = ids.length > 0 ? ` AND id NOT IN (${ids.map(() => '?').join(',')})` : '';
+    await tx.execute(`DELETE FROM sale_lines WHERE sale_id = ?${keep}`, [saleId, ...ids]);
+  }
 }
