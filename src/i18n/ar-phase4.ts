@@ -57,6 +57,8 @@ export const arPhase4 = {
   editIntro: 'عدّل الكمية أو السعر، أو شيل سطر. الحفظ بيبعت التعديل للسيرفر.',
   editLoadFailed: 'الفاتورة ما نزلتش',
   editNotFound: 'الفاتورة مش موجودة على الجهاز',
+  editCustomer: 'عميل الفاتورة',
+  editNoCustomer: 'بدون عميل',
   editQty: 'الكمية',
   editPrice: 'السعر',
   editRemove: 'شيل السطر',

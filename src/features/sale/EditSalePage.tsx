@@ -18,8 +18,12 @@ import { MoneyText } from '../../ui/MoneyText';
 import { showToast } from '../../ui/toast-store';
 import { ar, t, type Messages } from '../../i18n/ar';
 import { moneyInputText, parseMoneyInput } from '../../domain/amount-input';
-import { canEdit } from '../../domain/edit';
+import { canEdit, type Unit } from '../../domain/edit';
 import { customerBalance } from '../../data/repos/sales';
+import { currentShopId } from '../../data/repos/op-log';
+import { listCustomers, type CustomerRow } from '../../data/repos/customers';
+import { listProducts, type ProductRow } from '../../data/repos/products';
+import { Select } from '../../ui/Select';
 import { readUndoMinutes } from '../../data/repos/undo-window';
 import { usePermissions } from '../permissions/usePermissions';
 import { EditSummaryDialog } from './EditSummaryDialog';
@@ -48,10 +52,30 @@ export function EditSalePage() {
   const [undoMinutes, setUndoMinutes] = useState(1440);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
+  const [customers, setCustomers] = useState<CustomerRow[]>([]);
+  const [products, setProducts] = useState<ProductRow[]>([]);
+  const [newProductId, setNewProductId] = useState('');
   const [balance, setBalance] = useState(0);
 
   useEffect(() => {
     void readUndoMinutes().then(setUndoMinutes);
+  }, []);
+
+  // العملاء والأصناف للاختيار: تغيير العميل (بند 1) وإضافة سطر (بند 5) كانوا في
+  // العقد من غير واجهة، فالشاشتين ما كانوا بيوصلوا للسيرفر خالص.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const shopId = await currentShopId();
+      if (!shopId) return;
+      const [people, items] = await Promise.all([listCustomers(shopId), listProducts(shopId)]);
+      if (!alive) return;
+      setCustomers(people.filter((person) => person.active !== false));
+      setProducts(items.filter((item) => item.active !== false));
+    })();
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const edit = useEditSale({
@@ -116,6 +140,19 @@ export function EditSalePage() {
       </section>
 
       <section className="card">
+        <Select
+          label={t('editCustomer')}
+          value={edit.customerId ?? ''}
+          onChange={(value) => edit.update({ customerId: value === '' ? null : value })}
+          disabled={locked}
+          options={[
+            ...(edit.customerId === null ? [{ value: '', label: t('editNoCustomer') }] : []),
+            ...customers.map((person) => ({ value: person.id, label: person.name })),
+          ]}
+        />
+      </section>
+
+      <section className="card">
         <ul className="edit-lines">
           {edit.lines.map((line) => (
             <li key={line.lineId} className={`edit-line ${line.removed ? 'is-removed' : ''}`}>
@@ -153,6 +190,28 @@ export function EditSalePage() {
             </li>
           ))}
         </ul>
+        {!locked ? (
+          <Select
+            label={t('editAddLine')}
+            value={newProductId}
+            onChange={(value) => {
+              setNewProductId('');
+              const product = products.find((item) => item.id === value);
+              if (!product) return;
+              edit.addLine({
+                lineId: crypto.randomUUID(),
+                productId: product.id,
+                name: product.name,
+                unit: product.unit as Unit,
+                qty: product.unit === 'kg' ? 1000 : 1,
+                price: product.price,
+                originalPrice: product.price,
+                removed: false,
+              });
+            }}
+            options={products.map((item) => ({ value: item.id, label: item.name }))}
+          />
+        ) : null}
       </section>
 
       <section className="card">

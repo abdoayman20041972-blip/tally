@@ -184,6 +184,19 @@ export function useEditSale(input: {
     setState((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  /** سطر جديد (بند 5): بيبدأ من الصنف بسعر المنتج، والواجهة بتعدّله بعد كده. */
+  const addLine = useCallback((draft: LineDraft) => {
+    setState((prev) => ({ ...prev, lines: [...prev.lines, draft] }));
+  }, []);
+
+  const removeLineDraft = useCallback((lineId: string) => {
+    setState((prev) => ({
+      ...prev,
+      // السطر الجديد اللي لسه مااتحفظش بيتشال خالص؛ الموجود بيتشال بعلامة.
+      lines: prev.lines.filter((line) => line.lineId !== lineId),
+    }));
+  }, []);
+
   const setLine = useCallback((lineId: string, patch: Partial<LineDraft>) => {
     setState((prev) => ({
       ...prev,
@@ -207,8 +220,31 @@ export function useEditSale(input: {
     }
     const snapshot = baseSnapshotOf(state.sale);
     const refund = parseMoneyInput(state.refundText);
+    // تغيير العميل لوحده نوع عملية مستقل (بند 1)، مش تعديل سطور.
+    const customerOnly =
+      diff.customerChanged &&
+      diff.linesAdded === 0 &&
+      diff.linesRemoved === 0 &&
+      !diff.qtyChanged &&
+      !diff.priceChanged &&
+      !diff.paymentChanged;
     setBusy(true);
     try {
+      if (customerOnly) {
+        await submitOp('change_customer', {
+          saleId: saleState.saleId,
+          deviceCode: readDeviceCode(),
+          baseRev: snapshot.rev,
+          baseSnapshot: snapshot,
+          customerId: nextState.customerId,
+          settle: state.settle,
+          refundAmount: refund.ok ? refund.piastres : 0,
+          reason: null,
+          dependsOn: [],
+        });
+        setAttempt((value) => value + 1);
+        return { ok: true };
+      }
       await submitOp('edit_sale', {
         saleId: saleState.saleId,
         // كود الجهاز اللي بيكتب، مش كود مالك الفاتورة: السيرفر بيقارن
@@ -265,6 +301,8 @@ export function useEditSale(input: {
     linesTotal: nextState ? saleTotal(nextState.lines) : 0,
     lineTotalOf: lineTotal,
     setLine,
+    addLine,
+    removeLineDraft,
     update,
     save,
     reload: () => setAttempt((value) => value + 1),
