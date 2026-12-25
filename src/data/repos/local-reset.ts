@@ -47,6 +47,35 @@ export type LocalResetResult =
  * الترتيب: عدّ الطابور → القرار → نسخة من العداد والكود → فصل ومسح كامل →
  * رجوع العداد والكود → مسح حالة المزامنة في localStorage → إعادة عدّ.
  */
+interface CounterRow {
+  id: string;
+  device_code: string;
+  opened_date: string;
+  last_seq: number;
+}
+
+/** عداد الفواتير المحلي بالشكل الجديد، ومعاه رجوع للشكل القديم وقت الترقية. */
+async function readCounterRows(db: ReturnType<typeof getDb>): Promise<CounterRow[]> {
+  try {
+    return await db.getAll<CounterRow>(
+      'select id, device_code, opened_date, last_seq from local_receipt_counter',
+    );
+  } catch {
+    const old = await db.getAll<{
+      id: string;
+      device_code: string;
+      business_date: string;
+      last_seq: number;
+    }>('select id, device_code, business_date, last_seq from local_receipt_counter');
+    return old.map((row) => ({
+      id: row.id,
+      device_code: row.device_code,
+      opened_date: row.business_date,
+      last_seq: row.last_seq,
+    }));
+  }
+}
+
 export async function resetLocalDatabase(): Promise<LocalResetResult> {
   const before = await countPendingUploads();
   const decision = decideLocalReset(before);
@@ -54,12 +83,10 @@ export async function resetLocalDatabase(): Promise<LocalResetResult> {
 
   const pendingBefore = before as number;
   const db = getDb();
-  const counter = await db.getAll<{
-    id: string;
-    device_code: string;
-    business_date: string;
-    last_seq: number;
-  }>('select id, device_code, business_date, last_seq from local_receipt_counter');
+  // العمود اتغيّر من `business_date` لـ`opened_date` في المرحلة 3، والمسار ده
+  // بيشتغل بالظبط على جهاز مخططه قديم — فبنقرا الشكلين بدل ما ننهار بـ
+  // no such column على أي ترقية من المرحلة 2 (مراجعة هليوم، حرج-3).
+  const counter = await readCounterRows(db);
   const deviceCode = readDeviceCode();
 
   await db.disconnectAndClear({ clearLocal: true });
@@ -67,8 +94,8 @@ export async function resetLocalDatabase(): Promise<LocalResetResult> {
   // رجوع العداد وكود الجهاز بعد المسح — قبل أي حاجة تانية.
   for (const row of counter) {
     await db.execute(
-      'insert into local_receipt_counter (id, device_code, business_date, last_seq) values (?, ?, ?, ?)',
-      [row.id, row.device_code, row.business_date, row.last_seq],
+      'insert into local_receipt_counter (id, device_code, opened_date, last_seq) values (?, ?, ?, ?)',
+      [row.id, row.device_code, row.opened_date, row.last_seq],
     );
   }
   clearSyncLocalState();

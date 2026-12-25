@@ -226,11 +226,13 @@
 .sale__bar {
   position: fixed;
   inset-inline: 0;
-  bottom: 0;
+  /* فوق شريط التنقّل (z-index 30) ومرفوع بقده: الشريط ده هو مدخل إتمام البيع
+     على الموبايل، وكان مدفون تحته (مراجعة جيمناي هليوم، حرج-4). */
+  bottom: calc(64px + env(safe-area-inset-bottom));
   padding: var(--space-2);
   background: var(--color-surface);
   border-top: 1px solid var(--color-border);
-  z-index: 5;
+  z-index: 40;
 }
 
 .sale__bar-button {

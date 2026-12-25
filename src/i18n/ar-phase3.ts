@@ -184,6 +184,17 @@ export const arPhase3 = {
   reviewKindCollectDebt: 'تحصيل دين',
   reviewKindAdjustCustomerBalance: 'تصحيح رصيد عميل',
   reviewKindVoidCollection: 'إلغاء تحصيل',
+  reviewFieldQty: 'الكمية',
+  reviewFieldTotal: 'الإجمالي',
+  reviewFieldPaidCash: 'المدفوع نقدًا',
+  reviewFieldOnCredit: 'على الحساب',
+  reviewFieldOriginalPrice: 'السعر الأصلي',
+  reviewFieldProductName: 'الصنف',
+  reviewFieldDeviceCode: 'الجهاز',
+  reviewFieldBusinessDate: 'تاريخ العمل',
+  reviewFieldPerformedAt: 'وقت التنفيذ',
+  reviewFieldReason: 'السبب',
+  reviewFieldCustomerName: 'العميل',
   reviewReasonOwnerChanged:
     'الفاتورة اتستلمت على جهاز تاني بعد ما اتعملت — القرار: تنفّذ على الجهاز الجديد ولا لأ.',
   reviewReasonBusinessDateSkew:

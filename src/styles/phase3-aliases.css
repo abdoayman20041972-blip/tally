@@ -1,0 +1,25 @@
+/**
+ * أسماء المتغيرات القديمة اللي ملفات المرحلة 3 كانت بتستخدمها.
+ *
+ * الملفات دي اتكتبت على أسماء (--color-* و--font-*) مش موجودة في
+ * `src/theme/tokens.css`، فكل قيمة كانت بتقع على الافتراضي: ألوان مقلوبة
+ * وخطوط غلط (مراجعة جيمناي هليوم، حرج-4). هنا بنربط الأسماء دي بالتوكنز
+ * الحقيقية بدل ما نعيد كتابة كل سطر في كل ملف.
+ */
+:root {
+  --color-border: var(--border);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning-soft: var(--warning-soft);
+  --font-xs: var(--text-helper);
+  --font-sm: var(--text-body);
+  --font-md: var(--text-card-title);
+  --font-lg: var(--text-screen-title);
+}

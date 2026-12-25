@@ -41,10 +41,22 @@ export interface ComparisonRow {
 }
 
 /** مفاتيح الحمولة اللي مش بيانات الصنف نفسه. */
+const GENERIC_ROW_LIMIT = 24;
+
 const META_KEYS = new Set(['op_id', 'kind', 'performed_at', 'base_price', 'base_credit_limit']);
 
 /** حقول بالقروش: بتتعرض كفلوس مش كنص رقمي (مراجعة ميوز 1، متوسط). */
-const MONEY_KEYS = new Set(['price', 'credit_limit', 'amount']);
+const MONEY_KEYS = new Set([
+  'price',
+  'credit_limit',
+  'amount',
+  // المرحلة 3: كل مبالغ البيع بالقروش (مراجعة جيمناي هليوم، حرج-5).
+  'total',
+  'paid_cash',
+  'on_credit',
+  'original_price',
+  'qty_price',
+]);
 
 /** أسماء الحقول في i18n — أي مفتاح تاني بيتعرض باسمه زي ما هو. */
 const FIELD_KEYS: Record<string, string> = {
@@ -57,6 +69,18 @@ const FIELD_KEYS: Record<string, string> = {
   note: 'reviewFieldNote',
   amount: 'reviewFieldAmount',
   phone: 'reviewFieldPhone',
+  // المرحلة 3: حقول البيع اللي المالك بيقرر عليها.
+  qty: 'reviewFieldQty',
+  total: 'reviewFieldTotal',
+  paid_cash: 'reviewFieldPaidCash',
+  on_credit: 'reviewFieldOnCredit',
+  original_price: 'reviewFieldOriginalPrice',
+  product_name: 'reviewFieldProductName',
+  device_code: 'reviewFieldDeviceCode',
+  business_date: 'reviewFieldBusinessDate',
+  performed_at: 'reviewFieldPerformedAt',
+  reason: 'reviewFieldReason',
+  customer_name: 'reviewFieldCustomerName',
 };
 
 const KIND_KEYS: Record<string, string> = {
@@ -185,7 +209,9 @@ function compareGeneric(item: ReviewItem): ComparisonRow[] {
   const rows: ComparisonRow[] = [];
   for (const [key, value] of Object.entries(item.payload)) {
     if (META_KEYS.has(key)) continue;
-    if (rows.length >= 6) break;
+    // مفيش قص عند 6 صفوف: القرار بيتاخد على الحمولة كلها، وقصّها كان بيخفي
+    // السعر والإجمالي عن المالك (مراجعة جيمناي هليوم، حرج-5).
+    if (rows.length >= GENERIC_ROW_LIMIT) break;
     const money = MONEY_KEYS.has(key);
     const labelKey = FIELD_KEYS[key];
     rows.push({
