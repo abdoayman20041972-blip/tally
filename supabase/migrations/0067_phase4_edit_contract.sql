@@ -475,9 +475,6 @@ declare
   v_refund int;
   v_balance_after int;
   v_surplus int;
-  -- صاحب الفائض: اللي عليه الدين اللي بيتشال. في تغيير العميل ده العميل القديم،
-  -- مش الجديد (بند 4): الفائض بيرد لصاحب الدين اللي اتشال.
-  v_surplus_customer uuid;
   v_customer_row public.customers%rowtype;
   v_anchor timestamptz;
   v_device text;
@@ -952,6 +949,9 @@ declare
   v_amount int;
   v_balance_after int;
   v_surplus int;
+  -- صاحب الفائض: اللي عليه الدين اللي بيتشال. في تغيير العميل ده العميل القديم،
+  -- مش الجديد (بند 4): الفائض بيرد لصاحب الدين اللي اتشال.
+  v_surplus_customer uuid;
   v_refund int := 0;
   v_settle text := p_payload->>'settle';
   v_limit int;
