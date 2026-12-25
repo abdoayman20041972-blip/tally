@@ -81,7 +81,7 @@ as $$
       'qty', p_qty, 'unit', 'kg', 'price', 10000, 'original_price', 10000,
       'removed', false)),
     'total', p_total, 'paid_cash', p_paid, 'on_credit', 0,
-    'customer_id', null, 'settle', 'refund', 'refund_amount', 0
+    'customer_id', null, 'settle', 'credit'
   )::jsonb
 $$;
 
