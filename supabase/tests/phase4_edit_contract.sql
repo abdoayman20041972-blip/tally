@@ -159,7 +159,7 @@ select is(
      'performed_at', now(),
      'sale_id', 'd4d4d4d4-0000-4000-8000-000000000001',
      'device_code', 'A1',
-     'base_rev', 0,
+     'base_rev', 1,
      'base_snapshot', jsonb_build_object(
        'rev', 0, 'total', 10000, 'paid_cash', 2000, 'on_credit', 8000,
        'customer_id', 'c4c4c4c4-0000-4000-8000-000000000001',
@@ -266,8 +266,8 @@ select is(
 select is(
   public.customer_balance('a4a4a4a4-0000-4000-8000-000000000001',
                           'c4c4c4c4-0000-4000-8000-000000000001'),
-  -6000,
-  'الحالة 3: الرصيد بقى −60 (20 من الحالة 1 + 40 من الفائض)'
+  -4000,
+  'الحالة 3: الرصيد بقى −40 (20 من الحالة 1 + 20 من فرق النقدي)'
 );
 
 -- ---------- التسوية: رد الفائض ----------
@@ -283,7 +283,7 @@ select is(
      'base_rev', 1,
      'base_snapshot', public.test_sale_base('d4d4d4d4-0000-4000-8000-000000000002'),
      'settle', 'refund',
-     'refund_amount', 6000
+     'refund_amount', 4000
    ))->>'status'),
   'applied',
   'إلغاء فاتورة مع رد الفائض نقدي → applied'
@@ -294,14 +294,14 @@ select is(
   (select p.amount from public.sale_payments p
    where p.sale_id = 'd4d4d4d4-0000-4000-8000-000000000002'
      and p.kind = 'customer_refund'),
-  -6000,
-  'رد الفائض اتسجل customer_refund −60'
+  -4000,
+  'رد الفائض اتسجل customer_refund −40'
 );
 
 select is(
   public.customer_balance('a4a4a4a4-0000-4000-8000-000000000001',
                           'c4c4c4c4-0000-4000-8000-000000000001'),
-  -6000,
+  -4000,
   'قيد الرد بيوصل الرصيد للصفر بالنسبة للفاتورة دي'
 );
 
@@ -309,7 +309,7 @@ select is(
   (select count(*)::int from public.customer_ledger l
    where l.customer_id = 'c4c4c4c4-0000-4000-8000-000000000001'
      and l.ref_id = 'a4000000-0000-4000-8000-000000000005'
-     and l.amount = 6000),
+     and l.amount = 4000),
   1,
   'قيد adjust موجب مساوي للفائض بنفس op_id'
 );
@@ -525,6 +525,8 @@ select is(
 
 -- ---------- المهلة ----------
 reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e4e4e4e4-0000-4000-8000-000000000001"}';
 select public.apply_operation(jsonb_build_object(
   'kind', 'update_setting', 'op_id', 'a4000000-0000-4000-8000-00000000000e',
   'key', 'cashier_undo_minutes', 'value', jsonb_build_object('minutes', 1)
@@ -580,6 +582,7 @@ values
    'd4d4d4d4-0000-4000-8000-000000000004', current_date, now(),
    'e4e4e4e4-0000-4000-8000-000000000003');
 
+set local request.jwt.claims = '{"sub":"e4e4e4e4-0000-4000-8000-000000000001"}';
 select public.apply_operation(jsonb_build_object(
   'kind', 'update_setting', 'op_id', 'a4000000-0000-4000-8000-000000000010',
   'key', 'cashier_undo_minutes', 'value', jsonb_build_object('minutes', 60)
