@@ -140,15 +140,28 @@ async function restoreData(dumpPath, { disableTriggers }) {
         `--role=${RESTORE_ROLE}`,
         '--exit-on-error',
         '--data-only',
-        // سكيما auth كاملة: الأرشيف مش شايل غير بيانات users وidentities
-        // (الجلسات والتوكنات وعوامل MFA مستثناة وقت الـdump)، فالاستعادة
-        // بالسكيما أبسط وأضمن من مطابقة جدولين بالاسم.
-        '--schema=auth',
+        // users قبل identities بالترتيب: في المسار الاحتياطي (مفيش replica)
+        // مفاتيح auth.users الخارجية شغالة، فترتيب الأرشوري بيكسر.
+        '--table=auth.users',
         dumpPath,
       ],
       { quiet: true, env },
     );
-    log('drill: auth data restored (users + identities)');
+    await run(
+      'pg_restore',
+      [
+        '-d', TARGET,
+        '--no-owner',
+        '--no-privileges',
+        `--role=${RESTORE_ROLE}`,
+        '--exit-on-error',
+        '--data-only',
+        '--table=auth.identities',
+        dumpPath,
+      ],
+      { quiet: true, env },
+    );
+    log('drill: auth data restored (users then identities)');
     await run(
       'pg_restore',
       [
