@@ -127,21 +127,30 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
 
     // رفض: العملية ترجع rejected بمصالحة، واللي بعدها cascade.
     await db.writeTransaction(async (tx: QueueTx) => {
-      if (op.status === 'review') {
-        await reconcileOp(tx, op, null);
-        await markOp(tx, op.opId, 'rejected', 'review_rejected');
+      if (!saleId) {
+        if (op.status === 'review') {
+          await reconcileOp(tx, op, null);
+          await markOp(tx, op.opId, 'rejected', 'review_rejected');
+        }
+        return;
       }
-      if (!saleId) return;
       const later = await listOpsForSale(tx, saleId);
       // `review` معاهم: العملية اللي بعدها ممكن تكون دخلت المراجعة هي كمان قبل
       // ما القرار ده يوصل، ولو ما اتشالتش بتفضل معلّقة على فاتورة اترفضت.
       const chain = later.filter(
-        (next) => next.status === 'blocked' || next.status === 'queued' || next.status === 'review',
+        (next) =>
+          next.opId !== op.opId &&
+          (next.status === 'blocked' || next.status === 'queued' || next.status === 'review'),
       );
-      // بالعكس: آخر عملية هي اللي بتترجع الأول، فكل مصالحة تلاقي لقطتها.
+      // التابعة الأول وبالترتيب العكسي: كل مصالحة بترجّع لقطة `before_json` بتاعتها،
+      // ولو الأصلية اترجعت قبلهم كانوا هيترجعوا فوق حالة مش موجودة.
       for (const next of [...chain].reverse()) {
         await reconcileOp(tx, next, null);
         await markOp(tx, next.opId, 'rejected', `cascade_of:${op.opId}`);
+      }
+      if (op.status === 'review') {
+        await reconcileOp(tx, op, null);
+        await markOp(tx, op.opId, 'rejected', 'review_rejected');
       }
     });
     result.rejected += 1;

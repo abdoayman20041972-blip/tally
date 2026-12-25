@@ -152,12 +152,21 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
   // اللقطة فوق اتعملت قبل الحجز — فبنعدّيها هنا بدل ما تترفع وراها في نفس الدورة.
   const blockedSales = new Set<string>();
 
+  // كل نهاية غير «applied» بتحجز اللي بعدها على نفس الفاتورة: الرفض والفشل
+  // النهائي والمراجعة بيسيبوا الفاتورة في حالة مش مؤكدة، واللي بعدها ما ينفعش
+  // يترفع عليها في نفس الدورة.
+  const blockAfter = async (targetSaleId: string | null, opId: string): Promise<void> => {
+    await blockLaterForSale(deps.db, targetSaleId, opId);
+    if (targetSaleId) blockedSales.add(targetSaleId);
+  };
+
   for (const op of ops) {
     const saleId = typeof op.payload.sale_id === 'string' ? op.payload.sale_id : null;
     if (saleId && blockedSales.has(saleId)) continue;
     if (op.attempts >= MAX_OP_ATTEMPTS) {
       // فشل نهائي = مصالحة زي الرفض: القيمة المتفائلة ما تفضلش حقيقة على الجهاز.
       await settle(deps.db, op, 'failed', op.lastError ?? 'max-attempts', null);
+      await blockAfter(saleId, op.opId);
       recordOpFailure(op, op.lastError ?? 'max-attempts', op.attempts);
       result.failed += 1;
       continue;
@@ -173,6 +182,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       const attempts = await bumpAttempt(deps.db, op.opId, String((error as Error).message));
       if (attempts < MAX_OP_ATTEMPTS) throw error;
       await settle(deps.db, op, 'failed', 'max-attempts', null);
+      await blockAfter(saleId, op.opId);
       recordOpFailure(op, String((error as Error).message), attempts);
       result.failed += 1;
       continue;
@@ -187,6 +197,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       const attempts = await bumpAttempt(deps.db, op.opId, message);
       if (kind === 'permanent' || attempts >= MAX_OP_ATTEMPTS) {
         await settle(deps.db, op, 'failed', message, null);
+        await blockAfter(saleId, op.opId);
         recordOpFailure(op, message, attempts);
         result.failed += 1;
         continue;
@@ -203,6 +214,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
     }
     if (outcome === 'rejected') {
       await settle(deps.db, op, 'rejected', reason, null);
+      await blockAfter(saleId, op.opId);
       recordOpFailure(op, reason || 'rejected', op.attempts);
       result.rejected += 1;
       continue;
@@ -215,6 +227,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       // ما نلمس الصفوف (مراجعة جيمناي هليوم، عالي-8).
       if (current === null && reason === 'already_review') {
         await markOp(deps.db, op.opId, 'review', reason);
+        await blockAfter(saleId, op.opId);
         markUploadOk();
         result.review += 1;
         continue;
@@ -222,8 +235,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       await settle(deps.db, op, 'review', reason, current);
       // مش فشل: العملية اتحفظت للمالك، والطابور بيكمّل — بس مش على نفس
       // الفاتورة: اللي بعدها بيتحجز لحد القرار (بند 5).
-      await blockLaterForSale(deps.db, saleId, op.opId);
-      if (saleId) blockedSales.add(saleId);
+      await blockAfter(saleId, op.opId);
       markUploadOk();
       result.review += 1;
       continue;

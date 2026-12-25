@@ -39,8 +39,13 @@ export class GateError extends Error {
   }
 }
 
-/** لقطة الصفوف قبل الكتابة — أساس رجوع الصف فورًا لو اترفض. */
-async function snapshot(
+/**
+ * لقطة الصفوف قبل الكتابة — أساس رجوع الصف فورًا لو اترفض.
+ *
+ * مخدوعة بره الملف عشان اختبارات المصالحة تبني اللقطة بنفس الدالة اللي البوابة
+ * بتستخدمها، مش بشكل يدوي ممكن يختلف عن الإنتاج (مراجعة ميوز جولة 2، حرج-4).
+ */
+export async function snapshot(
   tx: OpTx,
   targets: OpTarget[],
 ): Promise<Record<string, Record<string, unknown>[]>> {

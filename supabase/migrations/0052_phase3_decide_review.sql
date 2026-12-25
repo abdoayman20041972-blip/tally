@@ -157,6 +157,32 @@ begin
   values (gen_random_uuid(), v_row.shop_id, p_op_id, v_decision_word, v_rev_after, now(), v_user)
   on conflict (op_id) do nothing;
 
+  -- سلسلة الفاتورة على السيرفر: رفض عملية بيرفض كمان كل عملية تانية لسه pending على
+  -- نفس الفاتورة. من غير ده، الجهاز بيشيل العملية التابعة محليًا (cascade) وهي لسه
+  -- قابلة للموافقة على السيرفر، وموافقة مالك لاحقة بتنفّذ فلوس الجهاز شالها.
+  -- كل عملية مقفولة بياخدها قرار صريح في `review_decisions` عشان الأجهزة تستهلكه.
+  if p_decision = 'reject' and v_row.sale_id is not null then
+    insert into public.review_decisions (id, shop_id, op_id, decision, rev_after, decided_at, decided_by)
+    select gen_random_uuid(), v_row.shop_id, q.op_id, 'rejected', v_rev_after, now(), v_user
+    from public.review_queue q
+    where q.shop_id = v_row.shop_id and q.sale_id = v_row.sale_id
+      and q.status = 'pending' and q.op_id <> p_op_id
+    on conflict (op_id) do nothing;
+
+    update public.applied_ops a
+    set status = 'rejected'
+    where a.id in (
+      select q.op_id from public.review_queue q
+      where q.shop_id = v_row.shop_id and q.sale_id = v_row.sale_id
+        and q.status = 'pending' and q.op_id <> p_op_id
+    );
+
+    update public.review_queue q
+    set status = 'rejected', decided_by = v_user, decision_note = 'cascade_of:' || p_op_id
+    where q.shop_id = v_row.shop_id and q.sale_id = v_row.sale_id
+      and q.status = 'pending' and q.op_id <> p_op_id;
+  end if;
+
   insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
   values (
     gen_random_uuid(), v_row.shop_id, now(), v_user, 'review_decision', 'review', p_op_id,
