@@ -5,7 +5,7 @@
 -- اللي كانت بتتخطى فحوص الشكل، والـcascade اللي كان بيمسح عمليات مستقلة.
 begin;
 set search_path = public, extensions;
-select plan(15);
+select plan(16);
 
 insert into public.shops (id, name) values
   ('a5555555-5555-4555-8555-555555555551', 'shop-guards'),
@@ -276,7 +276,7 @@ select is(
   'lines_diverged ما بيعملش صف مراجعة'
 );
 
--- 12. business_date_skew: رفض صريح كمان، مش مراجعة.
+-- 12. business_date_skew: مراجعة (ساعة بايظة، الفلوس صح) والموافقة بتنفّذ.
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'finalize_sale',
@@ -294,7 +294,13 @@ select is(
     'finalized_at', now()
   )))->>'reason',
   'business_date_skew',
-  'تاريخ منحرف → رفض صريح business_date_skew'
+  'تاريخ منحرف → مراجعة business_date_skew'
+);
+
+select is(
+  (public.decide_review('a7555555-0000-4000-8000-000000000010', 'approve', 'موافق'))->>'status',
+  'decided',
+  'موافقة المالك على business_date_skew بتنفّذ'
 );
 
 reset role;

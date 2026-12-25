@@ -167,10 +167,10 @@ begin
   v_reason := public.sale_precheck(v_shop, v_user, v_role, v_kind, payload);
   if v_reason is not null then
     v_current := case when v_sale_id is null then null else public.sale_snapshot(v_sale_id) end;
-    -- المراجعة للحاجات اللي المالك له حق القرار فيها بس. `lines_diverged` و
-    -- `business_date_skew` رفض صريح: الموافقة ما بتصلحش أسطر مختلفة ولا تاريخ
-    -- غلط، فصف مراجعة ليهم كان بيوعد بقرار السيرفر بيرفضه بعدين.
-    if v_reason in ('sale_rev_conflict', 'owner_changed',
+    -- المراجعة للحاجات اللي المالك له حق القرار فيها، بما فيها حقائق بايتة
+    -- (استلام حصل، ساعة جهاز). `lines_diverged` رفض صريح: الحمولة اتبنت على
+    -- أسطر مبقاش لها وجود، فالموافقة هتنفّذ إجمالي محدش اتفق عليه.
+    if v_reason in ('sale_rev_conflict', 'owner_changed', 'business_date_skew',
                     'price_drift', 'void_window_expired') then
       perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, v_before, v_reason);
       update public.review_queue q

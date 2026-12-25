@@ -9,12 +9,13 @@
 -- `p_approved` = true لما المالك يوافق على عملية في المراجعة: فحصا انحراف السعر
 -- ونافذة إلغاء التحصيل بيتخطوا (الموافقة نفسها هي القرار)، والباقي بيتحقق عادي.
 --
--- الأكواد اللي بترجع مراجعة: owner_changed, sale_rev_conflict, price_drift,
--- void_window_expired. الباقي رفض.
+-- الأكواد اللي بترجع مراجعة: owner_changed, sale_rev_conflict, business_date_skew,
+-- price_drift, void_window_expired. الباقي رفض.
 --
--- قاعدة المراجعة: المراجعة للحاجات اللي المالك له حق القرار فيها. اللي السيرفر
--- قادر يثبت إنه غلط (الأسطر مختلفة، التاريخ منحرف) رفض صريح مش مراجعة، لأن صف
--- مراجعة شكله قابل للموافقة وبعدين بيرفض أسوأ من رفض واضح.
+-- قاعدة المراجعة: المراجعة للحاجات اللي المالك له حق القرار فيها — بما فيها
+-- قرارات عن حقائق بايتة (ساعة جهاز، استلام حصل). الرفض الصريح للحاجات اللي
+-- مفيش قرار يخليها آمنة، لأن اللي هيتنفّذ مش اللي المالك بيبص له: `lines_diverged`
+-- الحمولة اتبنت على أسطر مبقاش لها وجود.
 
 create or replace function public.sale_precheck(
   p_shop uuid, p_user uuid, p_role text, p_kind text, p_payload jsonb,
@@ -299,7 +300,9 @@ begin
       v_date,
       public.safe_timestamptz(p_payload->>'performed_at')
     );
-    if v_skew > 1 then
+    -- الانحراف مراجعة مش رفض: الساعة بايظة على جهاز كان أوفلاين والفلوس صح،
+    -- فالمالك بيشوف التاريخ الحقيقي ويقرر — وموافقته بتنفّذ.
+    if not p_approved and v_skew > 1 then
       return 'business_date_skew';
     end if;
   end if;
