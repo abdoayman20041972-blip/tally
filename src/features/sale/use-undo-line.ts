@@ -4,7 +4,7 @@
  * الـundo مربوط بفاتورة واحدة: تبديل التبويب بيلغيه، وإلا الضغط على «تراجع»
  * بيرجّع سطر من فاتورة على فاتورة تانية (مراجعة ميوز، ع-12).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface UndoLine {
   lineId: string;
@@ -26,16 +26,19 @@ export function useUndoLine(saleId: string | null, ms = 5000): UndoLineState {
     if (timer.current) window.clearTimeout(timer.current);
   }, [saleId]);
 
-  return {
-    undo,
-    show: (lineId, name) => {
+  const show = useCallback(
+    (lineId: string, name: string) => {
       setUndo({ lineId, name });
       if (timer.current) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setUndo(null), ms);
     },
-    clear: () => {
-      if (timer.current) window.clearTimeout(timer.current);
-      setUndo(null);
-    },
-  };
+    [ms],
+  );
+
+  const clear = useCallback(() => {
+    if (timer.current) window.clearTimeout(timer.current);
+    setUndo(null);
+  }, []);
+
+  return { undo, show, clear };
 }

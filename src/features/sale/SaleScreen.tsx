@@ -138,7 +138,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
       await refreshLines(saleId);
       showUndo(line.id, line.name_snapshot);
     },
-    [bumpRev, nextRev, refreshLines, sale, saleId, source],
+    [bumpRev, nextRev, refreshLines, sale, saleId, showUndo, source],
   );
 
   const handleUndo = useCallback(async () => {
@@ -147,7 +147,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     await source.updateLine({ saleId, lineId: undo.lineId, baseRev: nextRev(), removed: false });
     bumpRev();
     await refreshLines(saleId);
-  }, [bumpRev, nextRev, refreshLines, sale, saleId, source, undo]);
+  }, [bumpRev, clearUndo, nextRev, refreshLines, sale, saleId, source, undo]);
 
   const handleSaveNote = useCallback(async () => {
     if (!saleId || !sale) return;
