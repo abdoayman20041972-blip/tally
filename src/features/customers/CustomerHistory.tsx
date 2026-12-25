@@ -91,7 +91,7 @@ export function CustomerHistory({
               </span>
               {/* مدخل شاشة التعديل: من قيد الفاتورة في كشف العميل، لأن قايمة
                   المبيعات ملك المرحلة 3 ومفيش لينك منها في الفرع ده
-                  (مراجعة ميوز، جولة ٢ عالي-1). */}
+                  (مراجعة ميوز، جولة 2 عالي-1). */}
               {row.ref_id && row.reason === 'sale_credit' ? (
                 <Link className="history__edit" to={`/invoices/${row.ref_id}/edit`}>
                   {t('editTitle')}
