@@ -59,6 +59,16 @@ for (const size of SIZES) {
       query: `?screen=prices&theme=${theme}`,
       ...size,
     });
+    // المرحلة 5: كشف حساب المورد والمصروفات (بند 4 من مصفوفة الاختبارات).
+    await shot(`suppliers-${size.tag}-${theme}`, {
+      query: `?screen=suppliers&theme=${theme}`,
+      ...size,
+      fullPage: size.tag === '390',
+    });
+    await shot(`expenses-${size.tag}-${theme}`, {
+      query: `?screen=expenses&theme=${theme}`,
+      ...size,
+    });
   }
 }
 
