@@ -14,6 +14,7 @@ import { t } from '../../i18n/ar';
 import { usePermissions } from '../permissions/usePermissions';
 import {
   createExpenseCategory,
+  editExpense,
   recordExpense,
   setExpenseCategoryActive,
   voidExpense,
@@ -21,6 +22,7 @@ import {
 } from '../../data/repos/expenses';
 import { useExpenses } from './useExpenses';
 import { ExpenseForm } from './ExpenseForm';
+import { ExpenseEditSheet } from './ExpenseEditSheet';
 import { CategoriesSheet } from './CategoriesSheet';
 
 function currentMonth(): string {
@@ -36,6 +38,7 @@ export function ExpensesPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [voiding, setVoiding] = useState<ExpenseRow | null>(null);
+  const [editing, setEditing] = useState<ExpenseRow | null>(null);
 
   const today = new Date().toISOString().slice(0, 10);
   const total = rows
@@ -48,6 +51,7 @@ export function ExpensesPage() {
       await action();
       setFormOpen(false);
       setVoiding(null);
+      setEditing(null);
       reload();
     } finally {
       setBusy(false);
@@ -107,9 +111,14 @@ export function ExpensesPage() {
                 </div>
                 <MoneyText piastres={row.amount} strong />
                 {canManage && row.status === 'final' ? (
-                  <Button variant="ghost" onClick={() => setVoiding(row)}>
-                    {t('expensesVoid')}
-                  </Button>
+                  <>
+                    <Button variant="ghost" onClick={() => setEditing(row)}>
+                      {t('expenseEdit')}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setVoiding(row)}>
+                      {t('expensesVoid')}
+                    </Button>
+                  </>
                 ) : null}
                 {voiding?.id === row.id ? (
                   <Confirm
@@ -137,6 +146,26 @@ export function ExpensesPage() {
         onSave={(input) => {
           if (!shopId) return;
           void run(() => recordExpense({ shopId, ...input }));
+        }}
+      />
+      <ExpenseEditSheet
+        open={editing !== null}
+        busy={busy}
+        row={editing}
+        categories={categories}
+        onClose={() => setEditing(null)}
+        onSave={(input) => {
+          const row = editing;
+          if (!row) return;
+          void run(() =>
+            editExpense(row.id, row.rev, {
+              categoryId: input.categoryId,
+              amount: input.amount,
+              businessDate: input.businessDate,
+              note: input.note,
+              reason: input.reason,
+            }),
+          );
         }}
       />
       <CategoriesSheet

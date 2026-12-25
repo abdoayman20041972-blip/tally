@@ -143,6 +143,29 @@ export async function recordExpense(
   return opId;
 }
 
+/** تعديل مصروف: بيتحدّث بزيادة `rev` وسجل مراجعة، والسبب اختياري. */
+export async function editExpense(
+  expenseId: string,
+  baseRev: number,
+  changes: {
+    categoryId?: string;
+    amount?: number;
+    businessDate?: string;
+    note?: string | null;
+    reason?: string | null;
+  },
+  deps: ExpenseDeps = {},
+): Promise<string> {
+  const values: Record<string, unknown> = { expense_id: expenseId, base_rev: baseRev };
+  if (changes.categoryId !== undefined) values.category_id = changes.categoryId;
+  if (changes.amount !== undefined) values.amount = changes.amount;
+  if (changes.businessDate !== undefined) values.business_date = changes.businessDate;
+  if (changes.note !== undefined) values.note = changes.note;
+  if (changes.reason !== undefined) values.reason = changes.reason;
+  const { opId } = await submitOp('edit_expense', values, writeDeps(deps));
+  return opId;
+}
+
 export async function voidExpense(
   expenseId: string,
   baseRev: number,

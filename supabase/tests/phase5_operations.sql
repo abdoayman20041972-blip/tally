@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(40);
+select plan(44);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -270,6 +270,39 @@ select is(
     where id = 'b1000000-0000-4000-8000-000000000001'),
   'كهرباء',
   'المصروف شايل لقطة اسم الفئة'
+);
+
+-- تعديل المصروف (بند 7): المبلغ بيتغيّر، والعدّاد بيزيد، والمراجعة بتتسجل.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000002"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_expense', 'op_id', 'f0000000-0000-4000-8000-000000000025',
+     'expense_id', 'b1000000-0000-4000-8000-000000000001', 'base_rev', 0,
+     'category_id', null, 'amount', 52000, 'business_date', null,
+     'note', 'تصحيح فاتورة', 'reason', 'فاتورة غلط')))->>'status',
+  'applied',
+  'تعديل مبلغ مصروف → applied'
+);
+reset role;
+select is(
+  (select amount from public.expenses
+    where id = 'b1000000-0000-4000-8000-000000000001'),
+  52000,
+  'مبلغ المصروف اتعدّل للجديد'
+);
+select is(
+  (select rev from public.expenses
+    where id = 'b1000000-0000-4000-8000-000000000001'),
+  1,
+  'عدّاد المصروف زاد بعد التعديل'
+);
+select is(
+  (select count(*)::int from public.entity_revisions
+    where shop_id = 'a5555555-5555-4555-8555-555555555555'
+      and entity_type = 'expense' and action = 'edit_expense'),
+  1,
+  'سجل مراجعة المصروف اتكتب مرة للتعديل'
 );
 
 -- فئة موقوفة مرفوضة.
