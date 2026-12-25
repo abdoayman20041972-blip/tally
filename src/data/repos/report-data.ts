@@ -165,37 +165,6 @@ export async function readRetroAdjustments(
   };
 }
 
-/** أصناف الشهر مرتبة بالقيمة (بند 5): الكمية والوحدة والقيمة. */
-export async function readTopProducts(
-  shopId: string,
-  from: string,
-  to: string,
-  db?: ReportReadDb,
-): Promise<{ name: string; qty: number; unit: string; value: number }[]> {
-  const rows = await readDb(db).getAll<{
-    name: string;
-    qty: number | null;
-    unit: string;
-    value: number | null;
-  }>(
-    `SELECT l.name_snapshot AS name, l.unit AS unit,
-            SUM(l.qty) AS qty, SUM(l.line_total) AS value
-       FROM sale_lines l JOIN sales s ON s.id = l.sale_id
-      WHERE l.shop_id = ? AND s.status = 'final' AND s.business_date BETWEEN ? AND ?
-        AND l.removed_at IS NULL
-      GROUP BY l.name_snapshot, l.unit
-      ORDER BY value DESC
-      LIMIT 10`,
-    [shopId, from, to],
-  );
-  return rows.map((row) => ({
-    name: row.name,
-    qty: Number(row.qty ?? 0),
-    unit: row.unit,
-    value: Number(row.value ?? 0),
-  }));
-}
-
 /** الهالك: كمية وقيمة (كمية × سعر الصنف الحالي — مفيش سعر مخزّن في `waste_logs`). */
 export async function readWaste(
   shopId: string,
@@ -231,72 +200,33 @@ export async function readDebts(
   };
 }
 
-/**
- * عدد الصفوف اللي تاريخها مش صالح (بند 0): ناقص، أو شكله غلط، أو مستحيل
- * (مثل 31 فبراير)، أو في المستقبل بتوقيت القاهرة، أو فرقه عن وقت التسجيل
- * أكتر من 7 أيام (الحد اللي بيسمح بأسبوع أوفلاين كامل).
- */
-export async function readBadDates(
+/** أصناف الشهر مرتبة بالقيمة (بند 5): الكمية والوحدة والقيمة. */
+export async function readTopProducts(
   shopId: string,
   from: string,
   to: string,
-  today: string,
   db?: ReportReadDb,
-): Promise<number> {
-  const rows = await readDb(db).getAll<{ cnt: number }>(
-    `SELECT COUNT(*) AS cnt FROM (
-       SELECT business_date, created_at, shop_id FROM sales
-       UNION ALL SELECT business_date, created_at, shop_id FROM purchases
-       UNION ALL SELECT business_date, created_at, shop_id FROM expenses
-     )
-     WHERE shop_id = ?
-       AND (
-         (business_date IS NULL AND date(created_at) BETWEEN ? AND ?)
-         OR business_date BETWEEN ? AND ?
-       )
-       AND (
-         business_date IS NULL
-         OR substr(business_date, 6, 2) NOT BETWEEN '01' AND '12'
-         OR business_date NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-         -- تاريخ مستحيل: SQLite بيطبّع 31 فبراير لـ3 مارس، فاليوم بيتغيّر.
-         OR substr(business_date, 9, 2) <> strftime('%d', business_date)
-         OR business_date > ?
-         OR (created_at IS NOT NULL AND date(created_at) > date(business_date, '+7 days'))
-       )`,
-    [shopId, from, to, from, to, today],
+): Promise<{ name: string; qty: number; unit: string; value: number }[]> {
+  const rows = await readDb(db).getAll<{
+    name: string;
+    qty: number | null;
+    unit: string;
+    value: number | null;
+  }>(
+    `SELECT l.name_snapshot AS name, l.unit AS unit,
+            SUM(l.qty) AS qty, SUM(l.line_total) AS value
+       FROM sale_lines l JOIN sales s ON s.id = l.sale_id
+      WHERE l.shop_id = ? AND s.status = 'final' AND s.business_date BETWEEN ? AND ?
+        AND l.removed_at IS NULL
+      GROUP BY l.name_snapshot, l.unit
+      ORDER BY value DESC
+      LIMIT 10`,
+    [shopId, from, to],
   );
-  return Number(rows[0]?.cnt ?? 0);
-}
-
-/** أمثلة على الصفوف المستبعدة (3 كحد أقصى) — التقرير بيعرضها مع العدد. */
-export async function readBadDateSamples(
-  shopId: string,
-  from: string,
-  to: string,
-  today: string,
-  db?: ReportReadDb,
-): Promise<string[]> {
-  const rows = await readDb(db).getAll<{ business_date: string | null; source: string }>(
-    `SELECT business_date, source FROM (
-       SELECT business_date, 'sales' AS source, shop_id, created_at FROM sales
-       UNION ALL SELECT business_date, 'purchases', shop_id, created_at FROM purchases
-       UNION ALL SELECT business_date, 'expenses', shop_id, created_at FROM expenses
-     )
-     WHERE shop_id = ?
-       AND (
-         (business_date IS NULL AND date(created_at) BETWEEN ? AND ?)
-         OR business_date BETWEEN ? AND ?
-       )
-       AND (
-         business_date IS NULL
-         OR substr(business_date, 6, 2) NOT BETWEEN '01' AND '12'
-         OR business_date NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-         OR substr(business_date, 9, 2) <> strftime('%d', business_date)
-         OR business_date > ?
-         OR (created_at IS NOT NULL AND date(created_at) > date(business_date, '+7 days'))
-       )
-     LIMIT 3`,
-    [shopId, from, to, from, to, today],
-  );
-  return rows.map((row) => `${row.source}:${row.business_date ?? 'null'}`);
+  return rows.map((row) => ({
+    name: row.name,
+    qty: Number(row.qty ?? 0),
+    unit: row.unit,
+    value: Number(row.value ?? 0),
+  }));
 }

@@ -10,8 +10,6 @@ import { readSyncStatus } from '../../data/repos/sync-status';
 import { listProducts, type ProductRow } from '../../data/repos/products';
 import { listCustomers } from '../../data/repos/customers';
 import {
-  readBadDates,
-  readBadDateSamples,
   readTopProducts,
   readCashFlow,
   readCreditTotal,
@@ -23,6 +21,7 @@ import {
   readWaste,
 } from '../../data/repos/report-data';
 import { readAcks, readCounts, readQueueState } from '../../data/repos/stock-read';
+import { readBadDates, readBadDateSamples } from '../../data/repos/report-dates';
 import {
   listPendingStockCounts,
   recordStockCount,
