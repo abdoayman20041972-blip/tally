@@ -141,6 +141,31 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         rows(table).push(row);
         return { rowsAffected: 1 };
       }
+      // مصالحة الأسطر (ع-18): حذف اللي مش في اللقطة، وتحديث صف بسطر بشرطين.
+      const delNotIn = sql.match(/^DELETE FROM (\w+) WHERE sale_id = \? AND id NOT IN/i);
+      if (delNotIn) {
+        const table = delNotIn[1] as string;
+        const keep = new Set(params.slice(1).map((value) => String(value)));
+        const before = rows(table).length;
+        store[table] = rows(table).filter(
+          (row) => !(row.sale_id === params[0] && !keep.has(String(row.id))),
+        );
+        return { rowsAffected: before - (store[table] as Record<string, unknown>[]).length };
+      }
+      const updSale = sql.match(/^UPDATE (\w+) SET (.+) WHERE id = \? AND sale_id = \?/i);
+      if (updSale) {
+        const table = updSale[1] as string;
+        const columns = [...(updSale[2] as string).matchAll(/(\w+) = \?/g)].map(
+          (m) => m[1] as string,
+        );
+        const id = params[params.length - 2];
+        const row = rows(table).find((item) => item.id === id);
+        if (!row) return { rowsAffected: 0 };
+        columns.forEach((column, index) => {
+          row[column] = params[index];
+        });
+        return { rowsAffected: 1 };
+      }
       const del = sql.match(/^DELETE FROM (\w+) WHERE id = \?/i);
       if (del) {
         const table = del[1] as string;
