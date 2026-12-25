@@ -120,9 +120,12 @@ begin
     -- الملكية = created_by (قرار ٤)، والمالك بيعدّل أي فاتورة.
     -- الاستلام بيمنع المنشئ الأصلي: بعد ما حد يستلم الفاتورة، المنشئ ما بيفضلش
     -- مالكها — وإلا يقدر يلغي أو يقفل فاتورة مستلَمة بادعاء كود جهاز المالك.
+    -- الاستلام بموافقة المالك بيتخطى الفحص: الملكية هي بالظبط الحاجة اللي
+    -- المالك بيقررها، ومن غير كده المنح بيبقى شكلي (الطلب بيموت قبل التنفيذ).
     if v_sale.created_by is distinct from p_user
        and v_sale.taken_over_by is distinct from p_user
-       and p_role is distinct from 'owner' then
+       and p_role is distinct from 'owner'
+       and not (p_approved and p_kind = 'take_over_open_sale') then
       return 'not_sale_owner';
     end if;
     -- owner_changed: جهاز مختلف + استلام حصل فعلًا. جهاز مختلف بلا استلام مش
