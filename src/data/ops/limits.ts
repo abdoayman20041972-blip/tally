@@ -95,3 +95,11 @@ function utf8Bytes(text: string): number {
 export function payloadBytes(payload: Record<string, unknown>): number {
   return utf8Bytes(JSON.stringify(payload));
 }
+
+/** المرحلة 5 (0059/0060): سقوف المبالغ والكميات والأوزان. */
+export const AMOUNT_MAX = 100000000;
+export const BASE_REV_MAX = 100000000;
+export const HEADS_MAX = 100000;
+export const GRAMS_MAX = 10000000;
+export const PRICE_PER_KG_MAX = 10000000;
+export const QTY_MAX = 1000000;

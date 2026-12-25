@@ -14,7 +14,13 @@ import * as limits from '../../src/data/ops/limits';
  * هنا بدل ما يظهر على الجهاز كرفض من السيرفر بعد ما القيمة المتفائلة اتكتبت.
  */
 /** عقد العمليات موزّع على ترحيلين: 0031 (الأنواع الخمسة عشر) و0033 (الإلغاء). */
-const CONTRACT_FILES = ['0031_phase2_operations.sql', '0033_cancel_opening_balance.sql'];
+const CONTRACT_FILES = [
+  '0031_phase2_operations.sql',
+  '0033_cancel_opening_balance.sql',
+  '0058_phase5_validate_core.sql',
+  '0059_phase5_validate_money_operation.sql',
+  '0060_phase5_validate_expenses_operation.sql',
+];
 const sql = CONTRACT_FILES.map((file) =>
   fs.readFileSync(path.resolve('supabase/migrations', file), 'utf8'),
 ).join('\n');
@@ -25,10 +31,20 @@ function serverKinds(): string[] {
   return [...(block?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map((match) => match[1] as string);
 }
 
+/**
+ * أنواع المرحلة 5 من `phase5_kinds()` — قايمة واحدة بيقراها التحقق والتنفيذ
+ * والموزّع، فالاختبار بيقراها من مكانها بدل ما يعدّدها تاني.
+ */
+function phase5Kinds(): string[] {
+  const block = sql.match(/function public\.phase5_kinds\(\)[\s\S]*?array\[([\s\S]*?)\];/);
+  return [...(block?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map((match) => match[1] as string);
+}
+
 /** مفاتيح الحمولة لكل نوع من `when '<kind>' then array[...]`. */
 function serverKeys(): Map<string, string[]> {
   const map = new Map<string, string[]>();
-  for (const match of sql.matchAll(/when '([a-z_]+)' then array\[([^\]]*)\]/g)) {
+  // `then` و`array[` ممكن يكونوا على سطرين (الأنواع اللي مفاتيحها طويلة).
+  for (const match of sql.matchAll(/when '([a-z_]+)' then\s+array\[([^\]]*)\]/g)) {
     const keys = [...(match[2] as string).matchAll(/'([a-z_]+)'/g)].map((key) => key[1] as string);
     map.set(match[1] as string, keys);
   }
@@ -56,6 +72,133 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
   set_cashier_permission: { action: 'daily_prices', allowed: true },
   set_member_log_access: { member_id: 'm1', allowed: false },
   update_setting: { key: 'shop_name', value: { text: 'المحل' } },
+  // المرحلة 5 (عقد 0058–0060). كل مفتاح في العقد بيتبعت، والقيمة null = مفيش.
+  create_supplier: {
+    supplier_id: '11111111-1111-4111-8111-111111111111',
+    name: 'مورد الفراخ',
+    phone: null,
+    note: null,
+  },
+  update_supplier: {
+    supplier_id: '11111111-1111-4111-8111-111111111111',
+    base_rev: 0,
+    name: 'مورد الفراخ',
+    phone: null,
+    note: null,
+  },
+  set_supplier_active: {
+    supplier_id: '11111111-1111-4111-8111-111111111111',
+    base_rev: 0,
+    active: false,
+  },
+  record_purchase: {
+    purchase_id: '22222222-2222-4222-8222-222222222222',
+    supplier_id: '11111111-1111-4111-8111-111111111111',
+    business_date: '2026-12-24',
+    heads: 10,
+    net_grams: 15000,
+    price_per_kg: 11000,
+    total: 165000,
+    paid: 0,
+    payment_id: null,
+    note: null,
+  },
+  edit_purchase: {
+    purchase_id: '22222222-2222-4222-8222-222222222222',
+    base_rev: 0,
+    supplier_id: null,
+    heads: null,
+    net_grams: null,
+    price_per_kg: null,
+    total: null,
+    settle: null,
+    refund_amount: null,
+    reason: null,
+  },
+  void_purchase: {
+    purchase_id: '22222222-2222-4222-8222-222222222222',
+    base_rev: 0,
+    settle: 'refund',
+    refund_amount: null,
+    reason: null,
+  },
+  record_supplier_payment: {
+    payment_id: '33333333-3333-4333-8333-333333333333',
+    supplier_id: '11111111-1111-4111-8111-111111111111',
+    purchase_id: null,
+    amount: 50000,
+    business_date: '2026-12-24',
+    note: null,
+  },
+  edit_supplier_payment: {
+    payment_id: '33333333-3333-4333-8333-333333333333',
+    base_rev: 0,
+    amount: 40000,
+    reason: null,
+  },
+  void_supplier_payment: {
+    payment_id: '33333333-3333-4333-8333-333333333333',
+    base_rev: 0,
+    reason: null,
+  },
+  adjust_supplier_debt: {
+    supplier_id: '11111111-1111-4111-8111-111111111111',
+    amount: -5000,
+    reason: 'خصم على الرصيد',
+    business_date: '2026-12-24',
+  },
+  record_supplier_opening_balance: {
+    entry_id: '44444444-4444-4444-8444-444444444444',
+    supplier_id: '11111111-1111-4111-8111-111111111111',
+    amount: 100000,
+    business_date: '2026-12-24',
+    note: null,
+  },
+  record_expense: {
+    expense_id: '55555555-5555-4555-8555-555555555555',
+    category_id: '66666666-6666-4666-8666-666666666666',
+    amount: 30000,
+    business_date: '2026-12-24',
+    note: null,
+  },
+  edit_expense: {
+    expense_id: '55555555-5555-4555-8555-555555555555',
+    base_rev: 0,
+    category_id: null,
+    amount: null,
+    business_date: null,
+    note: null,
+    reason: null,
+  },
+  void_expense: {
+    expense_id: '55555555-5555-4555-8555-555555555555',
+    base_rev: 0,
+    reason: null,
+  },
+  create_expense_category: {
+    category_id: '66666666-6666-4666-8666-666666666666',
+    name: 'كهرباء',
+  },
+  set_expense_category_active: {
+    category_id: '66666666-6666-4666-8666-666666666666',
+    base_rev: 0,
+    active: false,
+  },
+  record_waste: {
+    waste_id: '77777777-7777-4777-8777-777777777777',
+    product_id: '88888888-8888-4888-8888-888888888888',
+    qty: 1000,
+    unit: 'kg',
+    note: null,
+  },
+  correct_waste: {
+    waste_id: '77777777-7777-4777-8777-777777777778',
+    base_rev: 0,
+    correction_of: '77777777-7777-4777-8777-777777777777',
+    qty: 500,
+    unit: 'kg',
+    note: null,
+  },
 };
 
 /** المفاتيح اللي الكلاينت بيبعتها للنوع ده (بدون `op_id`/`kind`/`performed_at`). */
@@ -81,7 +224,7 @@ function clientKeys(kind: string): string[] {
   return Object.keys(built).filter((key) => !['op_id', 'kind', 'performed_at'].includes(key));
 }
 
-const i18nSource = ['ar.ts', 'ar-phase1.ts', 'ar-phase2.ts']
+const i18nSource = ['ar.ts', 'ar-phase1.ts', 'ar-phase2.ts', 'ar-phase5.ts']
   .map((file) => fs.readFileSync(path.resolve('src/i18n', file), 'utf8'))
   .join('\n');
 
@@ -95,11 +238,13 @@ describe('مرآة عقد 0031 + 0033', () => {
   const keys = serverKeys();
   const kinds = [...keys.keys()];
   const whitelist = [...new Set(serverKinds())];
+  const phase5 = phase5Kinds();
 
-  it('0031 بتقبل 15 نوع في قايمة `validate_operation`، والعقد كله 16', () => {
+  it('0031 بتقبل 15 نوع، والمرحلة 5 بتضيف 18، والعقد كله 34', () => {
     expect(whitelist).toHaveLength(15);
-    expect(kinds).toHaveLength(16);
-    expect(keys.size).toBe(16);
+    expect(phase5).toHaveLength(18);
+    expect(kinds).toHaveLength(34);
+    expect(keys.size).toBe(34);
     // النوع الجديد مالوش مسار في `validate_operation` (بيتحقق في 0033)، فقايمة
     // 0031 لازم تفضل 15 ومتكونش فيه لخبطة بين الملفين.
     expect(whitelist).not.toContain('cancel_opening_balance');
@@ -134,6 +279,11 @@ describe('مرآة عقد 0031 + 0033', () => {
       limits.CREDIT_LIMIT_MAX,
       limits.OPENING_BALANCE_MAX,
       limits.DEVICE_NAME_MAX,
+      limits.AMOUNT_MAX,
+      limits.HEADS_MAX,
+      limits.GRAMS_MAX,
+      limits.PRICE_PER_KG_MAX,
+      limits.QTY_MAX,
     ];
     const missing = numbers.filter((value) => !sql.includes(String(value)));
     expect(missing).toEqual([]);
@@ -154,6 +304,20 @@ describe('مرآة عقد 0031 + 0033', () => {
       // إلغاء الرصيد الافتتاحي (0033).
       'opening_balance_missing',
       'opening_balance_has_entries',
+      // المرحلة 5 (0059/0060).
+      'bad_amount',
+      'bad_qty',
+      'bad_unit',
+      'bad_settle',
+      'not_found',
+      'not_owner_row',
+      'rev_conflict',
+      'already_voided',
+      'opening_exists',
+      'duplicate_payment',
+      'duplicate_name',
+      'category_inactive',
+      'over_correction',
     ];
     const problems: string[] = [];
     for (const code of codes) {

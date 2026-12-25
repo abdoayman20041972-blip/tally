@@ -43,6 +43,9 @@ export const arPhase1 = {
   permissionAllowed: 'مسموح',
   permissionDenied: 'ممنوع',
   permissionUnknown: 'صلاحية',
+  permissionOwnerOnly: 'مالك بس',
+  permissionOwnerOnlyHint:
+    'الأصناف وحد الدين وتعديل العميل للمالك. المفتاح ده ما بيفتحش حاجة للكاشير على السيرفر (0034)، فبيتعرض للعلم بس.',
   permSaleOpen: 'فتح بيعة',
   permCollectDebt: 'تحصيل دين',
   permEditLinePrice: 'تعديل سعر صنف في البيعة',
@@ -67,7 +70,8 @@ export const arPhase1 = {
   settingsOperations: 'سجل العمليات',
   settingsOperationsHint: 'كل العمليات اللي اتعملت في المحل، مقسومة باسم اللي عملها.',
   operationsTitle: 'سجل العمليات',
-  operationsIntro: 'كل عملية بتتسجل باسم اللي عملها. الكاشير بيشوف عملياته، والمالك الكل.',
+  operationsIntro:
+    'كل عملية بتتسجل باسم اللي عملها. الكاشير بيشوف عملياته هو، والمالك — أو الكاشير الممنوح — بيشوفوا الكل.',
   operationsLoading: 'بنحمّل السجل…',
   operationsLoadFailed: 'السجل ما وصلش. جرّب تاني.',
   operationsEmpty: 'مفيش عمليات لسه',

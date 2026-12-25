@@ -32,10 +32,7 @@ const products = new Table({
   created_by: column.text,
 });
 
-/**
- * العملاء (خطة 5.2) — قراءة للعضوية النشطة (0030). `credit_limit` بالقروش،
- * و`null` معناها «بلا حد» و`0` معناها «تنبيه من أول جنيه».
- */
+/** العملاء (خطة 5.2) — `credit_limit`: null = بلا حد، 0 = تنبيه من أول جنيه. */
 const customers = new Table({
   shop_id: column.text,
   name: column.text,
@@ -47,10 +44,7 @@ const customers = new Table({
   created_by: column.text,
 });
 
-/**
- * دفتر العميل (خطة 5.2) — رصيد العميل = مجموع `amount`. قراءة للعضوية النشطة (0030)،
- * والكتابة من `record_opening_balance` وغيره في 0031.
- */
+/** دفتر العميل (خطة 5.2) — الرصيد = مجموع `amount`. */
 const customerLedger = new Table({
   shop_id: column.text,
   customer_id: column.text,
@@ -66,12 +60,8 @@ const customerLedger = new Table({
 });
 
 /**
- * سجل المراجعات (خطة 5.2) — السيرفر بس بيكتبه، والمالك بس بينزّله (0030 + قرار
- * الخطة 5). جهاز الكاشير ما بيشوفش منه صف واحد، لا في الجدول ولا في ps_untyped.
- *
- * `op_id` (nullable) بيربط المراجعة بالعملية اللي عملتها (0031). اتضاف هنا بعد
- * ما 0031 دخل، لأن `tests/unit/schema-parity.test.ts` بيرفض أي عمود محلي مش
- * موجود على السيرفر — وشاشة السجل بتقرا العمود ده.
+ * سجل المراجعات (خطة 5.2) — السيرفر بس بيكتبه، والمالك وصاحب الكيان بس بيشوفوه
+ * (0030 + 0064). `op_id` بيربط المراجعة بالعملية (0031).
  */
 const entityRevisions = new Table({
   shop_id: column.text,
@@ -89,7 +79,6 @@ const entityRevisions = new Table({
   created_at: column.text,
 });
 
-/** جدول تجربة المرحلة 0 بس (PoC) — بيتشال في المرحلة 1. */
 const pocNotes = new Table({
   shop_id: column.text,
   body: column.text,
@@ -159,12 +148,104 @@ const reviewQueue = new Table({
   created_at: column.text,
 });
 
-/**
- * طابور العمليات (المرحلة 2، بند 2) — **محلي بس**.
- * العملية الواحدة صف واحد هنا، وبتتبعت `apply_operation` مرة واحدة، والصفوف
- * المتزامنة اللي اتكتبت معاها هي القيمة المتفائلة بس (الـconnector بيسيبها).
- * `before_json` لقطة الصفوف قبل الكتابة، و`targets` الجداول/الصفوف اللي اتلمست.
- */
+const suppliers = new Table({
+  shop_id: column.text,
+  name: column.text,
+  phone: column.text,
+  note: column.text,
+  active: column.integer,
+  rev: column.integer,
+  created_at: column.text,
+  created_by: column.text,
+});
+/** المشتريات (المرحلة 5): الرأس بس — رؤوس/وزن صافي/سعر الكيلو/الإجمالي. */
+const purchases = new Table({
+  shop_id: column.text,
+  supplier_id: column.text,
+  bought_at: column.text,
+  business_date: column.text,
+  heads: column.integer,
+  net_grams: column.integer,
+  price_per_kg: column.integer,
+  total: column.integer,
+  paid: column.integer,
+  status: column.text,
+  rev: column.integer,
+  note: column.text,
+  voided_at: column.text,
+  voided_by: column.text,
+  void_reason: column.text,
+  created_at: column.text,
+  created_by: column.text,
+});
+const supplierPayments = new Table({
+  shop_id: column.text,
+  supplier_id: column.text,
+  purchase_id: column.text,
+  kind: column.text,
+  direction: column.text,
+  amount: column.integer,
+  business_date: column.text,
+  note: column.text,
+  rev: column.integer,
+  created_by: column.text,
+  created_at: column.text,
+});
+const supplierLedger = new Table({
+  shop_id: column.text,
+  supplier_id: column.text,
+  amount: column.integer,
+  reason: column.text,
+  ref_id: column.text,
+  reversed_ref_id: column.text,
+  business_date: column.text,
+  at: column.text,
+  note: column.text,
+  reason_text: column.text,
+  created_at: column.text,
+  created_by: column.text,
+});
+const expenses = new Table({
+  shop_id: column.text,
+  category: column.text,
+  category_id: column.text,
+  category_name_snapshot: column.text,
+  amount: column.integer,
+  business_date: column.text,
+  at: column.text,
+  status: column.text,
+  rev: column.integer,
+  note: column.text,
+  voided_at: column.text,
+  voided_by: column.text,
+  void_reason: column.text,
+  created_at: column.text,
+  created_by: column.text,
+});
+const expenseCategories = new Table({
+  shop_id: column.text,
+  name: column.text,
+  active: column.integer,
+  rev: column.integer,
+  created_at: column.text,
+  created_by: column.text,
+});
+const wasteLogs = new Table({
+  shop_id: column.text,
+  product_id: column.text,
+  qty: column.integer,
+  unit: column.text,
+  business_date: column.text,
+  at: column.text,
+  by: column.text,
+  note: column.text,
+  kind: column.text,
+  correction_of: column.text,
+  rev: column.integer,
+  created_at: column.text,
+  created_by: column.text,
+});
+/** طابور العمليات (المرحلة 2) — محلي بس: عملية واحدة = صف واحد. */
 const pendingOps = new Table(
   {
     op_id: column.text,
@@ -203,6 +284,13 @@ export const AppSchema = new Schema({
   cashier_permissions: cashierPermissions,
   op_log: opLog,
   review_queue: reviewQueue,
+  suppliers,
+  purchases,
+  supplier_payments: supplierPayments,
+  supplier_ledger: supplierLedger,
+  expenses,
+  expense_categories: expenseCategories,
+  waste_logs: wasteLogs,
   poc_notes: pocNotes,
   local_receipt_counter: localReceiptCounter,
   pending_ops: pendingOps,

@@ -13,11 +13,81 @@ import { NavBar } from '../ui/NavBar';
 import { SyncPill } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
 import { t } from '../i18n/ar';
+import { MoneyText } from '../ui/MoneyText';
 import { ProductsScreen } from '../features/products/ProductsScreen';
+import { SupplierStatementLists } from '../features/suppliers/SupplierStatementLists';
+import { supplierBalance } from '../domain/suppliers';
+import { demoExpenses, demoLedger, demoPayments, demoPurchases } from './fake-phase5';
+import { NAV_MORE, NAV_PRIMARY, visibleNav } from '../app/nav-items';
+import type { PermissionMap } from '../domain/permissions';
 import { PricesScreen } from '../features/prices/PricesScreen';
 import { demoPricesSource, demoProductsSource } from './fake-source';
 
-type Screen = 'products' | 'prices';
+type Screen = 'products' | 'prices' | 'suppliers' | 'expenses';
+
+const noop = () => undefined;
+
+/** شاشة كشف حساب المورد (المرحلة 5) بنفس مكوّنات الصفحة الحقيقية. */
+function SuppliersDemo() {
+  return (
+    <div className="page">
+      <section className="card">
+        <h1 className="card__title">{t('statementTitle')}</h1>
+        <p className="muted">{t('statementIntro')}</p>
+        <p className="customers__balance">
+          {t('statementBalance')}: <MoneyText piastres={supplierBalance(demoLedger)} strong />
+        </p>
+      </section>
+      <SupplierStatementLists
+        ledger={demoLedger}
+        purchases={demoPurchases}
+        payments={demoPayments}
+        canManage
+        busy={false}
+        voidingPurchase={null}
+        voidingPayment={null}
+        onVoidPurchase={noop}
+        onVoidPayment={noop}
+        onVoidPurchaseSettle={noop}
+        onVoidPaymentConfirm={noop}
+        onEditPurchase={noop}
+        onEditPayment={noop}
+      />
+    </div>
+  );
+}
+
+/** شاشة المصروفات (المرحلة 5) — نفس صفوف القايمة الحقيقية. */
+function ExpensesDemo() {
+  const total = demoExpenses
+    .filter((row) => row.status === 'final')
+    .reduce((sum, row) => sum + row.amount, 0);
+  return (
+    <div className="page">
+      <section className="card">
+        <h1 className="card__title">{t('expensesTitle')}</h1>
+        <p className="customers__balance">
+          {t('expensesTotal')}: <MoneyText piastres={total} strong />
+        </p>
+      </section>
+      <section className="card">
+        <ul className="list">
+          {demoExpenses.map((row) => (
+            <li className="list__row list__row--wrap" key={row.id}>
+              <div className="list__body">
+                <span>
+                  {row.businessDate} · {row.categoryName}
+                </span>
+                {row.status === 'void' ? <span className="chip">{t('expensesVoided')}</span> : null}
+              </div>
+              <MoneyText piastres={row.amount} strong />
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine !== false);
@@ -36,7 +106,10 @@ function useOnline(): boolean {
 
 export function Harness() {
   const params = new URLSearchParams(window.location.search);
-  const screen = (params.get('screen') === 'prices' ? 'prices' : 'products') as Screen;
+  const requested = params.get('screen') ?? '';
+  const screen: Screen = ['prices', 'suppliers', 'expenses'].includes(requested)
+    ? (requested as Screen)
+    : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
   const fail = params.get('fail') === '1';
   const online = useOnline();
@@ -45,12 +118,19 @@ export function Harness() {
     document.documentElement.dataset['theme'] = theme;
   }, [theme]);
 
-  const nav = [
-    { to: '/', label: t('navHome') },
-    { to: '/products', label: t('navProducts') },
-    { to: '/prices', label: t('navPrices') },
-    { to: '/settings', label: t('settingsTitle') },
-  ];
+  // نفس تنقل التطبيق لمالك بكل الصلاحيات: المعرض بيوري المداخل زي ما هي،
+  // مش قايمة مكتوبة بإيد بتخفي شاشات (مراجعة مالك: الموردين والمصروفات ما كانوش ظاهرين).
+  const allOn: PermissionMap = {
+    daily_prices: true,
+    manage_products: true,
+    add_customer: true,
+    set_credit_limit: true,
+    manage_suppliers_purchases: true,
+    manage_expenses: true,
+  };
+  const navInput = { signedIn: true, role: 'owner' as const, permissions: allOn };
+  const nav = visibleNav(NAV_PRIMARY, navInput);
+  const more = visibleNav(NAV_MORE, navInput);
 
   return (
     <MemoryRouter initialEntries={[screen === 'prices' ? '/prices' : '/products']}>
@@ -67,12 +147,15 @@ export function Harness() {
         <main className="shell__main">
           {screen === 'products' ? (
             <ProductsScreen source={demoProductsSource({ failSave: fail })} />
-          ) : (
+          ) : null}
+          {screen === 'prices' ? (
             <PricesScreen source={demoPricesSource({ failSave: fail })} />
-          )}
+          ) : null}
+          {screen === 'suppliers' ? <SuppliersDemo /> : null}
+          {screen === 'expenses' ? <ExpensesDemo /> : null}
         </main>
 
-        <NavBar items={nav} label={t('navMainLabel')} moreLabel={t('navMore')} />
+        <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />
         <ToastHost />
       </div>
     </MemoryRouter>

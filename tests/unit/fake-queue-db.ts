@@ -40,6 +40,18 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         }
         return { rowsAffected: 1 };
       }
+      // إدخال عادي على جدول متزامن (القيمة المتفائلة في البوابة).
+      const plainInsert = sql.match(/INSERT INTO (\w+) \(([^)]+)\)\s*VALUES/i);
+      if (plainInsert) {
+        const table = plainInsert[1] as string;
+        const columns = (plainInsert[2] as string).split(',').map((column) => column.trim());
+        const row: Record<string, unknown> = {};
+        columns.forEach((column, index) => {
+          row[column] = params[index];
+        });
+        rows(table).push(row);
+        return { rowsAffected: 1 };
+      }
       if (/UPDATE pending_ops SET status = \?, last_error = \?/i.test(sql)) {
         const [status, error, opId] = params;
         for (const row of rows(QUEUE)) {
