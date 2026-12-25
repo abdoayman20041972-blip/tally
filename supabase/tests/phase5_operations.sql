@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(54);
+select plan(57);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -640,6 +640,47 @@ select is(
      'settle', 'refund', 'refund_amount', null, 'reason', null)))->>'reason',
   'bad_payload',
   'تعديل بتغيير مورد مع settle → bad_payload'
+);
+reset role;
+
+-- سقف الرجوع في التعديل (كان متغطي في الإلغاء بس).
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000040',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005', 'base_rev', 0,
+     'total', 80000, 'settle', 'refund', 'refund_amount', 30000, 'reason', null)))->>'reason',
+  'refund_over_cap',
+  'تعديل بتقليل الإجمالي مع رجوع أكبر من الفرق → refund_over_cap'
+);
+
+-- مورد من محل تاني: الدفعة مرفوضة.
+reset role;
+insert into public.shops (id, name) values
+  ('a5555555-5555-4555-8555-5555555555ff', 'shop-other');
+insert into public.suppliers (id, shop_id, name, active, rev) values
+  ('a1000000-0000-4000-8000-0000000000ff', 'a5555555-5555-4555-8555-5555555555ff', 'مورد محل تاني', true, 0);
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000041',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000ac',
+     'supplier_id', 'a1000000-0000-4000-8000-0000000000ff',
+     'purchase_id', null, 'amount', 1000, 'business_date', '2026-12-24', 'note', null)))->>'reason',
+  'not_found',
+  'دفعة لمورد من محل تاني → not_found'
+);
+
+-- تعديل صف رجوع مرفوض (الإلغاء كان متغطي، التعديل لأ).
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000042',
+     'payment_id', (select id from public.supplier_payments
+                     where shop_id = 'a5555555-5555-4555-8555-555555555555'
+                       and kind = 'purchase_refund' limit 1),
+     'base_rev', 0, 'amount', 5000, 'reason', null)))->>'reason',
+  'not_reversible',
+  'تعديل صف رجوع → not_reversible'
 );
 reset role;
 
