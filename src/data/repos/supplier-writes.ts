@@ -97,11 +97,12 @@ export async function voidPurchase(
   purchaseId: string,
   baseRev: number,
   settle: 'refund' | 'credit',
+  reason: string,
   deps: SupplierDeps = {},
 ): Promise<string> {
   const { opId } = await submitOp(
     'void_purchase',
-    { purchase_id: purchaseId, base_rev: baseRev, settle },
+    { purchase_id: purchaseId, base_rev: baseRev, settle, reason },
     writeDeps(deps),
   );
   return opId;

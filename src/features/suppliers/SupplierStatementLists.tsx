@@ -3,7 +3,7 @@
  * مفصولة عن الصفحة عشان الصفحة تفضل تحت 300 سطر (قاعدة الريبو).
  */
 import { Button } from '../../ui/Button';
-import { Confirm } from '../../ui/Confirm';
+import { VoidReasonSheet } from './VoidReasonSheet';
 import { MoneyText } from '../../ui/MoneyText';
 import { t, type Messages } from '../../i18n/ar';
 import type { LedgerRow, PaymentRow, PurchaseRow } from '../../domain/suppliers';
@@ -29,8 +29,8 @@ export interface SupplierStatementListsProps {
   voidingPayment: PaymentRow | null;
   onVoidPurchase: (row: PurchaseRow | null) => void;
   onVoidPayment: (row: PaymentRow | null) => void;
-  onVoidPurchaseSettle: (row: PurchaseRow, settle: 'refund' | 'credit') => void;
-  onVoidPaymentConfirm: (row: PaymentRow) => void;
+  onVoidPurchaseSettle: (row: PurchaseRow, settle: 'refund' | 'credit', reason: string) => void;
+  onVoidPaymentConfirm: (row: PaymentRow, reason: string) => void;
   onEditPurchase: (row: PurchaseRow) => void;
   onEditPayment: (row: PaymentRow) => void;
 }
@@ -104,26 +104,6 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
                     </Button>
                   </>
                 ) : null}
-                {voidingPurchase?.id === row.id ? (
-                  <div className="inline-panel" role="group">
-                    <p className="inline-panel__text">{t('voidPurchaseBody')}</p>
-                    <div className="inline-panel__actions">
-                      <Button
-                        variant="danger"
-                        loading={busy}
-                        onClick={() => onVoidPurchaseSettle(row, 'refund')}
-                      >
-                        {t('voidPurchaseRefund')}
-                      </Button>
-                      <Button loading={busy} onClick={() => onVoidPurchaseSettle(row, 'credit')}>
-                        {t('voidPurchaseCredit')}
-                      </Button>
-                      <Button variant="ghost" onClick={() => setVoidingPurchase(null)}>
-                        {t('suppliersCancel')}
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
               </li>
             ))}
           </ul>
@@ -154,22 +134,38 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
                     </Button>
                   </>
                 ) : null}
-                {voidingPayment?.id === row.id ? (
-                  <Confirm
-                    confirmLabel={t('paymentVoidConfirm')}
-                    cancelLabel={t('suppliersCancel')}
-                    busy={busy}
-                    onConfirm={() => onVoidPaymentConfirm(row)}
-                    onCancel={() => setVoidingPayment(null)}
-                  >
-                    {t('paymentVoidBody')}
-                  </Confirm>
-                ) : null}
               </li>
             ))}
           </ul>
         )}
       </section>
+      <VoidReasonSheet
+        open={voidingPurchase !== null}
+        busy={busy}
+        title={t('statementVoidPurchase')}
+        body={t('voidPurchaseBody')}
+        actions={[
+          { label: t('voidPurchaseRefund'), settle: 'refund', variant: 'danger' },
+          { label: t('voidPurchaseCredit'), settle: 'credit' },
+        ]}
+        onClose={() => onVoidPurchase(null)}
+        onConfirm={(reason, settle) => {
+          const row = voidingPurchase;
+          if (row && settle) onVoidPurchaseSettle(row, settle, reason);
+        }}
+      />
+      <VoidReasonSheet
+        open={voidingPayment !== null}
+        busy={busy}
+        title={t('paymentVoid')}
+        body={t('paymentVoidBody')}
+        actions={[{ label: t('paymentVoidConfirm'), variant: 'danger' }]}
+        onClose={() => onVoidPayment(null)}
+        onConfirm={(reason) => {
+          const row = voidingPayment;
+          if (row) onVoidPaymentConfirm(row, reason);
+        }}
+      />
     </>
   );
 }

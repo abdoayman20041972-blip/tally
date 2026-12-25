@@ -46,6 +46,10 @@ export function PurchaseEditSheet({
       setProblem(t('purchaseTotalRequired'));
       return;
     }
+    if (reason.trim() === '') {
+      setProblem(t('rejectReasonRequired'));
+      return;
+    }
     setProblem(null);
     // الفلوس بترجع نقدًا بس لو الإجمالي قلّ والمستخدم اختار refund.
     const wantsRefund = piastres < row.total ? settle : null;
@@ -133,8 +137,12 @@ export function PaymentEditSheet({
       setProblem(t('paymentAmountRequired'));
       return;
     }
+    if (reason.trim() === '') {
+      setProblem(t('rejectReasonRequired'));
+      return;
+    }
     setProblem(null);
-    onSave({ amount: piastres, reason: reason.trim() === '' ? null : reason.trim() });
+    onSave({ amount: piastres, reason: reason.trim() });
   }
 
   return (

@@ -155,7 +155,9 @@ export function SupplierStatementPage() {
         onVoidPurchaseSettle={(row, settle) =>
           void run(() => voidPurchase(row.id, row.rev, settle))
         }
-        onVoidPaymentConfirm={(row) => void run(() => voidSupplierPayment(row.id, row.rev))}
+        onVoidPaymentConfirm={(row, reason) =>
+          void run(() => voidSupplierPayment(row.id, row.rev, reason))
+        }
         onEditPurchase={setEditingPurchase}
         onEditPayment={setEditingPayment}
       />

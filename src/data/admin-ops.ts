@@ -166,6 +166,7 @@ export const REJECTION_KEYS: Record<string, string> = {
   not_reversible: 'rejectNotReversible',
   supplier_inactive: 'rejectSupplierInactive',
   purchase_voided: 'rejectPurchaseVoided',
+  reason_required: 'rejectReasonRequired',
   // إلغاء الرصيد الافتتاحي (0033): القيد مش موجود، أو على العميل قيود تانية.
   opening_balance_missing: 'rejectOpeningBalanceMissing',
   opening_balance_has_entries: 'rejectOpeningBalanceHasEntries',

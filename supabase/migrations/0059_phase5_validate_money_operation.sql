@@ -424,8 +424,9 @@ begin
         return 'bad_amount';
       end if;
     end if;
-    if public.p5_has(p_payload, 'reason') and not public.is_valid_optional_text(p_payload->'reason', 500) then
-      return 'bad_payload';
+    -- نفس القاعدة على الدفعات: سبب إجباري.
+    if not public.is_valid_text(p_payload->'reason', 500) then
+      return 'reason_required';
     end if;
     return null;
   end if;

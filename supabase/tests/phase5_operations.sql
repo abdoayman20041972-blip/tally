@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(59);
+select plan(60);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -167,7 +167,7 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000005',
      'purchase_id', 'a2000000-0000-4000-8000-000000000002', 'base_rev', 0,
-     'settle', 'credit', 'refund_amount', null, 'reason', null)))->>'status',
+     'settle', 'credit', 'refund_amount', null, 'reason', 'تصحيح')))->>'status',
   'applied',
   'إلغاء الشراء كرصيد لينا → applied'
 );
@@ -420,7 +420,7 @@ select is(
      'kind', 'edit_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000015',
      'purchase_id', 'a2000000-0000-4000-8000-000000000003', 'base_rev', 1,
      'supplier_id', null, 'heads', null, 'net_grams', null, 'price_per_kg', null,
-     'total', 210000, 'settle', null, 'refund_amount', null, 'reason', null)))->>'reason',
+     'total', 210000, 'settle', null, 'refund_amount', null, 'reason', 'تصحيح')))->>'reason',
   'not_owner_row',
   'الكاشير ما يعدّلش شراء عمله حد تاني'
 );
@@ -474,7 +474,7 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000020',
      'purchase_id', 'a2000000-0000-4000-8000-000000000001', 'base_rev', 2,
-     'settle', 'credit', 'refund_amount', null, 'reason', null)))->>'reason',
+     'settle', 'credit', 'refund_amount', null, 'reason', 'تصحيح')))->>'reason',
   'already_voided',
   'إلغاء شراء ملغي → already_voided'
 );
@@ -501,7 +501,7 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000023',
      'purchase_id', 'a2000000-0000-4000-8000-000000000003', 'base_rev', 1,
-     'settle', 'cash', 'refund_amount', null, 'reason', null)))->>'reason',
+     'settle', 'cash', 'refund_amount', null, 'reason', 'تصحيح')))->>'reason',
   'bad_settle',
   'settle مش refund/credit → bad_settle'
 );
@@ -536,7 +536,7 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000031',
      'purchase_id', 'a2000000-0000-4000-8000-000000000005', 'base_rev', 0,
-     'settle', 'refund', 'refund_amount', 50000, 'reason', null)))->>'reason',
+     'settle', 'refund', 'refund_amount', 50000, 'reason', 'تصحيح')))->>'reason',
   'refund_over_cap',
   'إلغاء برجوع نقدي أكبر من المدفوع → refund_over_cap'
 );
@@ -570,7 +570,7 @@ select is(
      'payment_id', (select id from public.supplier_payments
                      where shop_id = 'a5555555-5555-4555-8555-555555555555'
                        and kind = 'purchase_refund' limit 1),
-     'base_rev', 0, 'reason', null)))->>'reason',
+     'base_rev', 0, 'reason', 'تصحيح')))->>'reason',
   'not_reversible',
   'إلغاء صف رجوع → not_reversible'
 );
@@ -616,7 +616,7 @@ select is(
                      where shop_id = 'a5555555-5555-4555-8555-555555555555'
                        and purchase_id = 'a2000000-0000-4000-8000-000000000001'
                        and kind = 'payment' limit 1),
-     'base_rev', 0, 'reason', null)))->>'reason',
+     'base_rev', 0, 'reason', 'تصحيح')))->>'reason',
   'purchase_voided',
   'إلغاء دفعة على شراء ملغي → purchase_voided'
 );
@@ -626,7 +626,7 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000038',
      'purchase_id', 'a2000000-0000-4000-8000-000000000005', 'base_rev', 0,
-     'settle', 'credit', 'refund_amount', 1000, 'reason', null)))->>'reason',
+     'settle', 'credit', 'refund_amount', 1000, 'reason', 'تصحيح')))->>'reason',
   'bad_payload',
   'إلغاء بـcredit مع refund_amount → bad_payload'
 );
@@ -642,7 +642,7 @@ select is(
      'purchase_id', 'a2000000-0000-4000-8000-000000000005',
      'base_rev', (select rev from public.purchases where id = 'a2000000-0000-4000-8000-000000000005'),
      'supplier_id', 'a1000000-0000-4000-8000-000000000002',
-     'settle', 'refund', 'refund_amount', null, 'reason', null)))->>'reason',
+     'settle', 'refund', 'refund_amount', null, 'reason', 'تصحيح')))->>'reason',
   'bad_payload',
   'تعديل بتغيير مورد مع settle → bad_payload'
 );
@@ -654,7 +654,7 @@ select is(
      'kind', 'edit_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000040',
      'purchase_id', 'a2000000-0000-4000-8000-000000000005',
      'base_rev', (select rev from public.purchases where id = 'a2000000-0000-4000-8000-000000000005'),
-     'total', 80000, 'settle', 'refund', 'refund_amount', 30000, 'reason', null)))->>'reason',
+     'total', 80000, 'settle', 'refund', 'refund_amount', 30000, 'reason', 'تصحيح')))->>'reason',
   'refund_over_cap',
   'تعديل بتقليل الإجمالي مع رجوع أكبر من الفرق → refund_over_cap'
 );
@@ -684,7 +684,7 @@ select is(
      'payment_id', (select id from public.supplier_payments
                      where shop_id = 'a5555555-5555-4555-8555-555555555555'
                        and kind = 'purchase_refund' limit 1),
-     'base_rev', 0, 'amount', 5000, 'reason', null)))->>'reason',
+     'base_rev', 0, 'amount', 5000, 'reason', 'تصحيح')))->>'reason',
   'not_reversible',
   'تعديل صف رجوع → not_reversible'
 );
@@ -709,6 +709,18 @@ select is(
   25000,
   'كاش purchases.paid اتبع الدفعة المربوطة'
 );
+
+-- سبب إجباري في الإلغاء (قرار المالك، جولة موس 4).
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'void_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000044',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000005',
+     'base_rev', (select rev from public.purchases where id = 'a2000000-0000-4000-8000-000000000005'),
+     'settle', 'credit', 'refund_amount', null, 'reason', null)))->>'reason',
+  'reason_required',
+  'إلغاء شراء من غير سبب → reason_required'
+);
+reset role;
 
 -- ---------- 10. الأثر ----------
 select is(
