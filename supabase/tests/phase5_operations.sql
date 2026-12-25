@@ -5,7 +5,7 @@
 -- واحدة، والتصحيح بسقف، والإلغاء مرة واحدة.
 begin;
 set search_path = public, extensions;
-select plan(73);
+select plan(75);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -825,33 +825,46 @@ select is(
   'applied',
   'إلغاء دفعة المورد الجديد → applied'
 );
--- تعديل نفس الدفعة مرتين: الأولى على الدفعة الأصلية، والتانية على اللي اتولدت منها.
+-- تعديل نفس الدفعة مرتين على شراء نظيف: الأولى على الدفعة، والتانية على اللي
+-- اتولدت من التعديل الأول.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d5555555-0000-4000-8000-000000000001"}';
 select is(
   (public.apply_operation(jsonb_build_object(
-     'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000055',
-     'payment_id', 'a3000000-0000-4000-8000-0000000000b2',
+     'kind', 'record_purchase', 'op_id', 'f0000000-0000-4000-8000-000000000058',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000011',
      'supplier_id', 'a1000000-0000-4000-8000-000000000002',
-     'purchase_id', 'a2000000-0000-4000-8000-000000000010',
-     'amount', 30000, 'business_date', '2026-12-24', 'note', null)))->>'status',
+     'business_date', '2026-12-24', 'heads', null, 'net_grams', null,
+     'price_per_kg', null, 'total', 60000, 'paid', 0, 'payment_id', null,
+     'note', null)))->>'status',
   'applied',
-  'دفعة 300 على المورد الجديد → applied'
+  'شراء 600 من غير دفعة → applied'
 );
 select is(
   (public.apply_operation(jsonb_build_object(
-     'kind', 'edit_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000056',
-     'payment_id', 'a3000000-0000-4000-8000-0000000000b2', 'base_rev', 0,
+     'kind', 'record_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000059',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000b3',
+     'supplier_id', 'a1000000-0000-4000-8000-000000000002',
+     'purchase_id', 'a2000000-0000-4000-8000-000000000011',
+     'amount', 30000, 'business_date', '2026-12-24', 'note', null)))->>'status',
+  'applied',
+  'دفعة 300 على الشراء الجديد → applied'
+);
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'edit_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000060',
+     'payment_id', 'a3000000-0000-4000-8000-0000000000b3', 'base_rev', 0,
      'amount', 20000, 'reason', 'تصحيح')))->>'status',
   'applied',
   'تعديل الدفعة أول مرة → applied'
 );
 select is(
   (public.apply_operation(jsonb_build_object(
-     'kind', 'edit_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000057',
+     'kind', 'edit_supplier_payment', 'op_id', 'f0000000-0000-4000-8000-000000000061',
      'payment_id', (select id from public.supplier_payments
-                     where purchase_id = 'a2000000-0000-4000-8000-000000000010'
-                       and supplier_id = 'a1000000-0000-4000-8000-000000000002'
+                     where purchase_id = 'a2000000-0000-4000-8000-000000000011'
                        and kind = 'payment' and direction = 'out'
-                       and id <> 'a3000000-0000-4000-8000-0000000000b2'
+                       and id <> 'a3000000-0000-4000-8000-0000000000b3'
                      order by created_at desc limit 1),
      'base_rev', 0, 'amount', 15000, 'reason', 'تصحيح تاني')))->>'status',
   'applied',
