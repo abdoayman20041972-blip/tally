@@ -93,12 +93,12 @@ insert into public.review_queue
   (id, shop_id, op_id, kind, payload, "by", performed_at, received_at, reason, status)
 values
   ('d5d5d5d5-0000-4000-8000-000000000051', 'a5a5a5a5-0000-4000-8000-000000000001',
-   'a5000000-0000-4000-8000-000000000011', 'set_cashier_permission',
-   '{"kind":"set_cashier_permission","action":"manage_expenses","allowed":true}'::jsonb,
+   'a5000000-0000-4000-8000-000000000011', 'create_customer',
+   '{"kind":"create_customer","name":"عميل مراجعة 1"}'::jsonb,
    'e5e5e5e5-0000-4000-8000-000000000002', now(), now(), 'server_error', 'pending'),
   ('d5d5d5d5-0000-4000-8000-000000000052', 'a5a5a5a5-0000-4000-8000-000000000001',
-   'a5000000-0000-4000-8000-000000000012', 'set_cashier_permission',
-   '{"kind":"set_cashier_permission","action":"manage_products","allowed":true}'::jsonb,
+   'a5000000-0000-4000-8000-000000000012', 'create_customer',
+   '{"kind":"create_customer","name":"عميل مراجعة 2"}'::jsonb,
    'e5e5e5e5-0000-4000-8000-000000000003', now(), now(), 'server_error', 'pending');
 
 -- ---------- مصفوفة الرؤية: 4 صفوف × 3 أدوار ----------
@@ -215,9 +215,10 @@ select is(
 
 reset role;
 select is(
-  (select p.allowed from public.cashier_permissions p
-   where p.shop_id = 'a5a5a5a5-0000-4000-8000-000000000001' and p.action = 'manage_expenses'),
-  true,
+  (select count(*)::int from public.customers c
+   where c.shop_id = 'a5a5a5a5-0000-4000-8000-000000000001'
+     and c.name = 'عميل مراجعة 1'),
+  1,
   'الموافقة نفّذت العملية مرة واحدة'
 );
 
@@ -317,7 +318,7 @@ select is(
   (select count(*)::int from public.op_log l
    where l.kind = 'review_decision'
      and l.shop_id = 'a5a5a5a5-0000-4000-8000-000000000001'),
-  3,
+  2,
   'كل قرار اتسجل في سجل العمليات'
 );
 
