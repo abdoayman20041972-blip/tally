@@ -155,6 +155,7 @@ export const arPhase3 = {
   saleErrTooMany: 'الفاتورة عدّت 50 سطر.',
   saleErrQty: 'الكمية بره المدى المسموح.',
   saleErrPrice: 'السعر بره المدى المسموح.',
+  saleErrAmountKg: '«بالمبلغ» للكيلو بس — الصنف ده بالعدد.',
   saleErrUnit: 'الوحدة مختلفة عن وحدة الصنف.',
   saleErrCreditCustomer: 'الآجل محتاج عميل.',
   saleErrPayment: 'المدفوع أكبر من الإجمالي.',

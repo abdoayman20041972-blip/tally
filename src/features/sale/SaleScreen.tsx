@@ -20,8 +20,7 @@ import {
   type NumpadState,
 } from '../../ui/numpad-state';
 import { t } from '../../i18n/ar';
-import { parseMoneyInput } from '../../domain/amount-input';
-import { gramsForAmount, parseQtyInput, type Unit } from '../../domain/sale';
+import type { Unit } from '../../domain/sale';
 import { SalePayment } from './SalePayment';
 import { useSaleData } from './useSaleData';
 import { SaleEntryColumn, type SaleMode } from './SaleEntryColumn';
@@ -32,6 +31,7 @@ import type { SaleSource } from './sale-source';
 import type { SaleLineRow } from '../../data/repos/sales';
 import type { ProductRow } from '../../data/repos/products';
 import { errorCodeKey } from './sale-errors';
+import { qtyForAdd } from './sale-add-qty';
 
 const UNDO_MS = 5000;
 
@@ -99,31 +99,12 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   const handleAdd = useCallback(async () => {
     if (!saleId || !sale || !selected) return;
-    const text = numpad.text;
-    if (!text) {
-      setMessage(t('saleErrQty'));
+    const picked = qtyForAdd(mode, numpad.text, selected.unit as Unit, selected.price);
+    if (!picked.ok) {
+      setMessage(t(picked.error));
       return;
     }
-    let qty: number | null = null;
-    if (mode === 'weight') {
-      const parsed = parseQtyInput(text, selected.unit as Unit);
-      if (!parsed.ok) {
-        setMessage(t('saleErrQty'));
-        return;
-      }
-      qty = parsed.qty;
-    } else {
-      const amount = parseMoneyInput(text);
-      if (!amount.ok) {
-        setMessage(t('saleErrPrice'));
-        return;
-      }
-      qty = gramsForAmount(amount.piastres, selected.price);
-      if (qty === null || qty <= 0) {
-        setMessage(t('saleErrQty'));
-        return;
-      }
-    }
+    const qty = picked.qty;
     setBusy(true);
     setMessage(null);
     try {
@@ -284,6 +265,9 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
               onFinished?.(sale.id);
               await reload(null);
             } catch (error) {
+              // الورقة بتتقفل الأول: الرسالة كانت بتختفي وراها (حرج-8).
+              setPayOpen(false);
+              setSheetOpen(false);
               setMessage(t(errorCodeKey(error)));
             } finally {
               setBusy(false);

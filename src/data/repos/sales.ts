@@ -59,9 +59,9 @@ const SALE_COLUMNS = `id, receipt_no, day_seq, opened_date, business_date, statu
 export async function listOpenSales(shopId: string, userId: string): Promise<SaleRow[]> {
   return getDb().getAll<SaleRow>(
     `SELECT ${SALE_COLUMNS} FROM sales
-     WHERE shop_id = ? AND status = 'open' AND created_by = ?
+     WHERE shop_id = ? AND status = 'open' AND (created_by = ? OR taken_over_by = ?)
      ORDER BY opened_at`,
-    [shopId, userId],
+    [shopId, userId, userId],
   );
 }
 
@@ -69,8 +69,9 @@ export async function listOpenSales(shopId: string, userId: string): Promise<Sal
 export async function countForeignOpenSales(shopId: string, userId: string): Promise<number> {
   const rows = await getDb().getAll<{ count: number }>(
     `SELECT count(*) AS count FROM sales
-     WHERE shop_id = ? AND status = 'open' AND created_by IS NOT ?`,
-    [shopId, userId],
+     WHERE shop_id = ? AND status = 'open' AND created_by IS NOT ?
+       AND (taken_over_by IS NULL OR taken_over_by IS NOT ?)`,
+    [shopId, userId, userId],
   );
   return rows[0]?.count ?? 0;
 }
