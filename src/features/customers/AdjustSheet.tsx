@@ -5,13 +5,15 @@
  * افتتاحي، والمبلغ = الفرق (موجب/سالب) وبحد أقصى قيمة الافتتاحي نفسه، والسبب
  * إلزامي. المسامحة العامة في المرحلة 4.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { MoneyText } from '../../ui/MoneyText';
 import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
+import { balanceSide } from '../../domain/customers';
+import { balanceSideText } from './customer-text';
 import type { CustomerRow } from '../../domain/customers';
 import { adjustBalance } from '../../app/collect-ops';
 
@@ -30,6 +32,16 @@ export function AdjustSheet({ open, row, openingAmount, onClose, onDone }: Adjus
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  // الفتح على عميل تاني لازم يبدأ فاضي: كان بيفتح بقيم العميل السابق، فتصحيح
+  // بيتكتب على عميل بمبلغ وسبب اتحطوا لعميل تاني (مراجعة ميوز، ع-13).
+  useEffect(() => {
+    if (!open) return;
+    setAmount('');
+    setReason('');
+    setSigned(1);
+    setProblem(null);
+  }, [open, row?.id]);
+
   if (!row) return null;
   if (openingAmount === null) {
     return (
@@ -43,6 +55,10 @@ export function AdjustSheet({ open, row, openingAmount, onClose, onDone }: Adjus
     const parsed = parseMoneyInput(amount);
     if (!parsed.ok) {
       setProblem(t('adjustAmount'));
+      return;
+    }
+    if (parsed.piastres === 0) {
+      setProblem(t('adjustZero'));
       return;
     }
     if (reason.trim().length < 3) {
@@ -70,7 +86,8 @@ export function AdjustSheet({ open, row, openingAmount, onClose, onDone }: Adjus
     <Sheet open={open} title={t('adjustTitle')} onClose={onClose}>
       <p className="muted">{t('adjustIntro')}</p>
       <p className="muted">
-        {t('openingTitle')}: <MoneyText piastres={Math.abs(openingAmount)} />
+        {t('openingTitle')}: <MoneyText piastres={Math.abs(openingAmount)} />{' '}
+        {balanceSideText(balanceSide(openingAmount))}
       </p>
       <Field label={t('adjustAmount')} numeric value={amount} onChange={setAmount} />
       <div className="row" role="group">

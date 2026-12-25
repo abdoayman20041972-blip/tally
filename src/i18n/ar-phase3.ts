@@ -113,6 +113,7 @@ export const arPhase3 = {
 
   adjustTitle: 'تصحيح رصيد',
   adjustIntro: 'التصحيح بيفرق عن الرصيد الافتتاحي بس، وبحد أقصى قيمته.',
+  adjustZero: 'المبلغ لازم يكون أكبر من صفر.',
   adjustAmount: 'الفرق (بالسالب لو الرصيد أكبر)',
   adjustReason: 'السبب (إلزامي)',
   adjustConfirm: 'سجّل التصحيح',
