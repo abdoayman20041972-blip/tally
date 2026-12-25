@@ -6,7 +6,7 @@
 -- معلّقة قبل الاستلام موافقة المالك عليها بتنفّذها.
 begin;
 set search_path = public, extensions;
-select plan(7);
+select plan(6);
 
 insert into public.shops (id, name) values
   ('a7777777-7777-4777-8777-777777777777', 'shop-take');
@@ -63,8 +63,8 @@ select is(
   'إضافة المنشئ بسعر مختلف → مراجعة معلّقة'
 );
 
--- 2. المستلِم بيطلب الاستلام من جهازه → مراجعة (الاستلام للمالك).
-set local request.jwt.claims = '{"sub":"b7777777-0000-4000-8000-000000000043"}';
+-- 2. الاستلام عملية للمالك (owner_only): من جهازه التاني → بيتنفّذ.
+set local request.jwt.claims = '{"sub":"b7777777-0000-4000-8000-000000000041"}';
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'take_over_open_sale',
@@ -73,41 +73,33 @@ select is(
     'device_code', 'B1',
     'base_rev', 1
   )))->>'status',
-  'review',
-  'طلب الاستلام من كاشير → مراجعة'
+  'applied',
+  'الاستلام كعملية من المالك → applied'
 );
 
--- 3. المالك بيوافق على الاستلام → بيتنفّذ.
-set local request.jwt.claims = '{"sub":"b7777777-0000-4000-8000-000000000041"}';
-select is(
-  (public.decide_review('a9999999-0000-4000-8000-000000000003', 'approve', 'موافق'))->>'status',
-  'decided',
-  'موافقة المالك على الاستلام → decided'
-);
-
--- 4. الاستلام نقل الجهاز وسجّل المستلِم.
+-- 3. الاستلام نقل الجهاز وسجّل مين استلم.
 select is(
   (select owner_device_code || '/' || taken_over_by::text from public.sales
    where id = 'a8888888-0000-4000-8000-000000000001'),
-  'B1/b7777777-0000-4000-8000-000000000043',
+  'B1/b7777777-0000-4000-8000-000000000041',
   'الاستلام نقل owner_device_code وسجّل taken_over_by'
 );
 
--- 5. وcreated_by ما اتغيرش.
+-- 4. وcreated_by ما اتغيرش.
 select is(
   (select created_by from public.sales where id = 'a8888888-0000-4000-8000-000000000001'),
   'b7777777-0000-4000-8000-000000000042'::uuid,
   'الاستلام ما بيغيّرش المنشئ'
 );
 
--- 6. عملية المنشئ المعلّقة قبل الاستلام: موافقة المالك بتنفّذها (لسه مالك).
+-- 5. عملية المنشئ المعلّقة قبل الاستلام: موافقة المالك بتنفّذها (لسه مالك).
 select is(
   (public.decide_review('a9999999-0000-4000-8000-000000000001', 'approve', 'موافق'))->>'status',
   'decided',
   'موافقة المالك على عملية المنشئ المعلّقة → decided'
 );
 
--- 7. والسطر اتكتب فعلًا.
+-- 6. والسطر اتكتب فعلًا.
 select is(
   (select count(*)::int from public.sale_lines
    where id = 'a9999999-0000-4000-8000-000000000002'),
