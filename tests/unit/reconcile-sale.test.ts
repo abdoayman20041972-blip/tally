@@ -42,7 +42,13 @@ describe('مصالحة الإتمام بعد رد المراجعة (حرج-٤)',
     const pending = op({
       kind: 'finalize_sale',
       payload: { sale_id: 's1', payment_id: 'pay1', ledger_entry_id: 'led1' },
-      before: { sales: [{ id: 's1', status: 'open', rev: 2, total: 0, paid_cash: 0 }] },
+      // شكل اللقطة الحقيقي من البوابة: مفتاح لكل target، والجدول اللي الصف
+      // فيه مش موجود بيتسجل مصفوفة فاضية (مش مفتاح غايب).
+      before: {
+        sales: [{ id: 's1', status: 'open', rev: 2, total: 0, paid_cash: 0 }],
+        sale_payments: [],
+        customer_ledger: [],
+      },
       targets: [
         { table: 'sales', id: 's1' },
         { table: 'sale_payments', id: 'pay1' },
@@ -73,7 +79,7 @@ describe('مصالحة الإتمام بعد رد المراجعة (حرج-٤)',
     const pending = op({
       kind: 'add_sale_line',
       payload: { sale_id: 's1', line_id: 'l1' },
-      before: { sales: [{ id: 's1', status: 'open', rev: 1, total: 0 }] },
+      before: { sales: [{ id: 's1', status: 'open', rev: 1, total: 0 }], sale_lines: [] },
       targets: [
         { table: 'sale_lines', id: 'l1' },
         { table: 'sales', id: 's1' },

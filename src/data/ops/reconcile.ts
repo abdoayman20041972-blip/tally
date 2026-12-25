@@ -120,7 +120,12 @@ export async function reconcileOp(
     // الجهاز بيفضل شايف فلوس ودين مش موجودين على السيرفر.
     if (spec.dropCreated) {
       for (const target of op.targets) {
-        if (!(target.table in op.before)) await dropRow(tx, target);
+        // البوابة بتسجّل مفتاح الجدول دايمًا (مصفوفة فاضية لو الصف مش موجود)،
+        // فغياب المفتاح معناه صف قديم من كلاينت أقدم — ما يتلمسش. اللي بيتشال
+        // هو الصف اللي العملية أنشأته: مفيش صف بالمعرّف ده في اللقطة.
+        if (!(target.table in op.before)) continue;
+        const snapshot = op.before[target.table]?.find((row) => row.id === target.id);
+        if (!snapshot) await dropRow(tx, target);
       }
     }
     return restored;
