@@ -72,9 +72,7 @@ const SALE_COLUMNS_OPEN = SALE_COLUMNS.replace(
 export async function listOpenSales(shopId: string, userId: string): Promise<SaleRow[]> {
   return getDb().getAll<SaleRow>(
     `SELECT ${SALE_COLUMNS_OPEN} FROM sales
-     WHERE shop_id = ? AND status = 'open'
-       AND case when taken_over_by is not null then taken_over_by = ?
-                else created_by = ? end
+     WHERE shop_id = ? AND status = 'open' AND (created_by = ? OR taken_over_by = ?)
      ORDER BY opened_at`,
     [shopId, userId, userId],
   );

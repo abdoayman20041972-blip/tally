@@ -119,17 +119,15 @@ begin
     end if;
     -- الملكية = created_by (قرار ٤)، والمالك بيعدّل أي فاتورة.
     --
-    -- الاستلام بيغيّر المالك فعلاً: بعد ما حد يستلم الفاتورة، المستلِم هو المالك
-    -- والمنشئ الأصلي بيخرج — وإلا يقدر يلغي أو يقفل فاتورة مستلَمة. الشرط القديم
-    -- كان AND بين «مش المنشئ» و«مش المستلِم»، فالمنشئ كان بيعدّي دايمًا
-    -- (مراجعة ميوز جولة ٨). الموافقة على الاستلام نفسه بتتخطى الفحص لأن
-    -- الملكية هي الحاجة اللي المالك بيقررها.
+    -- الاستلام بينقل الجهاز مش الملكية (خطة المرحلة ٣، سطر 19 وجدول القرارات
+    -- سطر 348): `created_by` بيفضل هو المالك، و`taken_over_by` بيسجّل مين استلم
+    -- الجهاز. المستلِم بيعدّي فحص الملكية عشان يقدر يشتغل على الفاتورة، وبيتقابل
+    -- بـ`owner_changed` تحت (مراجعة المالك) لأن جهازه مختلف. الموافقة على
+    -- الاستلام نفسه بتتخطى الفحص لأن ده القرار اللي بيتاخد.
     if not (p_approved and p_kind = 'take_over_open_sale') then
-      if v_sale.taken_over_by is not null then
-        if v_sale.taken_over_by is distinct from p_user and p_role is distinct from 'owner' then
-          return 'not_sale_owner';
-        end if;
-      elsif v_sale.created_by is distinct from p_user and p_role is distinct from 'owner' then
+      if v_sale.created_by is distinct from p_user
+         and v_sale.taken_over_by is distinct from p_user
+         and p_role is distinct from 'owner' then
         return 'not_sale_owner';
       end if;
     end if;
