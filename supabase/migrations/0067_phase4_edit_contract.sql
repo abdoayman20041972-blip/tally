@@ -1354,6 +1354,11 @@ begin
   end if;
   v_surplus := greatest(0, -v_balance_after);
   v_refund := coalesce((p_payload->>'refund_amount')::int, 0);
+  -- إعادة فحص الرد بعد الأقفال: الرصيد اللي التحقق شافه ممكن يكون اتغير
+  -- (مراجعة ميوز، جولة 2 عالي-6).
+  if v_settle = 'refund' and v_refund > v_surplus then
+    raise exception 'refund_exceeds_surplus';
+  end if;
   if v_settle = 'refund' and v_refund > 0 then
     insert into public.sale_payments
       (id, shop_id, sale_id, amount, kind, business_date, at, "by", created_by)
@@ -1643,6 +1648,15 @@ begin
   v_dep := payload->'depends_on';
   if v_dep is not null and jsonb_typeof(v_dep) = 'array' then
     for v_item in select * from jsonb_array_elements(v_dep) loop
+      -- عنصر مش UUID كان بيرمي استثناء جوه البوابة ويعلّق الطابور
+      -- (مراجعة ميوز، جولة 2 عالي-7).
+      if coalesce(v_item #>> '{}', '')
+         !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then
+        delete from public.applied_ops a where a.id = v_op_id;
+        return jsonb_build_object(
+          'status', 'rejected', 'reason', 'bad_payload', 'op_id', v_op_id
+        );
+      end if;
       if not exists (
         select 1 from public.applied_ops a
         where a.id = (v_item #>> '{}')::uuid and a.status = 'applied'
@@ -1713,7 +1727,7 @@ begin
         'status', 'review', 'reason', sqlerrm, 'op_id', v_op_id, 'current', v_current
       );
     end if;
-    if sqlerrm = 'forgive_exceeds_balance' then
+    if sqlerrm in ('forgive_exceeds_balance', 'refund_exceeds_surplus') then
       perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, sqlerrm,
                                   public.operation_reason_scope(sqlerrm));
       return jsonb_build_object(
