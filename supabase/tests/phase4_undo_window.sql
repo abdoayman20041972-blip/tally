@@ -130,6 +130,12 @@ select isnt(
 -- (4) إلغاء فاتورة من غير صلاحية void_sale → permission_denied (بند 6).
 -- الاختبار ده كان في المصفوفة وبقى هنا: المحل هنا مستقل، فمفيش عملية تانية
 -- بتشارك نفس op_id ولا فاتورة سابقة بتغيّر النتيجة.
+-- المهلة ترجع يوم كامل هنا: الاختبار ده بيقيس الصلاحية، والفاتورة دي قديمة
+-- فالمهلة كانت هترفض قبلها.
+update public.settings set value = jsonb_build_object('minutes', 1440)
+where shop_id = 'a5a5a5a5-0000-4000-8000-000000000001'
+  and key = 'cashier_undo_minutes';
+
 update public.cashier_permissions set allowed = false
 where shop_id = 'a5a5a5a5-0000-4000-8000-000000000001' and action = 'void_sale';
 
