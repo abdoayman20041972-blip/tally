@@ -14,6 +14,52 @@ alter function public.decide_review(uuid, text, text) rename to decide_review_00
 revoke all on function public.decide_review_0031(uuid, text, text) from public;
 revoke all on function public.decide_review_0031(uuid, text, text) from anon, authenticated;
 
+
+-- رفض سلسلة الفاتورة على السيرفر: كل عملية تانية لسه pending على نفس الفاتورة
+-- بتتقفل برفض صريح، ومعاها قرار في `review_decisions` عشان الأجهزة تستهلكه.
+--
+-- بيتنادى من كل مسارات الرفض: الرفض الصريح من المالك، والرفض التلقائي عند فشل
+-- التحقق أو التنفيذ وقت الموافقة. المسارين التانيين كانوا بيسيبوا التابعة
+-- قابلة للموافقة بعد ما الجهاز شالها (مراجعة ميوز جولة 3).
+create or replace function public.cascade_reject_sale(
+  p_shop uuid, p_sale uuid, p_op uuid, p_user uuid, p_rev_after int, p_note text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if p_sale is null then
+    return;
+  end if;
+
+  insert into public.review_decisions (id, shop_id, op_id, decision, rev_after, decided_at, decided_by)
+  select gen_random_uuid(), p_shop, q.op_id, 'rejected', p_rev_after, now(), p_user
+  from public.review_queue q
+  where q.shop_id = p_shop and q.sale_id = p_sale
+    and q.status = 'pending' and q.op_id <> p_op
+  on conflict (op_id) do nothing;
+
+  update public.applied_ops a
+  set status = 'rejected'
+  where a.id in (
+    select q.op_id from public.review_queue q
+    where q.shop_id = p_shop and q.sale_id = p_sale
+      and q.status = 'pending' and q.op_id <> p_op
+  );
+
+  update public.review_queue q
+  set status = 'rejected', decided_by = p_user,
+      decision_note = coalesce(p_note, 'cascade_of:' || p_op)
+  where q.shop_id = p_shop and q.sale_id = p_sale
+    and q.status = 'pending' and q.op_id <> p_op;
+end;
+$$;
+
+revoke all on function public.cascade_reject_sale(uuid, uuid, uuid, uuid, int, text) from public;
+revoke all on function public.cascade_reject_sale(uuid, uuid, uuid, uuid, int, text) from anon, authenticated;
+
 create or replace function public.decide_review(p_op_id uuid, p_decision text, p_note text)
 returns jsonb
 language plpgsql
@@ -95,6 +141,9 @@ begin
       values (gen_random_uuid(), v_row.shop_id, p_op_id, 'rejected',
               (select s.rev from public.sales s where s.id = v_row.sale_id), now(), v_user)
       on conflict (op_id) do nothing;
+      perform public.cascade_reject_sale(v_row.shop_id, v_row.sale_id, p_op_id, v_user,
+                                        (select s.rev from public.sales s where s.id = v_row.sale_id),
+                                        null);
       insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
       values (
         gen_random_uuid(), v_row.shop_id, now(), v_user, 'review_decision', 'review', p_op_id,
@@ -126,6 +175,9 @@ begin
       values (gen_random_uuid(), v_row.shop_id, p_op_id, 'rejected',
               (select s.rev from public.sales s where s.id = v_row.sale_id), now(), v_user)
       on conflict (op_id) do nothing;
+      perform public.cascade_reject_sale(v_row.shop_id, v_row.sale_id, p_op_id, v_user,
+                                        (select s.rev from public.sales s where s.id = v_row.sale_id),
+                                        null);
       insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
       values (
         gen_random_uuid(), v_row.shop_id, now(), v_user, 'review_decision', 'review', p_op_id,
@@ -157,30 +209,10 @@ begin
   values (gen_random_uuid(), v_row.shop_id, p_op_id, v_decision_word, v_rev_after, now(), v_user)
   on conflict (op_id) do nothing;
 
-  -- سلسلة الفاتورة على السيرفر: رفض عملية بيرفض كمان كل عملية تانية لسه pending على
-  -- نفس الفاتورة. من غير ده، الجهاز بيشيل العملية التابعة محليًا (cascade) وهي لسه
-  -- قابلة للموافقة على السيرفر، وموافقة مالك لاحقة بتنفّذ فلوس الجهاز شالها.
-  -- كل عملية مقفولة بياخدها قرار صريح في `review_decisions` عشان الأجهزة تستهلكه.
-  if p_decision = 'reject' and v_row.sale_id is not null then
-    insert into public.review_decisions (id, shop_id, op_id, decision, rev_after, decided_at, decided_by)
-    select gen_random_uuid(), v_row.shop_id, q.op_id, 'rejected', v_rev_after, now(), v_user
-    from public.review_queue q
-    where q.shop_id = v_row.shop_id and q.sale_id = v_row.sale_id
-      and q.status = 'pending' and q.op_id <> p_op_id
-    on conflict (op_id) do nothing;
-
-    update public.applied_ops a
-    set status = 'rejected'
-    where a.id in (
-      select q.op_id from public.review_queue q
-      where q.shop_id = v_row.shop_id and q.sale_id = v_row.sale_id
-        and q.status = 'pending' and q.op_id <> p_op_id
-    );
-
-    update public.review_queue q
-    set status = 'rejected', decided_by = v_user, decision_note = 'cascade_of:' || p_op_id
-    where q.shop_id = v_row.shop_id and q.sale_id = v_row.sale_id
-      and q.status = 'pending' and q.op_id <> p_op_id;
+  -- سلسلة الفاتورة على السيرفر (نفس دالة الرفض التلقائي).
+  if p_decision = 'reject' then
+    perform public.cascade_reject_sale(v_row.shop_id, v_row.sale_id, p_op_id, v_user, v_rev_after,
+                                      'cascade_of:' || p_op_id);
   end if;
 
   insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)

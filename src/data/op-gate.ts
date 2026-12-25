@@ -95,8 +95,13 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
     `SELECT * FROM pending_ops WHERE status IN ('review', 'blocked') ORDER BY created_at, op_id`,
     [],
   );
+  // اللي اتصالح خلاص في السلسلة ما يتصالحش تاني لما قراره هو يوصل: اللقطة فوق
+  // اتعملت قبل أي حسم، فالقرار التاني كان بيرجّع `before_json` فوق حالة اترجعت
+  // بالفعل ويرجّع rev وهمي (مراجعة ميوز جولة 3).
+  const handled = new Set<string>();
 
   for (const row of rows) {
+    if (handled.has(row.op_id)) continue;
     const op = parseOp(row);
     const decision = await db.getOptional<{
       decision: string;
@@ -147,6 +152,7 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
       for (const next of [...chain].reverse()) {
         await reconcileOp(tx, next, null);
         await markOp(tx, next.opId, 'rejected', `cascade_of:${op.opId}`);
+        handled.add(next.opId);
       }
       if (op.status === 'review') {
         await reconcileOp(tx, op, null);
