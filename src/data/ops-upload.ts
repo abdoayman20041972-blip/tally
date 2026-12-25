@@ -133,9 +133,10 @@ async function settle(
   status: 'done' | 'rejected' | 'review' | 'failed',
   reason: string,
   current: Record<string, unknown> | null,
+  lines: Record<string, unknown>[] | null = null,
 ): Promise<void> {
   await db.writeTransaction(async (tx: QueueTx) => {
-    if (status !== 'done') await reconcileOp(tx, op, current);
+    if (status !== 'done') await reconcileOp(tx, op, current, lines);
     await markOp(tx, op.opId, status, reason || null);
   });
 }
@@ -213,7 +214,16 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       continue;
     }
     if (outcome === 'rejected') {
-      await settle(deps.db, op, 'rejected', reason, null);
+      // رفض `lines_diverged` بيرجّع لقطة أسطر السيرفر — بتتطبق على الجهاز.
+      const rejectedReply = (reply.data ?? {}) as ApplyReply;
+      await settle(
+        deps.db,
+        op,
+        'rejected',
+        reason,
+        rejectedReply.current ?? null,
+        rejectedReply.lines ?? null,
+      );
       await blockAfter(saleId, op.opId);
       recordOpFailure(op, reason || 'rejected', op.attempts);
       result.rejected += 1;
@@ -232,7 +242,14 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
         result.review += 1;
         continue;
       }
-      await settle(deps.db, op, 'review', reason, current);
+      await settle(
+        deps.db,
+        op,
+        'review',
+        reason,
+        current,
+        ((reply.data ?? {}) as ApplyReply).lines ?? null,
+      );
       // مش فشل: العملية اتحفظت للمالك، والطابور بيكمّل — بس مش على نفس
       // الفاتورة: اللي بعدها بيتحجز لحد القرار (بند 5).
       await blockAfter(saleId, op.opId);

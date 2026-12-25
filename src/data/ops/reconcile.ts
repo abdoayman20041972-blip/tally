@@ -49,6 +49,38 @@ async function dropRow(tx: OpTx, target: OpTarget): Promise<void> {
 }
 
 /**
+ * بيستبدل أسطر الفاتورة المحلية بلقطة السيرفر.
+ *
+ * رفض `lines_diverged` بيرجّع اللقطة دي، ومن غير الكتابة هنا الجهاز بيفضل شايف
+ * أسطره القديمة — يعني السيرفر بيبعت حقيقة والجهاز بيرميها.
+ */
+async function restoreLines(
+  tx: OpTx,
+  saleId: string,
+  rows: Record<string, unknown>[],
+): Promise<void> {
+  if (!safeTable('sale_lines')) return;
+  await tx.execute('DELETE FROM sale_lines WHERE sale_id = ?', [saleId]);
+  for (const row of rows) {
+    const columns = [
+      'sale_id',
+      ...Object.keys(row).filter((column) => column !== 'sale_id' && safeColumn(column)),
+    ];
+    const placeholders = columns.map(() => '?').join(', ');
+    const values = columns.map((column) => {
+      const value = column === 'sale_id' ? saleId : row[column];
+      if (typeof value === 'boolean') return value ? 1 : 0;
+      if (value === undefined) return null;
+      return value as string | number | null;
+    });
+    await tx.execute(
+      `INSERT INTO sale_lines (${columns.join(', ')}) VALUES (${placeholders})`,
+      values,
+    );
+  }
+}
+
+/**
  * الصف المحلي لسه على القيمة اللي المرجع بيعبّر عنها؟
  *
  * المرجع هو لقطة السيرفر (`current` / `before_snapshot`) أو حمولة العملية نفسها.
@@ -106,10 +138,17 @@ export async function reconcileOp(
   tx: OpTx,
   op: PendingOp,
   current: Record<string, unknown> | null,
+  lines: Record<string, unknown>[] | null = null,
 ): Promise<number> {
   const spec = opSpec(op.kind);
   const touched = spec?.touched?.(op.payload) ?? null;
   let restored = 0;
+
+  // 0) لقطة أسطر السيرفر (رفض `lines_diverged`): الأسطر المحلية بتتستبدل بيها.
+  if (lines) {
+    const saleId = (op.payload as { sale_id?: unknown }).sale_id;
+    if (typeof saleId === 'string') await restoreLines(tx, saleId, lines);
+  }
 
   // 1) `current` لو النوع بيعرف يقراه (أسعار/حد دين).
   if (current && spec?.restoreCurrent) {

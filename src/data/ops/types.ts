@@ -57,6 +57,8 @@ export interface ApplyReply {
   op_id?: string;
   rows?: number;
   current?: Record<string, unknown>;
+  /** لقطة أسطر السيرفر مع رفض `lines_diverged` — الجهاز بيزامن منها. */
+  lines?: Record<string, unknown>[] | null;
   conflicts?: unknown;
 }
 

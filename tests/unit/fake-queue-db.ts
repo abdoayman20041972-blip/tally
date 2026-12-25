@@ -121,6 +121,26 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         );
         return { rowsAffected: 1 };
       }
+      // استبدال أسطر الفاتورة بلقطة السيرفر (رفض lines_diverged).
+      const delBy = sql.match(/^DELETE FROM (\w+) WHERE (\w+) = \?/i);
+      if (delBy) {
+        const table = delBy[1] as string;
+        const column = delBy[2] as string;
+        const before = rows(table).length;
+        store[table] = rows(table).filter((row) => row[column] !== params[0]);
+        return { rowsAffected: before - (store[table] as Record<string, unknown>[]).length };
+      }
+      const ins = sql.match(/^INSERT INTO (\w+) \(([^)]+)\) VALUES/i);
+      if (ins) {
+        const table = ins[1] as string;
+        const columns = (ins[2] as string).split(',').map((column) => column.trim());
+        const row: Record<string, unknown> = {};
+        columns.forEach((column, index) => {
+          row[column] = params[index];
+        });
+        rows(table).push(row);
+        return { rowsAffected: 1 };
+      }
       const del = sql.match(/^DELETE FROM (\w+) WHERE id = \?/i);
       if (del) {
         const table = del[1] as string;
