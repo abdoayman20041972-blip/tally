@@ -351,8 +351,8 @@ begin
 end;
 $$;
 
-revoke all on function public.sale_precheck(uuid, uuid, text, text, jsonb, text) from public;
-revoke all on function public.sale_precheck(uuid, uuid, text, text, jsonb, text) from anon, authenticated;
+revoke all on function public.sale_precheck(uuid, uuid, text, text, jsonb, text, int) from public;
+revoke all on function public.sale_precheck(uuid, uuid, text, text, jsonb, text, int) from anon, authenticated;
 
 
 -- `decide_review` (0052) بقت تمرّر سبب الصف نفسه بدل `true` الثابتة.
