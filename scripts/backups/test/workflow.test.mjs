@@ -107,5 +107,8 @@ test('التنبيه بياخد توكن الريبو العام مش توكن �
   assert.match(deadman, /ALERT_REPO: \$\{\{ github\.repository \}\}/);
   const backup = j.backup;
   const alertStep = backup.slice(backup.indexOf('Open a backup-alert issue on failure'));
-  assert.match(alertStep.split('run:')[0], /ALERT_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
+  // خطوة التنبيه بتستخدم توكن الـworkflow نفسه (مش توكن النسخ) على ريبو التطبيق.
+  const alertEnv = alertStep.split('run:')[0];
+  assert.match(alertEnv, /GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
+  assert.doesNotMatch(alertEnv, /BACKUP_TOKEN/);
 });
