@@ -55,9 +55,7 @@ for (const size of SIZES) {
           () => document.querySelectorAll('[role="dialog"]').length > 0,
         );
         if (!open) {
-          console.log(
-            `تحذير: ${target.screen}${target.query} — الحوار ما اتفتحش، الفحص مش سارٍ.`,
-          );
+          console.log(`تحذير: ${target.screen}${target.query} — الحوار ما اتفتحش، الفحص مش سارٍ.`);
           serious += 1;
         }
       }
