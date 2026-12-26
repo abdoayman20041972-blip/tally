@@ -3,6 +3,7 @@
  * والتحقق المحلي اللي بيطابق `validate_edit_operation`، ومصالحة `current`.
  */
 import type { OpTx } from './types';
+import { safeTable } from './types';
 import { num, text, upsertRow } from './helpers';
 import {
   DEPENDS_ON_MAX,
@@ -82,15 +83,32 @@ export function settleOf(raw: unknown): 'credit' | 'refund' {
   return raw === 'refund' ? 'refund' : 'credit';
 }
 
+/** أعمدة الجدول المحلي — المصالحة بتكتب فيها بس. */
+async function localColumns(tx: OpTx, table: string): Promise<Set<string>> {
+  try {
+    const rows = await tx.getAll<{ name: string }>(`PRAGMA table_info(${table})`);
+    return new Set(rows.map((row) => row.name));
+  } catch {
+    return new Set();
+  }
+}
+
 /** مصالحة متعددة الكيانات (بند 2): `current.tables` بترجّع صفوف الفاتورة. */
 export async function restoreTables(tx: OpTx, current: Record<string, unknown>): Promise<void> {
   const tables = (current.tables ?? {}) as Record<string, unknown>;
   for (const [table, rows] of Object.entries(tables)) {
-    if (!Array.isArray(rows)) continue;
+    if (!Array.isArray(rows) || !safeTable(table)) continue;
+    // أعمدة السيرفر اللي مش موجودة محليًا كانت بتلغي معاملة المصالحة كلها
+    // (INSERT OR REPLACE بعمود غريب) والقيم المتفائلة تفضل (جولة 2 عالي-9).
+    const local = await localColumns(tx, table);
     for (const row of rows) {
-      if (row && typeof row === 'object') {
-        await upsertRow(tx, table, row as Record<string, unknown>);
+      if (!row || typeof row !== 'object') continue;
+      const source = row as Record<string, unknown>;
+      const filtered: Record<string, unknown> = {};
+      for (const [name, value] of Object.entries(source)) {
+        if (local.size === 0 || local.has(name)) filtered[name] = value;
       }
+      await upsertRow(tx, table, filtered);
     }
   }
   // السطور الشبحية: تعديل ضاف سطرًا وروح مراجعة كان بيسيب السطر في الفاتورة

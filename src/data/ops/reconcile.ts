@@ -91,6 +91,28 @@ export async function localMatches(
       const want = reference.credit_limit === null ? null : Number(reference.credit_limit);
       return local === want;
     }
+    if (kind === 'edit_sale' || kind === 'void_sale' || kind === 'change_customer') {
+      // مقارنة الفاتورة بالمرجع: لو الجهاز بقى على قيم أحدث من اللقطة، ممنوع
+      // نكتب فوقها لقطة أقدم (مراجعة ميوز، جولة 2 عالي-8). الافتراضي القديم
+      // كان `true` لأنواع التعديل، فالكتابة كانت بتحصل دايمًا.
+      const tables = (reference.tables ?? {}) as Record<string, unknown>;
+      const sale = Array.isArray(tables.sales)
+        ? (tables.sales[0] as Record<string, unknown> | undefined)
+        : undefined;
+      const target = targets[0];
+      if (!sale || !target) return true;
+      const row = await tx.getOptional<{
+        total: number | null;
+        paid_cash: number | null;
+        on_credit: number | null;
+      }>('SELECT total, paid_cash, on_credit FROM sales WHERE id = ?', [target.id]);
+      if (!row) return true;
+      return (
+        Number(row.total ?? -1) === Number(sale.total ?? -2) &&
+        Number(row.paid_cash ?? -1) === Number(sale.paid_cash ?? -2) &&
+        Number(row.on_credit ?? -1) === Number(sale.on_credit ?? -2)
+      );
+    }
     return true;
   } catch {
     // مش عارفين: الأمان إننا ما نكتبش فوق الصف المحلي.
