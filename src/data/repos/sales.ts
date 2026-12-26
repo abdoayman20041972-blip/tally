@@ -97,10 +97,12 @@ export async function pendingOpsForSale(
  * الفاتورة النقدية أو بلا عميل مالهاش قيد `sale_credit` في الكشف فما كانش
  * ليها مدخل خالص (مراجعة ميوز، جولة 4 عالي-6).
  */
-export async function saleIdByReceipt(receiptNo: string): Promise<string | null> {
+export async function saleIdByReceipt(receiptNo: string, shopId: string): Promise<string | null> {
+  // فلتر المحل مش تزيّد: رقم الإيصال بيتكرر بين المحلات، وبحث بلا فلتر بيفتح
+  // فاتورة محل تاني لو الاستريم بينزّل أكتر من محل (مراجعة ميوز، جولة 6 متوسط).
   const row = await getDb().getOptional<{ id: string }>(
-    'SELECT id FROM sales WHERE receipt_no = ?',
-    [receiptNo.trim()],
+    'SELECT id FROM sales WHERE shop_id = ? AND receipt_no = ?',
+    [shopId, receiptNo.trim()],
   );
   return row?.id ?? null;
 }

@@ -15,6 +15,7 @@ import { MoneyText } from '../../ui/MoneyText';
 import { Chip } from '../../ui/Chip';
 import { t } from '../../i18n/ar';
 import { auditRows, saleIdByReceipt, type AuditRow } from '../../data/repos/sales';
+import { currentShopId } from '../../data/repos/op-log';
 
 const TABS = [
   { id: 'voided', label: 'auditTabVoided' },
@@ -38,7 +39,8 @@ export function AuditFlagsPage() {
 
   async function openByReceipt() {
     setReceiptProblem(false);
-    const id = await saleIdByReceipt(receipt);
+    const shopId = await currentShopId();
+    const id = shopId ? await saleIdByReceipt(receipt, shopId) : null;
     if (id) {
       navigate(`/invoices/${id}/edit`);
       return;
