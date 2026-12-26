@@ -23,6 +23,9 @@ const WORK = path.join(process.env.WORK ?? 'work', 'out');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 const SOURCE_DB = 'tally_source';
+// هدف الـdrill مش مشروع Supabase، فالـref بيتقال صريح (ولازم يختلف عن
+// SUPABASE_PROJECT_REF اللي بيتسجل في المانيفست).
+const TARGET_REF = 'ci-drill-target';
 const TARGET_DB = 'tally_target';
 const BACKUP_PASSWORD = 'drill-backup-password-0123456789abcdef';
 
@@ -140,16 +143,25 @@ async function main() {
     '--manifest', manifestPath,
     '--dump', plain,
     '--target-url', target,
+    '--target-project-ref', TARGET_REF,
     '--app-repo', APP_REPO,
   ]);
 
   // 6ب) حارس الهدف: كل فرع رفض لازم يتنفذ هنا، وإلا تعديل بيرجّعه اختياري
   // هيعدّي أخضر.
-  const guard = async (label, args, manifestOverride) => {
+  const guard = async (label, args, manifestOverride, targetRef = TARGET_REF) => {
     const mf = manifestOverride ?? manifestPath;
     const res = await run(
       'node',
-      [path.join(HERE, '..', 'restore-drill.mjs'), '--manifest', mf, '--dump', plain, '--target-url', target, '--app-repo', APP_REPO, ...args],
+      [
+        path.join(HERE, '..', 'restore-drill.mjs'),
+        '--manifest', mf,
+        '--dump', plain,
+        '--target-url', target,
+        '--target-project-ref', targetRef,
+        '--app-repo', APP_REPO,
+        ...args,
+      ],
       { allowFailure: true, quiet: true },
     );
     if (res.code === 0) throw new Error(`target guard did not fire: ${label}`);
@@ -162,7 +174,8 @@ async function main() {
   await writeFile(noShaPath, JSON.stringify(noSha));
   await guard('manifest without sha256_dump', [], noShaPath);
   await guard('non-empty target without a flag', []);
-  await guard('non-empty target with the wrong identity', ['--allow-nonempty', 'postgres@postgres@127.0.0.1']);
+  await guard('non-empty target with the wrong identity', ['--allow-nonempty', 'wrong-ref@tally_target@127.0.0.1']);
+  await guard('target is the backup source project', [], undefined, 'ci-drill');
 
 
   // 7) اختبار سلبي: تعديل صف واحد لازم يخلّي المقارنة تفشل.
@@ -196,6 +209,7 @@ async function main() {
     '--manifest', manifestPath,
     '--dump', plain,
     '--target-url', target,
+    '--target-project-ref', TARGET_REF,
     '--app-repo', APP_REPO,
     '--no-replica',
   ]);

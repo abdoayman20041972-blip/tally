@@ -43,7 +43,9 @@ export function loadConfig({ needGithub = false, needAge = true } = {}) {
   const cfg = {
     dbUrl,
     dbUrlRedacted: redactDbUrl(dbUrl),
-    projectRef: optionalEnv('SUPABASE_PROJECT_REF'),
+    // إلزامي: المانيفست لازم يقول مصدره، وإلا فحص «الاستعادة على المصدر» في
+    // restore-drill بيتخطى بصمت.
+    projectRef: requireEnv('SUPABASE_PROJECT_REF'),
     ageRecipient: needAge ? requireEnv('AGE_PUBLIC_KEY') : optionalEnv('AGE_PUBLIC_KEY'),
     ageIdentity: optionalEnv('AGE_IDENTITY'),
     healthcheckUrl: optionalEnv('HEALTHCHECK_URL'),

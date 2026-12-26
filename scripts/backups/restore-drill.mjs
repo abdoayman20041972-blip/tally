@@ -44,12 +44,29 @@ const PUSH_FORWARD = has('--push-forward');
 // --no-replica: المسار الاحتياطي (مفيش session_replication_role، فالتريجرز شغالة
 // والتحميل بيعدي بتعطيلها). على Supabase ده المسار الواقعي، ولازم يتجرّب.
 const NO_REPLICA = has('--no-replica');
+const TARGET_PROJECT_REF = get('--target-project-ref', process.env.TARGET_PROJECT_REF);
 // --allow-nonempty بياخد هوية الهدف بالحرف (قاعدة@سيرفر) اللي بتتطبع في اللوج:
 // موافقة عامة على «هدف فيه جداول» مش موافقة على هدف بعينه.
 const ALLOW_NONEMPTY = get('--allow-nonempty');
 
 
 const PGOPTIONS = '-c session_replication_role=replica';
+
+// الـref بتاع المشروع من رابط الاتصال: <role>.<ref> في اسم المستخدم (pooler)،
+// أو db.<ref>.supabase.co في الهوست (اتصال مباشر).
+export function projectRefFromUrl(url) {
+  try {
+    const u = new URL(url);
+    const user = decodeURIComponent(u.username ?? '');
+    const fromUser = /^[^.]+[.]([a-z0-9]{16,})$/.exec(user);
+    if (fromUser) return fromUser[1];
+    const fromHost = /^db[.]([a-z0-9]{16,})[.]supabase[.]co$/i.exec(u.hostname ?? '');
+    if (fromHost) return fromHost[1];
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 async function capabilityCheck() {
   // أول خطوة: الدور بيقدر يضبط session_replication_role؟ استعلام واحد.
@@ -93,28 +110,30 @@ async function assertTargetSafe(manifest, dumpPath) {
   // فحص الـref اتشال: الاستعادة بتحصل على مشروع **جديد**، فمقارنة ref الهدف
   // بـref المصدر كانت بتقول «مطابق» أو «مختلف» بلا معنى. اللي بيحمي هنا هو
   // إن الهدف فاضي، وإن هوية الهدف (قاعدة/سيرفر) بتتطبع قبل أي مسح.
-  // الهوية لازم تميّز المشروع، مش السيرفر: عبر pooler قاعدة البيانات اسمها
-  // postgres دايمًا والعنوان IP إقليمي مشترك بين كل مشاريع المنطقة، والـref
-  // المميّز قاعد في اسم المستخدم (postgres.<ref>). فبنضم current_user.
-  const identity = await query(
-    TARGET,
-    "select current_user, current_database(), coalesce(inet_server_addr()::text, 'local')",
-    { env: { PGOPTIONS: '' } },
-  );
-
-  // ومهما كانت الهوية، الاستعادة على نفس مشروع المصدر ممنوعة: الـdrill بيمسح.
-  const targetRef = (() => {
-    try {
-      const user = decodeURIComponent(new URL(TARGET).username ?? '');
-      const m = /^postgres\.([a-z0-9]{16,})$/.exec(user);
-      return m ? m[1] : null;
-    } catch {
-      return null;
-    }
-  })();
-  if (targetRef && manifest.source?.project_ref && targetRef === manifest.source.project_ref) {
+  // هوية المشروع بتتقرا من الاتصال نفسه، مش من القاعدة: عبر الـpooler الدور
+  // اللي بيسجل دخول هو دور حقيقي (postgres)، فـcurrent_user مش بيميّز مشروع.
+  // المميّز هو الـref في اسم المستخدم (`<role>.<ref>`) أو في الهوست
+  // (`db.<ref>.supabase.co`). للهدف اللي مش Supabase (زي قاعدة الـdrill في CI)
+  // الـref بيتقال صريح بـ--target-project-ref.
+  const sourceRef = manifest.source?.project_ref ?? null;
+  if (!sourceRef) {
+    throw new Error('manifest has no source project_ref: cannot tell the source project from the target');
+  }
+  const targetRef = projectRefFromUrl(TARGET) ?? TARGET_PROJECT_REF;
+  if (!targetRef) {
+    throw new Error(
+      'cannot identify the target project from TARGET_DB_URL (expected <role>.<ref> or db.<ref>.supabase.co); pass --target-project-ref for a non-Supabase target',
+    );
+  }
+  if (targetRef === sourceRef) {
     throw new Error(`target is the backup's own source project (${targetRef}): restore into a new project`);
   }
+
+  const identity = await query(
+    TARGET,
+    "select current_database(), coalesce(inet_server_addr()::text, 'local')",
+    { env: { PGOPTIONS: '' } },
+  );
 
   const rows = await query(
     TARGET,
@@ -128,7 +147,7 @@ async function assertTargetSafe(manifest, dumpPath) {
       await query(TARGET, 'select count(*)::int from auth.users', { env: { PGOPTIONS: '' } })
     )[0]?.[0] ?? 0,
   );
-  const identityLabel = `${identity[0]?.[0]}@${identity[0]?.[1]}@${identity[0]?.[2]}`;
+  const identityLabel = `${targetRef}@${identity[0]?.[0]}@${identity[0]?.[1]}`;
   if (tables > 0 || authRows > 0) {
     if (!ALLOW_NONEMPTY) {
       throw new Error(
@@ -142,7 +161,7 @@ async function assertTargetSafe(manifest, dumpPath) {
     }
   }
   log(
-    `drill: target guard passed (dump sha256 ok, target ${identityLabel}, public tables ${tables}, auth users ${authRows}, source ref ${manifest.source?.project_ref ?? 'unknown'})`,
+    `drill: target guard passed (dump sha256 ok, target ${identityLabel}, public tables ${tables}, auth users ${authRows}, source ref ${sourceRef})`,
   );
 }
 
