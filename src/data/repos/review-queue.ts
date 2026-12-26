@@ -225,7 +225,10 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
       continue;
     }
 
-    const reason = decision.decision_note ?? decision.reason ?? 'rejected';
+    const rawNote = decision.decision_note ?? decision.reason ?? 'rejected';
+    // ملاحظة السيرفر للصفوف المستبدَلة هي `superseded_by:<uuid>`؛ عرضها للكاشير
+    // كما هي كان بيوري معرّف خام في «فشل رفعه» (مراجعة ميوز، جولة 3 عالي-2).
+    const reason = rawNote.startsWith('superseded_by:') ? 'superseded' : rawNote;
     // لقطة السيرفر حقيقة وقت التعارض، مش وقت القرار: لو حد غيّر القيمة تاني
     // (جهاز تاني) بعد ما العملية دخلت المراجعة، الصف المحلي بقى أحدث من اللقطة،
     // وإرجاع اللقطة بيمسح التغيير الجديد (مراجعة ميوز، عالي-2).

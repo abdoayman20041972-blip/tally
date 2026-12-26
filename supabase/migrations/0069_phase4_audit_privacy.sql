@@ -283,13 +283,17 @@ begin
       if v_sale_id is not null then
         v_base := v_row.payload->'base_snapshot';
         v_now_base := public.sale_base_snapshot(v_sale_id);
+        -- اللقطة جاية من العميل، فالتحويل الرقمي بيتفحص قبل أي مقارنة: لقطة
+        -- rev:"abc" كانت بترمي استثناء خام وتسيب البطاقة مفتوحة (مراجعة ميوز،
+        -- جولة 3 عالي-7).
         if v_now_base is null
            or v_base is null
-           or coalesce((v_base->>'rev')::int, -1) <> coalesce((v_now_base->>'rev')::int, -2)
-           or coalesce((v_base->>'total')::int, -1) <> coalesce((v_now_base->>'total')::int, -2)
-           or coalesce((v_base->>'paid_cash')::int, -1)
+           or (case when (v_base->>'rev') ~ '^-?[0-9]{1,9}$' then (v_base->>'rev')::int end) is null
+           or (case when (v_base->>'rev') ~ '^-?[0-9]{1,9}$' then (v_base->>'rev')::int end) <> coalesce((v_now_base->>'rev')::int, -2)
+           or coalesce((case when (v_base->>'total') ~ '^-?[0-9]{1,9}$' then (v_base->>'total')::int end), -1) <> coalesce((v_now_base->>'total')::int, -2)
+           or coalesce((case when (v_base->>'paid_cash') ~ '^-?[0-9]{1,9}$' then (v_base->>'paid_cash')::int end), -1)
                 <> coalesce((v_now_base->>'paid_cash')::int, -2)
-           or coalesce((v_base->>'on_credit')::int, -1)
+           or coalesce((case when (v_base->>'on_credit') ~ '^-?[0-9]{1,9}$' then (v_base->>'on_credit')::int end), -1)
                 <> coalesce((v_now_base->>'on_credit')::int, -2)
            or coalesce((v_base->>'lines_digest'), '')
                 <> coalesce((v_now_base->>'lines_digest'), '-')
@@ -509,6 +513,12 @@ begin
     v_base := v_row.payload->'base_snapshot';
     v_current := v_row.before_snapshot;
     v_payload := v_row.payload;
+    -- بطاقة من غير sale_id بتبني أساسها من حمولة العميل، فـrev بيتفحص رقميًا
+    -- قبل التحويل، وإلا الـreset بيفشل بخطأ خام والبطاقة تفضل معلّقة
+    -- (مراجعة ميوز، جولة 3 عالي-7).
+    if (v_base->>'rev') is null or (v_base->>'rev') !~ '^-?[0-9]{1,9}$' then
+      return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload');
+    end if;
   end if;
   v_payload := jsonb_set(v_payload, '{op_id}', to_jsonb(v_new_op::text));
   -- `performed_at` بيفضل زي ما الكاشير عمله. تحويله لـ`now()` كان بيخلي العملية
