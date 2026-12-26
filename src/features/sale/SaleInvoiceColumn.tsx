@@ -9,9 +9,12 @@ import { t } from '../../i18n/ar';
 import { formatMoney } from '../../domain/money';
 import { formatQty } from '../../domain/sale';
 import type { SaleLineRow } from '../../data/repos/sales';
+import type { CustomerRow } from '../../domain/customers';
 
 export interface SaleInvoiceColumnProps {
   lines: SaleLineRow[];
+  customer: CustomerRow | null;
+  onPickCustomer: () => void;
   locked: boolean;
   busy: boolean;
   undo: { lineId: string; name: string } | null;
@@ -27,6 +30,8 @@ export interface SaleInvoiceColumnProps {
 
 export function SaleInvoiceColumn({
   lines,
+  customer,
+  onPickCustomer,
   locked,
   busy,
   undo,
@@ -47,6 +52,17 @@ export function SaleInvoiceColumn({
   return (
     <section className="sale__invoice" aria-label={t('saleLines')}>
       {locked ? <p className="sale__locked">{t('saleLockedHint')}</p> : null}
+      <button
+        type="button"
+        className="sale__customer"
+        onClick={onPickCustomer}
+        disabled={busy || locked}
+      >
+        <span className="sale__customer-name">
+          {customer ? customer.name : t('saleNoCustomer')}
+        </span>
+        <span className="sale__customer-hint">{t('salePickCustomer')}</span>
+      </button>
       {lines.length === 0 ? (
         <p className="sale__lines-empty">{t('saleLinesEmpty')}</p>
       ) : (

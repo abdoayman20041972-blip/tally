@@ -126,6 +126,12 @@ export function demoSaleSource(options: DemoSaleOptions = {}): SaleSource {
     async customers() {
       return demoCustomers.map((row) => ({ ...row }));
     },
+    async pendingCustomers() {
+      return [];
+    },
+    async createCustomer() {
+      return 'op-demo-customer';
+    },
     async balance() {
       return 42000;
     },

@@ -10,6 +10,7 @@ import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { watchReviewQueue } from '../../data/repos/review-queue';
 import { saleTotals } from '../../domain/sale';
 import type { CustomerRow } from '../../domain/customers';
+import type { PendingCustomer } from '../../data/repos/customers';
 import type { SaleLineRow, SaleRow } from '../../data/repos/sales';
 import type { ProductRow } from '../../data/repos/products';
 import type { SaleSource } from './sale-source';
@@ -28,6 +29,7 @@ export function useSaleData(source: SaleSource) {
   const [sale, setSale] = useState<SaleRow | null>(null);
   const [lines, setLines] = useState<SaleLineRow[]>([]);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
+  const [pendingCustomers, setPendingCustomers] = useState<PendingCustomer[]>([]);
 
   // جيل القراءة: كل قراءة بتاخد رقمًا، والرد اللي مش بتاع آخر جيل بيتجاهل
   // (تبديل تبويب سريع كان بيعرض أسطر التبويب الأول جوه الثاني — عالي-6).
@@ -37,17 +39,19 @@ export function useSaleData(source: SaleSource) {
   const reload = useCallback(
     async (targetId: string | null) => {
       const gen = ++genRef.current;
-      const [productRows, open, review, customerRows] = await Promise.all([
+      const [productRows, open, review, customerRows, pendingRows] = await Promise.all([
         source.listProducts(),
         source.listOpen(),
         source.listUnderReview(),
         source.customers(),
+        source.pendingCustomers(),
       ]);
       setProducts(productRows);
       setOpenSales(open);
       setUnderReview(review);
       setReviewLoaded(true);
       setCustomers(customerRows);
+      setPendingCustomers(pendingRows);
       const id = targetId ?? open[0]?.id ?? null;
       setSaleId(id);
       saleIdRef.current = id;
@@ -128,6 +132,7 @@ export function useSaleData(source: SaleSource) {
     underReview,
     reviewLoaded,
     customers,
+    pendingCustomers,
     saleId,
     sale,
     lines,

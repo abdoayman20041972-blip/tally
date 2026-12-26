@@ -17,7 +17,12 @@ import {
   type SaleLineRow,
   type SaleRow,
 } from '../../data/repos/sales';
-import { listCustomers } from '../../data/repos/customers';
+import {
+  createCustomer,
+  listCustomers,
+  listPendingCustomerCreates,
+  type PendingCustomer,
+} from '../../data/repos/customers';
 import type { CustomerRow } from '../../domain/customers';
 import {
   addLine,
@@ -46,6 +51,10 @@ export interface SaleSource {
   takeOver(input: Parameters<typeof takeOverSale>[0]): Promise<void>;
   finalize(input: Parameters<typeof finalizeSale>[0]): Promise<{ total: number }>;
   customers(): Promise<CustomerRow[]>;
+  /** عملاء اتسجلوا على الجهاز ولسه ما اترفعوش (إنشاء العميل مالوش صف محلي). */
+  pendingCustomers(): Promise<PendingCustomer[]>;
+  /** عميل سريع من شاشة البيع: بيتسجل على السيرفر الأول. */
+  createCustomer(input: { name: string; phone: string | null }): Promise<string>;
   balance(customerId: string): Promise<number>;
   collect(input: Parameters<typeof collectDebt>[0]): Promise<void>;
   adjust(input: Parameters<typeof adjustBalance>[0]): Promise<void>;
@@ -84,6 +93,8 @@ export const saleSource: SaleSource = {
     if (!shopId) return [];
     return listCustomers(shopId);
   },
+  pendingCustomers: listPendingCustomerCreates,
+  createCustomer: (input) => createCustomer(input),
   balance: ledgerBalance,
   collect: collectDebt,
   adjust: adjustBalance,

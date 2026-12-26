@@ -1,7 +1,7 @@
 /**
- * كتابات شاشة البيع (المرحلة 3، بند 6–10): فتح، شيل سطر، تراجع، ملاحظة، إلغاء،
- * وإتمام. كل واحدة بتعدّي على `source` (بوابة الكتابة) وبتقرا `nextRev` قبل
- * العملية — الشاشة بتفضل عرض وتنسيق.
+ * كتابات شاشة البيع (المرحلة 3، بند 6–10): فتح، شيل سطر، تراجع، ملاحظة، عميل،
+ * إلغاء، وإتمام. كل واحدة بتعدّي على `source` (بوابة الكتابة) وبتقرا `nextRev`
+ * قبل العملية، والشاشة بتفضل عرض وتنسيق.
  *
  * مقسوم من `SaleScreen` حسب المسؤولية (قاعدة الـ300 سطر): الحالة والقراءة في
  * `useSaleData`، والكتابة هنا، والتفاعل في الشاشة.
@@ -28,7 +28,7 @@ export interface SaleActionsInput {
   undo: UndoLine | null;
   showUndo: (lineId: string, name: string) => void;
   clearUndo: () => void;
-  onFinished?: (saleId: string) => void;
+  onFinished: ((saleId: string) => void) | undefined;
 }
 
 export function useSaleActions(input: SaleActionsInput) {
@@ -102,6 +102,41 @@ export function useSaleActions(input: SaleActionsInput) {
     }
   }, [bumpRev, nextRev, noteDraft, refreshLines, sale, saleId, setMessage, source]);
 
+  /** ربط عميل بالفاتورة المفتوحة (أو شيله): قبل الدفع، مش جوّاه. */
+  const attachCustomer = useCallback(
+    async (customerId: string | null) => {
+      if (!saleId || !sale) return;
+      if ((sale.customer_id ?? null) === customerId) return;
+      try {
+        await source.setCustomer({ saleId, baseRev: nextRev(), customerId });
+        bumpRev();
+        await refreshLines(saleId);
+      } catch (error) {
+        setMessage(t(errorCodeKey(error)));
+      }
+    },
+    [bumpRev, nextRev, refreshLines, sale, saleId, setMessage, source],
+  );
+
+  /**
+   * عميل سريع: `create_customer` مالوش صف محلي (السيرفر هو اللي بيولّد المعرّف)،
+   * فبيرجع `true` بمجرد ما العملية تتحفظ في الطابور، والعميل بيظهر في القايمة
+   * «لسه ما اترفعش» لحد ما ينزل من المزامنة.
+   */
+  const createCustomer = useCallback(
+    async (values: { name: string; phone: string | null }): Promise<boolean> => {
+      try {
+        await source.createCustomer(values);
+        await reload(saleId);
+        return true;
+      } catch (error) {
+        setMessage(t(errorCodeKey(error)));
+        return false;
+      }
+    },
+    [reload, saleId, setMessage, source],
+  );
+
   const voidSale = useCallback(async () => {
     if (!saleId || !sale) return;
     try {
@@ -114,11 +149,11 @@ export function useSaleActions(input: SaleActionsInput) {
 
   /**
    * الإتمام. `close` بيتنفذ قبل عرض أي رسالة: الورقة كانت بتغطي رسالة الخطأ
-   * (حرج-8). النجاح بيرجّع `saleId` والورقة اللي بتنادي بتقرر تعمل إيه.
+   * (حرج-8). بيرجع `saleId` لو نجح، والورقة اللي بتنادي بتقرر تعرض إيه.
    */
   const finalize = useCallback(
     async (values: { paidCash: number; customer: CustomerRow | null }, close: () => void) => {
-      if (!sale) return;
+      if (!sale) return null;
       setBusy(true);
       try {
         await source.finalize({
@@ -142,5 +177,14 @@ export function useSaleActions(input: SaleActionsInput) {
     [nextRev, onFinished, reload, sale, setBusy, setMessage, source],
   );
 
-  return { create, remove, undoLine, saveNote, voidSale, finalize };
+  return {
+    create,
+    remove,
+    undoLine,
+    saveNote,
+    voidSale,
+    finalize,
+    attachCustomer,
+    createCustomer,
+  };
 }

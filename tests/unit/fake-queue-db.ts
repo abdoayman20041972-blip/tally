@@ -19,6 +19,22 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
 
   const tx: QueueTx = {
     async execute(sql: string, params: unknown[]) {
+      // أي `INSERT OR REPLACE` على جدول متزامن (شاشة البيع بتكتب `sales`):
+      // صف واحد بمفتاح `id`، والاستبدال بيحل محل القديم زي SQLite.
+      const replace = sql.match(/INSERT OR REPLACE INTO (\w+) \(([^)]+)\)/i);
+      if (replace) {
+        const table = replace[1] as string;
+        const columns = (replace[2] ?? '').split(',').map((name) => name.trim());
+        const row: Record<string, unknown> = {};
+        columns.forEach((column, index) => {
+          row[column] = params[index];
+        });
+        const list = rows(table);
+        const at = list.findIndex((item) => item.id === row.id);
+        if (at >= 0) list[at] = row;
+        else list.push(row);
+        return { rowsAffected: 1 };
+      }
       const insert = sql.match(/INSERT OR IGNORE INTO (\w+)/i);
       if (insert) {
         const table = insert[1] as string;

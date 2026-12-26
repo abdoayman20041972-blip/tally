@@ -23,6 +23,8 @@ import {
 import { t } from '../../i18n/ar';
 import type { Unit } from '../../domain/sale';
 import { SalePayment } from './SalePayment';
+import { SaleCustomerPicker } from './SaleCustomerPicker';
+import { SaleReceipt, type ReceiptData } from './SaleReceipt';
 import { useSaleData } from './useSaleData';
 import { SaleEntryColumn, type SaleMode } from './SaleEntryColumn';
 import { SaleInvoiceColumn } from './SaleInvoiceColumn';
@@ -48,6 +50,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     products,
     openSales,
     customers,
+    pendingCustomers,
     saleId,
     sale,
     setSaleId,
@@ -69,6 +72,8 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pickOpen, setPickOpen] = useState(false);
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const location = useLocation();
   const { undo, show: showUndo, clear: clearUndo } = useUndoLine(saleId);
 
@@ -80,6 +85,9 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   // الملاحظة بتتبع الفاتورة المعروضة (تبديل تبويب أو إعادة قراءة).
   useEffect(() => setNoteDraft(sale?.note ?? ''), [sale?.id, sale?.note]);
+
+  // العميل المربوط بالفاتورة المفتوحة (لو فيه): عمود الفاتورة بيعرض اسمه.
+  const customer = customers.find((row) => row.id === sale?.customer_id) ?? null;
   const { nextRev, bumpRev } = useSaleRev(sale);
 
   const addLine = useAddLine({
@@ -188,6 +196,8 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             locked={locked}
             busy={busy}
             undo={undo}
+            customer={customer}
+            onPickCustomer={() => setPickOpen(true)}
             onRemove={(line) => void actions.remove(line)}
             onUndo={() => void actions.undoLine()}
             note={noteDraft}
@@ -222,14 +232,53 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
           customers={customers}
           onClose={() => setPayOpen(false)}
           onConfirm={async (input) => {
+            // الإيصال بيتبنى من حالة الشاشة قبل الإتمام: الفاتورة بتخرج من
+            // المفتوح بعده، والقراءة بعدها مش مضمونة.
+            const snapshot: ReceiptData | null = sale
+              ? {
+                  receiptNo: sale.receipt_no,
+                  at: new Date(),
+                  lines: liveLines,
+                  total,
+                  paid: input.paidCash,
+                  customerName: input.customer?.name ?? customer?.name ?? null,
+                }
+              : null;
             // الورقة بتتقفل الأول: الرسالة كانت بتختفي وراها (حرج-8).
-            await actions.finalize({ paidCash: input.paidCash, customer: input.customer }, () => {
-              setPayOpen(false);
-              setSheetOpen(false);
-            });
+            const done = await actions.finalize(
+              { paidCash: input.paidCash, customer: input.customer },
+              () => {
+                setPayOpen(false);
+                setSheetOpen(false);
+              },
+            );
+            if (done && snapshot) setReceipt(snapshot);
           }}
         />
       ) : null}
+
+      <SaleCustomerPicker
+        open={pickOpen}
+        customers={customers}
+        pending={pendingCustomers}
+        currentId={sale?.customer_id ?? null}
+        busy={busy}
+        onClose={() => setPickOpen(false)}
+        onPick={(customerId) => {
+          setPickOpen(false);
+          void actions.attachCustomer(customerId);
+        }}
+        onCreate={actions.createCustomer}
+      />
+
+      <SaleReceipt
+        receipt={receipt}
+        onClose={() => setReceipt(null)}
+        onNewSale={() => {
+          setReceipt(null);
+          void actions.create();
+        }}
+      />
     </div>
   );
 }
