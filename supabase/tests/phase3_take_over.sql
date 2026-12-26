@@ -6,7 +6,7 @@
 -- `created_by` بيفضل المالك، والاستلام بينقل الجهاز بس.
 begin;
 set search_path = public, extensions;
-select plan(12);
+select plan(13);
 
 insert into public.shops (id, name) values
   ('a7777777-7777-4777-8777-777777777777', 'shop-take');
@@ -114,22 +114,39 @@ select is(
   'الاستلام ما بيغيّرش المنشئ'
 );
 
--- 7. عملية المنشئ المعلّقة قبل الاستلام: موافقة المالك بتنفّذها (لسه مالك).
+-- 7. عملية المنشئ المعلّقة قبل الاستلام: الفاتورة اتغيّرت (الاستلام رفع rev)،
+-- فالموافقة الأولى بترجّع الصف للمالك بالقيم الجديدة مش بتنفّذه (قرار 26 ديسمبر).
+select is(
+  (public.decide_review('a9999999-0000-4000-8000-000000000001', 'approve', 'موافق'))->>'reason',
+  'row_changed_review_again',
+  'موافقة على صف اتغيّر بعده → إعادة عرض مش تنفيذ'
+);
+
+-- 7ب. والصف لسه معلّق وbase_rev اتظبط على rev السيرفر الحالي.
+select is(
+  (select status || '/' || base_rev::text from public.review_queue
+   where op_id = 'a9999999-0000-4000-8000-000000000001'),
+  (select 'pending/' || s.rev::text from public.sales s
+   where s.id = 'a8888888-0000-4000-8000-000000000001'),
+  'الصف فضل معلّق وbase_rev بقى rev الحالي'
+);
+
+-- 8. الموافقة التانية بتنفّذ.
 select is(
   (public.decide_review('a9999999-0000-4000-8000-000000000001', 'approve', 'موافق'))->>'status',
   'decided',
-  'موافقة المالك على عملية المنشئ المعلّقة → decided'
+  'الموافقة التانية بعد إعادة العرض → decided'
 );
 
--- 8. والسطر اتكتب فعلًا.
+-- 9. والسطر اتكتب فعلًا بعد الموافقة التانية.
 select is(
   (select count(*)::int from public.sale_lines
    where id = 'a9999999-0000-4000-8000-000000000002'),
   1,
-  'سطر المنشئ اتكتب بعد الموافقة'
+  'سطر المنشئ اتكتب بعد الموافقة التانية'
 );
 
--- 9. طلب تاني على فاتورة تانية → مراجعة.
+-- 10. طلب تاني على فاتورة تانية → مراجعة.
 set local request.jwt.claims = '{"sub":"b7777777-0000-4000-8000-000000000043"}';
 select is(
   (public.apply_operation(jsonb_build_object(
@@ -143,7 +160,7 @@ select is(
   'طلب استلام تاني → مراجعة'
 );
 
--- 10. رفض المالك → القرار اتاخد.
+-- 11. رفض المالك → القرار اتاخد.
 set local request.jwt.claims = '{"sub":"b7777777-0000-4000-8000-000000000041"}';
 select is(
   (public.decide_review('a9999999-0000-4000-8000-000000000004', 'reject', 'مش وقته'))->>'status',
@@ -151,7 +168,7 @@ select is(
   'رفض المالك على طلب الاستلام → decided'
 );
 
--- 11. والفاتورة زي ما هي.
+-- 12. والفاتورة زي ما هي.
 select is(
   (select owner_device_code || '/' || coalesce(taken_over_by::text, 'none')
    from public.sales where id = 'a8888888-0000-4000-8000-000000000002'),
@@ -159,7 +176,7 @@ select is(
   'الرفض ساب الفاتورة زي ما هي'
 );
 
--- 12. والاستلام المباشر من المالك لسه شغال.
+-- 13. والاستلام المباشر من المالك لسه شغال.
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'take_over_open_sale',

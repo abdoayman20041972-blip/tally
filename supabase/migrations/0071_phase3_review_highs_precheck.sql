@@ -22,7 +22,7 @@ drop function if exists public.sale_precheck(uuid, uuid, text, text, jsonb, bool
 
 create or replace function public.sale_precheck(
   p_shop uuid, p_user uuid, p_role text, p_kind text, p_payload jsonb,
-  p_approved_reason text default null
+  p_approved_reason text default null, p_base_rev int default null
 )
 returns text
 language plpgsql
@@ -151,7 +151,9 @@ begin
     -- بعد ما الصف اتعرض عليه معناه إن اللي هيتنفّذ مش اللي هو شافه. الكود هنا
     -- مش `sale_rev_conflict` (اللي بيبعت الجهاز للمراجعة) — ده كود قرار:
     -- `decide_review` بيمسكه ويعيد عرض الصف بالقيم الجديدة بدل ما ينفّذ.
-    if v_sale.rev <> (p_payload->>'base_rev')::int then
+    -- الموافقة بتقارن بالـrev اللي المالك شافه (base_rev بتاع صف المراجعة)،
+    -- والجهاز بيقارن باللي في الحمولة.
+    if coalesce(p_base_rev, (p_payload->>'base_rev')::int) <> v_sale.rev then
       if p_approved_reason is null then
         return 'sale_rev_conflict';
       end if;
@@ -438,7 +440,8 @@ begin
         -- تاريخ ما بتلغيش نافذة الإلغاء ولا انحراف السعر اللي ما شافهوش
         -- (مراجعة جيمناي هليوم، عالي-9).
         v_reason := public.sale_precheck(v_row.shop_id, v_performer, v_performer_role,
-                                         v_row.kind, v_row.payload, v_row.reason);
+                                         v_row.kind, v_row.payload, v_row.reason,
+                                         v_row.base_rev);
       exception when others then
         v_reason := 'bad_payload';
       end;
