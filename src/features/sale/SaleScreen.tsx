@@ -53,7 +53,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     pendingCustomers,
     saleId,
     sale,
-    setSaleId,
+    pickSale,
     setStatus,
     reload,
     refreshLines,
@@ -158,14 +158,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
         </Button>
       </header>
 
-      <SaleTabs
-        sales={openSales}
-        activeId={saleId}
-        onPick={(id) => {
-          setSaleId(id);
-          void refreshLines(id);
-        }}
-      />
+      <SaleTabs sales={openSales} activeId={saleId} onPick={pickSale} />
 
       {message || locked ? (
         <p className="sale__message" role="status">

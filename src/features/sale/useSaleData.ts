@@ -95,6 +95,22 @@ export function useSaleData(source: SaleSource) {
     [source],
   );
 
+  /**
+   * تبديل التبويب: `saleIdRef` بيتحدّث مع `saleId` في نفس اللحظة.
+   *
+   * قبل كده `onPick` كان بيحدّث الحالة بس، و`refreshLines` بيرفض أي رد معرّفه
+   * مش `saleIdRef` — فالشاشة كانت بتفضل على أسطر الفاتورة القديمة والكتابة
+   * بتروح للفاتورة الجديدة (مراجعة ميوز جولة 11، حرج).
+   */
+  const pickSale = useCallback(
+    (id: string) => {
+      saleIdRef.current = id;
+      setSaleId(id);
+      void refreshLines(id);
+    },
+    [refreshLines],
+  );
+
   // المزامنة والمراجعة: صف بيوصل من السيرفر (فاتورة اتقفلت، قرار اتحسم، عملية
   // اترفضت) لازم يظهر من غير ما المستخدم يقفل الشاشة ويفتحها (عالي-6).
   useEffect(() => {
@@ -137,6 +153,7 @@ export function useSaleData(source: SaleSource) {
     sale,
     lines,
     setSaleId,
+    pickSale,
     setSale,
     setLines,
     setStatus,

@@ -232,6 +232,9 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
     if (outcome === 'rejected') {
       // تعارض رقم الفاتورة: رقم جديد ونفس العملية، بدل ما الفاتورة تتمسح محليًا.
       if (deps.resequence && (await resequenceInQueue(deps.db, op, reason, deps.resequence))) {
+        // اللي بعدها على نفس الفاتورة بيستنى: الفتح لسه ما اتبعتش برقمها الجديد،
+        // وأي سطر أو إتمام قبلها بيترفض sale_not_found والمصالحة بتمسحه (جولة 11).
+        await blockAfter(saleId, op.opId);
         result.resequenced += 1;
         continue;
       }
@@ -284,7 +287,9 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
     throw Object.assign(new Error(`unexpected-reply:${reason}`), { status: 500 });
   }
 
-  const remaining = await countQueued(deps.db);
+  // عدّاد الفاضل بنفس شرط القراءة: من غير userId كان بيعدّ صفوف NULL بس،
+  // فعملية معاد ترقيمها لصاحبها ما كانتش بتتحسب والتفريغ بيقف (جولة 11).
+  const remaining = await countQueued(deps.db, userId);
   result.remaining = remaining;
   if (remaining === 0) clearQueueDirty();
   await pruneOps(deps.db);
