@@ -118,7 +118,10 @@ export function useDeviceSetup() {
       // غير لما السيرفر يرد: `done` بس هو التسجيل، و`review` مستني المالك،
       // و`rejected` معناه الكود محجوز — والكود ما بيتحفظش في الحالتين
       // (مراجعة جيمناي هليوم، عالي-8).
-      const deviceId = await registerDevice(state.code, state.name.trim() || t('deviceDefaultName'));
+      const deviceId = await registerDevice(
+        state.code,
+        state.name.trim() || t('deviceDefaultName'),
+      );
       nudgeUpload();
       const status = await waitForOp(deviceId);
       if (status === 'done') {
