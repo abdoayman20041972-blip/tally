@@ -7,7 +7,7 @@
 // اللي مش بيثبت هنا: مشروع Supabase حقيقي (auth.users حقيقية، PostgREST،
 // PowerSync، RTO) — ده الـdrill الربع سنوي المسجل في docs/restore-log.md.
 
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -143,6 +143,28 @@ async function main() {
     '--app-repo', APP_REPO,
   ]);
 
+  // 6ب) حارس الهدف: كل فرع رفض لازم يتنفذ هنا، وإلا تعديل بيرجّعه اختياري
+  // هيعدّي أخضر.
+  const guard = async (label, args, manifestOverride) => {
+    const mf = manifestOverride ?? manifestPath;
+    const res = await run(
+      'node',
+      [path.join(HERE, '..', 'restore-drill.mjs'), '--manifest', mf, '--dump', plain, '--target-url', target, '--app-repo', APP_REPO, ...args],
+      { allowFailure: true, quiet: true },
+    );
+    if (res.code === 0) throw new Error(`target guard did not fire: ${label}`);
+    log(`harness: guard fired as expected (${label}, exit ${res.code})`);
+  };
+
+  const noSha = JSON.parse(JSON.stringify(manifest));
+  delete noSha.backup.sha256_dump;
+  const noShaPath = path.join(WORK, 'manifest-without-sha.json');
+  await writeFile(noShaPath, JSON.stringify(noSha));
+  await guard('manifest without sha256_dump', [], noShaPath);
+  await guard('non-empty target without a flag', []);
+  await guard('non-empty target with the wrong identity', ['--allow-nonempty', 'postgres@postgres@127.0.0.1']);
+
+
   // 7) اختبار سلبي: تعديل صف واحد لازم يخلّي المقارنة تفشل.
   await query(
     target,
@@ -154,6 +176,16 @@ async function main() {
   });
   if (negative.code === 0) throw new Error('negative test failed: a tampered row was not detected');
   log(`harness: negative test passed (compare exited ${negative.code} on a tampered row)`);
+
+  // auth لوحده: public فاضي وحسابات موجودة — الحارس لازم يمسكها برضه.
+  await recreateDatabase(TARGET_DB);
+  await psqlFile(target, path.join(HERE, 'bootstrap.sql'));
+  await query(
+    target,
+    `insert into auth.users (id, email) values ('e0000000-0000-4000-8000-000000000001', 'stale@test.local')`,
+    { env: { PGOPTIONS: '' } },
+  );
+  await guard('target with auth users but an empty public', []);
 
   // 7ب) المسار الواقعي على Supabase: مفيش session_replication_role، فالتريجرز
   // شغالة والتحميل بيعدي بتعطيلها. بنعيد الهدف من الأول وبنعيد الـdrill كده.

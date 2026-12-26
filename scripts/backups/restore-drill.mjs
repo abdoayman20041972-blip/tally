@@ -93,11 +93,28 @@ async function assertTargetSafe(manifest, dumpPath) {
   // فحص الـref اتشال: الاستعادة بتحصل على مشروع **جديد**، فمقارنة ref الهدف
   // بـref المصدر كانت بتقول «مطابق» أو «مختلف» بلا معنى. اللي بيحمي هنا هو
   // إن الهدف فاضي، وإن هوية الهدف (قاعدة/سيرفر) بتتطبع قبل أي مسح.
+  // الهوية لازم تميّز المشروع، مش السيرفر: عبر pooler قاعدة البيانات اسمها
+  // postgres دايمًا والعنوان IP إقليمي مشترك بين كل مشاريع المنطقة، والـref
+  // المميّز قاعد في اسم المستخدم (postgres.<ref>). فبنضم current_user.
   const identity = await query(
     TARGET,
-    "select current_database(), coalesce(inet_server_addr()::text, 'local')",
+    "select current_user, current_database(), coalesce(inet_server_addr()::text, 'local')",
     { env: { PGOPTIONS: '' } },
   );
+
+  // ومهما كانت الهوية، الاستعادة على نفس مشروع المصدر ممنوعة: الـdrill بيمسح.
+  const targetRef = (() => {
+    try {
+      const user = decodeURIComponent(new URL(TARGET).username ?? '');
+      const m = /^postgres\.([a-z0-9]{16,})$/.exec(user);
+      return m ? m[1] : null;
+    } catch {
+      return null;
+    }
+  })();
+  if (targetRef && manifest.source?.project_ref && targetRef === manifest.source.project_ref) {
+    throw new Error(`target is the backup's own source project (${targetRef}): restore into a new project`);
+  }
 
   const rows = await query(
     TARGET,
@@ -105,11 +122,17 @@ async function assertTargetSafe(manifest, dumpPath) {
     { env: { PGOPTIONS: '' } },
   );
   const tables = Number(rows[0]?.[0] ?? 0);
-  const identityLabel = `${identity[0]?.[0]}@${identity[0]?.[1]}`;
-  if (tables > 0) {
+  // auth كمان: هدف public فاضي وحسابات موجودة بيتمسح برضه (truncate auth.users).
+  const authRows = Number(
+    (
+      await query(TARGET, 'select count(*)::int from auth.users', { env: { PGOPTIONS: '' } })
+    )[0]?.[0] ?? 0,
+  );
+  const identityLabel = `${identity[0]?.[0]}@${identity[0]?.[1]}@${identity[0]?.[2]}`;
+  if (tables > 0 || authRows > 0) {
     if (!ALLOW_NONEMPTY) {
       throw new Error(
-        `target ${identityLabel} already has ${tables} table(s) in public: the drill truncates them. Use a fresh project, or pass --allow-nonempty ${identityLabel} after confirming it`,
+        `target ${identityLabel} already has ${tables} table(s) in public and ${authRows} auth user(s): the drill truncates them. Use a fresh project, or pass --allow-nonempty ${identityLabel} after confirming it`,
       );
     }
     if (ALLOW_NONEMPTY !== identityLabel) {
@@ -119,7 +142,7 @@ async function assertTargetSafe(manifest, dumpPath) {
     }
   }
   log(
-    `drill: target guard passed (dump sha256 ok, target ${identity[0]?.[0]}@${identity[0]?.[1]}, public tables ${tables}, source ref ${manifest.source?.project_ref ?? 'unknown'})`,
+    `drill: target guard passed (dump sha256 ok, target ${identityLabel}, public tables ${tables}, auth users ${authRows}, source ref ${manifest.source?.project_ref ?? 'unknown'})`,
   );
 }
 
