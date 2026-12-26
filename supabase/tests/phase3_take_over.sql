@@ -6,7 +6,7 @@
 -- `created_by` بيفضل المالك، والاستلام بينقل الجهاز بس.
 begin;
 set search_path = public, extensions;
-select plan(13);
+select plan(14);
 
 insert into public.shops (id, name) values
   ('a7777777-7777-4777-8777-777777777777', 'shop-take');
