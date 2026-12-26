@@ -43,7 +43,7 @@ export async function resolveAppCommit(dir, migrationFile, atCommit = null) {
 // الكوميت اللي الاستعادة هتـcheckout عليه: لازم يحتوي **كل** الترحيلات المطبقة،
 // مش بس آخر ملف لمسه. مع فروع ترحيلات متوازية، آخر كوميت لمس ملف الرأس ممكن
 // تنقصه ملفات مطبقة اتدمجت بعده.
-export async function resolveAppCommitForLedger(dir, appliedNames, { limit = 200 } = {}) {
+export async function resolveAppCommitForLedger(dir, appliedNames, { limit = 200, head = null } = {}) {
   const { stdout } = await run(
     'git',
     ['-C', dir, 'log', `-${limit}`, '--format=%H', '--', `${MIGRATIONS_DIR}/`],
@@ -52,9 +52,35 @@ export async function resolveAppCommitForLedger(dir, appliedNames, { limit = 200
   const commits = stdout.split('\n').map((l) => l.trim()).filter(Boolean);
   for (const commit of commits) {
     const files = await migrationFilesAt(dir, commit);
-    if (appliedNames.every((n) => files.includes(n))) return commit;
+    if (!appliedNames.every((n) => files.includes(n))) continue;
+    // الشجرة لازم تنتهي عند رأس النسخة بالظبط. كوميت فيه ترحيل أحدث (نافذة
+    // الـdeploy) معناه إن السكيما اللي هتتبني من الشجرة مش سكيما النسخة،
+    // فبننزل لكوميت أقدم شجرته بتنتهي عند الرأس.
+    if (head && files[files.length - 1] !== head) continue;
+    return commit;
   }
   return null;
+}
+
+// بصمة محتوى كل ملف ترحيل في الكوميت (blob sha من git نفسه): بتخلي
+// «نفس أسماء الملفات» مش كفاية لو محتوى ملف اتغيّر في مكانه.
+export async function migrationFileFingerprints(dir, commit) {
+  const { stdout } = await run(
+    'git',
+    ['-C', dir, 'ls-tree', commit, `${MIGRATIONS_DIR}/`],
+    { quiet: true },
+  );
+  return stdout
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [meta, file] = line.split('\t');
+      const [, type, sha] = meta.split(/\s+/);
+      return { file: (file ?? '').slice(`${MIGRATIONS_DIR}/`.length), type, blob: sha };
+    })
+    .filter((r) => r.file.endsWith('.sql'))
+    .sort((a, b) => a.file.localeCompare(b.file));
 }
 
 export async function migrationFilesAt(dir, commit) {

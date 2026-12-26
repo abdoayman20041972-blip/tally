@@ -98,6 +98,20 @@ export function gh({ token, repo }) {
       return { deleted: true, status: res.status };
     },
 
+    // الـlabel لازم يكون موجود قبل أول issue: GitHub بيرجع 422 لو مش موجود،
+    // وأول تنبيه هو بالظبط اللي مش مسموح يضيع.
+    async ensureLabel(name, { color = 'd93f0b', description = 'backup health alert' } = {}) {
+      try {
+        return await call(`${API}/repos/${repo}/labels`, {
+          method: 'POST',
+          body: { name, color, description },
+        });
+      } catch (e) {
+        if (e.status === 422) return null; // موجود بالفعل
+        throw e;
+      }
+    },
+
     async openIssue({ title, body, labels }) {
       return call(`${API}/repos/${repo}/issues`, {
         method: 'POST',

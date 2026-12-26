@@ -10,14 +10,18 @@ on:
     - cron: '0 2 * * *' # كل يوم ٠٢:٠٠ UTC = ٠٤:٠٠ القاهرة
     - cron: '30 5 * * 1,4' # الاثنين والخميس: نبض PowerSync
   push:
-    branches: [main, 'feat/**', 'phase7a/**']
+    branches: [main, 'phase7a/**']
     paths:
       - 'scripts/backups/**'
       - '.github/workflows/backup.yml'
+      # الترحيلات جزء من عقد النسخة: تغييرها لازم يعيد الـdrill، وإلا «صفر
+      # فروق» بتفضل شهادة قديمة على سكيما اتغيّرت.
+      - 'supabase/migrations/**'
   pull_request:
     paths:
       - 'scripts/backups/**'
       - '.github/workflows/backup.yml'
+      - 'supabase/migrations/**'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -85,7 +89,11 @@ jobs:
 
   backup:
     name: Daily backup
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # نسخة واحدة في اليوم. كرون الاثنين/الخميس بتاع النبض كان بيشغّل نسخة
+    # كمان، فآخر ٦٠ «يومية» كانت بتغطي ~46 يوم.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && github.event.schedule == '0 2 * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -124,6 +132,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BACKUP_REPO: ${{ github.repository }}
+          # التنبيه على الريبو اللي بيتقرا (العام)، مش على ريبو النسخ.
+          ALERT_REPO: ${{ github.repository }}
         run: node scripts/backups/alert.mjs
 
   deadman:
@@ -145,6 +155,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.BACKUP_TOKEN }}
           BACKUP_REPO: abdoayman20041972-blip/tally-backups
           PING_DB_URL: ${{ secrets.PING_DB_URL }}
+          ALERT_REPO: ${{ github.repository }}
           MAX_AGE_HOURS: '36'
         run: node scripts/backups/deadman.mjs
 

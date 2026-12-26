@@ -169,6 +169,23 @@ async function main() {
   ]);
   log('harness: no-replica path (the one Supabase actually uses) restored with zero diffs');
 
+  // 7ج) الاختبار السلبي على المسار الاحتياطي كمان: «صفر فروق» على مسار مش
+  // متجرب باختبار سلبي شهادة بلا سنان.
+  await query(
+    target,
+    `update public.customers set name = name || ' tampered' where id = 'dddddddd-1111-4111-8111-111111111111'`,
+    { env: { PGOPTIONS: '' } },
+  );
+  const negativeNoReplica = await run(
+    'node',
+    [path.join(HERE, '..', 'compare.mjs'), '--manifest', manifestPath, '--target-url', target],
+    { allowFailure: true },
+  );
+  if (negativeNoReplica.code === 0) {
+    throw new Error('negative test on the no-replica path failed: a tampered row was not detected');
+  }
+  log(`harness: negative test on the no-replica path passed (compare exited ${negativeNoReplica.code})`);
+
   log('harness: DRILL PASSED — backup, encrypt, restore, zero-diff comparison, and the negative test');
   log(`harness: tag ${tag}, app commit ${manifest.app.commit}, tables ${manifest.tables.length}`);
   await rm(plain, { force: true });

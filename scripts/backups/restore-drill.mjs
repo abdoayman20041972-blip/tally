@@ -24,6 +24,7 @@ import { openSession, query, quoteLiteral } from './lib/pg.mjs';
 import { redactDbUrl } from './lib/config.mjs';
 import { compareTarget, printComparison } from './compare.mjs';
 import { migrationFileFor } from './lib/manifest.mjs';
+import { sha256Hex } from './lib/naming.mjs';
 import { migrationFilesAt, showFile } from './lib/git.mjs';
 
 const argv = process.argv.slice(2);
@@ -43,6 +44,8 @@ const PUSH_FORWARD = has('--push-forward');
 // --no-replica: المسار الاحتياطي (مفيش session_replication_role، فالتريجرز شغالة
 // والتحميل بيعدي بتعطيلها). على Supabase ده المسار الواقعي، ولازم يتجرّب.
 const NO_REPLICA = has('--no-replica');
+const ALLOW_NONEMPTY = has('--allow-nonempty');
+const TARGET_PROJECT_REF = get('--target-project-ref', process.env.TARGET_PROJECT_REF);
 
 const PGOPTIONS = '-c session_replication_role=replica';
 
@@ -71,6 +74,37 @@ async function listSeedTriggers() {
       order by 1, 2`,
   );
   return rows.map(([schema, table]) => ({ schema, table }));
+}
+
+// حارس الهدف: الـdrill بيمسح. قبل أي ترحيل أو truncate لازم نتأكد إننا على
+// الهدف الصح ومعانا النسخة الصح. من غير الحارس ده، TARGET_DB_URL غلط على
+// الإنتاج = مسح المحل والحسابات.
+async function assertTargetSafe(manifest, dumpPath) {
+  const dump = await readFile(dumpPath);
+  const sha = sha256Hex(dump);
+  if (manifest.backup?.sha256_dump && sha !== manifest.backup.sha256_dump) {
+    throw new Error(`dump sha256 ${sha.slice(0, 12)} does not match the manifest (${String(manifest.backup.sha256_dump).slice(0, 12)})`);
+  }
+
+  const expectedRef = manifest.source?.project_ref;
+  if (expectedRef && TARGET_PROJECT_REF && expectedRef !== TARGET_PROJECT_REF) {
+    throw new Error(
+      `target project ref ${TARGET_PROJECT_REF} is not the backup's source (${expectedRef})`,
+    );
+  }
+
+  const rows = await query(
+    TARGET,
+    "select count(*)::int from information_schema.tables where table_schema = 'public'",
+    { env: { PGOPTIONS: '' } },
+  );
+  const tables = Number(rows[0]?.[0] ?? 0);
+  if (tables > 0 && !ALLOW_NONEMPTY) {
+    throw new Error(
+      `target already has ${tables} table(s) in public: the drill truncates them. Pass --allow-nonempty only after confirming the target, or use a fresh project`,
+    );
+  }
+  log(`drill: target guard passed (dump sha256 ok, public tables ${tables}, ref ${TARGET_PROJECT_REF ?? 'unchecked'})`);
 }
 
 async function applyMigrations(manifest) {
@@ -124,8 +158,11 @@ async function emptyPublicTables() {
   log(`drill: emptied ${names.length} public table(s) before loading the dump`);
 }
 
-async function restoreData(dumpPath, { disableTriggers }) {
-  const env = NO_REPLICA ? { PGOPTIONS: '' } : { PGOPTIONS };
+async function restoreData(dumpPath, { disableTriggers, useReplica }) {
+  // useReplica هو اللي بيحدد المسار، مش الـflag: لو الفحص فشل من غير ما المستخدم
+  // يكتب --no-replica، لازم نمشي بالبديل فعلاً — قبل كده كنا بنطبع «بنستخدم
+  // البديل» وبنروح نستعيد بـreplica، فبيفشل من أول أمر.
+  const env = useReplica ? { PGOPTIONS } : { PGOPTIONS: '' };
   // في المسار الاحتياطي مفيش replica، فمفاتيح auth الخارجية شغالة وترتيب
   // الأرشيف بيكسر (identities قبل users). بنعطّل تريجرز الجداول وقت التحميل
   // وبعدين نرجّعها.
@@ -137,7 +174,7 @@ async function restoreData(dumpPath, { disableTriggers }) {
   const disabled = [];
   let loadError = null;
   try {
-    if (NO_REPLICA) {
+    if (!useReplica) {
       for (const t of disableTriggers ?? []) {
         await query(TARGET, `alter table ${t.schema}.${t.table} disable trigger all`, { env: { PGOPTIONS: '' } });
         disabled.push(t);
@@ -209,20 +246,22 @@ async function main() {
   log(`drill: restore ${manifest.backup.tag} -> ${redactDbUrl(TARGET)}${NO_REPLICA ? ' (no-replica)' : ''}`);
 
   const cap = NO_REPLICA ? { ok: false, reason: '--no-replica' } : await capabilityCheck();
-  if (!cap.ok) {
+  const useReplica = cap.ok;
+  if (!useReplica) {
     log('drill: session_replication_role is not permitted; using the named fallback (disable seed triggers)');
   }
 
+  await assertTargetSafe(manifest, path.resolve(DUMP));
   await applyMigrations(manifest);
   await emptyPublicTables();
 
   // التريجرز بتتقرا بعد الترحيلات: قبلها مفيش جداول أصلاً.
   let disableTriggers = [];
-  if (!cap.ok) {
+  if (!useReplica) {
     disableTriggers = await listSeedTriggers();
     log(`drill: fallback will disable ${disableTriggers.length} public trigger(s) during the load`);
   }
-  await restoreData(path.resolve(DUMP), { disableTriggers });
+  await restoreData(path.resolve(DUMP), { disableTriggers, useReplica });
 
   const result = await compareTarget({ manifest, targetUrl: TARGET });
   printComparison({ manifest, ...result });

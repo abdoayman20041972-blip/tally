@@ -35,7 +35,7 @@ export async function listTables(session, schema = 'public', only = null) {
     `select c.relname
        from pg_class c
        join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = ${quoteLiteral(schema)} and c.relkind = 'r'
+      where n.nspname = ${quoteLiteral(schema)} and c.relkind in ('r', 'p')
         ${only ? `and c.relname = ${quoteLiteral(only)}` : ''}
       order by c.relname`,
   );
@@ -71,6 +71,59 @@ export async function tableFacts(session, spec) {
   const rows = await session.query(hashSql(spec));
   const [count, hash] = rows[0] ?? ['0', ''];
   return { schema: spec.schema, table: spec.table, rows: Number(count), sha256: hash };
+}
+
+// matview مش داخل النطاق: بياناته مش بتتستعاد بأمر --data-only (بيتعمل refresh)،
+// فوجوده كان هيخلّي «صفر فروق» يا إما يكذب يا إما يعدّي من غير ما يشوفه. بنفشل
+// بصوت عالي بدل ما نتجاهله بصمت.
+export async function assertNoMatviews(session, schema = 'public') {
+  const rows = await session.query(
+    `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = ${quoteLiteral(schema)} and c.relkind = 'm' order by 1`,
+  );
+  if (rows.length) {
+    throw new Error(`materialized views are outside the backup scope: ${rows.map((r) => r[0]).join(', ')}`);
+  }
+}
+
+// السيكونسات: قيمها بتتستعاد مع بيانات public (setval في الأرشيف)، فمقارنتها
+// جزء من «صفر فروق» مش زيادة.
+export async function sequenceFacts(session, schema = 'public') {
+  const rows = await session.query(
+    `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = ${quoteLiteral(schema)} and c.relkind = 'S' order by 1`,
+  );
+  const out = [];
+  for (const [name] of rows) {
+    const value = (await session.query(`select last_value from ${quoteIdent(schema)}.${quoteIdent(name)}`))[0]?.[0];
+    out.push({ schema, name, last_value: String(value ?? '') });
+  }
+  return out;
+}
+
+export function compareSequences(expected, actual) {
+  const diffs = [];
+  const got = new Map(actual.map((s) => [`${s.schema}.${s.name}`, s.last_value]));
+  for (const want of expected ?? []) {
+    const key = `${want.schema}.${want.name}`;
+    if (!got.has(key)) diffs.push({ sequence: key, kind: 'missing', expected: want.last_value });
+    else if (String(got.get(key)) !== String(want.last_value)) {
+      diffs.push({ sequence: key, kind: 'value', expected: want.last_value, actual: got.get(key) });
+    }
+    got.delete(key);
+  }
+  for (const [key, value] of got) diffs.push({ sequence: key, kind: 'extra', actual: value });
+  return diffs;
+}
+
+export function compareInventory(expected, actual) {
+  const diffs = [];
+  for (const [key, value] of Object.entries(expected ?? {})) {
+    if (Number(actual?.[key]) !== Number(value)) {
+      diffs.push({ inventory: key, expected: Number(value), actual: Number(actual?.[key]) });
+    }
+  }
+  return diffs;
 }
 
 export async function inventory(session, schema = 'public') {

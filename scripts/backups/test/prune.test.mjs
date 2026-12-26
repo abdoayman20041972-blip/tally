@@ -4,10 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planPrune, quarantineDue, monthKey } from '../lib/prune-rules.mjs';
 
-function release(tag, createdAt, { manifest = true, verified = true, dump = true } = {}) {
+function release(tag, createdAt, { manifest = true, verified = true, dump = true, checksums = true } = {}) {
   const assets = [];
   if (dump) assets.push({ name: `${tag}.dump.age`, size: 1024 });
   if (manifest) assets.push({ name: `${tag}.manifest.json`, size: 512 });
+  // النسخة الإنتاجية بتطلع بثلاث أصول؛ الأصل الناقص = مش متحققة.
+  if (checksums) assets.push({ name: `${tag}.sha256`, size: 128 });
   return { tag, createdAt, draft: false, verified, assets };
 }
 
@@ -97,4 +99,31 @@ test('الحجر بعد 90 يوم بيتحدد للحذف اليدوي بس', ()
 test('monthKey بيحسب UTC', () => {
   assert.equal(monthKey('2026-12-31T23:59:59Z'), '2026-12');
   assert.equal(monthKey('2026-01-01T00:00:00Z'), '2026-01');
+});
+
+test('7. أصل البصمات الناقص = مش متحققة (مش بس الحجم > 0)', () => {
+  const recent = daily('2026-11-01T02:00:00Z', 60);
+  const noChecksums = release(tagAt('2026-09-02T02:00:00Z'), '2026-09-02T02:00:00Z', { checksums: false });
+  const plan = planPrune([...recent, noChecksums]);
+  assert.ok(!plan.keep.includes(noChecksums.tag), 'نسخة بلا أصل بصمات ما بتاخدش حماية');
+  assert.ok(plan.remove.includes(noChecksums.tag), 'وبتتمسح لأن عندها مانيفست');
+});
+
+test('8. مانيفست أصغر من 200 بايت مش دليل تحقق', () => {
+  const tag = tagAt('2026-09-02T02:00:00Z');
+  const tiny = {
+    tag,
+    createdAt: '2026-09-02T02:00:00Z',
+    draft: false,
+    verified: true,
+    assets: [
+      { name: `${tag}.dump.age`, size: 1024 },
+      { name: `${tag}.manifest.json`, size: 12 },
+      { name: `${tag}.sha256`, size: 128 },
+    ],
+  };
+  const plan = planPrune([...daily('2026-11-01T02:00:00Z', 60), tiny]);
+  // مفيش مانيفست حقيقي = حجر (مش بيتحذف تلقائيًا)، ومش بياخد خانة شهرية.
+  assert.ok(plan.quarantine.includes(tag));
+  assert.ok(!plan.keep.includes(tag));
 });

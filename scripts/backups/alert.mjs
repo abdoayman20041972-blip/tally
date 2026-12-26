@@ -10,7 +10,9 @@ const LABEL = 'backup-alert';
 
 async function main() {
   const token = process.env.GITHUB_TOKEN;
-  const repo = process.env.BACKUP_REPO || process.env.GITHUB_REPOSITORY;
+  // التنبيه بيتفتح على ريبو التطبيق العام (اللي فيه الـworkflow)، مش على ريبو
+  // النسخ الخاص — اللي بيتقرا هو اللي بيتنبه.
+  const repo = process.env.ALERT_REPO || process.env.GITHUB_REPOSITORY || process.env.BACKUP_REPO;
   const runUrl = process.env.GITHUB_RUN_ID
     ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}`
     : null;
@@ -33,7 +35,16 @@ async function main() {
     log(`alert: commented on issue #${open[0].number}`);
     return;
   }
-  const issue = await client.openIssue({ title: 'نسخ احتياطي: التشغيل فشل', body, labels: [LABEL] });
+  // لو الـlabel مش موجود والريبو بيسمح بالإنشاء، بننشئه؛ ولو الإنشاء نفسه فشل
+  // بنفتح الـissue بلا label بدل ما التنبيه يضيع.
+  let labels = [LABEL];
+  try {
+    await client.ensureLabel(LABEL);
+  } catch (e) {
+    labels = [];
+    log(`alert: could not ensure the ${LABEL} label (${redact(e.message)}) — opening without it`);
+  }
+  const issue = await client.openIssue({ title: 'نسخ احتياطي: التشغيل فشل', body, labels });
   log(`alert: opened issue #${issue.number}`);
 }
 

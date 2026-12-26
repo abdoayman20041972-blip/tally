@@ -14,8 +14,17 @@
 
 export const DEFAULTS = { keepDaily: 60, protectNewest: 3, keepMonthly: true };
 
+// المانيفست الحقيقي مش أصل فاضي: المانيفست بيوصف كل جدول، فحجمه الفعلي
+// بالكيلوبايتات. أصل صغير باسم المانيفست مش دليل تحقق.
 export function hasManifest(release) {
-  return (release.assets ?? []).some((a) => a.name === `${release.tag}.manifest.json` && a.size > 0);
+  return (release.assets ?? []).some((a) => a.name === `${release.tag}.manifest.json` && a.size > 200);
+}
+
+// أصل البصمات: النسخة بتطلع من backup.mjs بثلاث أصول (dump + manifest +
+// sha256). الاتنين مش كفاية: release يدوي بأصلين صغيرين كان بياخد خانة شهرية
+// ويصفّر عدّاد الـdeadman.
+export function hasChecksums(release) {
+  return (release.assets ?? []).some((a) => a.name === `${release.tag}.sha256` && a.size > 0);
 }
 
 export function hasDump(release) {
@@ -28,7 +37,13 @@ export const TAG_RE = /^tally-\d{8}T\d{6}Z-[0-9a-f]{7}-[0-9a-f]{12}$/;
 // التحقق فقط)، و`verified` مش false. أي نقص = مش متحققة: إما حجر (بلا
 // مانيفست) أو مرشحة للحذف (مانيفست موجود والـverify فشل).
 export function isVerified(release) {
-  return TAG_RE.test(release.tag ?? '') && hasDump(release) && hasManifest(release) && release.verified !== false;
+  return (
+    TAG_RE.test(release.tag ?? '') &&
+    hasDump(release) &&
+    hasManifest(release) &&
+    hasChecksums(release) &&
+    release.verified !== false
+  );
 }
 
 export function monthKey(iso) {

@@ -32,6 +32,13 @@ supabase db push
 
 ## 2) بيانات auth (users + identities بس)
 
+قبل التحميل: **فضّي auth كمان** — الترحيلات بتبني السكيما بحسابات موجودة
+(المشروع النضيف بيبدأ بصفوف بذرة/حساب)، والتحميل فوقهم بيصطدم على الإيميل.
+
+```sql
+truncate table auth.identities, auth.users cascade;
+```
+
 ```bash
 PGOPTIONS="-c session_replication_role=replica" pg_restore -d "$TARGET" \
   --no-owner --no-privileges --role=postgres --exit-on-error \
@@ -71,10 +78,25 @@ PGOPTIONS="-c session_replication_role=replica" pg_restore -d "$TARGET" \
 ## 4) المقارنة — قبل أي ترحيل لقدام
 
 ```bash
-node scripts/compare.mjs --manifest <tag>.manifest.json --target-url "$TARGET"
+node scripts/backups/compare.mjs --manifest <tag>.manifest.json --target-url "$TARGET"
 ```
 
-صفر فروق مطلوب في: عدد صفوف كل جدول، هاش كل جدول، سجل الترحيلات. أي فرق = توقف.
+صفر فروق مطلوب في: عدد صفوف كل جدول، هاش كل جدول، سجل الترحيلات، جرد
+السكيما (جداول/أعمدة/فهارس/قيود/دوال/سيكونسات)، وقيم السيكونسات. أي فرق = توقف.
+
+النسخة الآلية من نفس المسار (بنفس الحارس) هي
+`node scripts/backups/restore-drill.mjs --manifest <file> --dump <plain> --target-url "$TARGET"`
+— وهي اللي بتقارن وبترفض هدف فيه جداول قبل أي مسح (`--allow-nonempty` وحده
+بيعدّيها، وبعد ما تتأكد إن الهدف هو الهدف).
+
+## حارس الهدف
+
+`restore-drill.mjs` بيرفض يبدأ لو:
+
+- بصمة `sha256` للـdump مش مطابقة للمانيفست؛
+- `TARGET_PROJECT_REF` متحدد ومختلف عن `manifest.source.project_ref`؛
+- الهدف فيه جداول في `public` (الـdrill بيمسح، ومش بياخد المخاطرة دي من غير
+  `--allow-nonempty`).
 
 **بعد** صفر فروق بس: ترحيلات لقدام.
 

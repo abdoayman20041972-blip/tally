@@ -9,7 +9,9 @@
 
 create table if not exists public.private_tokens (
   name text primary key,
-  -- الهاش بس. التوكن نفسه مش مخزّن في القاعدة، ولا بيدخل النسخة الاحتياطية.
+  -- الهاش بس. التوكن الخام مش مخزّن في القاعدة؛ والهاش بيدخل النسخة
+  -- الاحتياطية (نطاق public كامل) وهو جوه أرشيف مشفّر بـage — قررناه صريح
+  -- في DECISIONS.md بدل ما ندّعي إنه برّه النسخة.
   token_hash text not null check (token_hash ~ '^[0-9a-f]{64}$'),
   created_at timestamptz not null default now(),
   rotated_at timestamptz
@@ -53,6 +55,9 @@ as $$
     where m.user_id = auth.uid()
       and m.role = 'owner'
       and m.active
+      -- 0015: الإزالة بتتسجل في removed_at والصف ممكن يفضل active، فمن غير
+      -- الشرط ده مالك مُزال يفضل يقرا backup_runs وservice_pings للأبد.
+      and m.removed_at is null
   );
 $$;
 

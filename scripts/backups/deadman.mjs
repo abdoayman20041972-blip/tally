@@ -18,6 +18,10 @@ const SOURCES = ['supabase', 'powersync'];
 const MAX_PING_AGE = { supabase: 50, powersync: 120 };
 const TAG_RE = /^tally-\d{8}T\d{6}Z-[0-9a-f]{7}-[0-9a-f]{12}$/;
 
+function hasAsset(release, name, minSize = 1) {
+  return release.assets.some((a) => a.name === name && a.size >= minSize);
+}
+
 function hoursSince(iso) {
   return (Date.now() - new Date(iso).getTime()) / 3_600_000;
 }
@@ -30,8 +34,9 @@ async function latestBackupAge(client) {
     (r) =>
       !r.draft &&
       TAG_RE.test(r.tag ?? '') &&
-      r.assets.some((a) => a.name === `${r.tag}.dump.age` && a.size > 0) &&
-      r.assets.some((a) => a.name === `${r.tag}.manifest.json` && a.size > 0),
+      hasAsset(r, `${r.tag}.dump.age`) &&
+      hasAsset(r, `${r.tag}.manifest.json`, 200) &&
+      hasAsset(r, `${r.tag}.sha256`),
   );
   if (!live.length) return { ageHours: Infinity, tag: null };
   // وقت النسخة من التاج نفسه (UTC)، مش من published_at.
@@ -59,8 +64,11 @@ async function pingAges() {
 async function main() {
   const token = requireEnv('GITHUB_TOKEN');
   const repo = requireEnv('BACKUP_REPO');
+  // النسخ من الريبو الخاص، والـissue على الريبو العام اللي بيتقرا.
+  const alertRepo = optionalEnv('ALERT_REPO', repo);
   registerSecret(token);
   const client = gh({ token, repo });
+  const alerts = gh({ token, repo: alertRepo });
 
   const problems = [];
   const facts = [];
@@ -99,7 +107,7 @@ async function main() {
     facts.push('سجل النبض: غير مقروء');
   }
 
-  const open = (await client.listIssues({ labels: LABEL, state: 'open' })).filter(
+  const open = (await alerts.listIssues({ labels: LABEL, state: 'open' })).filter(
     (i) => !i.pull_request,
   );
 
@@ -107,7 +115,7 @@ async function main() {
     log('deadman: healthy');
     for (const f of facts) log(`  ${f}`);
     for (const issue of open) {
-      await client.closeIssue(issue.number);
+      await alerts.closeIssue(issue.number);
       log(`deadman: closed issue #${issue.number}`);
     }
     return;
@@ -118,12 +126,17 @@ async function main() {
 
   if (open.length) {
     const [issue] = open;
-    await client.commentIssue(issue.number, `تحديث ${new Date().toISOString()}\n\n${problems.join('\n')}`);
+    await alerts.commentIssue(issue.number, `تحديث ${new Date().toISOString()}\n\n${problems.join('\n')}`);
     log(`deadman: commented on issue #${issue.number}`);
     return;
   }
 
-  const issue = await client.openIssue({
+  try {
+    await alerts.ensureLabel(LABEL);
+  } catch (e) {
+    log(`deadman: could not ensure the ${LABEL} label (${redact(e.message)})`);
+  }
+  const issue = await alerts.openIssue({
     title: `نسخ احتياطي: ${problems[0]}`,
     body: ['## الحالة', ...problems.map((p) => `- ${p}`), '', '## الأرقام', ...facts.map((f) => `- ${f}`), '', 'Issue دي بتتقفل لوحدها أول ما الحالة ترجع.'].join('\n'),
     labels: [LABEL],

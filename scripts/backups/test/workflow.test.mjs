@@ -74,3 +74,27 @@ test('dry run بيمنع الرفع والتقليم والبينج وصف backu
   const pingStep = backup.slice(backup.indexOf('name: Healthcheck ping'));
   assert.match(pingStep.split('run:')[0], /!inputs\.dry_run/);
 });
+
+test('نسخة واحدة في اليوم: كرون النبض ما بيشغّلش نسخة كمان', async () => {
+  const yaml = await read(workflowPath);
+  const backup = jobs(yaml).backup;
+  assert.match(backup, /github\.event\.schedule == '0 2 \* \* \*'/, 'النسخة مربوطة بكرون اليوم');
+  assert.doesNotMatch(
+    backup.split('runs-on:')[0],
+    /github\.event_name == 'schedule' \|\|/,
+    'شرط قديم بيشغّل النسخة على أي كرون',
+  );
+});
+
+test('الـdrill بيتشغّل لما الترحيلات تتغيّر', async () => {
+  const yaml = await read(workflowPath);
+  const paths = yaml.slice(0, yaml.indexOf('workflow_dispatch:'));
+  assert.match(paths, /supabase\/migrations\/\*\*/);
+});
+
+test('نبض PowerSync بيفشل على أي رد مش 2xx', async () => {
+  const src = await read(keepalivePath);
+  const fn = src.slice(src.indexOf('async function pingPowerSync'), src.indexOf('async function record'));
+  assert.match(fn, /ok: res\.ok/);
+  assert.doesNotMatch(fn, /ok: true/);
+});

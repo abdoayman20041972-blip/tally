@@ -7,7 +7,17 @@
 import { readFile } from 'node:fs/promises';
 import { log } from './lib/exec.mjs';
 import { openSession } from './lib/pg.mjs';
-import { appliedMigrations, compareFacts, compareLedgers, listScope, tableFacts } from './lib/manifest.mjs';
+import {
+  appliedMigrations,
+  compareFacts,
+  compareInventory,
+  compareLedgers,
+  compareSequences,
+  inventory,
+  listScope,
+  sequenceFacts,
+  tableFacts,
+} from './lib/manifest.mjs';
 
 export async function compareTarget({ manifest, targetUrl, env = {} }) {
   const session = openSession(targetUrl, { env });
@@ -19,20 +29,30 @@ export async function compareTarget({ manifest, targetUrl, env = {} }) {
     const facts = [];
     for (const spec of specs) facts.push(await tableFacts(session, spec));
     const ledger = await appliedMigrations(session);
+    const sequences = await sequenceFacts(session);
+    const inv = await inventory(session);
 
-    const factDiffs = compareFacts(manifest.tables, facts);
-    const ledgerDiffs = compareLedgers(manifest.schema.applied_migrations, ledger);
+    const diffs = [
+      ...compareFacts(manifest.tables, facts),
+      ...compareLedgers(manifest.schema.applied_migrations, ledger),
+      ...compareInventory(manifest.schema.inventory, inv),
+      ...compareSequences(manifest.schema.sequences, sequences),
+    ];
 
-    return { facts, ledger, diffs: [...factDiffs, ...ledgerDiffs] };
+    return { facts, ledger, sequences, inventory: inv, diffs };
   } finally {
     await session.close();
   }
 }
 
-export function printComparison({ manifest, facts, ledger, diffs }) {
+export function printComparison({ manifest, facts, ledger, sequences, inventory: inv, diffs }) {
   log(`compare: manifest ${manifest.backup.tag}`);
   log(`compare: tables expected ${manifest.tables.length}, found ${facts.length}`);
   log(`compare: ledger expected ${manifest.schema.applied_migrations.length}, found ${ledger.length}`);
+  log(`compare: sequences expected ${(manifest.schema.sequences ?? []).length}, found ${(sequences ?? []).length}`);
+  log(
+    `compare: inventory expected ${JSON.stringify(manifest.schema.inventory)}, found ${JSON.stringify(inv ?? {})}`,
+  );
   for (const t of manifest.tables) {
     const got = facts.find((f) => f.schema === t.schema && f.table === t.table);
     const ok = got && Number(got.rows) === Number(t.rows) && got.sha256 === t.sha256;

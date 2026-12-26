@@ -39,7 +39,9 @@ async function pingPowerSync() {
   const url = requireEnv('POWERSYNC_URL');
   try {
     const res = await fetch(url, { method: 'GET' });
-    return { ok: true, detail: `reachable: HTTP ${res.status}` };
+    // أي رد مش 2xx مش نبض: 404/500 معناها الخدمة مش شغالة، وتسجيلها ok=true
+    // بيخلي النبض يعدّي على خدمة واقفة.
+    return { ok: res.ok, detail: `HTTP ${res.status}` };
   } catch (e) {
     return { ok: false, detail: redact(e.message).slice(0, 200) };
   }

@@ -17,19 +17,29 @@ import { assetName, sha256Hex } from './lib/naming.mjs';
 import {
   MANIFEST_FORMAT,
   appliedMigrations,
+  assertNoMatviews,
   inventory,
   ledgerHead,
   listScope,
   migrationFileFor,
+  sequenceFacts,
   tableFacts,
 } from './lib/manifest.mjs';
-import { appHead, ensureAppRepo, migrationFilesAt, resolveAppCommit, resolveAppCommitForLedger } from './lib/git.mjs';
+import {
+  appHead,
+  ensureAppRepo,
+  migrationFileFingerprints,
+  migrationFilesAt,
+  resolveAppCommit,
+  resolveAppCommitForLedger,
+} from './lib/git.mjs';
 import { gh } from './lib/gh.mjs';
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
 const skipUpload = args.has('--skip-upload') || dryRun;
-const skipRecord = args.has('--no-record');
+// --skip-upload معناه مفيش نسخة اترفعت: صف success وقتها بيدّعي نسخة مش موجودة.
+const skipRecord = args.has('--no-record') || skipUpload;
 
 async function recordRun(cfg, status, tag, error, { required = true } = {}) {
   if (skipRecord) return;
@@ -50,9 +60,11 @@ async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
   const dumpSha256 = sha256Hex(dump);
   log(`backup: dump ${dump.length} bytes sha256=${dumpSha256}`);
 
+  await assertNoMatviews(session);
   const tables = await listScope(session);
   const facts = [];
   for (const t of tables) facts.push(await tableFacts(session, t));
+  const sequences = await sequenceFacts(session);
 
   const ledger = await appliedMigrations(session);
   const inv = await inventory(session);
@@ -67,7 +79,8 @@ async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
   }
 
   const appliedNames = ledger.map((r) => `${r.version}_${r.name}.sql`);
-  const commitSha = await resolveAppCommitForLedger(cfg.appRepoDir, appliedNames);
+  // head: الكوميت لازم تكون شجرته بتنتهي عند رأس النسخة، مش أي كوميت فيه الملفات.
+  const commitSha = await resolveAppCommitForLedger(cfg.appRepoDir, appliedNames, { head: migrationHead });
   if (!commitSha) {
     throw new Error(
       `no app commit contains every applied migration (${appliedNames.length}): the schema has no restorable app commit`,
@@ -84,6 +97,7 @@ async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
     );
   }
 
+  const appFiles = await migrationFileFingerprints(cfg.appRepoDir, app.commit);
   const name = assetName({ at: startedAt, commit: app.commit, dumpSha256 });
   const postgresVersion = (await session.query('show server_version'))[0]?.[0] ?? null;
 
@@ -100,6 +114,9 @@ async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
         bytes_dump: dump.length,
         dump_command: dumpCommand,
         scopes: ['public', 'auth (users+identities; sessions/tokens/MFA data excluded)', 'supabase_migrations'],
+        // المفتاح العام اللي اتشفّر بيه: مفتاح غلط = نسخة مش قابلة للفك، ولازم
+        // يبان في المانيفست مش في ذاكرة حد.
+        age_recipient: cfg.ageRecipient,
       },
       source: {
         project_ref: cfg.projectRef || null,
@@ -116,18 +133,20 @@ async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
         committed_at: app.committedAt,
         resolved_from: `supabase/migrations/${migrationHead}`,
         head_at_backup: headAtBackup,
+        files: appFiles,
       },
       schema: {
         migration_head: migrationHead,
         ledger_head: head,
         applied_migrations: ledger.map((r) => ({ version: r.version, name: r.name })),
         inventory: inv,
+        sequences,
       },
       tables: facts,
       restore: {
         ref: app.commit,
         migrations: migrationHead,
-        procedure: 'docs/restore.md',
+        procedure: 'scripts/backups/docs/restore.md',
         hash_format: "sha256(string_agg(row_to_json(t)::text, '|' order by <pk>))",
         session_settings: "TimeZone='UTC', extra_float_digits=0",
       },
@@ -206,6 +225,7 @@ async function main() {
   manifest.backup.sha256_encrypted = sha256Hex(encrypted);
   manifest.backup.bytes_encrypted = encrypted.length;
 
+  manifest.backup.self_check = cfg.ageIdentity ? 'decrypt+toc+sha256' : 'sha256-only';
   const manifestPath = path.join(work, `${name}.manifest.json`);
   const manifestText = JSON.stringify(manifest, null, 2) + '\n';
   await writeFile(manifestPath, manifestText);
@@ -258,8 +278,22 @@ async function main() {
       [path.join(work, `${name}.sha256`), 'text/plain'],
     ]) {
       const bytes = await readFile(file);
-      await client.uploadAsset({ releaseId: release.id, name: path.basename(file), bytes, contentType: type });
-      log(`backup: uploaded ${path.basename(file)} (${bytes.length} bytes)`);
+      const asset = await client.uploadAsset({
+        releaseId: release.id,
+        name: path.basename(file),
+        bytes,
+        contentType: type,
+      });
+      // رد الرفع نفسه هو الإثبات: الحجم والبصمة اللي GitHub خزّنهم لازم يطابقوا
+      // اللي بعتناه، وإلا النسخة مش اللي في إيدينا.
+      const localSha = sha256Hex(bytes);
+      if (Number(asset?.size) !== bytes.length) {
+        throw new Error(`upload of ${path.basename(file)} reports ${asset?.size} bytes, sent ${bytes.length}`);
+      }
+      if (asset?.digest && asset.digest !== `sha256:${localSha}`) {
+        throw new Error(`upload of ${path.basename(file)} reports digest ${asset.digest}, local ${localSha}`);
+      }
+      log(`backup: uploaded ${path.basename(file)} (${bytes.length} bytes, sha256 ${localSha.slice(0, 12)})`);
     }
   } else {
     log('backup: upload skipped (dry run or --skip-upload)');

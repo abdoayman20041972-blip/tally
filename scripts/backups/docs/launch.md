@@ -27,6 +27,7 @@
 | `SUPABASE_PROJECT_REF` | مرجع المشروع | backup (بيتسجل في المانيفست) |
 | `AGE_PUBLIC_KEY` | المفتاح العام | backup (التشفير) |
 | `BACKUP_TOKEN` | توكن صاحب المشروع بصلاحيتين على `tally-backups` بس: **Contents: Read and write** (Releases والوسوم) و**Issues: Read and write** (issue التنبيه والـdeadman). مفيش صلاحية على أي ريبو تاني | backup + prune + deadman |
+| `ALERT_REPO` | **مش سر**، متغير في الـworkflow: `${{ github.repository }}` — الـissue بتتفتح وتتقفل على ريبو التطبيق العام، والنسخ بتتقرا من `tally-backups`. الـlabel `backup-alert` بيتعمل تلقائيًا لو مش موجود | alert + deadman |
 | `HEALTHCHECK_URL` | رابط البينج | ping |
 | `PING_DB_URL` | اتصال `ping_role` | keepalive + deadman |
 | `PING_TOKEN` | التوكن الخام لمصدر supabase (بيتقارن بالهاش) | keepalive |
@@ -36,6 +37,12 @@
 
 6. **ريبو `tally-backups`**: خاص، وفيه كوميت أولي على `main` (الـRelease بيتعمل
    عليه)، وفاضي من الملفات (النسخ في Releases بس).
+
+## 1ب) قبل أول تنبيه
+
+الـlabel `backup-alert` بيتعمل لوحده من `alert.mjs`/`deadman.mjs` قبل أول issue.
+لو التوكن مالوش صلاحية Issues على ريبو التطبيق، التنبيه بيتفتح بلا label بدل ما
+يضيع، وبيتسجل في اللوج — راجع اللوج بعد أول فشل متعمد.
 
 ## 2) الدمج
 

@@ -10,7 +10,7 @@
 
 begin;
 set search_path = public, extensions;
-select plan(27);
+select plan(33);
 
 -- ---------- 1-2: الأدوار ----------
 
@@ -236,6 +236,61 @@ select is(
   public.last_service_ping('powersync'),
   null::timestamptz,
   'a failed ping does not count as the last good ping'
+);
+
+-- ---------- 28-29: المالك المُزال (0015: الإزالة في removed_at) ----------
+
+update public.shop_members
+   set removed_at = now()
+ where id = 'c2000000-0000-4000-8000-000000000001';
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"c0000000-0000-4000-8000-000000000001"}';
+
+select is(
+  public.is_any_shop_owner(),
+  false,
+  'a removed owner is not an owner (removed_at honoured)'
+);
+
+select is(
+  (select count(*)::int from public.backup_runs),
+  0,
+  'a removed owner reads zero backup runs'
+);
+
+-- ---------- 30-33: الأدوار نفسها بتشتغل بصلاحياتها الحقيقية ----------
+
+reset role;
+
+set local role backup_role;
+
+select ok(
+  (select count(*) from public.backup_runs) >= 0,
+  'backup_role can read backup_runs (pg_read_all_data)'
+);
+
+select throws_ok(
+  $$insert into public.backup_runs (id, status, release_tag) values (gen_random_uuid(), 'success', 'tally-20261226T020000Z-abc1234-0123456789ab')$$,
+  '42501'::char(5),
+  null::text,
+  'backup_role cannot insert into backup_runs directly'
+);
+
+reset role;
+
+set local role ping_role;
+
+select lives_ok(
+  $$select public.record_service_ping('supabase', 'ping-token-supabase')$$,
+  'ping_role can execute record_service_ping'
+);
+
+select throws_ok(
+  $$select count(*) from public.service_pings$$,
+  '42501'::char(5),
+  null::text,
+  'ping_role cannot read service_pings'
 );
 
 select * from finish();

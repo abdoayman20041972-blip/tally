@@ -23,7 +23,10 @@
    # ارفع الأصل الجديد بنفس الاسم، وبعد التحقق امسح القديم
    ```
 3. فك تشفير **عيّنة من كل شهر** بالمفتاح الجديد للتأكد.
-4. بعدها بس: علّم القديم `retired` واحتفظ بيه (مش بيتحذف أبدًا).
+4. **حدّث سر `AGE_PUBLIC_KEY`** على ريبو `tally` بالمفتاح العام الجديد، وبصمة
+   `age_recipient` في مانيفستات النسخ اللي اتعاد تشفيرها، وأعد رفع
+   `<tag>.sha256` بعد ما تحسب البصمة الجديدة للأرشيف (`sha256sum`).
+5. بعدها بس: علّم القديم `retired` واحتفظ بيه (مش بيتحذف أبدًا).
 
 **مفيش حذف مفتاح قبل ما كل نسخة محتفظ بها تتشفّر من جديد وتتحقق.**
 
@@ -37,14 +40,19 @@
 `backup_role` و`ping_role`: باسورد ٦٤ حرف، بيتولد ويتدور كل ٩٠ يوم:
 
 ```bash
-psql "$SUPABASE_DB_URL_ADMIN" \
-  -v pw="'$(openssl rand -hex 32)'" \
-  -v ping_pw="'$(openssl rand -hex 32)'" \
-  -f scripts/provision-backup-role.sql
+PW=$(openssl rand -hex 32); PING_PW=$(openssl rand -hex 32)
+PING_TOKEN=$(openssl rand -hex 32); PING_TOKEN_PS=$(openssl rand -hex 32)
+psql "$SUPABASE_DB_URL_ADMIN" -v pw="$PW" -v ping_pw="$PING_PW" \
+     -v ping_token="$PING_TOKEN" -v ping_token_ps="$PING_TOKEN_PS" \
+     -f scripts/backups/provision-backup-role.sql
 ```
 
-وبعدها حدّث `SUPABASE_DB_URL` و`PING_DB_URL` في أسرار الريبو. النسخ القديمة مش
-متأثرة: الباسورد مش جزء من النسخة.
+وبعدها، **في نفس الجلسة**، حدّث الأسرار الأربعة على ريبو `tally`:
+`SUPABASE_DB_URL` (بالباسورد الجديد في اتصال `backup_role`)، `PING_DB_URL`
+(بالباسورد الجديد في اتصال `ping_role`)، `PING_TOKEN`، و`PING_TOKEN_PS`.
+لو السكربت اتنفذ والأسرار ما اتحدّثتش، النسخ والنبض بيقفوا — الترتيب: نفّذ
+السكربت، وحدّث الأسرار في نفس الدقيقة. النسخ القديمة مش متأثرة: الباسورد مش
+جزء من النسخة.
 
 ## ٣) توكن النبض
 
