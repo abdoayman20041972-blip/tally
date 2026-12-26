@@ -1,0 +1,78 @@
+/* المرحلة 3: تفاصيل دفعة الأسعار في سجل العمليات، وتمييز الصنف في أسعار اليوم. */
+.op-detail__open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.op-detail__hint {
+  color: var(--color-primary);
+  font-size: var(--font-xs);
+  border-bottom: 1px dashed currentColor;
+}
+
+.op-detail__count {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-sm);
+}
+
+.op-detail__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.op-detail__row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+}
+
+.op-detail__row:disabled {
+  cursor: default;
+  opacity: 0.9;
+}
+
+.op-detail__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.op-detail__qty {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.op-detail__prices {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.price-row--highlight {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-soft);
+}

@@ -16,14 +16,28 @@ export interface PriceRowProps {
   /** مستني موافقة المالك: السعر مقفول لحد الحسم. */
   locked: boolean;
   disabled: boolean;
+  /** الصنف اللي اتفتح من سجل العمليات: علامة بصرية بس. */
+  highlighted: boolean;
   onChange: (value: string) => void;
 }
 
-export function PriceRow({ product, value, error, locked, disabled, onChange }: PriceRowProps) {
+export function PriceRow({
+  product,
+  value,
+  error,
+  locked,
+  disabled,
+  highlighted,
+  onChange,
+}: PriceRowProps) {
   const inputId = `price-${product.id}`;
   const errorId = `${inputId}-error`;
   return (
-    <li className={`price-row ${locked ? 'price-row--locked' : ''}`.trim()}>
+    <li
+      className={`price-row ${locked ? 'price-row--locked' : ''} ${
+        highlighted ? 'price-row--highlight' : ''
+      }`.trim()}
+    >
       <div className="price-row__head">
         <label className="price-row__name" htmlFor={inputId}>
           {product.name}

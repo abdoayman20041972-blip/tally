@@ -95,7 +95,7 @@ export async function currentLogViewer(): Promise<LogViewer | null> {
  */
 export async function listOperations(viewer: LogViewer): Promise<OperationRow[]> {
   return getDb().getAll<OperationRow>(
-    `SELECT o.id, o.at, o."by", o.kind, o.summary, m.display_name AS by_name
+    `SELECT o.id, o.at, o."by", o.kind, o.summary, o.flags, m.display_name AS by_name
        FROM op_log o
        LEFT JOIN shop_members m ON m.user_id = o."by" AND m.shop_id = o.shop_id
       WHERE o.shop_id = ? AND (? = 1 OR o."by" = ?)

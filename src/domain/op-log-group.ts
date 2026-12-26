@@ -13,6 +13,8 @@ export interface OperationRow {
   summary: string | null;
   /** `shop_members.display_name` للعضو اللي عمل العملية (null لو الصف مش متزامن). */
   by_name: string | null;
+  /** تفاصيل العملية زي ما السيرفر كتبها (`set_prices` بتحط الدفعة هنا). */
+  flags?: string | null;
 }
 
 export interface OperationSection {

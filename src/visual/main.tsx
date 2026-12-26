@@ -13,6 +13,7 @@ import '../styles/customers.css';
 import '../styles/phase3-screens.css';
 import '../styles/phase3-sale-entry.css';
 import '../styles/phase3-sale-extra.css';
+import '../styles/phase3-ops-detail.css';
 import '../styles/phase3-invoices.css';
 
 const container = document.getElementById('visual-root');
