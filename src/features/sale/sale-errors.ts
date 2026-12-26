@@ -28,6 +28,20 @@ export function errorCodeKey(error: unknown): Parameters<typeof t>[0] {
     permission_denied: 'saleErrPermission',
     permission_pending: 'saleErrPending',
     no_session: 'saleErrPermission',
+    // المرحلة 3 (مراجعة جيمناي هليوم، عالي-7): الأكواد اللي كانت بتقع على
+    // «مش مسموح» أو على نص التحصيل العام.
+    bad_payload: 'saleErrBadPayload',
+    bad_price: 'saleErrPrice',
+    line_not_found: 'saleErrLineNotFound',
+    customer_not_found: 'saleErrCustomerNotFound',
+    entry_not_found: 'saleErrEntryNotFound',
+    entry_not_voidable: 'saleErrCollectionNotVoidable',
+    collection_duplicate: 'saleErrCollectionDup',
+    already_reversed: 'saleErrCollectionVoided',
+    void_window_expired: 'saleErrCollectionWindow',
+    adjust_exceeds_opening: 'saleErrAdjustExceeds',
+    adjust_without_opening_balance: 'saleErrAdjustNoOpening',
+    adjust_requires_reason: 'saleErrAdjustReason',
   };
   return table[code] ?? 'saleErrPermission';
 }

@@ -21,7 +21,7 @@ import { logError } from '../infra/logger';
 import { defaultDrainDeps } from './connector';
 import { requestDrain } from './ops-upload';
 import { clearQueueDirty, markQueueDirty, queueDirty } from './repos/pending-ops';
-import { pendingOpCount } from './repos/op-queries';
+import { pendingOpCountOrMissing } from './repos/op-queries';
 
 /** الشرط النقي: إعدادات موجودة ونت شغال. */
 export function shouldNudge(configured: boolean, online: boolean): boolean {
@@ -71,7 +71,11 @@ export interface ResumeDeps {
 export async function resumePendingOps(deps: ResumeDeps = {}): Promise<void> {
   let queued: number | null = null;
   try {
-    queued = await (deps.count ?? pendingOpCount)();
+    // العدّاد الكامل مش `queued` بس: العملية المحجوزة ورا مراجعة، واللي مستنية
+    // قرار المالك، والفاشلة اللي ليها «حاول تاني» كلها شغل لسه ما خلصش — ولو
+    // مسحنا العلامة على أساس إن الطابور فاضي، القرار ما بيتحسمش ولا الفاشل
+    // بيتعاد (مراجعة جيمناي هليوم، عالي-1).
+    queued = await (deps.count ?? pendingOpCountOrMissing)();
   } catch {
     queued = null;
   }

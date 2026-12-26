@@ -192,24 +192,39 @@ const updateSaleLine: OpSpec = {
       unit: string;
       qty: number;
       price_snapshot: number;
-    }>('SELECT unit, qty, price_snapshot FROM sale_lines WHERE id = ?', [lineId]);
+      original_price_snapshot: number | null;
+    }>('SELECT unit, qty, price_snapshot, original_price_snapshot FROM sale_lines WHERE id = ?', [
+      lineId,
+    ]);
     const unit = (row?.unit ?? 'piece') as 'kg' | 'piece' | 'head';
     const qty = 'qty' in values ? (num(values.qty) ?? 0) : (row?.qty ?? 0);
     const price = 'price' in values ? (num(values.price) ?? 0) : (row?.price_snapshot ?? 0);
-    const removed = values.removed === true;
-    await updateRow(tx, 'sale_lines', lineId, {
+    const patch: Record<string, unknown> = {
       qty,
       price_snapshot: price,
       line_total: lineTotal(unit, qty, price),
-      removed_at: removed ? new Date().toISOString() : null,
-      removed_by: removed ? text(values.user_id) : null,
-    });
+    };
+    // السعر اتغيّر؟ علم «السعر متعدّل» لازم يتحرك معاه، وإلا السطر بيفضل عليه
+    // علم قديم ولو رجع السعر لسعره الأصلي (مراجعة جيمناي هليوم، عالي-4).
+    if ('price' in values) {
+      patch.price_overridden = price !== (row?.original_price_snapshot ?? price) ? 1 : 0;
+    }
+    // `removed` غايب = «متلمسش الشيل»: تعديل كمية على سطر مشال ما يرجّعوش
+    // للحياة بصمت (عالي-4).
+    if ('removed' in values) {
+      const removed = values.removed === true;
+      patch.removed_at = removed ? new Date().toISOString() : null;
+      patch.removed_by = removed ? text(values.user_id) : null;
+    }
+    await updateRow(tx, 'sale_lines', lineId, patch);
     await bumpRev(tx, saleId);
   },
   touched: (values) => {
     // `rev` معاهم: الفاتورة بتتزوّد rev على السيرفر، فبدون إرجاعه هنا العملية
     // الجاية بتتقارن بـrev قديم وتفضل تدخل مراجعة sale_rev_conflict.
-    const columns = ['qty', 'price_snapshot', 'line_total', 'removed_at', 'removed_by', 'rev'];
+    const columns = ['qty', 'price_snapshot', 'line_total', 'rev'];
+    if ('price' in values) columns.push('price_overridden');
+    if ('removed' in values) columns.push('removed_at', 'removed_by');
     if (!('qty' in values)) return columns.filter((name) => name !== 'qty');
     return columns;
   },

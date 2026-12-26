@@ -16,6 +16,7 @@ import { parseMoneyInput } from '../../domain/amount-input';
 import type { CustomerRow } from '../../domain/customers';
 import { collectDebt, voidCollection } from '../../app/collect-ops';
 import { listCollections, type LedgerRow } from '../../data/repos/customer-ledger';
+import { errorCodeKey } from '../sale/sale-errors';
 
 export interface CollectSheetProps {
   open: boolean;
@@ -73,8 +74,8 @@ export function CollectSheet({
       await collectDebt({ customerId: row.id, amount: parsed.piastres, note: note.trim() || null });
       onDone(t('collectDone'));
       onClose();
-    } catch {
-      setProblem(t('saleErrRows'));
+    } catch (error) {
+      setProblem(t(errorCodeKey(error)));
     } finally {
       setBusy(false);
     }
@@ -93,8 +94,10 @@ export function CollectSheet({
       setVoiding(null);
       setReason('');
       await loadCollections();
-    } catch {
-      setProblem(t('saleErrCollectionWindow'));
+    } catch (error) {
+      // الكود الحقيقي هو اللي بيحدد النص: نافذة الإلغاء سبب واحد بس من أسباب
+      // رفض إلغاء التحصيل (مراجعة جيمناي هليوم، عالي-7).
+      setProblem(t(errorCodeKey(error)));
     } finally {
       setBusy(false);
     }

@@ -82,7 +82,10 @@ async function restoreLines(tx: OpTx, saleId: string, snapshot: SaleLinesSnapsho
       [row.line_id, saleId],
     );
     const rawUnit = existing?.unit ?? row.unit ?? null;
-    const unit = rawUnit === 'kg' || rawUnit === 'piece' ? (rawUnit as Unit) : null;
+    // `head` وحدة حقيقية زي الكيلو والقطعة (الذبح +1): من غيرها السطر المستعاد
+    // بيتكتب بوحدة NULL وإجماليه صفر (مراجعة جيمناي هليوم، عالي-5).
+    const unit =
+      rawUnit === 'kg' || rawUnit === 'piece' || rawUnit === 'head' ? (rawUnit as Unit) : null;
     const removed = row.removed === true ? removedAt : null;
     if (existing) {
       // الوحدة مش معروفة؟ منغيّرش `line_total` بدل ما نحسبه بتربيع غلط.

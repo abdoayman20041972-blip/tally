@@ -57,9 +57,15 @@ export async function pendingOpCountOrMissing(): Promise<number> {
   try {
     // الحارس (خروج/تصفير) بيعدّ كل ما لسه له تسوية على الجهاز: المستني الرفع،
     // والمستني قرار المالك (تسوية القرار بتحصل هنا)، والفاشل اللي ليه «حاول تاني»
-    // (مراجعة ميوز، متوسط-1).
+    // (مراجعة ميوز، متوسط-1)، والمحجوز `blocked` ورا عملية في المراجعة.
+    //
+    // `blocked` كان ناقص هنا (مراجعة جيمناي هليوم، عالي-1): العملية المحجوزة
+    // مالهاش مخرج لوحدها — بتستنى قرار، والقرار بيتحسم في `settleReviewDecisions`
+    // اللي بينادي عليها التفريغ. من غير ما يتعدّ، الخروج والتصفير وملخص اليوم
+    // بيشوفوا الطابور فاضي وهم مش فاضيين.
     const row = await defaultDb().getOptional<{ n: number }>(
-      `SELECT count(*) AS n FROM pending_ops WHERE status IN ('queued', 'review', 'failed')`,
+      `SELECT count(*) AS n FROM pending_ops ` +
+        `WHERE status IN ('queued', 'review', 'failed', 'blocked')`,
       [],
     );
     return row?.n ?? 0;

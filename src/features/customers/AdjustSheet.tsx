@@ -16,6 +16,7 @@ import { balanceSide } from '../../domain/customers';
 import { balanceSideText } from './customer-text';
 import type { CustomerRow } from '../../domain/customers';
 import { adjustBalance } from '../../app/collect-ops';
+import { errorCodeKey } from '../sale/sale-errors';
 
 export interface AdjustSheetProps {
   open: boolean;
@@ -75,8 +76,10 @@ export function AdjustSheet({ open, row, openingAmount, onClose, onDone }: Adjus
       });
       onDone();
       onClose();
-    } catch {
-      setProblem(t('saleErrRows'));
+    } catch (error) {
+      // «السقف» مش السبب الوحيد: التصحيح ممكن يترفض لسبب ناقص أو لعدم وجود
+      // رصيد افتتاحي، ولكل واحد نصه (مراجعة جيمناي هليوم، عالي-7).
+      setProblem(t(errorCodeKey(error)));
     } finally {
       setBusy(false);
     }

@@ -252,6 +252,16 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
           .sort();
         return { last: stamps.length ? stamps[stamps.length - 1] : null } as T;
       }
+      if (
+        /count\(\*\) AS n FROM pending_ops WHERE status IN \('queued', 'review', 'failed', 'blocked'\)/i.test(
+          sql,
+        )
+      ) {
+        const n = rows(QUEUE).filter((row) =>
+          ['queued', 'review', 'failed', 'blocked'].includes(String(row.status)),
+        ).length;
+        return { n } as T;
+      }
       if (/count\(\*\) AS n FROM pending_ops WHERE status IN \('queued', 'blocked'\)/i.test(sql)) {
         const n = rows(QUEUE).filter((row) =>
           ['queued', 'blocked'].includes(String(row.status)),
