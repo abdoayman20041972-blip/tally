@@ -86,7 +86,7 @@ export function settleOf(raw: unknown): 'credit' | 'refund' {
 /** أعمدة الجدول المحلي — المصالحة بتكتب فيها بس. */
 async function localColumns(tx: OpTx, table: string): Promise<Set<string>> {
   try {
-    const rows = await tx.getAll<{ name: string }>(`PRAGMA table_info(${table})`);
+    const rows = await tx.getAll<{ name: string }>(`PRAGMA table_info(${table})`, []);
     return new Set(rows.map((row) => row.name));
   } catch {
     return new Set();
