@@ -192,6 +192,7 @@ export const REJECTION_KEYS: Record<string, string> = {
   business_date_skew: 'rejectBusinessDateSkew',
   take_over_request: 'rejectTakeOverRequest',
   permission_pending: 'rejectPermissionPending',
+  row_changed_review_again: 'rejectRowChangedReviewAgain',
 };
 
 export function rejectionKey(reason: string): string {

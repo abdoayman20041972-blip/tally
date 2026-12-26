@@ -184,6 +184,7 @@ export const arPhase3 = {
   saleErrAdjustExceeds: 'التصحيح أكبر من قيمة الرصيد الافتتاحي — الحد الأقصى قيمته.',
   saleErrAdjustNoOpening: 'مفيش رصيد افتتاحي على العميل ده — التصحيح مربوط بيه.',
   saleErrAdjustReason: 'سبب التصحيح إلزامي.',
+  saleErrRowChanged: 'الفاتورة اتغيّرت بعد ما شفتها — افتحها من جديد وقرر على الأرقام الحالية.'
 
   // ===== أسباب رفض المرحلة 3 في شاشة المراجعة والتفاصيل =====
   rejectSaleNotFound: 'الفاتورة مش موجودة على السيرفر.',
@@ -220,6 +221,8 @@ export const arPhase3 = {
   rejectBusinessDateSkew: 'تاريخ العمل مختلف عن تاريخ التنفيذ — محتاج موافقة.',
   rejectTakeOverRequest: 'طلب استلام فاتورة — مستني قرار المالك.',
   rejectPermissionPending: 'مستنية موافقة المالك.',
+  rejectRowChangedReviewAgain:
+    'الفاتورة اتغيّرت بعد ما الصف اتعرض عليك — القرار بيوقف لحد ما تشوف الأرقام الجديدة.',
   reviewKindOpenSale: 'فتح فاتورة',
   reviewKindAddSaleLine: 'إضافة سطر',
   reviewKindUpdateSaleLine: 'تعديل سطر',

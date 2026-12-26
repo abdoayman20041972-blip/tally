@@ -42,6 +42,7 @@ export function errorCodeKey(error: unknown): Parameters<typeof t>[0] {
     adjust_exceeds_opening: 'saleErrAdjustExceeds',
     adjust_without_opening_balance: 'saleErrAdjustNoOpening',
     adjust_requires_reason: 'saleErrAdjustReason',
+    row_changed_review_again: 'saleErrRowChanged',
   };
   return table[code] ?? 'saleErrPermission';
 }

@@ -147,13 +147,15 @@ begin
        and v_sale.taken_over_by is not null then
       return 'owner_changed';
     end if;
-    -- مقارنة `rev` بتتخطى مع أي موافقة، وده مش تخطي لسبب: الموافقة نفسها
-    -- بتتنفّذ على حالة السيرفر الحالية و`base_rev` بيتبني من `rev_after`
-    -- (الخطة). اللي بقى سببًا بحاله هو owner_changed وانحراف السعر والنافذة
-    -- وانحراف التاريخ — دول اللي المالك لازم يكون شافهم.
-    if p_approved_reason is null
-       and v_sale.rev <> (p_payload->>'base_rev')::int then
-      return 'sale_rev_conflict';
+    -- مقارنة `rev` شغالة حتى مع الموافقة (قرار المالك، 26 ديسمبر): رقم اتغيّر
+    -- بعد ما الصف اتعرض عليه معناه إن اللي هيتنفّذ مش اللي هو شافه. الكود هنا
+    -- مش `sale_rev_conflict` (اللي بيبعت الجهاز للمراجعة) — ده كود قرار:
+    -- `decide_review` بيمسكه ويعيد عرض الصف بالقيم الجديدة بدل ما ينفّذ.
+    if v_sale.rev <> (p_payload->>'base_rev')::int then
+      if p_approved_reason is null then
+        return 'sale_rev_conflict';
+      end if;
+      return 'row_changed_review_again';
     end if;
     -- السطر لازم يكون موجود للحمولات اللي بتعدّل سطر. فحص الوجود في 0048 جوه
     -- `qty` بس، فـ`{removed: true}` لسطر مش موجود كان بيتخطى الشكل ويقع في
@@ -441,8 +443,21 @@ begin
         v_reason := 'bad_payload';
       end;
     end if;
+    if v_reason = 'row_changed_review_again' then
+      -- الفاتورة اتغيّرت بعد ما المالك شاف الصف: مش رفض ومش تنفيذ. الصف بيفضل
+      -- معلّق و`base_rev` بيتظبط على rev السيرفر الحالي، فالكارت بيرجع للمالك
+      -- بالقيم الجديدة بدل ما ينفّذ أرقام ما شفهاش (قرار 26 ديسمبر).
+      update public.review_queue r
+      set base_rev = coalesce(
+        (select s.rev from public.sales s where s.id = v_row.sale_id), r.base_rev
+      )
+      where r.op_id = p_op_id and r.status = 'pending';
+      return jsonb_build_object(
+        'status', 'review', 'reason', 'row_changed_review_again', 'op_id', p_op_id
+      );
+    end if;
     if v_reason is not null then
-      -- عملية مش هتتنفذ أبدًا: بتتقفل برفض صريح بالسبب بدل ما تفضل pending.
+      -- عملية مش هتتنفّذ أبدًا: بتتقفل برفض صريح بالسبب بدل ما تفضل pending.
       v_note := 'رفض عند الموافقة: ' || v_reason;
       update public.applied_ops set status = 'rejected' where id = p_op_id;
       update public.review_queue r
