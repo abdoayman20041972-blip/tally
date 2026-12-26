@@ -37,9 +37,9 @@ revoke all on public.private_tokens from anon, authenticated;
 revoke all on public.service_pings from anon, authenticated;
 
 -- ---------- دالة مساعدة: مالك أي محل ----------
--- مكانها هنا مش في 0042 زي ما الخطة قالت، عشان سياسة `service_pings` في نفس
+-- مكانها هنا مش في 0082 زي ما الخطة قالت، عشان سياسة `service_pings` في نفس
 -- الترحيل ده محتاجاها (الملحق، بند مفتوح ٤: دائرية M1/M2). سياسة
--- `backup_runs` في 0042 بتستخدم نفس الدالة.
+-- `backup_runs` في 0082 بتستخدم نفس الدالة.
 create or replace function public.is_any_shop_owner()
 returns boolean
 language sql

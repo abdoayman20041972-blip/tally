@@ -19,18 +19,18 @@ begin
   end if;
 
   if not exists (select 1 from pg_roles where rolname = 'ping_role') then
-    -- من غير bypassrls ومن غير أي صلاحية جدول: بينفّذ دالتين بس (0041).
+    -- من غير bypassrls ومن غير أي صلاحية جدول: بينفّذ دالتين بس (0081).
     execute 'create role ping_role login inherit';
   end if;
 end $$;
 
 -- backup_role: قراءة كل البيانات في القاعدة. الكتابة الوحيدة المسموحة له هي
--- `record_backup_run` (0042) — مفيش insert مباشر على أي جدول.
+-- `record_backup_run` (0082) — مفيش insert مباشر على أي جدول.
 grant pg_read_all_data to backup_role;
 
 -- الجداول اللي هتتعمل بعد كده: pg_read_all_data بتغطيها، والسطر ده شبكة أمان
 -- صريحة (بند ١، خطوة ٣) لو الإعداد ده اتغيّر يوم أو الجدول اتعمل بدور تاني.
 alter default privileges in schema public grant select on tables to backup_role;
 
--- ping_role: مفيش وصول لسكيما public غير الدوال الممنوحة له في 0041.
+-- ping_role: مفيش وصول لسكيما public غير الدوال الممنوحة له في 0081.
 revoke all on schema public from ping_role;
