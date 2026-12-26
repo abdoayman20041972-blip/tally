@@ -329,7 +329,7 @@ select is(
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'adjust_customer_balance',
-    'op_id', 'a1000000-0000-4000-8000-000000000014',
+    'op_id', 'a1000000-0000-4000-8000-000000000017',
     'adjustment_id', 'a6000000-0000-4000-8000-000000000002',
     'customer_id', 'f3333333-0000-4000-8000-000000000002',
     'amount', 150000,
@@ -344,7 +344,7 @@ select is(
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'adjust_customer_balance',
-    'op_id', 'a1000000-0000-4000-8000-000000000015',
+    'op_id', 'a1000000-0000-4000-8000-000000000018',
     'adjustment_id', 'a6000000-0000-4000-8000-000000000003',
     'customer_id', 'f3333333-0000-4000-8000-000000000002',
     'amount', 50000,
@@ -359,7 +359,7 @@ select is(
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'adjust_customer_balance',
-    'op_id', 'a1000000-0000-4000-8000-000000000016',
+    'op_id', 'a1000000-0000-4000-8000-000000000019',
     'adjustment_id', 'a6000000-0000-4000-8000-000000000004',
     'customer_id', 'f3333333-0000-4000-8000-000000000002',
     'amount', 60000,
