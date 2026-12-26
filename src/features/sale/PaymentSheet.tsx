@@ -77,7 +77,6 @@ export function PaymentSheet({
   // `split.paid` مش الورقة اللي في إيد العميل (بند 8).
   const tendered = parseMoneyInput(tenderedText);
   const changeDue = tendered.ok ? change(tendered.piastres, total) : 0;
-  const shortcut = nextCashShortcut(total);
   const over =
     customer && split ? overLimit(customer.balance, split.onCredit, customer.creditLimit) : false;
 
