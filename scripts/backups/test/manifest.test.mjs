@@ -53,7 +53,7 @@ test('المقارنة: جدول ناقص وجدول زايد', () => {
 test('سجل الترحيلات: نفس المدخلات = صفر فروق', () => {
   const ledger = [
     { version: '0001', name: 'schema' },
-    { version: '0042', name: 'backup_runs' },
+    { version: '0082', name: 'backup_runs' },
   ];
   assert.deepEqual(compareLedgers(ledger, ledger), []);
 });
@@ -66,8 +66,8 @@ test('سجل الترحيلات: ترحيل ناقص أو زايد أو بترت
 });
 
 test('migrationFileFor: اسم مباشر، وبادئة واحدة، وتردد بيرمي', () => {
-  const files = ['0001_schema.sql', '0042_backup_runs.sql'];
-  assert.equal(migrationFileFor({ version: '0042', name: 'backup_runs' }, files), '0042_backup_runs.sql');
+  const files = ['0001_schema.sql', '0082_backup_runs.sql'];
+  assert.equal(migrationFileFor({ version: '0082', name: 'backup_runs' }, files), '0082_backup_runs.sql');
   assert.equal(migrationFileFor({ version: '0001', name: 'renamed' }, files), '0001_schema.sql');
   assert.equal(migrationFileFor({ version: '0099', name: 'x' }, files), null);
   assert.throws(
@@ -80,9 +80,9 @@ test('ledgerHead بياخد آخر صف', () => {
   assert.deepEqual(
     ledgerHead([
       { version: '0001', name: 'schema' },
-      { version: '0042', name: 'backup_runs' },
+      { version: '0082', name: 'backup_runs' },
     ]),
-    { version: '0042', name: 'backup_runs' },
+    { version: '0082', name: 'backup_runs' },
   );
   assert.equal(ledgerHead([]), null);
 });

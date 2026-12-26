@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // النبض. مصدرين، ولكل واحد طريقه، والنتيجة بتتسجل في service_pings بدور
-// ping_role — الدور ده بينفّذ `record_service_ping` بس (0041)، ومش بيقرا ولا
+// ping_role — الدور ده بينفّذ `record_service_ping` بس (0081)، ومش بيقرا ولا
 // بيكتب أي جدول.
 
 import { requireEnv } from './lib/config.mjs';

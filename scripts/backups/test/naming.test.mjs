@@ -1,5 +1,5 @@
 // اسم النسخة: وقت UTC حقيقي + بصمة محتوى، وبالنمط اللي دالة
-// `record_backup_run` في التطبيق بتقبله (0042). الاتنين لازم يتطابقوا.
+// `record_backup_run` في التطبيق بتقبله (0082). الاتنين لازم يتطابقوا.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
