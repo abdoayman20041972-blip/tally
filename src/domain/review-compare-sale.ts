@@ -20,13 +20,30 @@ function nameCell(value: unknown, names?: Record<string, string>): FieldValue {
   return { kind: 'text', text: names?.[id] ?? id };
 }
 
-/** صف قيد العميل من `current` بتاع بطاقات التحصيل والمسامحة. */
-function ledgerRowOf(before: Record<string, unknown> | null): Record<string, unknown> | null {
+/**
+ * صف قيد العميل من `current` بتاع بطاقات التحصيل والمسامحة. المطابقة بالـid
+ * لما يكون معروف: أول صف بلا مطابقة كان بياخد قيد تاني (مراجعة ميوز، جولة 6).
+ */
+function ledgerRowOf(
+  before: Record<string, unknown> | null,
+  entryId?: unknown,
+): Record<string, unknown> | null {
   const tables = before?.tables as Record<string, unknown> | undefined;
   const rows = tables?.customer_ledger;
   if (!Array.isArray(rows) || rows.length === 0) return null;
-  const row = rows[0];
-  return row && typeof row === 'object' ? (row as Record<string, unknown>) : null;
+  const want = typeof entryId === 'string' ? entryId : null;
+  const match = want
+    ? rows.find((row) => (row as Record<string, unknown> | null)?.id === want)
+    : rows[0];
+  return match && typeof match === 'object' ? (match as Record<string, unknown>) : null;
+}
+
+/** مبلغ القيد بالقيمة المطلقة: القيود المدينة بتتخزن بإشارة سالبة. */
+function entryAmount(row: Record<string, unknown> | null): number | null {
+  const value = row?.amount;
+  if (value === null || value === undefined) return null;
+  const piastres = Number(value);
+  return Number.isFinite(piastres) ? Math.abs(piastres) : null;
 }
 
 function moneyCell(value: unknown): FieldValue {
@@ -41,21 +58,33 @@ function moneyCell(value: unknown): FieldValue {
  * عالي-7).
  */
 function pushRefundRows(rows: ComparisonRow[], payload: Record<string, unknown>): void {
+  // `settle` الافتراضي `credit` (settleOf)، فالصف ما بيتعرضش غير لما يكون فيه
+  // سياق رصيد دائن فعلًا: عميل على الفاتورة. وقرار credit مع مبلغ رد مش بينفذ
+  // الرد سيرفريًا، فبيتعرض كسطر منفصل بيقول كده (مراجعة ميوز، جولة 6 عالي-2).
   const settle = typeof payload.settle === 'string' ? payload.settle : null;
   const refund = Number(payload.refund_amount ?? 0);
-  if (settle === 'refund' || refund > 0) {
+  const hasCustomer = typeof payload.customer_id === 'string' && payload.customer_id !== '';
+  if (settle === 'refund' && refund > 0) {
     rows.push({
       labelKey: 'reviewRefundCash',
       before: { kind: 'empty' },
       after: moneyCell(refund),
     });
+    return;
   }
-  if (settle === 'credit') {
+  if (settle === 'credit' && hasCustomer) {
     rows.push({
       labelKey: 'reviewSettleCredit',
       before: { kind: 'empty' },
       after: { kind: 'text', text: 'يفضل رصيد دائن' },
     });
+    if (refund > 0) {
+      rows.push({
+        labelKey: 'reviewRefundSkipped',
+        before: { kind: 'empty' },
+        after: moneyCell(refund),
+      });
+    }
   }
 }
 
@@ -133,8 +162,9 @@ export function compareSalePhase4(
         after: { kind: 'empty' },
       },
       {
-        // النقدي اللي بيرجع للعميل مع الإلغاء.
-        labelKey: 'reviewRefundCash',
+        // النقدي اللي بيرجع للعميل مع الإلغاء — اسم مختلف عن رد التسوية: التنين
+        // نقديتان منفصلتان سيرفريًا (مراجعة ميوز، جولة 6 عالي-3).
+        labelKey: 'reviewVoidCashBack',
         before: { kind: 'empty' },
         after: moneyCell(sale?.paid_cash),
       },
@@ -158,7 +188,7 @@ export function compareSalePhase4(
   } else if (item.kind === 'void_collection') {
     // قيد التحصيل: العميل والمبلغ من `current`، لأن الحمولة مالهاش فلوس
     // (مراجعة ميوز، جولة 4 عالي-7).
-    const entry = ledgerRowOf(item.before);
+    const entry = ledgerRowOf(item.before, payload.entry_id);
     rows.push(
       {
         labelKey: 'reviewCustomer',
@@ -167,7 +197,7 @@ export function compareSalePhase4(
       },
       {
         labelKey: 'reviewAmount',
-        before: moneyCell(entry?.amount),
+        before: moneyCell(entryAmount(entry)),
         after: { kind: 'empty' },
       },
     );
@@ -182,7 +212,7 @@ export function compareSalePhase4(
       },
       {
         labelKey: 'reviewAmount',
-        before: moneyCell(entry?.amount),
+        before: moneyCell(entryAmount(entry)),
         after: moneyCell(payload.amount),
       },
     );

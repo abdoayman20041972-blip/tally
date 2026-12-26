@@ -1533,6 +1533,56 @@ revoke all on function public.execute_undo_setting(uuid, uuid, jsonb, uuid)
   from anon, authenticated;
 
 -- ---------- (7) apply_operation لأنواع المرحلة 4 ----------
+-- أساس بطاقات الدفتر (تحصيل/مسامحة): مالهاش sale_id فـ`current` كان null
+-- والبطاقة بتتعرض بلا عميل ولا مبلغ. الأساس هنا صف الدفتر نفسه، وللمالك بس
+-- (نفس سياسة قراءة الفواتير في apply_edit_operation).
+create or replace function public.ledger_card_state(p_shop uuid, p_kind text, p_payload jsonb)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_row public.customer_ledger%rowtype;
+  v_customer public.customers%rowtype;
+begin
+  if not public.is_shop_owner(p_shop) then
+    return null;
+  end if;
+  if p_kind = 'void_collection' then
+    if (p_payload->>'entry_id') is null then
+      return null;
+    end if;
+    select * into v_row from public.customer_ledger l
+    where l.id = (p_payload->>'entry_id')::uuid and l.shop_id = p_shop;
+    if not found then
+      return null;
+    end if;
+    return jsonb_build_object(
+      'tables', jsonb_build_object('customer_ledger', jsonb_build_array(to_jsonb(v_row)))
+    );
+  end if;
+  if p_kind = 'forgive_customer_debt' then
+    if (p_payload->>'customer_id') is null then
+      return null;
+    end if;
+    select * into v_customer from public.customers c
+    where c.id = (p_payload->>'customer_id')::uuid and c.shop_id = p_shop;
+    if not found then
+      return null;
+    end if;
+    return jsonb_build_object(
+      'tables', jsonb_build_object(
+        'customers',
+        jsonb_build_array(jsonb_build_object('id', v_customer.id, 'name', v_customer.name))
+      )
+    );
+  end if;
+  return null;
+end;
+$$;
+
 create or replace function public.apply_edit_operation(payload jsonb)
 returns jsonb
 language plpgsql
@@ -1690,7 +1740,7 @@ begin
   -- الفاتورة وكل سطورها ودفعاتها وقيود دفتر عميلها مع أي رفض — حتى
   -- `not_sale_owner` — فكاشير كان يقدر يقرا فاتورة زميله وعميله بمعرفة المعرّف.
   v_current := case
-    when v_sale_id is null then null
+    when v_sale_id is null then public.ledger_card_state(v_shop, v_kind, payload)
     when v_role = 'owner' then public.sale_current_state(v_shop, v_sale_id)
     when exists (
       select 1 from public.sales s

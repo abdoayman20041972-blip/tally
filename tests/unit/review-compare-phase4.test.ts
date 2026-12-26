@@ -69,13 +69,58 @@ describe('بطاقات المرحلة 4', () => {
       kind: 'text',
       text: 'ملغية',
     });
-    expect(rows.find((row) => row.labelKey === 'reviewRefundCash')?.after).toEqual({
+    expect(rows.find((row) => row.labelKey === 'reviewVoidCashBack')?.after).toEqual({
       kind: 'money',
       piastres: 10000,
     });
     expect(rows.find((row) => row.labelKey === 'reviewSaleTotal')?.after).toEqual({
       kind: 'empty',
     });
+  });
+
+  it('قرار credit بيبان كرصيد دائن، ومبلغ الرد المش منفذ بيتقال صراحة', () => {
+    const rows = compareReview(
+      item({
+        payload: {
+          total: 9000,
+          paid_cash: 9000,
+          on_credit: 0,
+          lines: [],
+          settle: 'credit',
+          refund_amount: 700,
+          customer_id: 'c1',
+        },
+        before: saleTables,
+      }),
+      { c1: 'أحمد' },
+    );
+    expect(rows.find((row) => row.labelKey === 'reviewSettleCredit')?.after).toEqual({
+      kind: 'text',
+      text: 'يفضل رصيد دائن',
+    });
+    expect(rows.find((row) => row.labelKey === 'reviewRefundSkipped')?.after).toEqual({
+      kind: 'money',
+      piastres: 700,
+    });
+    expect(rows.find((row) => row.labelKey === 'reviewRefundCash')).toBeUndefined();
+  });
+
+  it('فاتورة نقدية بلا عميل ما بتعرضش صف تسوية أصلاً', () => {
+    const rows = compareReview(
+      item({
+        payload: {
+          total: 9000,
+          paid_cash: 9000,
+          on_credit: 0,
+          lines: [],
+          settle: 'credit',
+          refund_amount: 0,
+          customer_id: null,
+        },
+        before: saleTables,
+      }),
+    );
+    expect(rows.find((row) => row.labelKey === 'reviewSettleCredit')).toBeUndefined();
   });
 
   it('بطاقة التحصيل بتعرض مبلغ القيد وعميله من current', () => {

@@ -136,6 +136,23 @@ export async function localMatches(
       if ('customer_id' in sale && !same(row.customer_id, sale.customer_id)) return false;
       return true;
     }
+    if (kind === 'void_collection' || kind === 'forgive_customer_debt') {
+      // بطاقات الدفتر كمان مالهاش مرجع = ممنوع نكتب (نفس قاعدة عالي-5). قبل
+      // كده كانوا بيقعوا على `return true` العام (مراجعة ميوز، جولة 6 عالي-4).
+      const tables = (reference.tables ?? {}) as Record<string, unknown>;
+      const rows = tables.customer_ledger;
+      const target = targets[0];
+      if (!Array.isArray(rows) || !target) return false;
+      const want = rows.find((row) => (row as Record<string, unknown> | null)?.id === target.id) as
+        Record<string, unknown> | undefined;
+      if (!want) return false;
+      const row = await tx.getOptional<{ amount: number | null }>(
+        'SELECT amount FROM customer_ledger WHERE id = ?',
+        [target.id],
+      );
+      if (!row) return true;
+      return Number(row.amount ?? 0) === Number(want.amount ?? 0);
+    }
     return true;
   } catch {
     // مش عارفين: الأمان إننا ما نكتبش فوق الصف المحلي.
