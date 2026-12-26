@@ -1,0 +1,100 @@
+// فيكستشرز التقليم الستة اللي في الخطة (بند ٤) + الحجر + إعادة التشغيل.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { planPrune, quarantineDue, monthKey } from '../lib/prune-rules.mjs';
+
+function release(tag, createdAt, { manifest = true, verified = true, dump = true } = {}) {
+  const assets = [];
+  if (dump) assets.push({ name: `${tag}.dump.age`, size: 1024 });
+  if (manifest) assets.push({ name: `${tag}.manifest.json`, size: 512 });
+  return { tag, createdAt, draft: false, verified, assets };
+}
+
+// تاق بشكل الإنتاج: tally-YYYYMMDDTHHMMSSZ-<sha7>-<sha12>
+function tagAt(date) {
+  const d = new Date(date);
+  const p = (n) => String(n).padStart(2, '0');
+  const stamp = `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}T${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}Z`;
+  return `tally-${stamp}-abc1234-0123456789ab`;
+}
+
+function daily(startIso, count) {
+  const start = new Date(startIso).getTime();
+  return Array.from({ length: count }, (_, i) => {
+    const at = new Date(start + i * 86_400_000);
+    return release(tagAt(at), at.toISOString());
+  });
+}
+
+test('1. شهر كامل: 30 نسخة يومية كلهم بيفضلوا', () => {
+  const releases = daily('2026-11-01T02:00:00Z', 30);
+  const plan = planPrune(releases);
+  assert.equal(plan.remove.length, 0);
+  assert.equal(plan.keep.length, 30);
+});
+
+test('2. نسختان في نفس اليوم + 59 قبلهن: العدد 60 والأقدم بيتحذف', () => {
+  const base = daily('2026-11-01T02:00:00Z', 59);
+  const last = new Date('2026-12-30T02:00:00Z');
+  const sameDay = [
+    release(tagAt(last), last.toISOString()),
+    release(tagAt(new Date(last.getTime() + 3600_000)), new Date(last.getTime() + 3600_000).toISOString()),
+  ];
+  const plan = planPrune([...base, ...sameDay]);
+  assert.equal(plan.keep.length, 60);
+  assert.equal(plan.remove.length, 1);
+  assert.equal(plan.remove[0], tagAt(new Date('2026-11-01T02:00:00Z')));
+});
+
+test('3. شهري تالف: خانة الشهر تروح للتانية والتالفة بتتمسح', () => {
+  // 60 يومية حديثة (شهرين) + نسختان في شهر قديم: الأولى verify فشل، التانية سليمة.
+  const recent = daily('2026-11-01T02:00:00Z', 60);
+  const corrupt = release(tagAt('2026-09-01T02:00:00Z'), '2026-09-01T02:00:00Z', { verified: false });
+  const good = release(tagAt('2026-09-02T02:00:00Z'), '2026-09-02T02:00:00Z');
+  const plan = planPrune([...recent, corrupt, good]);
+  assert.ok(plan.keep.includes(good.tag), 'التانية السليمة بقت خانة الشهر');
+  assert.ok(!plan.keep.includes(corrupt.tag), 'التالفة مش محمية');
+  assert.ok(plan.remove.includes(corrupt.tag), 'التالفة بتتمسح بعد خروجها من الحماية');
+  assert.ok(!plan.quarantine.includes(corrupt.tag), 'التالفة مش حجر: عندها مانيفست');
+});
+
+test('4. مانيفست مفقود: بتتحول حجر، بتفضل، وما بتاخدش خانة شهر', () => {
+  const recent = daily('2026-11-01T02:00:00Z', 60);
+  const lost = release(tagAt('2026-09-01T02:00:00Z'), '2026-09-01T02:00:00Z', { manifest: false });
+  const good = release(tagAt('2026-09-02T02:00:00Z'), '2026-09-02T02:00:00Z');
+  const plan = planPrune([...recent, lost, good]);
+  assert.deepEqual(plan.quarantine, [lost.tag]);
+  assert.ok(!plan.remove.includes(lost.tag), 'الحجر مش بيتحذف تلقائيًا');
+  assert.ok(plan.keep.includes(good.tag), 'خانة الشهر راحت للسليمة');
+});
+
+test('5. حد السنة: 365 يومية، 12 شهر → 70 مش 72', () => {
+  const releases = daily('2026-01-01T02:00:00Z', 365);
+  const plan = planPrune(releases);
+  // آخر 60 + أول نسخة في كل شهر خارج النافذة (10 شهور). الشهرين الأخيرين
+  // أولهم محمي أصلاً جوه الـ60. الخطة قالت 72؛ الملحق (بند ٦) صححها لـ70.
+  assert.equal(plan.keep.length, 70);
+  assert.equal(plan.remove.length, 295);
+});
+
+test('6. إعادة تشغيل: نفس المدخل مرتين بنفس الناتج', () => {
+  const releases = daily('2026-01-01T02:00:00Z', 90);
+  const first = planPrune(releases);
+  const kept = releases.filter((r) => first.keep.includes(r.tag));
+  const second = planPrune(kept);
+  assert.equal(second.remove.length, 0);
+  assert.equal(second.keep.length, first.keep.length);
+});
+
+test('الحجر بعد 90 يوم بيتحدد للحذف اليدوي بس', () => {
+  const old = release(tagAt('2026-06-01T02:00:00Z'), '2026-06-01T02:00:00Z', { manifest: false });
+  const fresh = release(tagAt('2026-12-01T02:00:00Z'), '2026-12-01T02:00:00Z', { manifest: false });
+  const due = quarantineDue([old, fresh], { now: new Date('2026-12-25T00:00:00Z') });
+  assert.deepEqual(due.map((d) => d.tag), [old.tag]);
+});
+
+test('monthKey بيحسب UTC', () => {
+  assert.equal(monthKey('2026-12-31T23:59:59Z'), '2026-12');
+  assert.equal(monthKey('2026-01-01T00:00:00Z'), '2026-01');
+});

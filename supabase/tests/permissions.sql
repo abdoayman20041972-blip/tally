@@ -35,12 +35,12 @@ select ok(
   'RLS forced on every public table'
 );
 
--- 3. الـ25 جدول بتاعة الخطة + poc_notes.
+-- 3. الـ25 جدول بتاعة الخطة + poc_notes + جدولي 7أ (service_pings وprivate_tokens).
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r'),
-  26,
-  '26 tables in public (25 plan tables + poc_notes)'
+  28,
+  '28 tables in public (25 plan tables + poc_notes + service_pings + private_tokens)'
 );
 
 -- ---------- الصلاحيات: anon ممنوع تمامًا ----------
@@ -56,7 +56,9 @@ select ok(
 
 -- ---------- الصلاحيات: authenticated — المصفوفة بالكامل، جدول جدول ----------
 
--- 5. المصفوفة الكاملة: 8 صفوف بالظبط. أي grant زيادة على أي جدول بيفشل هنا.
+-- 5. المصفوفة الكاملة: 14 صف بالظبط. أي grant زيادة على أي جدول بيفشل هنا.
+-- `backup_runs:SELECT` و`service_pings:SELECT` جايين من 7أ (0041/0042):
+-- المالك بيقرا آخر نسخة وسجل النبض باستعلام مباشر.
 -- INSERT/UPDATE على poc_notes مش هنا بقصد: 0026 نقلتهم لمستوى الأعمدة عشان
 -- العمود اللي بيكتبه السيرفر (written_while_inactive) ما يبقاش قابل للكتابة.
 select is(
@@ -64,6 +66,7 @@ select is(
    from information_schema.table_privileges
    where table_schema = 'public' and grantee = 'authenticated'),
   array[
+    'backup_runs:SELECT',
     'cashier_permissions:SELECT',
     'client_errors:INSERT',
     'customer_ledger:SELECT',
@@ -74,10 +77,11 @@ select is(
     'poc_notes:SELECT',
     'products:SELECT',
     'review_queue:SELECT',
+    'service_pings:SELECT',
     'settings:SELECT',
     'shop_members:SELECT'
   ]::text[],
-  'authenticated: exactly these 12 table privileges, nothing else'
+  'authenticated: exactly these 14 table privileges, nothing else'
 );
 
 -- 6-11. جداول المرحلة 1: قراءة بس، ومفيش كتابة مباشرة (الكتابة من apply_operation).
@@ -220,13 +224,14 @@ select is(
 
 -- ---------- السياسات: المصفوفة بالكامل، سياسة سياسة ----------
 
--- 21. عشر سياسات بالظبط، بنوع الأمر والدور. أي سياسة زيادة بتفشل هنا.
+-- 21. ستاشر سياسة بالظبط، بنوع الأمر والدور. أي سياسة زيادة بتفشل هنا.
 select is(
   (select array_agg((tablename || '.' || policyname || ':' || cmd || ':' || array_to_string(roles, ','))::text
                     order by tablename, policyname)
    from pg_policies
    where schemaname = 'public'),
   array[
+    'backup_runs.backup_runs_select_owner:SELECT:authenticated',
     'cashier_permissions.cashier_permissions_select:SELECT:authenticated',
     'client_errors.client_errors_insert_own:INSERT:authenticated',
     'customer_ledger.customer_ledger_select:SELECT:authenticated',
@@ -239,10 +244,11 @@ select is(
     'poc_notes.poc_notes_write:INSERT:authenticated',
     'products.products_select:SELECT:authenticated',
     'review_queue.review_queue_select:SELECT:authenticated',
+    'service_pings.service_pings_select_owner:SELECT:authenticated',
     'settings.settings_select:SELECT:authenticated',
     'shop_members.shop_members_select:SELECT:authenticated'
   ]::text[],
-  'public holds exactly these 14 policies, nothing else'
+  'public holds exactly these 16 policies, nothing else'
 );
 
 -- 22-31. كل سياسة باسمها: موجودة، على الأمر الصح، وللدور الصح.
