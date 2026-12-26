@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { submitOp } from '../../src/data/write-gate';
-import { drainPendingOps } from '../../src/data/ops-upload';
+import { drainPendingOps, requestDrain } from '../../src/data/ops-upload';
 import { shouldResequence } from '../../src/data/ops/resequence';
 import { fakeDb, type FakeStore } from './fake-queue-db';
 
@@ -67,7 +67,8 @@ describe('إعادة ترقيم الفاتورة', () => {
         status: 200,
       });
 
-    const result = await drainPendingOps({ db, call, resequence });
+    // الجولة التانية بتبعتها بالرقم الجديد: `requestDrain` بيكمّل لحد ما الطابور يفضى.
+    const result = await requestDrain({ db, call, resequence });
 
     expect(resequence).toHaveBeenCalledTimes(1);
     expect(result.resequenced).toBe(1);
@@ -99,7 +100,7 @@ describe('إعادة ترقيم الفاتورة', () => {
       })
       .mockResolvedValueOnce({ data: { status: 'applied', op_id: opId }, status: 200 });
 
-    const result = await drainPendingOps({ db, call, resequence });
+    const result = await requestDrain({ db, call, resequence });
 
     expect(result.resequenced).toBe(1);
     expect(result.applied).toBe(1);
