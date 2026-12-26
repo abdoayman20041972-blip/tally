@@ -140,8 +140,8 @@ values
 select is(
   (select before_snapshot->'settlement' from public.review_queue
     where op_id = '09999999-0000-4000-8000-000000000001'),
-  jsonb_build_object('surplus', 25000, 'refund', 0, 'credit_left', 25000,
-                     'settle', 'credit',
+  jsonb_build_object('surplus', 25000, 'refund', 0, 'refund_requested', 0,
+                     'credit_left', 25000, 'settle', 'credit',
                      'customer_id', 'c9c9c9c9-0000-4000-8000-000000000001'),
   'البطاقة بتتخزن وفيها معاينة التسوية'
 );
