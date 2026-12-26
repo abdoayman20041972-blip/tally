@@ -1582,6 +1582,8 @@ begin
   return null;
 end;
 $$;
+revoke all on function public.ledger_card_state(uuid, text, jsonb) from public;
+revoke all on function public.ledger_card_state(uuid, text, jsonb) from anon, authenticated;
 
 create or replace function public.apply_edit_operation(payload jsonb)
 returns jsonb
