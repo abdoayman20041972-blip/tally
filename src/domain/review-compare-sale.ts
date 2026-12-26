@@ -219,15 +219,19 @@ export function compareSalePhase4(
         before: { kind: 'empty' },
         after: moneyCell(sale?.paid_cash),
       },
-      {
-        // مستلم النقدي: عميل الفاتورة القديم. المعاينة السيرفرية تحت بتضيف
-        // الفائض والرد لو فيه (مراجعة ميوز، جولة 9 و10).
+    );
+    const settlement = settlementRows(item, names);
+    if (settlement) {
+      rows.push(...settlement);
+    } else {
+      // البطاقات المخزنة قبل 0079: مستلم النقدي عميل الفاتورة القديم.
+      rows.push({
         labelKey: 'reviewRecipient',
         before: { kind: 'empty' },
         after: nameCell(sale?.customer_id, names),
-      },
-    );
-    rows.push(...(settlementRows(item, names) ?? fallbackSettlement(rows, payload, sale, names)));
+      });
+      pushRefundRows(rows, payload);
+    }
   } else if (item.kind === 'change_customer') {
     // أرقام الفلوس بدل معرّفات UUID خام: الدين اللي بيتشال واللي بيتحط.
     rows.push(

@@ -29,9 +29,13 @@ declare
   v_surplus int;
   v_refund int;
   v_credit_left int;
+  v_requested int;
   v_settle text;
   v_surplus_customer uuid;
 begin
+  -- المعاينة عرض: ما ينفعش تكسر إدخال بطاقة أبدًا. أي حمولة مشوّهة بترجع null
+  -- والبطاقة بتتخزن زي ما هي (مراجعة ميوز، جولة 11 عالي-1).
+  begin
   if p_kind not in ('edit_sale', 'void_sale', 'change_customer') then
     return null;
   end if;
@@ -51,7 +55,11 @@ begin
   v_old_customer := v_sale.customer_id;
   v_old_credit := v_sale.on_credit;
   v_settle := p_payload->>'settle';
-  v_refund := coalesce((p_payload->>'refund_amount')::int, 0);
+  if public.is_valid_piastres(p_payload->'refund_amount', 0, 100000000) then
+    v_refund := (p_payload->>'refund_amount')::int;
+  else
+    v_refund := 0;
+  end if;
   begin
     v_customer := (p_payload->>'customer_id')::uuid;
   exception when others then
@@ -66,7 +74,11 @@ begin
       v_balance_after := v_balance_after - v_old_credit;
     end if;
   elsif p_kind = 'edit_sale' then
-    v_credit := coalesce((p_payload->>'on_credit')::int, 0);
+    if public.is_valid_piastres(p_payload->'on_credit', 0, 100000000) then
+      v_credit := (p_payload->>'on_credit')::int;
+    else
+      v_credit := 0;
+    end if;
     v_balance_after := public.customer_balance(p_shop, v_customer);
     v_balance_after := v_balance_after + (v_credit - v_old_credit);
   else
@@ -79,7 +91,8 @@ begin
   v_surplus := greatest(0, -v_balance_after);
   if v_surplus = 0 then
     return jsonb_build_object(
-      'surplus', 0, 'refund', 0, 'credit_left', 0, 'settle', null, 'customer_id', null
+      'surplus', 0, 'refund', 0, 'credit_left', 0, 'refund_requested', 0,
+      'settle', coalesce(v_settle, 'credit'), 'customer_id', null
     );
   end if;
 
@@ -89,6 +102,7 @@ begin
     else v_customer
   end;
 
+  v_requested := v_refund;
   if v_settle = 'refund' then
     v_refund := least(greatest(v_refund, 0), v_surplus);
     v_credit_left := v_surplus - v_refund;
@@ -100,10 +114,14 @@ begin
   return jsonb_build_object(
     'surplus', v_surplus,
     'refund', v_refund,
+    'refund_requested', v_requested,
     'credit_left', v_credit_left,
     'settle', coalesce(v_settle, 'credit'),
     'customer_id', v_surplus_customer
   );
+  exception when others then
+    return null;
+  end;
 end;
 $$;
 
@@ -120,8 +138,16 @@ as $$
 declare
   v_preview jsonb;
 begin
-  v_preview := public.settlement_preview(new.shop_id, new.kind, new.payload);
-  if v_preview is not null and (v_preview->>'surplus')::int > 0 then
+  -- المعاينة عرض: أي استثناء فيها ما يكسرش إدخال البطاقة.
+  begin
+    v_preview := public.settlement_preview(new.shop_id, new.kind, new.payload);
+  exception when others then
+    v_preview := null;
+  end;
+  -- الختم دايمًا لما فيه معاينة، حتى بفائض صفر: من غيره البطاقة الجديدة تبان
+  -- زي القديمة فيشتغل المسار التقديري ويعرض ردًا السيرفر هيرفضه (مراجعة ميوز،
+  -- جولة 11 عالي-2).
+  if v_preview is not null then
     new.before_snapshot := coalesce(new.before_snapshot, '{}'::jsonb)
       || jsonb_build_object('settlement', v_preview);
   end if;

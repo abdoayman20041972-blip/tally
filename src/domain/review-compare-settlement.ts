@@ -39,6 +39,7 @@ export function settlementRows(
   const surplus = Number(settlement.surplus ?? 0);
   if (!(surplus > 0)) return [];
   const refund = Number(settlement.refund ?? 0);
+  const requested = Number(settlement.refund_requested ?? 0);
   const creditLeft = Number(settlement.credit_left ?? 0);
   const recipient = typeof settlement.customer_id === 'string' ? settlement.customer_id : null;
   const rows: ComparisonRow[] = [
@@ -49,6 +50,15 @@ export function settlementRows(
       labelKey: 'reviewRefundCash',
       before: { kind: 'empty' },
       after: moneyCell(refund),
+    });
+  }
+  // رد أكبر من الفائض: السيرفر هيرفض التنفيذ، فالبطاقة تقول المبلغ المطلوب بدل
+  // ما تعرض المقصوص كأنه اللي هيتنفذ (مراجعة ميوز، جولة 11).
+  if (requested > surplus) {
+    rows.push({
+      labelKey: 'reviewRefundTooBig',
+      before: { kind: 'empty' },
+      after: moneyCell(requested),
     });
   }
   if (creditLeft > 0) {

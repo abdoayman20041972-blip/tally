@@ -66,6 +66,7 @@ export const arPhase4 = {
   reviewAmount: 'المبلغ',
   reviewRefundCash: 'يرد نقدي',
   reviewSurplus: 'الفائض',
+  reviewRefundTooBig: 'رد مطلوب أكبر من الفائض (هيترفض)',
   reviewRecipient: 'المستلم',
   reviewVoidCashBack: 'نقدي بيرجع للعميل (إلغاء)',
   reviewRefundSkipped: 'رد نقدي مش هيتنفذ (التسوية رصيد دائن)',

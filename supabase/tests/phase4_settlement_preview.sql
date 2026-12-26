@@ -4,7 +4,7 @@
 -- وختم المعاينة في `before_snapshot` من أي مسار إدخال، ومنع anon من الدالة.
 begin;
 set search_path = public, extensions;
-select plan(10);
+select plan(12);
 
 insert into public.shops (id, name) values
   ('a9a9a9a9-0000-4000-8000-000000000001', 'shop-p4s');
@@ -59,8 +59,8 @@ select is(
                        'customer_id', 'c9c9c9c9-0000-4000-8000-000000000002',
                        'settle', 'credit')
   ),
-  jsonb_build_object('surplus', 25000, 'refund', 0, 'credit_left', 25000,
-                     'settle', 'credit',
+  jsonb_build_object('surplus', 25000, 'refund', 0, 'refund_requested', 0,
+                     'credit_left', 25000, 'settle', 'credit',
                      'customer_id', 'c9c9c9c9-0000-4000-8000-000000000001'),
   'تغيير العميل: الفائض بيتحسب على العميل القديم وهو مستلمه'
 );
@@ -85,10 +85,10 @@ select is(
                        'customer_id', 'c9c9c9c9-0000-4000-8000-000000000002',
                        'settle', 'refund', 'refund_amount', 40000)
   ),
-  jsonb_build_object('surplus', 25000, 'refund', 25000, 'credit_left', 0,
-                     'settle', 'refund',
+  jsonb_build_object('surplus', 25000, 'refund', 25000, 'refund_requested', 40000,
+                     'credit_left', 0, 'settle', 'refund',
                      'customer_id', 'c9c9c9c9-0000-4000-8000-000000000001'),
-  'رد أكبر من الفائض بيتقصّ عليه'
+  'رد أكبر من الفائض بيتقصّ عليه والمطلوب بيتسجل'
 );
 
 select is(
@@ -146,7 +146,17 @@ select is(
   'البطاقة بتتخزن وفيها معاينة التسوية'
 );
 
--- (٧) ومفيش ختم لما مفيش فائض.
+-- (٧) وفاتورة آجلة بإلغاء: الفائض على عميل الفاتورة.
+select is(
+  public.settlement_preview(
+    'a9a9a9a9-0000-4000-8000-000000000001', 'void_sale',
+    jsonb_build_object('sale_id', 'd9d9d9d9-0000-4000-8000-000000000001')
+  )->>'surplus',
+  '25000',
+  'إلغاء فاتورة آجلة: الفائض على عميلها'
+);
+
+-- (٨) والختم حتى بفائض صفر.
 insert into public.review_queue
   (id, shop_id, op_id, kind, payload, before_snapshot, "by", performed_at, reason, status)
 values
@@ -155,13 +165,32 @@ values
    jsonb_build_object('sale_id', 'd9d9d9d9-0000-4000-8000-000000000002'),
    null, 'e9e9e9e9-0000-4000-8000-000000000002', now(), 'late_arrival', 'pending');
 
--- `before_snapshot` بيفضل null لما مفيش ختم، و`null ? 'settlement'` نتيجته null
--- مش false، فبنقراها بـcoalesce.
 select is(
   (select coalesce(before_snapshot ? 'settlement', false) from public.review_queue
     where op_id = '09999999-0000-4000-8000-000000000002'),
-  false,
-  'بطاقة بلا فائض ما بتتختمش'
+  true,
+  'الختم موجود حتى بفائض صفر'
+);
+
+-- (٩) حمولة مشوّهة ما تكسرش إدخال البطاقة، والختم بيتحسب بالآمن.
+insert into public.applied_ops (id, status) values
+  ('09999999-0000-4000-8000-000000000003', 'review');
+
+insert into public.review_queue
+  (id, shop_id, op_id, kind, payload, before_snapshot, "by", performed_at, reason, status)
+values
+  ('08999999-0000-4000-8000-000000000003', 'a9a9a9a9-0000-4000-8000-000000000001',
+   '09999999-0000-4000-8000-000000000003', 'edit_sale',
+   jsonb_build_object('sale_id', 'd9d9d9d9-0000-4000-8000-000000000001',
+                      'customer_id', 'c9c9c9c9-0000-4000-8000-000000000001',
+                      'on_credit', 'abc', 'refund_amount', 1.5, 'settle', 'refund'),
+   null, 'e9e9e9e9-0000-4000-8000-000000000002', now(), 'member_inactive', 'pending');
+
+select is(
+  (select before_snapshot->'settlement'->>'surplus' from public.review_queue
+    where op_id = '09999999-0000-4000-8000-000000000003'),
+  '25000',
+  'حمولة مشوّهة: البطاقة اتخزنت والمعاينة اتحسبت من غير رمي'
 );
 
 -- (٨) و(٩) الدالة مش متاحة للعميل.
