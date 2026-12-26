@@ -161,7 +161,8 @@ async function main() {
 
   // 8) حارس الهدف: كل قاعدة لوحدها على هدف بيسمح بقاعدة واحدة بس تفشل —
   // وإلا حذف قاعدة من الكود بيعدّي أخضر لأن قاعدة تانية بترفض.
-  const guard = async (label, args, { manifestOverride = manifestPath, targetRef = TARGET_REF } = {}) => {
+  // كل حالة بتتأكد من نص الرفض كمان: فشل بسبب تاني مش دليل إن القاعدة شغالة.
+  const guard = async (label, args, { manifestOverride = manifestPath, targetRef = TARGET_REF, expect } = {}) => {
     const res = await run(
       'node',
       [
@@ -176,12 +177,43 @@ async function main() {
       { allowFailure: true, quiet: true },
     );
     if (res.code === 0) throw new Error(`target guard did not fire: ${label}`);
+    if (expect && !`${res.stdout}\n${res.stderr}`.includes(expect)) {
+      throw new Error(`guard fired for the wrong reason (${label}): expected "${expect}"`);
+    }
     log(`harness: guard fired as expected (${label}, exit ${res.code})`);
   };
 
   // (أ) الهدف غير فاضي: مفيش فلاج، والفلاج بهوية تانية.
-  await guard('non-empty target without a flag', []);
-  await guard('non-empty target with the wrong identity', ['--allow-nonempty', 'wrong-ref@tally_target@127.0.0.1']);
+  await guard('non-empty target without a flag', [], { expect: 'already has' });
+  await guard('non-empty target with the wrong identity', ['--allow-nonempty', 'wrong-ref@wrong_db@0.0.0.0'], {
+    expect: '--allow-nonempty was given for',
+  });
+
+  // الهوية الصح بتتقرا من الهدف نفسه، مش من نص ثابت.
+  const idRow = await query(
+    target,
+    "select current_database(), coalesce(inet_server_addr()::text, 'local')",
+    { env: { PGOPTIONS: '' } },
+  );
+  const correctIdentity = `${TARGET_REF}@${idRow[0][0]}@${idRow[0][1]}`;
+
+  // (أ٢) إعادة تشغيل بالهوية الصح على نفس الهدف: لازم تنجح وتصلّح العبث
+  // اللي عملناه في الخطوة ٧ — وإلا «الموافقة على الهدف» شكلية.
+  const rerun = await run(
+    'node',
+    [
+      path.join(HERE, '..', 'restore-drill.mjs'),
+      '--manifest', manifestPath,
+      '--dump', plain,
+      '--target-url', target,
+      '--target-project-ref', TARGET_REF,
+      '--app-repo', APP_REPO,
+      '--allow-nonempty', correctIdentity,
+    ],
+    { allowFailure: true, quiet: true },
+  );
+  if (rerun.code !== 0) throw new Error('re-run with the correct identity failed: the guard is not passable');
+  log('harness: re-run with the correct identity passed (guard is passable, tamper repaired)');
 
   // هدف فاضي: القواعد الباقية هي الوحيدة اللي تقدر ترفض.
   await recreateDatabase(TARGET_DB);
@@ -192,10 +224,13 @@ async function main() {
   delete noSha.backup.sha256_dump;
   const noShaPath = path.join(WORK, 'manifest-without-sha.json');
   await writeFile(noShaPath, JSON.stringify(noSha));
-  await guard('manifest without sha256_dump', [], { manifestOverride: noShaPath });
+  await guard('manifest without sha256_dump', [], { manifestOverride: noShaPath, expect: 'sha256_dump' });
 
   // (ج) الهدف هو مشروع المصدر نفسه.
-  await guard('target is the backup source project', [], { targetRef: manifest.source.project_ref });
+  await guard('target is the backup source project', [], {
+    targetRef: manifest.source.project_ref,
+    expect: 'own source project',
+  });
 
   // (د) auth فيه حسابات وpublic فاضي.
   await query(
@@ -203,7 +238,7 @@ async function main() {
     `insert into auth.users (id, email) values ('e0000000-0000-4000-8000-000000000001', 'stale@test.local')`,
     { env: { PGOPTIONS: '' } },
   );
-  await guard('target with auth users but an empty public', []);
+  await guard('target with auth users but an empty public', [], { expect: 'auth user' });
 
   // 7ب) المسار الواقعي على Supabase: مفيش session_replication_role، فالتريجرز
   // شغالة والتحميل بيعدي بتعطيلها. بنعيد الهدف من الأول وبنعيد الـdrill كده.

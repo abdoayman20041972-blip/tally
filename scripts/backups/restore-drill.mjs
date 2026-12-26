@@ -178,8 +178,21 @@ async function applyMigrations(manifest) {
   if (headIndex === -1) throw new Error('migration_head is not among the applied migrations');
   const slice = ordered.slice(0, headIndex + 1);
 
+  // إعادة التشغيل على هدف مستعاد: الترحيلات المطبقة بالفعل بتتخطى، وإلا
+  // `create table` بيفشل والـdrill بيقف في النص.
+  const existing = new Set(
+    (
+      await query(TARGET, 'select version from supabase_migrations.schema_migrations', {
+        env: { PGOPTIONS: '' },
+      })
+    ).map((r) => r[0]),
+  );
+
   log(`drill: applying ${slice.length} migrations from ${commit} (head ${manifest.schema.migration_head})`);
+  let applied = 0;
   for (const { row, file } of slice) {
+    if (existing.has(row.version)) continue;
+    applied += 1;
     const sql = await showFile(APP_REPO, commit, `supabase/migrations/${file}`);
     await run('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', TARGET, '-f', '-'], {
       input: sql,
@@ -194,7 +207,7 @@ async function applyMigrations(manifest) {
       { env: { PGOPTIONS: '' } },
     );
   }
-  log(`drill: migrations applied and recorded in the ledger`);
+  log(`drill: migrations applied (${applied} new, ${slice.length - applied} already in the ledger)`);
 }
 
 // الترحيلات بتزرع صفوف بنفسها (زي صف `keepalive` في 0001). الاستعادة المنطقية
