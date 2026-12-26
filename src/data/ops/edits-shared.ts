@@ -101,12 +101,16 @@ export async function restoreTables(tx: OpTx, current: Record<string, unknown>):
     // أعمدة السيرفر اللي مش موجودة محليًا كانت بتلغي معاملة المصالحة كلها
     // (INSERT OR REPLACE بعمود غريب) والقيم المتفائلة تفضل (جولة 2 عالي-9).
     const local = await localColumns(tx, table);
+    // جدول مش موجود محليًا (PRAGMA بيرجع فاضي) معناها إن الجدول ده مش جزء من
+    // نسخة الجهاز: الكتابة عليه كانت بترمي خطأ وتعلّق الطابور كله في المصالحة
+    // (مراجعة ميوز، جولة 3 عالي-9). الجدول الموجود دايمًا له أعمدة.
+    if (local.size === 0) continue;
     for (const row of rows) {
       if (!row || typeof row !== 'object') continue;
       const source = row as Record<string, unknown>;
       const filtered: Record<string, unknown> = {};
       for (const [name, value] of Object.entries(source)) {
-        if (local.size === 0 || local.has(name)) filtered[name] = value;
+        if (local.has(name)) filtered[name] = value;
       }
       await upsertRow(tx, table, filtered);
     }
