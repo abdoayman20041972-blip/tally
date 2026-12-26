@@ -5,7 +5,8 @@
  * هيكل الشل (هيدر + شارة مزامنة + تنقل)، بمصدر بيانات وهمي عشان يشتغل من غير
  * سيرفر ولا قاعدة ولا جلسة. الشكل والخط والثيم والـCSS كله من التطبيق نفسه.
  *
- * الاستخدام: /visual.html?screen=products|prices&theme=light|dark&fail=1
+ * الاستخدام: /visual.html?screen=products|prices|suppliers|expenses&theme=light|dark
+ *             &fail=1 و`&sheet=void` (بيفتح ورقة سبب الإلغاء لفحص الوصول).
  */
 import { useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -28,7 +29,7 @@ type Screen = 'products' | 'prices' | 'suppliers' | 'expenses';
 const noop = () => undefined;
 
 /** شاشة كشف حساب المورد (المرحلة 5) بنفس مكوّنات الصفحة الحقيقية. */
-function SuppliersDemo() {
+function SuppliersDemo({ openVoid }: { openVoid: boolean }) {
   return (
     <div className="page">
       <section className="card">
@@ -44,7 +45,7 @@ function SuppliersDemo() {
         payments={demoPayments}
         canManage
         busy={false}
-        voidingPurchase={null}
+        voidingPurchase={openVoid ? (demoPurchases[0] ?? null) : null}
         voidingPayment={null}
         onVoidPurchase={noop}
         onVoidPayment={noop}
@@ -112,6 +113,9 @@ export function Harness() {
     : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
   const fail = params.get('fail') === '1';
+  // `sheet=void` بيفتح ورقة سبب الإلغاء عشان فحص الوصول يشمل الحوارات كمان،
+  // مش الشاشات الساكنة بس (الحوارات هي مكان أغلب مشاكل التركيز و aria).
+  const openVoid = params.get('sheet') === 'void';
   const online = useOnline();
 
   useEffect(() => {
@@ -151,7 +155,7 @@ export function Harness() {
           {screen === 'prices' ? (
             <PricesScreen source={demoPricesSource({ failSave: fail })} />
           ) : null}
-          {screen === 'suppliers' ? <SuppliersDemo /> : null}
+          {screen === 'suppliers' ? <SuppliersDemo openVoid={openVoid} /> : null}
           {screen === 'expenses' ? <ExpensesDemo /> : null}
         </main>
 
