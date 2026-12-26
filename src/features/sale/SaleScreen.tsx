@@ -29,11 +29,10 @@ import { SaleInvoiceColumn } from './SaleInvoiceColumn';
 import { SaleTabs } from './SaleTabs';
 import { SaleMobileBar } from './SaleMobileBar';
 import type { SaleSource } from './sale-source';
-import type { SaleLineRow } from '../../data/repos/sales';
 import type { ProductRow } from '../../data/repos/products';
-import { errorCodeKey } from './sale-errors';
 import { qtyForAdd } from './sale-add-qty';
 import { useSaleRev } from './use-sale-rev';
+import { useSaleActions } from './use-sale-actions';
 import { useUndoLine } from './use-undo-line';
 import { useAddLine } from './use-add-line';
 
@@ -81,19 +80,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   // الملاحظة بتتبع الفاتورة المعروضة (تبديل تبويب أو إعادة قراءة).
   useEffect(() => setNoteDraft(sale?.note ?? ''), [sale?.id, sale?.note]);
-  const handleCreate = useCallback(async () => {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const created = await source.create();
-      await reload(created.saleId);
-    } catch (error) {
-      setMessage(t(errorCodeKey(error)));
-    } finally {
-      setBusy(false);
-    }
-  }, [reload, source]);
-
   const { nextRev, bumpRev } = useSaleRev(sale);
 
   const addLine = useAddLine({
@@ -104,6 +90,24 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     refreshLines,
     setBusy,
     setMessage,
+  });
+
+  // الكتابة كلها في `useSaleActions`؛ الشاشة بتعرض وبتوصّل الأزرار بس.
+  const actions = useSaleActions({
+    source,
+    saleId,
+    sale,
+    nextRev,
+    bumpRev,
+    refreshLines,
+    reload,
+    setBusy,
+    setMessage,
+    noteDraft,
+    undo,
+    showUndo,
+    clearUndo,
+    onFinished,
   });
 
   const handleAdd = useCallback(async () => {
@@ -123,56 +127,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     await addLine(headProduct, 1);
   }, [addLine, busy, headProduct, locked]);
 
-  const handleRemove = useCallback(
-    async (line: SaleLineRow) => {
-      if (!saleId || !sale) return;
-      try {
-        await source.updateLine({ saleId, lineId: line.id, baseRev: nextRev(), removed: true });
-        bumpRev();
-        await refreshLines(saleId);
-        showUndo(line.id, line.name_snapshot);
-      } catch (error) {
-        setMessage(t(errorCodeKey(error)));
-      }
-    },
-    [bumpRev, nextRev, refreshLines, sale, saleId, showUndo, source],
-  );
-
-  const handleUndo = useCallback(async () => {
-    if (!saleId || !sale || !undo) return;
-    clearUndo();
-    try {
-      await source.updateLine({ saleId, lineId: undo.lineId, baseRev: nextRev(), removed: false });
-      bumpRev();
-      await refreshLines(saleId);
-    } catch (error) {
-      setMessage(t(errorCodeKey(error)));
-    }
-  }, [bumpRev, clearUndo, nextRev, refreshLines, sale, saleId, source, undo]);
-
-  const handleSaveNote = useCallback(async () => {
-    if (!saleId || !sale) return;
-    // مفيش تغيير؟ مفيش عملية: onBlur كان بيبعت ملاحظة كل مرة فتزيد rev (عالي-6).
-    if ((noteDraft.trim() || null) === (sale.note ?? null)) return;
-    try {
-      await source.setNote({ saleId, baseRev: nextRev(), note: noteDraft.trim() || null });
-      bumpRev();
-      await refreshLines(saleId);
-    } catch (error) {
-      setMessage(t(errorCodeKey(error)));
-    }
-  }, [bumpRev, nextRev, noteDraft, refreshLines, sale, saleId, source]);
-
-  const handleVoid = useCallback(async () => {
-    if (!saleId || !sale) return;
-    try {
-      await source.voidSale({ saleId, baseRev: nextRev(), reason: 'mistake' });
-      await reload(null);
-    } catch (error) {
-      setMessage(t(errorCodeKey(error)));
-    }
-  }, [nextRev, reload, sale, saleId, source]);
-
   if (status === 'loading') return <Loading rows={4} />;
   if (status === 'error') {
     return (
@@ -191,7 +145,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     <div className="sale">
       <header className="sale__top">
         <h1 className="sale__title">{t('saleTitle')}</h1>
-        <Button variant="secondary" onClick={() => void handleCreate()} loading={busy}>
+        <Button variant="secondary" onClick={() => void actions.create()} loading={busy}>
           {t('saleNewSale')}
         </Button>
       </header>
@@ -234,13 +188,13 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             locked={locked}
             busy={busy}
             undo={undo}
-            onRemove={(line) => void handleRemove(line)}
-            onUndo={() => void handleUndo()}
+            onRemove={(line) => void actions.remove(line)}
+            onUndo={() => void actions.undoLine()}
             note={noteDraft}
             onNote={setNoteDraft}
-            onSaveNote={() => void handleSaveNote()}
+            onSaveNote={() => void actions.saveNote()}
             total={total}
-            onVoid={() => void handleVoid()}
+            onVoid={() => void actions.voidSale()}
             onPay={() => setPayOpen(true)}
           />
         </div>
@@ -255,7 +209,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
         lines={liveLines}
         note={noteDraft}
         onNote={setNoteDraft}
-        onSaveNote={() => void handleSaveNote()}
+        onSaveNote={() => void actions.saveNote()}
         onPay={() => setPayOpen(true)}
         locked={locked}
       />
@@ -268,26 +222,11 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
           customers={customers}
           onClose={() => setPayOpen(false)}
           onConfirm={async (input) => {
-            setBusy(true);
-            try {
-              await source.finalize({
-                saleId: sale.id,
-                baseRev: nextRev(),
-                paidCash: input.paidCash,
-                customer: input.customer,
-              });
+            // الورقة بتتقفل الأول: الرسالة كانت بتختفي وراها (حرج-8).
+            await actions.finalize({ paidCash: input.paidCash, customer: input.customer }, () => {
               setPayOpen(false);
               setSheetOpen(false);
-              onFinished?.(sale.id);
-              await reload(null);
-            } catch (error) {
-              // الورقة بتتقفل الأول: الرسالة كانت بتختفي وراها (حرج-8).
-              setPayOpen(false);
-              setSheetOpen(false);
-              setMessage(t(errorCodeKey(error)));
-            } finally {
-              setBusy(false);
-            }
+            });
           }}
         />
       ) : null}
