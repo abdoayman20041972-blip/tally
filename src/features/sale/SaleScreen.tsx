@@ -155,8 +155,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   const handleSaveNote = useCallback(async () => {
     if (!saleId || !sale) return;
-    // مفيش تغيير؟ مفيش عملية: onBlur كان بيبعت set_sale_note كل مرة، فكل خروج
-    // من الخانة بيزوّد rev ويتسابق مع «إتمام» (عالي-6).
+    // مفيش تغيير؟ مفيش عملية: onBlur كان بيبعت ملاحظة كل مرة فتزيد rev (عالي-6).
     if ((noteDraft.trim() || null) === (sale.note ?? null)) return;
     try {
       await source.setNote({ saleId, baseRev: nextRev(), note: noteDraft.trim() || null });
