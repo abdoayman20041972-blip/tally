@@ -138,7 +138,11 @@ begin
     -- owner_changed — ده كاشير على جهاز تاني بيفتح فاتورته هو.
     -- الموافقة بتنفّذ: المالك هو السلطة اللي الفحص ده بيحميها، فموافقته بتحل
     -- السبب نفسه. (صف المراجعة بيسجّل اللي طالب واللي اتغيّر.)
-    if p_approved_reason is distinct from 'owner_changed'
+    -- owner_changed بيتخطى مع أي موافقة: المالك بيقرر على حالة السيرفر
+    -- الحالية، والفاتورة ممكن تكون اتستلمت في نفس اللحظة (اختبار الاستلام:
+    -- عملية منشئ معلّقة بتوافق بعد الاستلام). اللي بقى سببًا بحاله هو انحراف
+    -- السعر والنافذة وانحراف التاريخ.
+    if p_approved_reason is null
        and v_code is distinct from v_sale.owner_device_code
        and v_sale.taken_over_by is not null then
       return 'owner_changed';

@@ -40,6 +40,20 @@ update public.cashier_permissions set allowed = false
 where shop_id = 'a3333333-3333-4333-8333-333333333333'
   and action in ('edit_line_price', 'sale_open');
 
+-- عميل تاني برصيد افتتاحي 1000 ج، عشان سقف التصحيح (عالي-3) يبقى له مرجع
+-- من غير ما يغيّر نتيجة اختبار «تصحيح بدون افتتاحي» على العميل الأول.
+insert into public.customers (id, shop_id, name, credit_limit) values
+  ('f3333333-0000-4000-8000-000000000002', 'a3333333-3333-4333-8333-333333333333',
+   'سالم', 500000);
+
+insert into public.customer_ledger
+  (id, shop_id, customer_id, amount, reason, ref_id, business_date, at, note, created_by)
+values
+  ('a7000000-0000-4000-8000-000000000001', 'a3333333-3333-4333-8333-333333333333',
+   'f3333333-0000-4000-8000-000000000002', 100000, 'opening_balance', null,
+   current_date, now(), null, 'b3333333-0000-4000-8000-000000000011');
+
+
 -- فاتورة محل تاني (لازم تتكتب قبل ما ندخل دور authenticated: مفيش INSERT grant).
 insert into public.sales (id, shop_id, receipt_no, day_seq, opened_date, status, owner_device_code)
 values ('a2000000-0000-4000-8000-000000000099', 'a3333333-3333-4333-8333-333333333334',
@@ -312,19 +326,12 @@ select is(
 -- 12ب. رصيد افتتاحي 1000 ج، وتصحيح أكبر من قيمته → adjust_exceeds_opening.
 -- السقف على مجموع التصحيحات (خطة المرحلة 3، قرار 9)، والكود بقى خاصًا بالسبب
 -- بدل bad_payload العام (مراجعة جيمناي هليوم، عالي-3).
-insert into public.customer_ledger
-  (id, shop_id, customer_id, amount, reason, ref_id, business_date, at, note, created_by)
-values
-  ('a7000000-0000-4000-8000-000000000001', 'a3333333-3333-4333-8333-333333333333',
-   'f3333333-0000-4000-8000-000000000001', 100000, 'opening_balance', null,
-   current_date, now(), null, 'b3333333-0000-4000-8000-000000000011');
-
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'adjust_customer_balance',
     'op_id', 'a1000000-0000-4000-8000-000000000014',
     'adjustment_id', 'a6000000-0000-4000-8000-000000000002',
-    'customer_id', 'f3333333-0000-4000-8000-000000000001',
+    'customer_id', 'f3333333-0000-4000-8000-000000000002',
     'amount', 150000,
     'reason', 'تصحيح',
     'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD')
@@ -339,7 +346,7 @@ select is(
     'kind', 'adjust_customer_balance',
     'op_id', 'a1000000-0000-4000-8000-000000000015',
     'adjustment_id', 'a6000000-0000-4000-8000-000000000003',
-    'customer_id', 'f3333333-0000-4000-8000-000000000001',
+    'customer_id', 'f3333333-0000-4000-8000-000000000002',
     'amount', 50000,
     'reason', 'تصحيح',
     'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD')
@@ -354,7 +361,7 @@ select is(
     'kind', 'adjust_customer_balance',
     'op_id', 'a1000000-0000-4000-8000-000000000016',
     'adjustment_id', 'a6000000-0000-4000-8000-000000000004',
-    'customer_id', 'f3333333-0000-4000-8000-000000000001',
+    'customer_id', 'f3333333-0000-4000-8000-000000000002',
     'amount', 60000,
     'reason', 'تصحيح',
     'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD')
