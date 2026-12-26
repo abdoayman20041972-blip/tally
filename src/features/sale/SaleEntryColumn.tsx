@@ -19,6 +19,8 @@ export interface SaleEntryColumnProps {
   numpad: NumpadState;
   onPress: (key: NumpadKey) => void;
   onAdd: () => void;
+  /** +1 ذبح: بيضيف سطر بكمية 1 للصنف الجاهز بدل ما يختاره بس. */
+  onAddHead: () => void;
   busy: boolean;
   locked: boolean;
   headProduct: ProductRow | null;
@@ -33,6 +35,7 @@ export function SaleEntryColumn({
   numpad,
   onPress,
   onAdd,
+  onAddHead,
   busy,
   locked,
   headProduct,
@@ -62,11 +65,7 @@ export function SaleEntryColumn({
             ))
         )}
         {headProduct ? (
-          <button
-            type="button"
-            className="sale__chip sale__chip--head"
-            onClick={() => onSelect(headProduct)}
-          >
+          <button type="button" className="sale__chip sale__chip--head" onClick={() => onAddHead()}>
             {t('saleAddHead')}
           </button>
         ) : null}

@@ -35,6 +35,7 @@ import { errorCodeKey } from './sale-errors';
 import { qtyForAdd } from './sale-add-qty';
 import { useSaleRev } from './use-sale-rev';
 import { useUndoLine } from './use-undo-line';
+import { useAddLine } from './use-add-line';
 
 export interface SaleScreenProps {
   source: SaleSource;
@@ -95,36 +96,32 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   const { nextRev, bumpRev } = useSaleRev(sale);
 
+  const addLine = useAddLine({
+    source,
+    saleId,
+    nextRev,
+    bumpRev,
+    refreshLines,
+    setBusy,
+    setMessage,
+  });
+
   const handleAdd = useCallback(async () => {
-    if (!saleId || !sale || !selected) return;
+    if (!sale || !selected) return;
     const picked = qtyForAdd(mode, numpad.text, selected.unit as Unit, selected.price);
     if (!picked.ok) {
       setMessage(t(picked.error));
       return;
     }
-    const qty = picked.qty;
-    setBusy(true);
-    setMessage(null);
-    try {
-      await source.addLine({
-        saleId,
-        productId: selected.id,
-        name: selected.name,
-        unit: selected.unit as Unit,
-        qty,
-        price: selected.price,
-        originalPrice: selected.price,
-        baseRev: nextRev(),
-      });
-      bumpRev();
-      setNumpad(reset());
-      await refreshLines(saleId);
-    } catch (error) {
-      setMessage(t(errorCodeKey(error)));
-    } finally {
-      setBusy(false);
-    }
-  }, [bumpRev, mode, nextRev, numpad.text, refreshLines, sale, saleId, selected, source]);
+    await addLine(selected, picked.qty);
+    setNumpad(reset());
+  }, [addLine, mode, numpad.text, selected, setMessage]);
+
+  // +1 ذبح: الصنف الجاهز بيتضاف بكمية 1 على طول بدل ما يتحدد ويستنى لوحة الأرقام.
+  const handleAddHead = useCallback(async () => {
+    if (!headProduct || locked || busy) return;
+    await addLine(headProduct, 1);
+  }, [addLine, busy, headProduct, locked]);
 
   const handleRemove = useCallback(
     async (line: SaleLineRow) => {
@@ -230,6 +227,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             busy={busy}
             locked={locked}
             headProduct={headProduct}
+            onAddHead={() => void handleAddHead()}
           />
           <SaleInvoiceColumn
             lines={liveLines}
