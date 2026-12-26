@@ -29,6 +29,8 @@ export interface ReviewCardProps {
   onResetBase?: () => void;
   /** تاب «محسومة»: عرض بس، مفيش قرار. */
   decided?: boolean;
+  /** أسماء العملاء: البطاقة بتعرض اسم مش معرّف (جولة 2 عالي-10). */
+  customerNames?: Record<string, string>;
 }
 
 export function ReviewCard({
@@ -38,8 +40,9 @@ export function ReviewCard({
   onReject,
   onResetBase,
   decided = false,
+  customerNames,
 }: ReviewCardProps) {
-  const rows = compareReview(item);
+  const rows = compareReview(item, customerNames);
   const time = formatOperationTime(item.performedAt) ?? item.performedAt;
 
   return (

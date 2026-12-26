@@ -210,7 +210,10 @@ function compareGeneric(item: ReviewItem): ComparisonRow[] {
 }
 
 /** مقارنة قبل/بعد للبطاقة. */
-export function compareReview(item: ReviewItem): ComparisonRow[] {
+export function compareReview(
+  item: ReviewItem,
+  customerNames?: Record<string, string>,
+): ComparisonRow[] {
   if (item.kind === 'set_prices') return comparePrices(item);
   if (item.kind === 'set_credit_limit') return compareCreditLimit(item);
   if (
@@ -220,7 +223,7 @@ export function compareReview(item: ReviewItem): ComparisonRow[] {
     item.kind === 'void_collection' ||
     item.kind === 'forgive_customer_debt'
   ) {
-    return compareSalePhase4(item);
+    return compareSalePhase4(item, customerNames);
   }
   return compareGeneric(item);
 }

@@ -13,6 +13,13 @@ function saleRowOf(before: Record<string, unknown> | null): Record<string, unkno
   return row && typeof row === 'object' ? (row as Record<string, unknown>) : null;
 }
 
+/** اسم العميل من الخريطة اللي الشاشة بتبنيها، والمعرّف بديل لما الاسم مش معروف. */
+function nameCell(value: unknown, names?: Record<string, string>): FieldValue {
+  const id = typeof value === 'string' ? value : '';
+  if (id === '') return { kind: 'empty' };
+  return { kind: 'text', text: names?.[id] ?? id };
+}
+
 function moneyCell(value: unknown): FieldValue {
   if (value === null || value === undefined || value === '') return { kind: 'empty' };
   const piastres = Number(value);
@@ -23,7 +30,10 @@ function moneyCell(value: unknown): FieldValue {
  * مقارنة عمليات المرحلة 4 (بند 7): قبل/بعد بالفلوس والسطور، مش حمولة خام.
  * كانت البطاقة بتعرض `payload` كما هو، والمالك كان بيوافق على JSON (عالي-16).
  */
-export function compareSalePhase4(item: ReviewItem): ComparisonRow[] {
+export function compareSalePhase4(
+  item: ReviewItem,
+  names?: Record<string, string>,
+): ComparisonRow[] {
   const sale = saleRowOf(item.before);
   const payload = item.payload;
   const rows: ComparisonRow[] = [];
@@ -86,8 +96,8 @@ export function compareSalePhase4(item: ReviewItem): ComparisonRow[] {
       },
       {
         labelKey: 'reviewCustomer',
-        before: { kind: 'text', text: String(sale?.customer_id ?? '—') },
-        after: { kind: 'text', text: String(payload.customer_id ?? '—') },
+        before: nameCell(sale?.customer_id, names),
+        after: nameCell(payload.customer_id, names),
       },
     );
   } else {

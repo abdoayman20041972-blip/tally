@@ -29,6 +29,7 @@ import {
 } from '../../data/repos/review-queue';
 import type { ReviewItem } from '../../domain/review-ops';
 import { usePermissions } from '../permissions/usePermissions';
+import { listCustomers } from '../../data/repos/customers';
 import { ReviewList } from './ReviewList';
 import { reasonLabel } from './review-text';
 
@@ -45,6 +46,9 @@ export function ReviewPage() {
   const [note, setNote] = useState('');
   const [attempt, setAttempt] = useState(0);
   const decided = useRef(new Set<string>());
+  // أسماء العملاء لبطاقة تغيير العميل: البطاقة نفسها عرض بس، فالخريطة بتتبني
+  // هنا وتتمرر لها (جولة 2 عالي-10).
+  const [customerNames, setCustomerNames] = useState<Record<string, string>>({});
 
   const reload = useCallback(() => setAttempt((current) => current + 1), []);
 
@@ -56,6 +60,11 @@ export function ReviewPage() {
         if (!alive) return;
         const rows = shopId ? await listReviewItems(shopId, tab) : [];
         if (!alive) return;
+        if (shopId) {
+          const people = await listCustomers(shopId);
+          if (!alive) return;
+          setCustomerNames(Object.fromEntries(people.map((person) => [person.id, person.name])));
+        }
         setItems(rows.filter((row) => !decided.current.has(row.opId)));
         setLoad('ready');
       } catch {
@@ -166,6 +175,7 @@ export function ReviewPage() {
           }}
           onResetBase={(item) => void resetBase(item)}
           decided={tab === 'decided'}
+          customerNames={customerNames}
         />
       ) : null}
 

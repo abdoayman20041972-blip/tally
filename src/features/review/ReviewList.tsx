@@ -11,6 +11,7 @@ import { ReviewCard } from './ReviewCard';
 
 export interface ReviewListProps {
   items: ReviewItem[];
+  customerNames?: Record<string, string>;
   busyOpId?: string | null;
   onApprove: (item: ReviewItem) => void;
   onReject: (item: ReviewItem) => void;
@@ -27,6 +28,7 @@ export function ReviewList({
   onReject,
   onResetBase,
   decided = false,
+  customerNames,
 }: ReviewListProps) {
   if (items.length === 0) {
     return <EmptyState title={t('reviewEmptyTitle')} hint={t('reviewEmptyHint')} />;
@@ -43,6 +45,7 @@ export function ReviewList({
           onReject={() => onReject(item)}
           {...(onResetBase ? { onResetBase: () => onResetBase(item) } : {})}
           decided={decided}
+          {...(customerNames ? { customerNames } : {})}
         />
       ))}
     </>

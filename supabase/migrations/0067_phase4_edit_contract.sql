@@ -618,11 +618,12 @@ begin
     if p_role is distinct from 'owner' and v_entry.created_by is distinct from p_user then
       return 'not_collection_owner';
     end if;
+    v_approval := coalesce(current_setting('app.review_approval', true), '') = 'on';
     v_window := public.edit_window_state(p_shop, p_role, v_entry.at, v_performed, v_received);
-    if v_window = 'past_window' then
+    if v_window = 'past_window' and not v_approval then
       return 'past_window';
     end if;
-    if v_window = 'late_arrival' then
+    if v_window = 'late_arrival' and not v_approval then
       return 'late_arrival';
     end if;
     if p_role is distinct from 'owner'

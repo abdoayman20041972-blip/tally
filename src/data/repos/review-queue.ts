@@ -203,9 +203,19 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
       logError('review.settle', error);
       return result;
     }
-    // المستبدَلة بتتقفل مع قرار البديلة (السيرفر بيقفلها الآن)؛ لو لسه pending
-    // على الجهاز بنتخطاها عشان ما تفضلش شغل مفتوح للأبد (جولة 2 عالي-2).
-    if (!decision || decision.status === 'pending' || decision.state === 'superseded') continue;
+    if (!decision) continue;
+    if (decision.status === 'pending') {
+      // مستبدَلة ولسه pending (صف قديم قبل ما السيرفر يقفلها): العملية الأصلية
+      // بتتقفل كمان، وإلا `pending_ops` تفضل review والفاتورة مقفولة للأبد
+      // (مراجعة ميوز، جولة 3 عالي-2).
+      if (decision.state === 'superseded') {
+        await db.writeTransaction(async (tx: QueueTx) => {
+          await markOp(tx, op.opId, 'done', null);
+        });
+        result.approved += 1;
+      }
+      continue;
+    }
 
     if (decision.status === 'approved') {
       await db.writeTransaction(async (tx: QueueTx) => {
