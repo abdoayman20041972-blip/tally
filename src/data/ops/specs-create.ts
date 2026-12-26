@@ -41,6 +41,27 @@ const createProduct: OpSpec = {
     }
     return payload;
   },
+  targets: async () => [],
+  apply: async () => undefined,
+};
+
+const createCustomer: OpSpec = {
+  kind: 'create_customer',
+  tables: ['customers'],
+  payload: (values) => {
+    if (!nameOk(values.name)) return null;
+    if ('credit_limit' in values) return null;
+    const payload: Record<string, unknown> = { name: values.name };
+    if ('phone' in values) {
+      if (!phoneOk(values.phone)) return null;
+      payload.phone = values.phone;
+    }
+    if ('note' in values) {
+      if (!noteOk(values.note)) return null;
+      payload.note = values.note;
+    }
+    return payload;
+  },
   // العميل الجديد بياخد معرّفه من `op_id`: السيرفر بيدرجه بنفس المعرّف
   // (`execute_operation` بقى بيستخدم `p_op_id`)، فالصف المتفائل اللي بنكتبه هنا
   // هو نفسه اللي بينزل من المزامنة، والفاتورة الآجلة تقدر تشاور عليه أوفلاين.
@@ -62,27 +83,6 @@ const createProduct: OpSpec = {
   },
   dropCreated: true,
   touched: () => ['name', 'phone', 'note', 'credit_limit', 'active'],
-};
-
-const createCustomer: OpSpec = {
-  kind: 'create_customer',
-  tables: ['customers'],
-  payload: (values) => {
-    if (!nameOk(values.name)) return null;
-    if ('credit_limit' in values) return null;
-    const payload: Record<string, unknown> = { name: values.name };
-    if ('phone' in values) {
-      if (!phoneOk(values.phone)) return null;
-      payload.phone = values.phone;
-    }
-    if ('note' in values) {
-      if (!noteOk(values.note)) return null;
-      payload.note = values.note;
-    }
-    return payload;
-  },
-  targets: async () => [],
-  apply: async () => undefined,
 };
 
 /** ترتيب الأصناف: عناصر الدفعة مفتاحين بس (`product_id` و`sort`) — زي السيرفر. */
