@@ -92,6 +92,19 @@ export async function pendingOpsForSale(
     .map((row) => ({ opId: row.op_id, kind: row.kind, status: row.status }));
 }
 
+/**
+ * مدخل شاشة التعديل لأي فاتورة (بند 5): برقم الإيصال، مش من كشف العميل بس —
+ * الفاتورة النقدية أو بلا عميل مالهاش قيد `sale_credit` في الكشف فما كانش
+ * ليها مدخل خالص (مراجعة ميوز، جولة 4 عالي-6).
+ */
+export async function saleIdByReceipt(receiptNo: string): Promise<string | null> {
+  const row = await getDb().getOptional<{ id: string }>(
+    'SELECT id FROM sales WHERE receipt_no = ?',
+    [receiptNo.trim()],
+  );
+  return row?.id ?? null;
+}
+
 /** فواتير محتاجة عرض في «ملغية ومعدلة» (بند 8): كل تاب بيقرا عموده. */
 export interface AuditRow {
   id: string;

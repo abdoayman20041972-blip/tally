@@ -5,6 +5,8 @@
  * مفيش «حالة حالية بتاريخ مشتق».
  */
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Field } from '../../ui/Field';
@@ -12,7 +14,7 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { Chip } from '../../ui/Chip';
 import { t } from '../../i18n/ar';
-import { auditRows, type AuditRow } from '../../data/repos/sales';
+import { auditRows, saleIdByReceipt, type AuditRow } from '../../data/repos/sales';
 
 const TABS = [
   { id: 'voided', label: 'auditTabVoided' },
@@ -30,6 +32,19 @@ export function AuditFlagsPage() {
   const [day, setDay] = useState(today());
   const [rows, setRows] = useState<AuditRow[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [receipt, setReceipt] = useState('');
+  const [receiptProblem, setReceiptProblem] = useState(false);
+  const navigate = useNavigate();
+
+  async function openByReceipt() {
+    setReceiptProblem(false);
+    const id = await saleIdByReceipt(receipt);
+    if (id) {
+      navigate(`/invoices/${id}/edit`);
+      return;
+    }
+    setReceiptProblem(true);
+  }
 
   const load = useCallback(() => {
     setFailed(false);
@@ -52,6 +67,11 @@ export function AuditFlagsPage() {
           ))}
         </div>
         <Field label={t('auditDate')} value={day} onChange={setDay} />
+        <div className="row">
+          <Field label={t('auditReceiptNo')} value={receipt} onChange={setReceipt} />
+          <Button onClick={openByReceipt}>{t('auditOpenReceipt')}</Button>
+        </div>
+        {receiptProblem ? <p className="field__error">{t('auditReceiptNotFound')}</p> : null}
       </section>
 
       {failed ? <ErrorState title={t('auditEmpty')} onRetry={load} /> : null}
@@ -65,7 +85,9 @@ export function AuditFlagsPage() {
                 <span className="history__action">{row.receipt_no}</span>
                 <span className="history__time">{row.at ?? ''}</span>
                 <MoneyText piastres={Number(row.total)} />
-                <a className="link" href={`/invoices/${row.id}`}>
+                {/* شاشة التعديل هي اللي موجودة، مش شاشة عرض فاتورة: الرابط
+                    القديم كان ميت (مراجعة ميوز، جولة 4 عالي-6). */}
+                <a className="link" href={`/invoices/${row.id}/edit`}>
                   {t('auditOpen')}
                 </a>
               </li>

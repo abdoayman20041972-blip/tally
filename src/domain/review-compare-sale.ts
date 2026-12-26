@@ -20,10 +20,43 @@ function nameCell(value: unknown, names?: Record<string, string>): FieldValue {
   return { kind: 'text', text: names?.[id] ?? id };
 }
 
+/** صف قيد العميل من `current` بتاع بطاقات التحصيل والمسامحة. */
+function ledgerRowOf(before: Record<string, unknown> | null): Record<string, unknown> | null {
+  const tables = before?.tables as Record<string, unknown> | undefined;
+  const rows = tables?.customer_ledger;
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const row = rows[0];
+  return row && typeof row === 'object' ? (row as Record<string, unknown>) : null;
+}
+
 function moneyCell(value: unknown): FieldValue {
   if (value === null || value === undefined || value === '') return { kind: 'empty' };
   const piastres = Number(value);
   return Number.isFinite(piastres) ? { kind: 'money', piastres } : { kind: 'empty' };
+}
+
+/**
+ * الرد النقدي وقرار التسوية: الحمولات التلاتة بتحمل `settle` و`refund_amount`،
+ * وكان المالك بيعتمد ردًا نقدي مش شايف مقداره في أي بطاقة (مراجعة ميوز، جولة 4
+ * عالي-7).
+ */
+function pushRefundRows(rows: ComparisonRow[], payload: Record<string, unknown>): void {
+  const settle = typeof payload.settle === 'string' ? payload.settle : null;
+  const refund = Number(payload.refund_amount ?? 0);
+  if (settle === 'refund' || refund > 0) {
+    rows.push({
+      labelKey: 'reviewRefundCash',
+      before: { kind: 'empty' },
+      after: moneyCell(refund),
+    });
+  }
+  if (settle === 'credit') {
+    rows.push({
+      labelKey: 'reviewSettleCredit',
+      before: { kind: 'empty' },
+      after: { kind: 'text', text: 'يفضل رصيد دائن' },
+    });
+  }
 }
 
 /**
@@ -67,25 +100,46 @@ export function compareSalePhase4(
       before: openBefore === null ? { kind: 'empty' } : { kind: 'text', text: String(openBefore) },
       after: { kind: 'text', text: String(openAfter) },
     });
+    // تغيير العميل جوه التعديل كان مش باين خالص على البطاقة (مراجعة ميوز،
+    // جولة 4 عالي-7).
+    const beforeCustomer = typeof sale?.customer_id === 'string' ? sale.customer_id : null;
+    const afterCustomer = typeof payload.customer_id === 'string' ? payload.customer_id : null;
+    if (beforeCustomer !== afterCustomer) {
+      rows.push({
+        labelKey: 'reviewCustomer',
+        before: nameCell(beforeCustomer, names),
+        after: nameCell(afterCustomer, names),
+      });
+    }
+    pushRefundRows(rows, payload);
   } else if (item.kind === 'void_sale') {
     // الإلغاء: الحالة، وكام فلوس هترجع وكام هيتشال من الدفتر.
     rows.push(
       {
         labelKey: 'reviewSaleStatus',
-        before: { kind: 'text', text: 'final' },
-        after: { kind: 'text', text: 'void' },
+        before: { kind: 'text', text: 'مقفولة' },
+        after: { kind: 'text', text: 'ملغية' },
       },
       {
+        // الإجمالي بيتشال مش بيبقى صفر: عرضه صفر كان مضلل (مراجعة ميوز، جولة 4
+        // عالي-7).
         labelKey: 'reviewSaleTotal',
         before: moneyCell(sale?.total),
-        after: moneyCell(0),
+        after: { kind: 'empty' },
       },
       {
         labelKey: 'reviewSaleCredit',
         before: moneyCell(sale?.on_credit),
-        after: moneyCell(0),
+        after: { kind: 'empty' },
+      },
+      {
+        // النقدي اللي بيرجع للعميل مع الإلغاء.
+        labelKey: 'reviewRefundCash',
+        before: { kind: 'empty' },
+        after: moneyCell(sale?.paid_cash),
       },
     );
+    pushRefundRows(rows, payload);
   } else if (item.kind === 'change_customer') {
     // أرقام الفلوس بدل معرّفات UUID خام: الدين اللي بيتشال واللي بيتحط.
     rows.push(
@@ -98,6 +152,38 @@ export function compareSalePhase4(
         labelKey: 'reviewCustomer',
         before: nameCell(sale?.customer_id, names),
         after: nameCell(payload.customer_id, names),
+      },
+    );
+    pushRefundRows(rows, payload);
+  } else if (item.kind === 'void_collection') {
+    // قيد التحصيل: العميل والمبلغ من `current`، لأن الحمولة مالهاش فلوس
+    // (مراجعة ميوز، جولة 4 عالي-7).
+    const entry = ledgerRowOf(item.before);
+    rows.push(
+      {
+        labelKey: 'reviewCustomer',
+        before: nameCell(entry?.customer_id, names),
+        after: nameCell(entry?.customer_id, names),
+      },
+      {
+        labelKey: 'reviewAmount',
+        before: moneyCell(entry?.amount),
+        after: { kind: 'empty' },
+      },
+    );
+  } else if (item.kind === 'forgive_customer_debt') {
+    // المسامحة: العميل من الحمولة، والمبلغ اللي بيتشال من الدين.
+    const entry = ledgerRowOf(item.before);
+    rows.push(
+      {
+        labelKey: 'reviewCustomer',
+        before: nameCell(payload.customer_id, names),
+        after: nameCell(payload.customer_id, names),
+      },
+      {
+        labelKey: 'reviewAmount',
+        before: moneyCell(entry?.amount),
+        after: moneyCell(payload.amount),
       },
     );
   } else {

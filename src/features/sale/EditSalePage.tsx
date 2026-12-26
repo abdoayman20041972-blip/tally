@@ -116,7 +116,10 @@ export function EditSalePage() {
     receivedAt: new Date().toISOString(),
     undoMinutes,
   });
-  const locked = edit.pending || edit.reviewPending || windowState === 'past_window';
+  // الفاتورة الملغية: مفيش تعديل ولا إلغاء تاني عليها، والشاشة تقول كده بدل ما
+  // تفتح الحقول وزر الإلغاء عليها (مراجعة ميوز، جولة 4 عالي-6).
+  const saleVoid = edit.sale.sale.status === 'void';
+  const locked = saleVoid || edit.pending || edit.reviewPending || windowState === 'past_window';
   const creditAfter = parseMoneyInput(edit.creditText);
   const customerChanged = edit.customerId !== originalCustomerId;
   const balanceAfter = customerChanged
@@ -146,7 +149,8 @@ export function EditSalePage() {
         {windowState === 'past_window' ? (
           <Banner tone="danger">{t('editPastWindow')}</Banner>
         ) : null}
-        {permissions.can('void_sale') && !edit.pending ? (
+        {saleVoid ? <Banner tone="danger">{t('editSaleVoided')}</Banner> : null}
+        {permissions.can('void_sale') && !edit.pending && !saleVoid ? (
           <Button variant="danger" onClick={() => setVoidOpen(true)}>
             {t('editVoidSale')}
           </Button>
