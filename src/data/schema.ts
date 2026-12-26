@@ -8,7 +8,6 @@ const shops = new Table({
   name: column.text,
   created_at: column.text,
 });
-
 const shopMembers = new Table({
   user_id: column.text,
   shop_id: column.text,
