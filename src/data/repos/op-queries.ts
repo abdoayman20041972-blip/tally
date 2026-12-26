@@ -39,7 +39,11 @@ export async function listPendingReviews(): Promise<PendingOp[]> {
 /** حقل بيتحكم فيه قرار معلّق؟ الشاشة بتقفله لحد ما المالك يحسم. */
 export async function isFieldLocked(table: string, id: string): Promise<boolean> {
   const ops = await listReviewOps(defaultDb());
-  return ops.some((op) => op.targets.some((target) => target.table === table && target.id === id));
+  return ops.some((op: PendingOp) =>
+    op.targets.some(
+      (target: { table: string; id: string }) => target.table === table && target.id === id,
+    ),
+  );
 }
 
 export async function pendingOpCount(): Promise<number> {

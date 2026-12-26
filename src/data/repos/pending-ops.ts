@@ -1,5 +1,3 @@
-import { getDb } from '../db';
-
 /**
  * طابور العمليات على الجهاز (المرحلة 2، بند 2).
  *
@@ -48,7 +46,7 @@ export interface QueueDb extends QueueTx {
   writeTransaction<T>(work: (tx: QueueTx) => Promise<T>): Promise<T>;
 }
 
-interface OpRow {
+export interface OpRow {
   op_id: string;
   kind: string;
   performed_at: string;
@@ -164,10 +162,6 @@ export async function insertOp(
       createdAt,
     ],
   );
-}
-
-function defaultDb(): QueueDb {
-  return getDb() as unknown as QueueDb;
 }
 
 export async function listQueued(

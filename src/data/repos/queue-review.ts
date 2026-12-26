@@ -3,8 +3,8 @@
  * حد الـ300 سطر، والمنطق زي ما هو).
  */
 import { getDb } from '../db';
-import type { OpStatus, QueueTx } from './pending-ops';
-import { parseJson } from './pending-ops';
+import type { OpRow, OpStatus, PendingOp, QueueTx } from './pending-ops';
+import { parseJson, parseOp } from './pending-ops';
 
 export interface ReviewOp {
   opId: string;
