@@ -126,7 +126,7 @@ export async function insertOp(
     payload: Record<string, unknown>;
     before: Record<string, Record<string, unknown>[]>;
     targets: { table: string; id: string }[];
-    userId: string | null;
+    userId?: string | null;
   },
 ): Promise<void> {
   // ختم زمني متزايد بالبناء: عمليتان في نفس الميلي ثانية كان ترتيبهما بيقع على
@@ -160,7 +160,7 @@ export async function insertOp(
       JSON.stringify(op.payload),
       JSON.stringify(op.before),
       JSON.stringify(op.targets),
-      op.userId,
+      op.userId ?? null,
       createdAt,
     ],
   );
