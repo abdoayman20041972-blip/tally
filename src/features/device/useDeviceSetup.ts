@@ -8,7 +8,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { currentShopId } from '../../data/repos/op-log';
 import { readDeviceCode, saveDeviceCode } from '../../data/repos/device';
-import { dropLocalDevice, listDevices, registerDevice, waitForDeviceOp } from '../../data/repos/devices';
+import {
+  dropLocalDevice,
+  listDevices,
+  registerDevice,
+  waitForDeviceOp,
+} from '../../data/repos/devices';
 import { nudgeUpload } from '../../data/ops-nudge';
 import { t } from '../../i18n/ar';
 
