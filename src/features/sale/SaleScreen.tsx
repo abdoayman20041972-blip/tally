@@ -79,9 +79,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   }, [location.state]);
 
   // الملاحظة بتتبع الفاتورة المعروضة (تبديل تبويب أو إعادة قراءة).
-  useEffect(() => {
-    setNoteDraft(sale?.note ?? '');
-  }, [sale?.id, sale?.note]);
+  useEffect(() => setNoteDraft(sale?.note ?? ''), [sale?.id, sale?.note]);
   const handleCreate = useCallback(async () => {
     setBusy(true);
     setMessage(null);
@@ -157,6 +155,9 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   const handleSaveNote = useCallback(async () => {
     if (!saleId || !sale) return;
+    // مفيش تغيير؟ مفيش عملية: onBlur كان بيبعت set_sale_note كل مرة، فكل خروج
+    // من الخانة بيزوّد rev ويتسابق مع «إتمام» (عالي-6).
+    if ((noteDraft.trim() || null) === (sale.note ?? null)) return;
     try {
       await source.setNote({ saleId, baseRev: nextRev(), note: noteDraft.trim() || null });
       bumpRev();
@@ -274,7 +275,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             try {
               await source.finalize({
                 saleId: sale.id,
-                baseRev: sale.rev,
+                baseRev: nextRev(),
                 paidCash: input.paidCash,
                 customer: input.customer,
               });

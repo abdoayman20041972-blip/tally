@@ -5,7 +5,9 @@
  * مقسوم من `SaleScreen` حسب المسؤولية (قاعدة الـ300 سطر): الحالة والقراءة هنا،
  * والتفاعل والكتابة في الشاشة.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { watchSyncChanges } from '../../data/repos/sync-watch';
+import { watchReviewQueue } from '../../data/repos/review-queue';
 import { saleTotals } from '../../domain/sale';
 import type { CustomerRow } from '../../domain/customers';
 import type { SaleLineRow, SaleRow } from '../../data/repos/sales';
@@ -27,8 +29,14 @@ export function useSaleData(source: SaleSource) {
   const [lines, setLines] = useState<SaleLineRow[]>([]);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
 
+  // جيل القراءة: كل قراءة بتاخد رقمًا، والرد اللي مش بتاع آخر جيل بيتجاهل
+  // (تبديل تبويب سريع كان بيعرض أسطر التبويب الأول جوه الثاني — عالي-6).
+  const genRef = useRef(0);
+  const saleIdRef = useRef<string | null>(null);
+
   const reload = useCallback(
     async (targetId: string | null) => {
+      const gen = ++genRef.current;
       const [productRows, open, review, customerRows] = await Promise.all([
         source.listProducts(),
         source.listOpen(),
@@ -42,8 +50,10 @@ export function useSaleData(source: SaleSource) {
       setCustomers(customerRows);
       const id = targetId ?? open[0]?.id ?? null;
       setSaleId(id);
+      saleIdRef.current = id;
       if (id) {
         const [row, lineRows] = await Promise.all([source.get(id), source.lines(id)]);
+        if (gen !== genRef.current) return;
         setSale(row);
         setLines(lineRows);
       } else {
@@ -71,12 +81,26 @@ export function useSaleData(source: SaleSource) {
 
   const refreshLines = useCallback(
     async (id: string) => {
+      const gen = ++genRef.current;
       const [row, lineRows] = await Promise.all([source.get(id), source.lines(id)]);
+      // رد قديم (تبديل فاتورة، أو قراءة أقدم وصلت بعد أحدث) ما يكتبش فوق الحالة.
+      if (gen !== genRef.current || id !== saleIdRef.current) return;
       setSale(row);
       setLines(lineRows);
     },
     [source],
   );
+
+  // المزامنة والمراجعة: صف بيوصل من السيرفر (فاتورة اتقفلت، قرار اتحسم، عملية
+  // اترفضت) لازم يظهر من غير ما المستخدم يقفل الشاشة ويفتحها (عالي-6).
+  useEffect(() => {
+    const off = watchSyncChanges(() => void reload(saleIdRef.current));
+    const offReview = watchReviewQueue(() => void reload(saleIdRef.current));
+    return () => {
+      off();
+      offReview();
+    };
+  }, [reload]);
 
   // المشتقات اللي الشاشة بتعرضها: السطور غير المشالة، الإجمالي، قفل المراجعة،
   // وصنف الذبح (زر +1 ذبح بيظهر لو فيه صنف head نشط).

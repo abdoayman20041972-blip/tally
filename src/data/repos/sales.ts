@@ -174,7 +174,24 @@ export async function listSalesUnderReview(shopId: string): Promise<string[]> {
      WHERE shop_id = ? AND status = 'pending' AND sale_id IS NOT NULL`,
     [shopId],
   );
-  return rows.map((row) => row.sale_id);
+  const ids = new Set(rows.map((row) => row.sale_id));
+  // الطابور المحلي كمان: الفاتورة اللي عليها عملية في `review` أو `blocked` بتتقفل
+  // من غير ما تستنى صف المراجعة يوصل من السيرفر — وإلا كانت قابلة للتعديل وهي
+  // مستنية قرار (عالي-6).
+  const pending = await getDb().getAll<{ targets: string }>(
+    `SELECT targets FROM pending_ops WHERE status IN ('review', 'blocked')`,
+    [],
+  );
+  for (const row of pending) {
+    try {
+      for (const target of JSON.parse(row.targets) as { table?: string; id?: string }[]) {
+        if (target.table === 'sales' && target.id) ids.add(target.id);
+      }
+    } catch {
+      // صف حمولته مش JSON سليم ما يوقفش القفل: اللي في review_queue كفاية.
+    }
+  }
+  return [...ids];
 }
 
 /** فواتير اليوم للفاتورة اللي بيقراها ملخص الكاشير (بند 11). */
