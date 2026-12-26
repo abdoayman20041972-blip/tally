@@ -4,7 +4,7 @@
 -- الأرقام والقواعد من 0048 (الشكل والحدود) و0049 (فحوص الحالة) و0050 (الأثر).
 begin;
 set search_path = public, extensions;
-select plan(26);
+select plan(29);
 
 insert into public.shops (id, name) values
   ('a3333333-3333-4333-8333-333333333333', 'shop-p3'),
@@ -307,6 +307,60 @@ select is(
   )))->>'reason',
   'adjust_without_opening_balance',
   'تصحيح بدون افتتاحي → رفض'
+);
+
+-- 12ب. رصيد افتتاحي 1000 ج، وتصحيح أكبر من قيمته → adjust_exceeds_opening.
+-- السقف على مجموع التصحيحات (خطة المرحلة 3، قرار 9)، والكود بقى خاصًا بالسبب
+-- بدل bad_payload العام (مراجعة جيمناي هليوم، عالي-3).
+insert into public.customer_ledger
+  (id, shop_id, customer_id, amount, reason, ref_id, business_date, at, note, created_by)
+values
+  ('a7000000-0000-4000-8000-000000000001', 'a3333333-3333-4333-8333-333333333333',
+   'f3333333-0000-4000-8000-000000000001', 100000, 'opening_balance', null,
+   current_date, now(), null, 'b3333333-0000-4000-8000-000000000011');
+
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'adjust_customer_balance',
+    'op_id', 'a1000000-0000-4000-8000-000000000014',
+    'adjustment_id', 'a6000000-0000-4000-8000-000000000002',
+    'customer_id', 'f3333333-0000-4000-8000-000000000001',
+    'amount', 150000,
+    'reason', 'تصحيح',
+    'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD')
+  )))->>'reason',
+  'adjust_exceeds_opening',
+  'تصحيح أكبر من الافتتاحي → adjust_exceeds_opening'
+);
+
+-- 12ج. تصحيح في حدود السقف بيتنفذ: 500 ج من افتتاحي 1000 ج.
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'adjust_customer_balance',
+    'op_id', 'a1000000-0000-4000-8000-000000000015',
+    'adjustment_id', 'a6000000-0000-4000-8000-000000000003',
+    'customer_id', 'f3333333-0000-4000-8000-000000000001',
+    'amount', 50000,
+    'reason', 'تصحيح',
+    'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD')
+  )))->>'status',
+  'applied',
+  'تصحيح داخل السقف بيتنفذ'
+);
+
+-- 12د. تصحيح تاني بيكسر مجموع التصحيحات (500 + 600 > 1000) → رفض.
+select is(
+  (public.apply_operation(jsonb_build_object(
+    'kind', 'adjust_customer_balance',
+    'op_id', 'a1000000-0000-4000-8000-000000000016',
+    'adjustment_id', 'a6000000-0000-4000-8000-000000000004',
+    'customer_id', 'f3333333-0000-4000-8000-000000000001',
+    'amount', 60000,
+    'reason', 'تصحيح',
+    'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD')
+  )))->>'reason',
+  'adjust_exceeds_opening',
+  'مجموع التصحيحات أكبر من الافتتاحي → رفض'
 );
 
 -- 13. فاتورة محل تاني → sale_not_found.
