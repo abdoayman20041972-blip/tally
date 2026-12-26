@@ -240,6 +240,15 @@ select is(
 
 -- ---------- 28-29: المالك المُزال (0015: الإزالة في removed_at) ----------
 
+-- مالك تاني في نفس المحل: التريجر بيرفض إزالة آخر مالك، وإحنا عايزين نختبر
+-- المالك المُزال مش التريجر.
+insert into auth.users (id, email) values
+  ('c0000000-0000-4000-8000-000000000003', 'owner-c2@test.local');
+
+insert into public.shop_members (id, user_id, shop_id, display_name, role, active) values
+  ('c2000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000003',
+   'c1111111-1111-4111-8111-111111111111', 'مالك ج ٢', 'owner', true);
+
 update public.shop_members
    set removed_at = now()
  where id = 'c2000000-0000-4000-8000-000000000001';
