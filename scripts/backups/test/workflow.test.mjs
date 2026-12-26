@@ -98,3 +98,14 @@ test('نبض PowerSync بيفشل على أي رد مش 2xx', async () => {
   assert.match(fn, /ok: res\.ok/);
   assert.doesNotMatch(fn, /ok: true/);
 });
+
+test('التنبيه بياخد توكن الريبو العام مش توكن النسخ', async () => {
+  const yaml = await read(workflowPath);
+  const j = jobs(yaml);
+  const deadman = j.deadman;
+  assert.match(deadman, /ALERT_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/, 'deadman بلا ALERT_TOKEN');
+  assert.match(deadman, /ALERT_REPO: \$\{\{ github\.repository \}\}/);
+  const backup = j.backup;
+  const alertStep = backup.slice(backup.indexOf('Open a backup-alert issue on failure'));
+  assert.match(alertStep.split('run:')[0], /ALERT_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
+});

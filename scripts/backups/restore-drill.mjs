@@ -45,7 +45,7 @@ const PUSH_FORWARD = has('--push-forward');
 // والتحميل بيعدي بتعطيلها). على Supabase ده المسار الواقعي، ولازم يتجرّب.
 const NO_REPLICA = has('--no-replica');
 const ALLOW_NONEMPTY = has('--allow-nonempty');
-const TARGET_PROJECT_REF = get('--target-project-ref', process.env.TARGET_PROJECT_REF);
+
 
 const PGOPTIONS = '-c session_replication_role=replica';
 
@@ -86,12 +86,14 @@ async function assertTargetSafe(manifest, dumpPath) {
     throw new Error(`dump sha256 ${sha.slice(0, 12)} does not match the manifest (${String(manifest.backup.sha256_dump).slice(0, 12)})`);
   }
 
-  const expectedRef = manifest.source?.project_ref;
-  if (expectedRef && TARGET_PROJECT_REF && expectedRef !== TARGET_PROJECT_REF) {
-    throw new Error(
-      `target project ref ${TARGET_PROJECT_REF} is not the backup's source (${expectedRef})`,
-    );
-  }
+  // فحص الـref اتشال: الاستعادة بتحصل على مشروع **جديد**، فمقارنة ref الهدف
+  // بـref المصدر كانت بتقول «مطابق» أو «مختلف» بلا معنى. اللي بيحمي هنا هو
+  // إن الهدف فاضي، وإن هوية الهدف (قاعدة/سيرفر) بتتطبع قبل أي مسح.
+  const identity = await query(
+    TARGET,
+    "select current_database(), coalesce(inet_server_addr()::text, 'local')",
+    { env: { PGOPTIONS: '' } },
+  );
 
   const rows = await query(
     TARGET,
@@ -104,7 +106,9 @@ async function assertTargetSafe(manifest, dumpPath) {
       `target already has ${tables} table(s) in public: the drill truncates them. Pass --allow-nonempty only after confirming the target, or use a fresh project`,
     );
   }
-  log(`drill: target guard passed (dump sha256 ok, public tables ${tables}, ref ${TARGET_PROJECT_REF ?? 'unchecked'})`);
+  log(
+    `drill: target guard passed (dump sha256 ok, target ${identity[0]?.[0]}@${identity[0]?.[1]}, public tables ${tables}, source ref ${manifest.source?.project_ref ?? 'unknown'})`,
+  );
 }
 
 async function applyMigrations(manifest) {

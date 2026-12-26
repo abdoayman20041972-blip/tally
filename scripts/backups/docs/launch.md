@@ -26,7 +26,8 @@
 | `SUPABASE_DB_URL` | اتصال `backup_role` (Session mode + sslmode=require) | backup |
 | `SUPABASE_PROJECT_REF` | مرجع المشروع | backup (بيتسجل في المانيفست) |
 | `AGE_PUBLIC_KEY` | المفتاح العام | backup (التشفير) |
-| `BACKUP_TOKEN` | توكن صاحب المشروع بصلاحيتين على `tally-backups` بس: **Contents: Read and write** (Releases والوسوم) و**Issues: Read and write** (issue التنبيه والـdeadman). مفيش صلاحية على أي ريبو تاني | backup + prune + deadman |
+| `BACKUP_TOKEN` | توكن صاحب المشروع بصلاحيتين على `tally-backups` بس: **Contents: Read and write** (Releases والوسوم) و**Issues: Read and write**. مفيش صلاحية على أي ريبو تاني | backup + prune + deadman (قراءة النسخ) |
+| `ALERT_TOKEN` | تلقائي (`${{ secrets.GITHUB_TOKEN }}`) — بيتفتح بيه الـissue على ريبو التطبيق، لأن توكن النسخ مقصور على الريبو الخاص. الـworkflow بيعلن `issues: write` | alert + deadman |
 | `ALERT_REPO` | **مش سر**، متغير في الـworkflow: `${{ github.repository }}` — الـissue بتتفتح وتتقفل على ريبو التطبيق العام، والنسخ بتتقرا من `tally-backups`. الـlabel `backup-alert` بيتعمل تلقائيًا لو مش موجود | alert + deadman |
 | `HEALTHCHECK_URL` | رابط البينج | ping |
 | `PING_DB_URL` | اتصال `ping_role` | keepalive + deadman |

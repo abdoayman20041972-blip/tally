@@ -64,11 +64,16 @@ async function pingAges() {
 async function main() {
   const token = requireEnv('GITHUB_TOKEN');
   const repo = requireEnv('BACKUP_REPO');
-  // النسخ من الريبو الخاص، والـissue على الريبو العام اللي بيتقرا.
+  // النسخ من الريبو الخاص (BACKUP_TOKEN)، والـissue على الريبو العام اللي
+  // بيتقرا. توكن الريبو الخاص مالوش صلاحية على العام، فالتنبيه بياخد توكن
+  // الـworkflow نفسه (ALERT_TOKEN = secrets.GITHUB_TOKEN).
   const alertRepo = optionalEnv('ALERT_REPO', repo);
+  const alertToken = optionalEnv('ALERT_TOKEN') || (alertRepo === repo ? token : '');
+  if (!alertToken) throw new Error('ALERT_TOKEN is required when ALERT_REPO differs from BACKUP_REPO');
   registerSecret(token);
+  registerSecret(alertToken);
   const client = gh({ token, repo });
-  const alerts = gh({ token, repo: alertRepo });
+  const alerts = gh({ token: alertToken, repo: alertRepo });
 
   const problems = [];
   const facts = [];

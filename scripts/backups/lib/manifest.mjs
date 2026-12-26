@@ -106,8 +106,11 @@ export function compareSequences(expected, actual) {
   const got = new Map(actual.map((s) => [`${s.schema}.${s.name}`, s.last_value]));
   for (const want of expected ?? []) {
     const key = `${want.schema}.${want.name}`;
+    // قيم السيكونسات مش MVCC: القراءة بعد الـdump ممكن تشوف nextval متزامن،
+    // فالمقارنة «الهدف >= المتوقع» مش «يساوي». الفرق الحقيقي هو قيمة أقل
+    // (استعادة ناقصة) أو سيكونس ناقص.
     if (!got.has(key)) diffs.push({ sequence: key, kind: 'missing', expected: want.last_value });
-    else if (String(got.get(key)) !== String(want.last_value)) {
+    else if (BigInt(got.get(key) || '0') < BigInt(want.last_value || '0')) {
       diffs.push({ sequence: key, kind: 'value', expected: want.last_value, actual: got.get(key) });
     }
     got.delete(key);

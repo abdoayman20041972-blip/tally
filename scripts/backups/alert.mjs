@@ -9,7 +9,9 @@ import { gh } from './lib/gh.mjs';
 const LABEL = 'backup-alert';
 
 async function main() {
-  const token = process.env.GITHUB_TOKEN;
+  // التوكن هنا هو GITHUB_TOKEN بتاع الـworkflow: التنبيه بيتفتح على ريبو
+  // التطبيق نفسه، وتوكن النسخ مقصور على ريبو النسخ الخاص.
+  const token = process.env.ALERT_TOKEN || process.env.GITHUB_TOKEN;
   // التنبيه بيتفتح على ريبو التطبيق العام (اللي فيه الـworkflow)، مش على ريبو
   // النسخ الخاص — اللي بيتقرا هو اللي بيتنبه.
   const repo = process.env.ALERT_REPO || process.env.GITHUB_REPOSITORY || process.env.BACKUP_REPO;

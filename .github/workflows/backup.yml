@@ -10,7 +10,7 @@ on:
     - cron: '0 2 * * *' # كل يوم ٠٢:٠٠ UTC = ٠٤:٠٠ القاهرة
     - cron: '30 5 * * 1,4' # الاثنين والخميس: نبض PowerSync
   push:
-    branches: [main, 'phase7a/**']
+    branches: [main, 'feat/**', 'phase7a/**']
     paths:
       - 'scripts/backups/**'
       - '.github/workflows/backup.yml'
@@ -153,6 +153,7 @@ jobs:
       - name: Check the last backup and the last pings
         env:
           GITHUB_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+          ALERT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BACKUP_REPO: abdoayman20041972-blip/tally-backups
           PING_DB_URL: ${{ secrets.PING_DB_URL }}
           ALERT_REPO: ${{ github.repository }}
