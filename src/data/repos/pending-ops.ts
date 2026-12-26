@@ -206,6 +206,21 @@ export async function countPending(db: QueueTx, userId: string | null = null): P
   return row?.n ?? 0;
 }
 
+/**
+ * تحديث حمولة العملية وهي لسه في الطابور (إعادة ترقيم الفاتورة): الحمولة
+ * الجديدة بتتحفظ قبل إعادة الإرسال، فإعادة التشغيل بتكمّل بالرقم الجديد.
+ */
+export async function updateOpPayload(
+  db: QueueTx,
+  opId: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  await db.execute('UPDATE pending_ops SET payload = ? WHERE op_id = ?', [
+    JSON.stringify(payload),
+    opId,
+  ]);
+}
+
 export async function markOp(
   db: QueueTx,
   opId: string,

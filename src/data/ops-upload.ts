@@ -19,6 +19,7 @@ import { recordSyncIssue } from './sync-errors';
 import { logError } from '../infra/logger';
 import { applyReviewDecisions, blockLaterForSale, gateBlockedOps } from './op-gate';
 import { pruneOps } from './repos/op-queries';
+import { resequenceInQueue } from './ops/resequence';
 import { reconcileOp } from './ops/reconcile';
 import { readReply, type ApplyReply } from './ops/types';
 import {
@@ -45,6 +46,8 @@ export interface DrainDeps {
   db: QueueDb;
   /** نداء `apply_operation` — بيتحقن في الاختبارات. */
   call: (payload: Record<string, unknown>) => Promise<OpRpcResult>;
+  /** رقم جديد لفاتورة اتصل رقمها — بيتحقن في الاختبارات (بيقرا عدّاد الجهاز). */
+  resequence?: (op: PendingOp) => Promise<Record<string, unknown> | null>;
 }
 
 export interface DrainResult {
@@ -52,6 +55,8 @@ export interface DrainResult {
   rejected: number;
   review: number;
   failed: number;
+  /** عمليات اتاخدلها رقم جديد بدل الرفض. */
+  resequenced: number;
   remaining: number;
 }
 
@@ -96,6 +101,7 @@ export function requestDrain(deps: DrainDeps): Promise<DrainResult> {
         rejected: result.rejected + pass.rejected,
         review: result.review + pass.review,
         failed: result.failed + pass.failed,
+        resequenced: result.resequenced + pass.resequenced,
         remaining: pass.remaining,
       };
       passes += 1;
@@ -143,7 +149,14 @@ async function settle(
 }
 
 export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
-  const result: DrainResult = { applied: 0, rejected: 0, review: 0, failed: 0, remaining: 0 };
+  const result: DrainResult = {
+    applied: 0,
+    rejected: 0,
+    review: 0,
+    failed: 0,
+    resequenced: 0,
+    remaining: 0,
+  };
   // (1) قرارات المراجعة اللي نزلت من السيرفر بتتستهلك الأول: الموافقة بترجّع
   // العملية المحجوزة، والرفض بيمسح سلسلة الفاتورة.
   await applyReviewDecisions(deps.db);
@@ -217,6 +230,11 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       continue;
     }
     if (outcome === 'rejected') {
+      // تعارض رقم الفاتورة: رقم جديد ونفس العملية، بدل ما الفاتورة تتمسح محليًا.
+      if (deps.resequence && (await resequenceInQueue(deps.db, op, reason, deps.resequence))) {
+        result.resequenced += 1;
+        continue;
+      }
       // رفض `lines_diverged` بيرجّع لقطة أسطر السيرفر — بتتطبق على الجهاز.
       const rejectedReply = (reply.data ?? {}) as ApplyReply;
       await settle(

@@ -39,6 +39,7 @@ import { readInstallId } from './repos/device';
 import { getDb } from './db';
 import { GATE_TABLES } from './ops/specs';
 import { requestDrain, type DrainDeps, type OpRpcResult } from './ops-upload';
+import { resequenceOpenSale } from './repos/sale-resequence';
 import {
   clearQueueDirty,
   countPending,
@@ -275,6 +276,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
 export function defaultDrainDeps(): DrainDeps {
   return {
     db: getDb() as unknown as QueueDb,
+    resequence: resequenceOpenSale,
     call: async (payload: Record<string, unknown>): Promise<OpRpcResult> => {
       if (!supabase) throw new Error('supabase-not-configured');
       const { data, error, status } = await supabase.rpc('apply_operation', { payload });
