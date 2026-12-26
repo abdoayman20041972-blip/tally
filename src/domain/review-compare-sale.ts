@@ -139,7 +139,9 @@ export function compareSalePhase4(
     // جولة 4 عالي-7).
     const beforeCustomer = typeof sale?.customer_id === 'string' ? sale.customer_id : null;
     const afterCustomer = typeof payload.customer_id === 'string' ? payload.customer_id : null;
-    if (beforeCustomer !== afterCustomer) {
+    // من غير صف فاتورة في المرجع مفيش «قبل» نعرضه، فما نختلقش «فاضي ← اسم»
+    // (مراجعة ميوز، جولة 8).
+    if (sale && beforeCustomer !== afterCustomer) {
       rows.push({
         labelKey: 'reviewCustomer',
         before: nameCell(beforeCustomer, names),
@@ -152,7 +154,8 @@ export function compareSalePhase4(
     rows.push(
       {
         labelKey: 'reviewSaleStatus',
-        before: { kind: 'text', text: 'مقفولة' },
+        // «مقفولة» مكتوبة يدويًا كانت بتظهر حتى بلا صف فاتورة في المرجع.
+        before: sale ? { kind: 'text', text: 'مقفولة' } : { kind: 'empty' },
         after: { kind: 'text', text: 'ملغية' },
       },
       {

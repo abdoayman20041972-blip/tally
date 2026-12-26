@@ -526,7 +526,13 @@ begin
     );
   else
     v_base := v_row.payload->'base_snapshot';
-    v_current := v_row.before_snapshot;
+    -- البطاقة الجديدة بتورث أساسها من البطاقة القديمة، ولو القديمة اتخزنت بلا
+    -- أساس (بطاقات قديمة/عضو موقوف) بنبنيه من صف الدفتر بدل ما نولّد بطاقة عمياء
+    -- تانية (مراجعة ميوز، جولة 8 عالي-1).
+    v_current := coalesce(
+      v_row.before_snapshot,
+      public.ledger_card_base(v_shop, v_row.kind, v_row.payload)
+    );
     v_payload := v_row.payload;
     -- بطاقة من غير sale_id بتبني أساسها من حمولة العميل، فـrev بيتفحص رقميًا
     -- قبل التحويل، وإلا الـreset بيفشل بخطأ خام والبطاقة تفضل معلّقة

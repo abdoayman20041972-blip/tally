@@ -1725,8 +1725,14 @@ begin
                                   'queue_full', 'owner');
       return jsonb_build_object('status', 'rejected', 'reason', 'queue_full', 'op_id', v_op_id);
     end if;
-    perform public.enqueue_review(v_shop, v_user, v_op_id, coalesce(v_kind, 'unknown'),
-                                 payload, null, 'member_inactive');
+    -- عضو موقوف: البطاقة كانت بتتخزن بلا أساس خالص، فالمالك كان بيقرر على
+    -- «— / —». الأساس بيتحسب من صف الدفتر/العميل زي أي بطاقة تانية (مراجعة ميوز،
+    -- جولة 8 عالي-1).
+    perform public.enqueue_review(
+      v_shop, v_user, v_op_id, coalesce(v_kind, 'unknown'), payload,
+      public.ledger_card_base(v_shop, coalesce(v_kind, 'unknown'), payload),
+      'member_inactive'
+    );
     return jsonb_build_object('status', 'review', 'reason', 'member_inactive', 'op_id', v_op_id);
   end if;
   if v_memberships > 1 then
