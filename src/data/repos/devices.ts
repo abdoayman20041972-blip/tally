@@ -20,10 +20,11 @@ export async function listDevices(shopId: string): Promise<DeviceRow[]> {
   );
 }
 
-/** تسجيل جهاز بكود بيع (A1…) — الاسم افتراضي «جهاز المحل». */
-export async function registerDevice(code: string, name: string): Promise<void> {
+/** تسجيل جهاز بكود بيع (A1…) — الاسم افتراضي «جهاز المحل». بيرجّع معرّف الصف. */
+export async function registerDevice(code: string, name: string): Promise<string> {
   const db = getDb();
   const userId = await currentUserId();
+  const deviceId = crypto.randomUUID();
   await db.writeTransaction(async (tx) => {
     const shop = await tx.getOptional<{ shop_id: string }>(
       'SELECT shop_id FROM shop_members WHERE user_id = ? AND active = 1 LIMIT 1',
@@ -33,7 +34,8 @@ export async function registerDevice(code: string, name: string): Promise<void> 
     await tx.execute(
       `INSERT INTO devices (id, shop_id, code, name, created_at, created_by)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [crypto.randomUUID(), shop.shop_id, code, name, new Date().toISOString(), userId],
+      [deviceId, shop.shop_id, code, name, new Date().toISOString(), userId],
     );
   });
+  return deviceId;
 }
