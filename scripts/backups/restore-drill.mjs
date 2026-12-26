@@ -10,7 +10,7 @@
 //
 // نسخة العميل (pg_dump/pg_restore) لازم تكون نفس الـmajor بتاع السيرفر: أرشيف
 // pg_dump 17 فيه `SET transaction_timeout`، وسيرفر 16 بيرفضه. في الـworkflow
-// بنثبّت postgresql-client-16 صراحةً.
+// بنقرا الـmajor من العميل المثبّت ونشغّل صورة postgres بنفسه، مش رقم ثابت.
 //
 // ليه كل أمر استعادة بيتنفذ بـPGOPTIONS="-c session_replication_role=replica":
 // السكيما بتيجي من الترحيلات، يعني التريجرز موجودة أثناء التحميل. من غير كده
