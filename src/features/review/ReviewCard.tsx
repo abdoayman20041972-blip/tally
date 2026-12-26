@@ -25,10 +25,24 @@ export interface ReviewCardProps {
   busy?: boolean;
   onApprove: () => void;
   onReject: () => void;
+  /** إعادة تأسيس الأساس (البطاقة اللي أساسها اتغير). */
+  onResetBase?: () => void;
+  /** تاب «محسومة»: عرض بس، مفيش قرار. */
+  decided?: boolean;
+  /** أسماء العملاء: البطاقة بتعرض اسم مش معرّف (جولة 2 عالي-10). */
+  customerNames?: Record<string, string>;
 }
 
-export function ReviewCard({ item, busy = false, onApprove, onReject }: ReviewCardProps) {
-  const rows = compareReview(item);
+export function ReviewCard({
+  item,
+  busy = false,
+  onApprove,
+  onReject,
+  onResetBase,
+  decided = false,
+  customerNames,
+}: ReviewCardProps) {
+  const rows = compareReview(item, customerNames);
   const time = formatOperationTime(item.performedAt) ?? item.performedAt;
 
   return (
@@ -78,14 +92,29 @@ export function ReviewCard({ item, busy = false, onApprove, onReject }: ReviewCa
         </div>
       ) : null}
 
-      <div className="row">
-        <Button onClick={onApprove} loading={busy}>
-          {t('reviewApprove')}
-        </Button>
-        <Button variant="danger" onClick={onReject} disabled={busy}>
-          {t('reviewReject')}
-        </Button>
-      </div>
+      {item.state === 'stale' && onResetBase ? (
+        <p className="muted">{t('reviewStaleHint')}</p>
+      ) : null}
+
+      {decided ? (
+        <p className="muted">
+          {t('reviewDecidedAt')}: {item.decidedAt ?? ''} — {item.note ?? ''}
+        </p>
+      ) : (
+        <div className="row">
+          <Button onClick={onApprove} loading={busy} disabled={item.state === 'stale'}>
+            {t('reviewApprove')}
+          </Button>
+          <Button variant="danger" onClick={onReject} disabled={busy}>
+            {t('reviewReject')}
+          </Button>
+          {item.state === 'stale' && onResetBase ? (
+            <Button variant="ghost" onClick={onResetBase} disabled={busy}>
+              {t('reviewResetBase')}
+            </Button>
+          ) : null}
+        </div>
+      )}
     </section>
   );
 }

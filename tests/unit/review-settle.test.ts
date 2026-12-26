@@ -195,6 +195,46 @@ describe('قفل عمليات المراجعة بعد قرار المالك', ()
     expect(data.products[0]?.price).toBe(12000);
   });
 
+  it('صف مستبدَل لسه معلّق ما بيتقفلش done قبل ما البديلة تتحسم', async () => {
+    // قفله done هنا كان بيضيّع قرار الرفض ويحلّ قفل الفاتورة والبديلة معلّقة
+    // (مراجعة ميوز، جولة 4 عالي-3).
+    const data = store();
+    data.review_queue[0]!.status = 'pending';
+    data.review_queue[0]!.state = 'superseded';
+
+    const result = await settleReviewDecisions({ db: fakeDb(data) });
+
+    expect(result).toEqual({ approved: 0, rejected: 0 });
+    expect(data.pending_ops[0]?.status).toBe('review');
+    expect(listFailedUploads()).toHaveLength(0);
+  });
+
+  it('صف مستبدَل محسوم بالرفض بيقفل العملية بسبب مفهوم مش بمعرّف خام', async () => {
+    // السيرفر بيقفل الأصلية بنوتة `superseded_by:<uuid>`؛ عرضها كما هي كان
+    // بيوري للكاشير uuid في «فشل رفعه» (مراجعة ميوز، جولة 3 عالي-2).
+    const data = store();
+    data.review_queue[0]!.status = 'rejected';
+    data.review_queue[0]!.state = 'superseded';
+    data.review_queue[0]!.decision_note = 'superseded_by:9f1c2b7e-0000-4000-8000-000000000001';
+
+    const result = await settleReviewDecisions({ db: fakeDb(data) });
+
+    expect(result).toEqual({ approved: 0, rejected: 1 });
+    expect(data.pending_ops[0]?.status).toBe('rejected');
+    expect(listFailedUploads()[0]?.message).toBe('superseded');
+  });
+
+  it('صف مستبدَل محسوم بالموافقة بيقفل العملية done', async () => {
+    const data = store();
+    data.review_queue[0]!.status = 'approved';
+    data.review_queue[0]!.state = 'superseded';
+
+    const result = await settleReviewDecisions({ db: fakeDb(data) });
+
+    expect(result).toEqual({ approved: 1, rejected: 0 });
+    expect(data.pending_ops[0]?.status).toBe('done');
+  });
+
   it('لقطة قديمة ما بتمسحش سعر أحدث نزل بالمزامنة بعد المراجعة', async () => {
     // المالك غيّر السعر على اللابتوب بعد ما العملية دخلت المراجعة: المحلي 130،
     // واللقطة 125. الرفض ما يرجعش 125 (مراجعة ميوز، عالي-2).

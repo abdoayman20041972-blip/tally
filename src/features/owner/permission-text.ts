@@ -1,4 +1,4 @@
-/** ربط مفتاح الصلاحية بمفتاح النص في i18n (19 مفتاح، خطة 7.4). */
+/** ربط مفتاح الصلاحية بمفتاح النص في i18n (21 مفتاح: 19 + مفتاحين المرحلة 4). */
 import type { Messages } from '../../i18n/ar';
 
 export type TextKey = keyof Messages;
@@ -22,6 +22,9 @@ const KEYS: Record<string, string> = {
   stock_count: 'permStockCount',
   full_daily_summary: 'permFullDailySummary',
   monthly_report: 'permMonthlyReport',
+  // المرحلة 4 (0076).
+  change_customer: 'permChangeCustomer',
+  refund_customer_credit: 'permRefundCustomerCredit',
 };
 
 export function permissionLabelKey(action: string): TextKey {

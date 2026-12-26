@@ -37,6 +37,8 @@ export interface CustomersViewProps {
   onCreditLimit: (row: CustomerRow) => void;
   onOpeningBalance: (row: CustomerRow) => void;
   onCancelOpeningBalance: (row: CustomerRow) => void;
+  onHistory: (row: CustomerRow) => void;
+  onForgive: ((row: CustomerRow) => void) | null;
 }
 
 export function CustomersView(props: CustomersViewProps) {
@@ -102,6 +104,8 @@ export function CustomersView(props: CustomersViewProps) {
             onCreditLimit={props.onCreditLimit}
             onOpeningBalance={props.onOpeningBalance}
             onCancelOpeningBalance={props.onCancelOpeningBalance}
+            onHistory={props.onHistory}
+            onForgive={props.onForgive}
           />
         </section>
       ) : null}

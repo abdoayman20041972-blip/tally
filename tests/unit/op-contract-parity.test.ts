@@ -13,8 +13,12 @@ import * as limits from '../../src/data/ops/limits';
  * بالمرآة (`src/data/ops/`)، فأي نوع أو مفتاح بيتغيّر في ناحية لوحده بيرجع أحمر
  * هنا بدل ما يظهر على الجهاز كرفض من السيرفر بعد ما القيمة المتفائلة اتكتبت.
  */
-/** عقد العمليات موزّع على ترحيلين: 0031 (الأنواع الخمسة عشر) و0033 (الإلغاء). */
-const CONTRACT_FILES = ['0031_phase2_operations.sql', '0033_cancel_opening_balance.sql'];
+/** عقد العمليات موزّع على تلات ترحيلات: 0031 (الأنواع الخمسة عشر) و0033 (الإلغاء) و0076 (المرحلة 4). */
+const CONTRACT_FILES = [
+  '0031_phase2_operations.sql',
+  '0033_cancel_opening_balance.sql',
+  '0076_phase4_edit_contract.sql',
+];
 const sql = CONTRACT_FILES.map((file) =>
   fs.readFileSync(path.resolve('supabase/migrations', file), 'utf8'),
 ).join('\n');
@@ -53,6 +57,82 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
     note: 'رصيد افتتاحي',
   },
   cancel_opening_balance: { customer_id: 'c1', ledger_id: 'l1' },
+  // المرحلة 4 (0076).
+  edit_sale: {
+    saleId: 's1',
+    deviceCode: 'A1',
+    baseRev: 0,
+    baseSnapshot: {
+      rev: 0,
+      total: 10000,
+      paid_cash: 0,
+      on_credit: 10000,
+      customer_id: 'c1',
+      lines_digest: 'x',
+    },
+    lines: [
+      {
+        lineId: 'l1',
+        productId: 'p1',
+        qty: 1000,
+        unit: 'kg',
+        price: 10000,
+        originalPrice: 10000,
+        removed: false,
+      },
+    ],
+    total: 10000,
+    customerId: 'c1',
+    paidCash: 0,
+    onCredit: 10000,
+    settle: 'credit',
+    refundAmount: 0,
+    reason: null,
+    dependsOn: [],
+  },
+  void_sale: {
+    saleId: 's1',
+    deviceCode: 'A1',
+    baseRev: 0,
+    baseSnapshot: {
+      rev: 0,
+      total: 10000,
+      paid_cash: 0,
+      on_credit: 10000,
+      customer_id: 'c1',
+      lines_digest: 'x',
+    },
+    settle: 'credit',
+    refundAmount: 0,
+    reason: null,
+    dependsOn: [],
+  },
+  void_collection: { entryId: 'l1', deviceCode: 'A1', reason: null, dependsOn: [] },
+  change_customer: {
+    saleId: 's1',
+    deviceCode: 'A1',
+    baseRev: 0,
+    baseSnapshot: {
+      rev: 0,
+      total: 10000,
+      paid_cash: 0,
+      on_credit: 10000,
+      customer_id: 'c1',
+      lines_digest: 'x',
+    },
+    customerId: 'c2',
+    settle: 'credit',
+    refundAmount: 0,
+    reason: null,
+    dependsOn: [],
+  },
+  forgive_customer_debt: {
+    customerId: 'c1',
+    amount: 2000,
+    reason: 'خطأ في الحساب',
+    deviceCode: 'A1',
+    dependsOn: [],
+  },
   set_cashier_permission: { action: 'daily_prices', allowed: true },
   set_member_log_access: { member_id: 'm1', allowed: false },
   update_setting: { key: 'shop_name', value: { text: 'المحل' } },
@@ -81,7 +161,7 @@ function clientKeys(kind: string): string[] {
   return Object.keys(built).filter((key) => !['op_id', 'kind', 'performed_at'].includes(key));
 }
 
-const i18nSource = ['ar.ts', 'ar-phase1.ts', 'ar-phase2.ts']
+const i18nSource = ['ar.ts', 'ar-phase1.ts', 'ar-phase2.ts', 'ar-phase4.ts']
   .map((file) => fs.readFileSync(path.resolve('src/i18n', file), 'utf8'))
   .join('\n');
 
@@ -96,10 +176,10 @@ describe('مرآة عقد 0031 + 0033', () => {
   const kinds = [...keys.keys()];
   const whitelist = [...new Set(serverKinds())];
 
-  it('0031 بتقبل 15 نوع في قايمة `validate_operation`، والعقد كله 16', () => {
+  it('0031 بتقبل 15 نوع في قايمة `validate_operation`، والعقد كله 21', () => {
     expect(whitelist).toHaveLength(15);
-    expect(kinds).toHaveLength(16);
-    expect(keys.size).toBe(16);
+    expect(kinds).toHaveLength(21);
+    expect(keys.size).toBe(21);
     // النوع الجديد مالوش مسار في `validate_operation` (بيتحقق في 0033)، فقايمة
     // 0031 لازم تفضل 15 ومتكونش فيه لخبطة بين الملفين.
     expect(whitelist).not.toContain('cancel_opening_balance');

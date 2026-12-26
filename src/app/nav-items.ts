@@ -45,6 +45,9 @@ export const NAV_MORE: NavItemSpec[] = [
   // «تجربة المزامنة» للمالك بس (24 ديسمبر): سطح اختبار فيه المسح القسري
   // وإعادة تحميل الجهاز والدخول بحساب تاني — مش شاشة محل للكاشير.
   { to: '/poc', labelKey: 'navPoc', visibility: { kind: 'owner' } },
+  // «ملغية ومعدلة» (المرحلة 4، بند 8): كل دور بيشوف اللي مسموح له على السيرفر،
+  // والكاشير بيفتحه للفواتير اللي عنده صلاحية تاريخها.
+  { to: '/audit', labelKey: 'navAudit', visibility: { kind: 'session' } },
   { to: '/logs', labelKey: 'logsTitle', visibility: { kind: 'session' } },
 ];
 

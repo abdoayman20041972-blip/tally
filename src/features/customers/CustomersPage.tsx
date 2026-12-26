@@ -6,6 +6,7 @@
 import { useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Dialog } from '../../ui/Dialog';
+import { Sheet } from '../../ui/Sheet';
 import { Loading } from '../../ui/Loading';
 import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
@@ -27,6 +28,8 @@ import {
 } from '../../data/repos/customers';
 import { cancelOpeningBalance, recordOpeningBalance } from '../../data/repos/customer-opening';
 import { CustomersView } from './CustomersView';
+import { CustomerHistory } from './CustomerHistory';
+import { ForgiveSheet } from './ForgiveSheet';
 import { CustomerForm, type CustomerFormValues } from './CustomerForm';
 import { CreditLimitSheet } from './CreditLimitSheet';
 import { OpeningBalanceSheet, type OpeningBalanceValues } from './OpeningBalanceSheet';
@@ -41,6 +44,9 @@ export function CustomersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerRow | null>(null);
   const [stopping, setStopping] = useState<CustomerRow | null>(null);
+  // المرحلة 4: كشف العميل (بند 8) ومسامحة الدين (بند 11).
+  const [historyRow, setHistoryRow] = useState<CustomerRow | null>(null);
+  const [forgiveRow, setForgiveRow] = useState<CustomerRow | null>(null);
   const [limitRow, setLimitRow] = useState<CustomerRow | null>(null);
   const [openingRow, setOpeningRow] = useState<CustomerRow | null>(null);
   const [cancelling, setCancelling] = useState<CustomerRow | null>(null);
@@ -98,6 +104,8 @@ export function CustomersPage() {
         onCreditLimit={(row) => setLimitRow(row)}
         onOpeningBalance={(row) => setOpeningRow(row)}
         onCancelOpeningBalance={(row) => setCancelling(row)}
+        onHistory={(row) => setHistoryRow(row)}
+        onForgive={isOwner ? (row) => setForgiveRow(row) : null}
       />
 
       <CustomerForm
@@ -248,6 +256,33 @@ export function CustomersPage() {
           );
         }}
       />
+      <Sheet
+        open={historyRow !== null}
+        title={t('customerHistoryTitle')}
+        onClose={() => setHistoryRow(null)}
+      >
+        {historyRow ? (
+          <CustomerHistory
+            customerId={historyRow.id}
+            deviceCode={null}
+            canVoidCollection={isOwner || permissions.can('void_collection')}
+          />
+        ) : null}
+      </Sheet>
+
+      {forgiveRow ? (
+        <ForgiveSheet
+          customerId={forgiveRow.id}
+          balance={Number(forgiveRow.balance)}
+          deviceCode={null}
+          open
+          onClose={() => setForgiveRow(null)}
+          onDone={() => {
+            setForgiveRow(null);
+            data.reload();
+          }}
+        />
+      ) : null}
     </>
   );
 }

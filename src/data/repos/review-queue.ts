@@ -31,6 +31,8 @@ interface ReviewRow {
   performed_at: string | null;
   reason: string | null;
   status: string;
+  state: string | null;
+  decided_at: string | null;
   decision_note: string | null;
 }
 
@@ -53,6 +55,8 @@ function toItem(row: ReviewRow): ReviewItem {
     reason: row.reason ?? '',
     byName: row.by_name,
     performedAt: row.performed_at ?? '',
+    state: row.state ?? 'open',
+    decidedAt: row.decided_at ?? null,
     note: row.decision_note,
     payload: parseJson(row.payload) ?? {},
     before: parseJson(row.before_snapshot),
@@ -64,16 +68,57 @@ function toItem(row: ReviewRow): ReviewItem {
  * الاسم من `shop_members` بنفس طريقة سجل العمليات (0028).
  */
 export async function listPendingReviewItems(shopId: string): Promise<ReviewItem[]> {
+  return listReviewItems(shopId, 'pending');
+}
+
+/**
+ * بطاقات المراجعة بحالتها (بند 7): «مستنية» = status pending (سواء state
+ * open أو stale)، و«محسومة» = approved/rejected.
+ */
+export async function listReviewItems(
+  shopId: string,
+  filter: 'pending' | 'decided',
+): Promise<ReviewItem[]> {
+  // البطاقة المستبدَلة (superseded) مش شغل مفتوح: بعد إعادة تأسيس الأساس بتظهر
+  // بطاقة جديدة، والقديمة كانت بتظهر جنبها وتفضل معلقة (مراجعة ميوز، عالي-14).
+  const where =
+    filter === 'pending'
+      ? "r.status = 'pending' AND r.state <> 'superseded'"
+      : "r.status <> 'pending' OR r.state = 'superseded'";
   const rows = await getDb().getAll<ReviewRow>(
     `SELECT r.op_id, r.kind, r.payload, r.before_snapshot, r."by", r.performed_at,
-            r.reason, r.status, r.decision_note, m.display_name AS by_name
+            r.reason, r.status, r.state, r.decision_note, r.decided_at,
+            m.display_name AS by_name
        FROM review_queue r
        LEFT JOIN shop_members m ON m.user_id = r."by" AND m.shop_id = r.shop_id
-      WHERE r.shop_id = ? AND r.status = 'pending'
-      ORDER BY r.performed_at`,
+      WHERE r.shop_id = ? AND ` +
+      where +
+      `
+      ORDER BY r.performed_at DESC`,
     [shopId],
   );
   return rows.map(toItem);
+}
+
+/**
+ * «إعادة تأسيس الأساس» (بند 7): المالك بس، على بطاقة stale. السيرفر بيقرا
+ * الأساس من جديد ويولّد محاولة جديدة مربوطة بالقديمة.
+ */
+export async function resetReviewBase(opId: string): Promise<DecisionReply> {
+  if (!supabase) return { ok: false, reason: 'no_client' };
+  try {
+    const { data, error, status } = await supabase.rpc('reset_review_base', { p_op_id: opId });
+    if (error) {
+      logError('review.reset', error);
+      return { ok: false, reason: status ? 'request_failed' : 'offline' };
+    }
+    const reply = (data ?? null) as { status?: string; reason?: string } | null;
+    if (reply?.status === 'reset') return { ok: true, reason: '' };
+    return { ok: false, reason: reply?.reason ?? 'unknown' };
+  } catch (error) {
+    logError('review.reset', error);
+    return { ok: false, reason: navigator.onLine ? 'request_failed' : 'offline' };
+  }
 }
 
 export type ReviewDecision = 'approve' | 'reject';
@@ -118,12 +163,14 @@ export async function decideReview(
 
 interface DecisionRow {
   status: string;
+  state: string | null;
   decision_note: string | null;
   reason: string | null;
   before_snapshot: string | null;
 }
 
-const DECISION_SQL = `SELECT status, decision_note, reason, before_snapshot FROM review_queue WHERE op_id = ?`;
+const DECISION_SQL = `SELECT status, state, decision_note, reason, before_snapshot
+  FROM review_queue WHERE op_id = ?`;
 
 export interface SettleResult {
   approved: number;
@@ -156,7 +203,14 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
       logError('review.settle', error);
       return result;
     }
-    if (!decision || decision.status === 'pending') continue;
+    if (!decision) continue;
+    if (decision.status === 'pending') {
+      // مستبدَلة ولسه pending معناها البديلة لسه ما اتحسمتش: قفلها `done` هنا
+      // بيضيّع قرار الرفض لو البديلة اترفضت بعد كده، وبيفك قفل الفاتورة والتعديل
+      // وهي معلّقة. السيرفر بيقفلها في كل مساراته، فنسيبها لحد ما يقفلها
+      // (مراجعة ميوز، جولة 4 عالي-3).
+      continue;
+    }
 
     if (decision.status === 'approved') {
       await db.writeTransaction(async (tx: QueueTx) => {
@@ -166,7 +220,10 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
       continue;
     }
 
-    const reason = decision.decision_note ?? decision.reason ?? 'rejected';
+    const rawNote = decision.decision_note ?? decision.reason ?? 'rejected';
+    // ملاحظة السيرفر للصفوف المستبدَلة هي `superseded_by:<uuid>`؛ عرضها للكاشير
+    // كما هي كان بيوري معرّف خام في «فشل رفعه» (مراجعة ميوز، جولة 3 عالي-2).
+    const reason = rawNote.startsWith('superseded_by:') ? 'superseded' : rawNote;
     // لقطة السيرفر حقيقة وقت التعارض، مش وقت القرار: لو حد غيّر القيمة تاني
     // (جهاز تاني) بعد ما العملية دخلت المراجعة، الصف المحلي بقى أحدث من اللقطة،
     // وإرجاع اللقطة بيمسح التغيير الجديد (مراجعة ميوز، عالي-2).
@@ -213,7 +270,7 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
 /** عدد صفوف المراجعة المعلّقة على الجهاز — بما فيها اللي جاية من جهاز تاني. */
 export async function countPendingReviewItems(): Promise<number> {
   const row = await getDb().getOptional<{ n: number }>(
-    `SELECT count(*) AS n FROM review_queue WHERE status = 'pending'`,
+    `SELECT count(*) AS n FROM review_queue WHERE status = 'pending' AND state <> 'superseded'`,
     [],
   );
   return row?.n ?? 0;
