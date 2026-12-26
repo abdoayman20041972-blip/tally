@@ -58,17 +58,38 @@ export function compareSalePhase4(item: ReviewItem): ComparisonRow[] {
       after: { kind: 'text', text: String(openAfter) },
     });
   } else if (item.kind === 'void_sale') {
-    rows.push({
-      labelKey: 'reviewSaleStatus',
-      before: { kind: 'text', text: 'final' },
-      after: { kind: 'text', text: 'void' },
-    });
+    // الإلغاء: الحالة، وكام فلوس هترجع وكام هيتشال من الدفتر.
+    rows.push(
+      {
+        labelKey: 'reviewSaleStatus',
+        before: { kind: 'text', text: 'final' },
+        after: { kind: 'text', text: 'void' },
+      },
+      {
+        labelKey: 'reviewSaleTotal',
+        before: moneyCell(sale?.total),
+        after: moneyCell(0),
+      },
+      {
+        labelKey: 'reviewSaleCredit',
+        before: moneyCell(sale?.on_credit),
+        after: moneyCell(0),
+      },
+    );
   } else if (item.kind === 'change_customer') {
-    rows.push({
-      labelKey: 'reviewCustomer',
-      before: { kind: 'text', text: String(sale?.customer_id ?? '—') },
-      after: { kind: 'text', text: String(payload.customer_id ?? '—') },
-    });
+    // أرقام الفلوس بدل معرّفات UUID خام: الدين اللي بيتشال واللي بيتحط.
+    rows.push(
+      {
+        labelKey: 'reviewSaleCredit',
+        before: moneyCell(sale?.on_credit),
+        after: moneyCell(sale?.on_credit),
+      },
+      {
+        labelKey: 'reviewCustomer',
+        before: { kind: 'text', text: String(sale?.customer_id ?? '—') },
+        after: { kind: 'text', text: String(payload.customer_id ?? '—') },
+      },
+    );
   } else {
     rows.push({
       labelKey: 'reviewAmount',
