@@ -119,19 +119,19 @@ export function useSaleActions(input: SaleActionsInput) {
   );
 
   /**
-   * عميل سريع: `create_customer` مالوش صف محلي (السيرفر هو اللي بيولّد المعرّف)،
-   * فبيرجع `true` بمجرد ما العملية تتحفظ في الطابور، والعميل بيظهر في القايمة
-   * «لسه ما اترفعش» لحد ما ينزل من المزامنة.
+   * عميل سريع أوفلاين: معرّف العميل هو `op_id`، فالصف المتفائل على الجهاز هو
+   * نفسه اللي بينزل من المزامنة، والفاتورة الآجلة تقدر تشاور عليه في نفس
+   * اللحظة. بيرجع المعرّف عشان الشاشة تربطه بالفاتورة على طول.
    */
   const createCustomer = useCallback(
-    async (values: { name: string; phone: string | null }): Promise<boolean> => {
+    async (values: { name: string; phone: string | null }): Promise<string | null> => {
       try {
-        await source.createCustomer(values);
+        const customerId = await source.createCustomer(values);
         await reload(saleId);
-        return true;
+        return customerId;
       } catch (error) {
         setMessage(t(errorCodeKey(error)));
-        return false;
+        return null;
       }
     },
     [reload, saleId, setMessage, source],

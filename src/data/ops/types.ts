@@ -30,9 +30,9 @@ export interface OpSpec {
   /** حمولة السيرفر بدون `op_id` و`performed_at` (الاتنين بيتحطوا في البوابة). */
   payload(values: OpValues): Record<string, unknown> | null;
   /** الصفوف اللي هتتلمس. نوع من غير صفوف = حمولة بس، الصف بييجي من المزامنة. */
-  targets(tx: OpTx, values: OpValues): Promise<OpTarget[]>;
+  targets(tx: OpTx, values: OpValues, opId?: string): Promise<OpTarget[]>;
   /** الكتابة المتفائلة. نوع بدون صفوف = مفيش كتابة محلية. */
-  apply(tx: OpTx, values: OpValues, targets: OpTarget[]): Promise<void>;
+  apply(tx: OpTx, values: OpValues, targets: OpTarget[], opId?: string): Promise<void>;
   /** تطبيق `current` اللي السيرفر بيرجّعه مع `review` (شكله مختلف لكل نوع). */
   restoreCurrent?(tx: OpTx, current: Record<string, unknown>, targets: OpTarget[]): Promise<void>;
   /**

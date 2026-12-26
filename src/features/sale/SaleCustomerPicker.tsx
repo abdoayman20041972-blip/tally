@@ -23,7 +23,8 @@ export interface SaleCustomerPickerProps {
   busy: boolean;
   onClose: () => void;
   onPick: (customerId: string | null) => void;
-  onCreate: (input: { name: string; phone: string | null }) => Promise<boolean>;
+  /** بيرجع معرّف العميل الجديد (وهو `op_id`)، أو `null` لو فشل. */
+  onCreate: (input: { name: string; phone: string | null }) => Promise<string | null>;
 }
 
 function matches(row: { name: string; phone: string | null }, query: string): boolean {
@@ -65,11 +66,13 @@ export function SaleCustomerPicker({
     }
     setAdding(true);
     setProblem(null);
-    const ok = await onCreate({ name: trimmed, phone: phone.trim() || null });
+    const customerId = await onCreate({ name: trimmed, phone: phone.trim() || null });
     setAdding(false);
-    if (ok) {
+    if (customerId) {
       setName('');
       setPhone('');
+      // العميل الجديد بيتفتح على الفاتورة على طول: ده اللي الكاشير كان بيعمله.
+      onPick(customerId);
     }
   }
 

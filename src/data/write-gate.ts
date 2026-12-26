@@ -91,7 +91,7 @@ export async function submitOp(
   if (payloadBytes(full) > PAYLOAD_MAX_BYTES) throw new GateError(`payload-too-large:${kind}`);
 
   const targets = await db.writeTransaction(async (tx) => {
-    const rows = await spec.targets(tx, values);
+    const rows = await spec.targets(tx, values, opId);
     const before = await snapshot(tx, rows);
     await insertOp(tx, {
       opId,
@@ -102,7 +102,7 @@ export async function submitOp(
       targets: rows,
       userId,
     });
-    await spec.apply(tx, values, rows);
+    await spec.apply(tx, values, rows, opId);
     return rows;
   });
 

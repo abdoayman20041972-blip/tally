@@ -25,3 +25,4 @@
 - `0071_phase3_review_highs_precheck`: سقف التصحيح بنص الخطة، وسبب الموافقة بدل «موافق على الكل»، و`line_not_found` لتعديل سطر مش موجود.
 - `0072_phase3_review_highs_apply`: سقف وقفل العضو الموقوف، وقفل تصحيح الرصيد لكل (محل، عميل).
 - `0073_phase3_review_highs_execute`: تعديل السطر ما يرجّعش المشال، و`price_overridden` بيتحدّث.
+- `0074_phase3_customer_client_id`: `create_customer` بيدرج العميل بمعرّف العملية بدل `gen_random_uuid()`، فالجهاز بيكتب الصف المتفائل بنفس المعرّف ويقدر يربط عميل جديد بفاتورة آجلة أوفلاين.
