@@ -2,7 +2,7 @@
  * أنواع المرحلة 4 على البوابة (بند 1 و2): تعديل فاتورة، إلغاء فاتورة، إلغاء
  * تحصيل، تغيير عميل، مسامحة دين.
  *
- * العقد الملزم في `supabase/migrations/0067_phase4_edit_contract.sql`، والمفاتيح
+ * العقد الملزم في `supabase/migrations/0076_phase4_edit_contract.sql`، والمفاتيح
  * هنا هي نفس مفاتيحه بالحرف. `tests/unit/op-contract-parity.test.ts` بيقارن
  * الاتنين، فأي انحراف بيرجع أحمر على CI.
  *

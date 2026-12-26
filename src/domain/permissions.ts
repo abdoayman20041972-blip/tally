@@ -7,7 +7,7 @@
  * (fail-closed) — الشاشة ما تفتحش على شك.
  */
 
-/** الـ21 مفتاح في `cashier_permissions` (0011 + 0067) — مصدر واحد للاسم في الواجهة. */
+/** الـ21 مفتاح في `cashier_permissions` (0011 + 0076) — مصدر واحد للاسم في الواجهة. */
 export const PERMISSION_KEYS = [
   'sale_open',
   'collect_debt',
@@ -29,9 +29,9 @@ export const PERMISSION_KEYS = [
   'full_daily_summary',
   'monthly_report',
   // المرحلة 4 (بند 1): عميل الفاتورة مفتاح لوحده، وchange_customer_or_payment
-  // بيفضل للدفع/الآجل بس (0067).
+  // بيفضل للدفع/الآجل بس (0076).
   'change_customer',
-  // رد الرصيد الدائن نقدي — مالك بس افتراضيًا (0067).
+  // رد الرصيد الدائن نقدي — مالك بس افتراضيًا (0076).
   'refund_customer_credit',
 ] as const;
 

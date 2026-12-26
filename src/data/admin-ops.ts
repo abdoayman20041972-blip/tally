@@ -156,7 +156,7 @@ export const REJECTION_KEYS: Record<string, string> = {
   already_rejected: 'rejectAlreadyRejected',
   already_review: 'rejectAlreadyReview',
   queue_full: 'rejectQueueFull',
-  // المرحلة 4 (عقد 0067): التعديل والإلغاء وإلغاء التحصيل والمسامحة.
+  // المرحلة 4 (عقد 0076): التعديل والإلغاء وإلغاء التحصيل والمسامحة.
   sale_not_found: 'rejectSaleNotFound',
   sale_not_final: 'rejectSaleNotFinal',
   sale_already_void: 'rejectSaleAlreadyVoid',

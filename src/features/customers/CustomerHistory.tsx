@@ -3,7 +3,7 @@
  * من القيد نفسه.
  *
  * الكاشير بيشوف آخر نسخة بس، و«full_edit_history» تفتح له تاريخ فواتيره هو —
- * الحسم على السيرفر في سياسة `entity_revisions` (0069).
+ * الحسم على السيرفر في سياسة `entity_revisions` (0078).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';

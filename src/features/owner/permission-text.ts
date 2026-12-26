@@ -22,7 +22,7 @@ const KEYS: Record<string, string> = {
   stock_count: 'permStockCount',
   full_daily_summary: 'permFullDailySummary',
   monthly_report: 'permMonthlyReport',
-  // المرحلة 4 (0067).
+  // المرحلة 4 (0076).
   change_customer: 'permChangeCustomer',
   refund_customer_credit: 'permRefundCustomerCredit',
 };

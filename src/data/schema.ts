@@ -154,7 +154,7 @@ const reviewQueue = new Table({
   received_at: column.text,
   reason: column.text,
   status: column.text,
-  // المرحلة 4 (0069): حالة البطاقة (`open`/`stale`/`superseded`/`decided`) ووقت
+  // المرحلة 4 (0078): حالة البطاقة (`open`/`stale`/`superseded`/`decided`) ووقت
   // الحسم. الاتنين بيتقروا في شاشة المراجعة، وغيابهم هنا كان بيكسرها.
   state: column.text,
   decided_at: column.text,

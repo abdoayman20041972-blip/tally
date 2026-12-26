@@ -191,7 +191,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       continue;
     }
     if (outcome === 'rejected') {
-      // السيرفر بيرجّع `current` مع الرفض كمان (0067)، وكان بيتجاهل هنا فالسطور
+      // السيرفر بيرجّع `current` مع الرفض كمان (0076)، وكان بيتجاهل هنا فالسطور
       // المتفائلة كانت بتفضل مكانها والقيمة الكاذبة تدوم (مراجعة ميوز، عالي-11).
       const rejectedCurrent = ((reply.data ?? {}) as ApplyReply).current ?? null;
       await settle(deps.db, op, 'rejected', reason, rejectedCurrent);

@@ -68,7 +68,7 @@ as $$ select public.sale_base_snapshot(p_sale) $$;
 
 grant execute on function public.test_window_base(uuid) to authenticated;
 
--- المهلة دقيقة واحدة، مكتوبة مباشرة (الـtrigger في 0068 بيصون الشكل).
+-- المهلة دقيقة واحدة، مكتوبة مباشرة (الـtrigger في 0077 بيصون الشكل).
 insert into public.settings (id, shop_id, key, value, created_by) values
   ('f5f5f5f5-0000-4000-8000-0000000000f1', 'a5a5a5a5-0000-4000-8000-000000000001',
    'cashier_undo_minutes', jsonb_build_object('minutes', 1),

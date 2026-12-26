@@ -2,7 +2,7 @@
 -- العميل ومسامحة الدين — التحقق والتنفيذ على السيرفر.
 --
 -- المصدر الملزم: خطة المرحلة 4 (النسخة 12) — القسم 2 (نموذج الفلوس) وبند 1
--- (العقد ومصفوفة الصلاحيات) وبند 11 (المسامحة). الترقيم هنا 0067–0069 حسب
+-- (العقد ومصفوفة الصلاحيات) وبند 11 (المسامحة). الترقيم هنا 0076–0078 حسب
 -- حجز المنسّق (docs/migrations.md)؛ الخطة كانت بتقول 0036–0038 وده اتغيّر.
 --
 -- اللي في الملف ده:
@@ -39,7 +39,7 @@ alter table public.sale_payments
 -- للمالك دايمًا) ومقفول للكاشير لحد ما المالك يفتحه.
 --
 -- الخطة نفسها متناقضة في مكان إنشائه (بند 10 بيقول 0036، وبند 4 بيقول 0037)،
--- والملحق سجّل التناقض. الاختيار هنا: أول ترحيل في المرحلة (0067)، لأن
+-- والملحق سجّل التناقض. الاختيار هنا: أول ترحيل في المرحلة (0076)، لأن
 -- `validate_edit_operation` بيقرا المفتاح ده، فمينفعش يتزرع في ترحيل بعده.
 create or replace function public.seed_cashier_permissions(p_shop_id uuid)
 returns void
@@ -426,7 +426,7 @@ revoke all on function public.sale_current_state(uuid, uuid) from anon, authenti
 --
 -- بند 8 (مصدر كل علم) محتاج وقت ومنفّذ لكل حدث، مش حالة مشتقة. الخطة بتحط
 -- الأعمدة دي في ترحيل التدقيق (0038)، وانتقلت هنا لأن عقد التعديل هو اللي
--- بيكتبها: عمود بيكتبه 0067 ما ينفعش يتولد في 0069.
+-- بيكتبها: عمود بيكتبه 0076 ما ينفعش يتولد في 0078.
 -- (`voided_at` و`voided_by` موجودين من 0001.)
 alter table public.sales add column if not exists over_limit_at timestamptz;
 alter table public.sale_lines add column if not exists price_overridden_at timestamptz;
@@ -1443,7 +1443,7 @@ revoke all on function public.execute_edit_operation(uuid, uuid, text, text, jso
 --
 -- بند 4: إعداد واحد بالدقايق (مش أيام)، في المفاتيح المغلقة، بواجهة للمالك،
 -- وبيتزامن لكل الأجهزة لأنه حاكم على سلوك الكاشير. المدى 0..10080.
--- القيمة بتتخزن `{minutes, at, history}` — الـtrigger في 0068 هو اللي بيصون
+-- القيمة بتتخزن `{minutes, at, history}` — الـtrigger في 0077 هو اللي بيصون
 -- `at` و`history`، والدالتين دول بيتعاملوا مع `minutes` بس.
 create or replace function public.validate_undo_setting(
   p_shop uuid, p_role text, p_payload jsonb

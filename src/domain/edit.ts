@@ -264,7 +264,7 @@ export function baseSnapshotWire(snapshot: {
 }
 
 /**
- * ملخّص سطور الفاتورة — نفس صيغة `public.sale_lines_digest` في 0067 بالحرف:
+ * ملخّص سطور الفاتورة — نفس صيغة `public.sale_lines_digest` في 0076 بالحرف:
  * `md5(string_agg(id:qty:price:unit:removed, '|' order by id))`، و`'empty'`
  * لو مفيش سطور. الجهاز بيحسبه أوفلاين عشان يبني `base_snapshot` من غير نت.
  */

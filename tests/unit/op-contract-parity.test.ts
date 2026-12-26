@@ -13,11 +13,11 @@ import * as limits from '../../src/data/ops/limits';
  * بالمرآة (`src/data/ops/`)، فأي نوع أو مفتاح بيتغيّر في ناحية لوحده بيرجع أحمر
  * هنا بدل ما يظهر على الجهاز كرفض من السيرفر بعد ما القيمة المتفائلة اتكتبت.
  */
-/** عقد العمليات موزّع على ترحيلين: 0031 (الأنواع الخمسة عشر) و0033 (الإلغاء). */
+/** عقد العمليات موزّع على تلات ترحيلات: 0031 (الأنواع الخمسة عشر) و0033 (الإلغاء) و0076 (المرحلة 4). */
 const CONTRACT_FILES = [
   '0031_phase2_operations.sql',
   '0033_cancel_opening_balance.sql',
-  '0067_phase4_edit_contract.sql',
+  '0076_phase4_edit_contract.sql',
 ];
 const sql = CONTRACT_FILES.map((file) =>
   fs.readFileSync(path.resolve('supabase/migrations', file), 'utf8'),
@@ -57,7 +57,7 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
     note: 'رصيد افتتاحي',
   },
   cancel_opening_balance: { customer_id: 'c1', ledger_id: 'l1' },
-  // المرحلة 4 (0067).
+  // المرحلة 4 (0076).
   edit_sale: {
     saleId: 's1',
     deviceCode: 'A1',

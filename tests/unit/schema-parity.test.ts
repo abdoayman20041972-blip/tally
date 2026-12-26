@@ -138,7 +138,7 @@ const ALTER_ADD_COLUMN = new RegExp(
       'json',
       'numeric',
       'integer',
-      // `int` اختصار Postgres لنفس النوع، ومستخدم في 0069 (`rev_after int`).
+      // `int` اختصار Postgres لنفس النوع، ومستخدم في 0078 (`rev_after int`).
       'int',
       'bigint',
       'smallint',

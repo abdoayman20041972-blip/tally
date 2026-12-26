@@ -529,7 +529,7 @@ select is(
 );
 
 -- 46. والـ21 صلاحية الافتراضية اللي seed_cashier_permissions كتبها للمحل
---     (19 من المرحلة 1 + change_customer وrefund_customer_credit من 0067).
+--     (19 من المرحلة 1 + change_customer وrefund_customer_credit من 0076).
 select is(
   (select count(*)::int from public.cashier_permissions),
   21,

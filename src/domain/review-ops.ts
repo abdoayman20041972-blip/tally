@@ -79,7 +79,7 @@ const KIND_KEYS: Record<string, string> = {
   cancel_opening_balance: 'reviewKindCancelOpeningBalance',
   update_setting: 'reviewKindUpdateSetting',
   set_cashier_permission: 'reviewKindSetCashierPermission',
-  // المرحلة 4 (0067).
+  // المرحلة 4 (0076).
   edit_sale: 'reviewKindEditSale',
   void_sale: 'reviewKindVoidSale',
   void_collection: 'reviewKindVoidCollection',
@@ -102,7 +102,7 @@ export const REVIEW_REASON_KEYS: Record<string, string> = {
   bad_decision: 'reviewReasonBadDecision',
   queue_full: 'reviewReasonQueueFull',
   owner_only: 'reviewReasonOwnerOnly',
-  // المرحلة 4 (0067 و0069).
+  // المرحلة 4 (0076 و0078).
   stale_base: 'reviewReasonStaleBase',
   sale_rev_conflict: 'reviewReasonSaleRevConflict',
   owner_changed: 'reviewReasonOwnerChanged',
