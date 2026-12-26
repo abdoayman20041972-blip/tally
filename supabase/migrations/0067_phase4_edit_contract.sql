@@ -1547,9 +1547,6 @@ declare
   v_row public.customer_ledger%rowtype;
   v_customer public.customers%rowtype;
 begin
-  if not public.is_shop_owner(p_shop) then
-    return null;
-  end if;
   if p_kind = 'void_collection' then
     if (p_payload->>'entry_id') is null then
       return null;
@@ -1584,6 +1581,57 @@ end;
 $$;
 revoke all on function public.ledger_card_state(uuid, text, jsonb) from public;
 revoke all on function public.ledger_card_state(uuid, text, jsonb) from anon, authenticated;
+
+-- نفس الأساس، بس من غير شرط المالك: ده اللي بيتخزن في `before_snapshot` وقت
+-- توليد البطاقة. الشرط على `auth.uid()` بتاع المنادي كان بيخلي كل بطاقة كاشير
+-- متأخر تتخزن null، لأن المنادي هو صاحب العملية مش المالك اللي هيقرر
+-- (مراجعة ميوز، جولة 7 عالي-1). القراءة في الرد نفسه تفضل مقيدة بالمالك عبر
+-- `ledger_card_state`، والدالة دي ممنوعة على anon/authenticated.
+create or replace function public.ledger_card_base(p_shop uuid, p_kind text, p_payload jsonb)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_row public.customer_ledger%rowtype;
+  v_customer public.customers%rowtype;
+begin
+  if p_kind = 'void_collection' then
+    if (p_payload->>'entry_id') is null then
+      return null;
+    end if;
+    select * into v_row from public.customer_ledger l
+    where l.id = (p_payload->>'entry_id')::uuid and l.shop_id = p_shop;
+    if not found then
+      return null;
+    end if;
+    return jsonb_build_object(
+      'tables', jsonb_build_object('customer_ledger', jsonb_build_array(to_jsonb(v_row)))
+    );
+  end if;
+  if p_kind = 'forgive_customer_debt' then
+    if (p_payload->>'customer_id') is null then
+      return null;
+    end if;
+    select * into v_customer from public.customers c
+    where c.id = (p_payload->>'customer_id')::uuid and c.shop_id = p_shop;
+    if not found then
+      return null;
+    end if;
+    return jsonb_build_object(
+      'tables', jsonb_build_object(
+        'customers',
+        jsonb_build_array(jsonb_build_object('id', v_customer.id, 'name', v_customer.name))
+      )
+    );
+  end if;
+  return null;
+end;
+$$;
+revoke all on function public.ledger_card_base(uuid, text, jsonb) from public;
+revoke all on function public.ledger_card_base(uuid, text, jsonb) from anon, authenticated;
 
 create or replace function public.apply_edit_operation(payload jsonb)
 returns jsonb
@@ -1752,7 +1800,10 @@ begin
   end;
 
   if v_reason is not null and v_reason = any (v_review) then
-    v_before := v_current;
+    v_before := case
+      when v_sale_id is null then public.ledger_card_base(v_shop, v_kind, payload)
+      else v_current
+    end;
     perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, v_before, v_reason);
     return jsonb_build_object(
       'status', 'review', 'reason', v_reason, 'op_id', v_op_id, 'current', v_current

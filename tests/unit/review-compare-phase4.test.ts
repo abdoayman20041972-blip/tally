@@ -94,10 +94,8 @@ describe('بطاقات المرحلة 4', () => {
       }),
       { c1: 'أحمد' },
     );
-    expect(rows.find((row) => row.labelKey === 'reviewSettleCredit')?.after).toEqual({
-      kind: 'text',
-      text: 'يفضل رصيد دائن',
-    });
+    // صف الرصيد الدائن الافتراضي اتشال (جولة 7): مفيش صف تسوية بلا فائدة.
+    expect(rows.find((row) => row.labelKey === 'reviewSettleCredit')).toBeUndefined();
     expect(rows.find((row) => row.labelKey === 'reviewRefundSkipped')?.after).toEqual({
       kind: 'money',
       piastres: 700,
@@ -149,7 +147,7 @@ describe('بطاقات المرحلة 4', () => {
       item({
         kind: 'forgive_customer_debt',
         payload: { customer_id: 'c1', amount: 2500, reason: 'سماح' },
-        before: { tables: { customer_ledger: [{ id: 'e9', customer_id: 'c1', amount: 7000 }] } },
+        before: { tables: { customers: [{ id: 'c1', name: 'أحمد' }] } },
       }),
       { c1: 'أحمد' },
     );

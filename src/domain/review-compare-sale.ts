@@ -38,6 +38,15 @@ function ledgerRowOf(
   return match && typeof match === 'object' ? (match as Record<string, unknown>) : null;
 }
 
+/** صف العميل من `current` بتاع بطاقة المسامحة. */
+function customerRowOf(before: Record<string, unknown> | null): Record<string, unknown> | null {
+  const tables = before?.tables as Record<string, unknown> | undefined;
+  const rows = tables?.customers;
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const row = rows[0];
+  return row && typeof row === 'object' ? (row as Record<string, unknown>) : null;
+}
+
 /** مبلغ القيد بالقيمة المطلقة: القيود المدينة بتتخزن بإشارة سالبة. */
 function entryAmount(row: Record<string, unknown> | null): number | null {
   const value = row?.amount;
@@ -72,19 +81,16 @@ function pushRefundRows(rows: ComparisonRow[], payload: Record<string, unknown>)
     });
     return;
   }
-  if (settle === 'credit' && hasCustomer) {
+  // صف «يفضل رصيد دائن» اتشال: `credit` هو الافتراضي في كل الحمولات، فالصف كان
+  // بيظهر على أي فاتورة فيها عميل حتى بلا فائض — إدخال مضلل مش معلومة (مراجعة
+  // ميوز، جولة 7 عالي-2). اللي بيفضل معلومة هو مبلغ الرد لما يبقى فيه رد ومش
+  // هيتنفذ.
+  if (settle === 'credit' && hasCustomer && refund > 0) {
     rows.push({
-      labelKey: 'reviewSettleCredit',
+      labelKey: 'reviewRefundSkipped',
       before: { kind: 'empty' },
-      after: { kind: 'text', text: 'يفضل رصيد دائن' },
+      after: moneyCell(refund),
     });
-    if (refund > 0) {
-      rows.push({
-        labelKey: 'reviewRefundSkipped',
-        before: { kind: 'empty' },
-        after: moneyCell(refund),
-      });
-    }
   }
 }
 
@@ -202,17 +208,22 @@ export function compareSalePhase4(
       },
     );
   } else if (item.kind === 'forgive_customer_debt') {
-    // المسامحة: العميل من الحمولة، والمبلغ اللي بيتشال من الدين.
-    const entry = ledgerRowOf(item.before);
+    // المسامحة: الأساس صف العميل مش صف الدفتر (مراجعة ميوز، جولة 7 عالي-1)،
+    // والاسم من الصف لو الحمولة مش حاطة اسم.
+    const customer = customerRowOf(item.before);
+    const customerName =
+      typeof customer?.name === 'string' ? customer.name : names?.[String(payload.customer_id)];
     rows.push(
       {
         labelKey: 'reviewCustomer',
         before: nameCell(payload.customer_id, names),
-        after: nameCell(payload.customer_id, names),
+        after: customerName
+          ? { kind: 'text', text: customerName }
+          : nameCell(payload.customer_id, names),
       },
       {
         labelKey: 'reviewAmount',
-        before: moneyCell(entryAmount(entry)),
+        before: { kind: 'empty' },
         after: moneyCell(payload.amount),
       },
     );
