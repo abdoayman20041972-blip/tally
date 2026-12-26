@@ -260,7 +260,6 @@ const pendingOps = new Table(
     /** العملية اللي بتحجز دي (بند 5): بصمة العملية السابقة اللي على نفس الفاتورة. */
     blocked_by: column.text,
     blocked_at: column.text,
-    /** صاحب العملية: الطابور معزول بالمستخدم، فتبديل الحساب ما بيضيّعش شغل حد. */
     user_id: column.text,
     created_at: column.text,
   },
