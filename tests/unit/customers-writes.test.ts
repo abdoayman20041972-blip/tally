@@ -37,20 +37,23 @@ describe('كتابات العملاء', () => {
     localStorage.clear();
   });
 
-  it('إضافة عميل: حمولة بس، من غير صف محلي ومن غير credit_limit', async () => {
+  it('إضافة عميل: صف محلي بمعرّف العملية، ومن غير credit_limit في الحمولة', async () => {
     const db = fakeDb(store());
-    const opId = await createCustomer(
+    const customerId = await createCustomer(
       { name: 'حسن', phone: '01001234567', note: 'الشارع' },
       { db, nudge: () => undefined },
     );
     const op = lastOp(db);
     expect(op.kind).toBe('create_customer');
-    expect(op.op_id).toBe(opId);
-    expect(op.targets).toBe('[]');
+    expect(op.op_id).toBe(customerId);
+    // العميل بمعرّف العملية: الصف المتفائل هو نفسه اللي بينزل من المزامنة (0074).
+    expect(JSON.parse(String(op.targets))).toEqual([{ table: 'customers', id: customerId }]);
+    const local = (db.store.customers ?? []).find((row) => row.id === customerId);
+    expect(local).toMatchObject({ name: 'حسن', phone: '01001234567', active: 1 });
     const payload = payloadOf(op);
     expect(payload).toEqual({
       kind: 'create_customer',
-      op_id: opId,
+      op_id: customerId,
       performed_at: expect.any(String),
       name: 'حسن',
       phone: '01001234567',
