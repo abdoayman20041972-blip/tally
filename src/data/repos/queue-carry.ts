@@ -28,37 +28,45 @@ export interface QueueCarryRow {
 export async function readQueueRows(): Promise<QueueCarryRow[]> {
   try {
     return await getDb().getAll<QueueCarryRow>('SELECT * FROM pending_ops', []);
-  } catch {
-    // مخطط أقدم من المرحلة 2: مفيش طابور أصلًا، فمفيش حاجة تتنقل.
-    return [];
+  } catch (error) {
+    const message = String((error as Error)?.message ?? error).toLowerCase();
+    // جدول مش موجود = مخطط أقدم من المرحلة 2، فمفيش طابور يتنقل.
+    // أي خطأ تاني (قاعدة مقفولة، قراءة فشلت) بيتطلع للفوق: ابتلاعه كان بيخلي
+    // المسح يمشي على طابور «فاضي» ويتلف صفوف مش مرفوعة (مراجعة ميوز جولة 11).
+    if (message.includes('no such table') || message.includes('does not exist')) return [];
+    throw error;
   }
 }
 
 export async function restoreQueueRows(rows: QueueCarryRow[]): Promise<void> {
   if (rows.length === 0) return;
   const db = getDb();
-  for (const row of rows) {
-    await db.execute(
-      `INSERT OR IGNORE INTO pending_ops
+  // الرجوع في معاملة واحدة: انقطاع في النص كان بيسيب طابور ناقص، والشغل اللي
+  // اتشال قبل المسح خلاص ما بقاش موجود في أي مكان (جولة 11).
+  await db.writeTransaction(async (tx) => {
+    for (const row of rows) {
+      await tx.execute(
+        `INSERT OR IGNORE INTO pending_ops
          (id, op_id, kind, performed_at, payload, before_json, targets, status, attempts,
           last_error, blocked_by, blocked_at, user_id, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        row.id,
-        row.op_id,
-        row.kind,
-        row.performed_at,
-        row.payload,
-        row.before_json,
-        row.targets,
-        row.status,
-        row.attempts ?? 0,
-        row.last_error,
-        row.blocked_by,
-        row.blocked_at,
-        row.user_id ?? null,
-        row.created_at,
-      ],
-    );
-  }
+        [
+          row.id,
+          row.op_id,
+          row.kind,
+          row.performed_at,
+          row.payload,
+          row.before_json,
+          row.targets,
+          row.status,
+          row.attempts ?? 0,
+          row.last_error,
+          row.blocked_by,
+          row.blocked_at,
+          row.user_id ?? null,
+          row.created_at,
+        ],
+      );
+    }
+  });
 }
