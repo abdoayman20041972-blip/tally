@@ -100,7 +100,11 @@ export async function localMatches(
         ? (tables.sales[0] as Record<string, unknown> | undefined)
         : undefined;
       const target = targets[0];
-      if (!sale || !target) return true;
+      // مفيش لقطة فاتورة (بطاقة member_inactive بـbefore_snapshot=null، أو current
+      // بلا جداول): مفيش مرجع نقارن بيه، والرجوع بـtrue كان بيكتب before_json
+      // فوق قيمة أحدث نزلت بالمزامنة (مراجعة ميوز، جولة 4 عالي-5). الأمان إننا
+      // ما نكتبش.
+      if (!sale || !target) return false;
       const row = await tx.getOptional<{
         total: number | null;
         paid_cash: number | null;
