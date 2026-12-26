@@ -1633,6 +1633,39 @@ $$;
 revoke all on function public.ledger_card_base(uuid, text, jsonb) from public;
 revoke all on function public.ledger_card_base(uuid, text, jsonb) from anon, authenticated;
 
+-- أساس البطاقة لأي نوع: الدفتر من صف الدفتر/العميل، والفاتورة من حالة الفاتورة.
+-- قبل كده مسار العضو الموقوف كان بيستخدم `ledger_card_base` لوحده، فبطاقة
+-- تعديل/إلغاء فاتورة لعضو موقوف كانت بتتخزن بلا أساس (مراجعة ميوز، جولة 9
+-- عالي-2).
+create or replace function public.card_base(p_shop uuid, p_kind text, p_payload jsonb)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_ledger jsonb;
+  v_sale_id uuid;
+begin
+  v_ledger := public.ledger_card_base(p_shop, p_kind, p_payload);
+  if v_ledger is not null then
+    return v_ledger;
+  end if;
+  if (p_payload->>'sale_id') is null then
+    return null;
+  end if;
+  begin
+    v_sale_id := (p_payload->>'sale_id')::uuid;
+  exception when others then
+    return null;
+  end;
+  return public.sale_current_state(p_shop, v_sale_id);
+end;
+$$;
+revoke all on function public.card_base(uuid, text, jsonb) from public;
+revoke all on function public.card_base(uuid, text, jsonb) from anon, authenticated;
+
 create or replace function public.apply_edit_operation(payload jsonb)
 returns jsonb
 language plpgsql
@@ -1730,7 +1763,7 @@ begin
     -- جولة 8 عالي-1).
     perform public.enqueue_review(
       v_shop, v_user, v_op_id, coalesce(v_kind, 'unknown'), payload,
-      public.ledger_card_base(v_shop, coalesce(v_kind, 'unknown'), payload),
+      public.card_base(v_shop, coalesce(v_kind, 'unknown'), payload),
       'member_inactive'
     );
     return jsonb_build_object('status', 'review', 'reason', 'member_inactive', 'op_id', v_op_id);

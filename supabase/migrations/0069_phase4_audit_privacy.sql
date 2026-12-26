@@ -531,7 +531,7 @@ begin
     -- تانية (مراجعة ميوز، جولة 8 عالي-1).
     v_current := coalesce(
       v_row.before_snapshot,
-      public.ledger_card_base(v_shop, v_row.kind, v_row.payload)
+      public.card_base(v_shop, v_row.kind, v_row.payload)
     );
     v_payload := v_row.payload;
     -- بطاقة من غير sale_id بتبني أساسها من حمولة العميل، فـrev بيتفحص رقميًا

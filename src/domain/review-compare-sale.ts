@@ -66,6 +66,30 @@ function moneyCell(value: unknown): FieldValue {
  * وكان المالك بيعتمد ردًا نقدي مش شايف مقداره في أي بطاقة (مراجعة ميوز، جولة 4
  * عالي-7).
  */
+/**
+ * مستلم الرد النقدي: العميل القديم لو الفاتورة غيّرت عميل، وإلا عميل الفاتورة.
+ * البطاقة كانت بتعرض مبلغ الرد بلا مستلم (مراجعة ميوز، جولة 9 عالي-1).
+ */
+function pushRecipientRow(
+  rows: ComparisonRow[],
+  payload: Record<string, unknown>,
+  sale: Record<string, unknown> | null,
+  names?: Record<string, string>,
+): void {
+  const settle = typeof payload.settle === 'string' ? payload.settle : null;
+  const refund = Number(payload.refund_amount ?? 0);
+  if (!(settle === 'refund' && refund > 0)) return;
+  const beforeCustomer = typeof sale?.customer_id === 'string' ? sale.customer_id : null;
+  const afterCustomer = typeof payload.customer_id === 'string' ? payload.customer_id : null;
+  const recipient = beforeCustomer !== afterCustomer ? beforeCustomer : afterCustomer;
+  if (!recipient) return;
+  rows.push({
+    labelKey: 'reviewRecipient',
+    before: { kind: 'empty' },
+    after: nameCell(recipient, names),
+  });
+}
+
 function pushRefundRows(rows: ComparisonRow[], payload: Record<string, unknown>): void {
   // `settle` الافتراضي `credit` (settleOf)، فالصف ما بيتعرضش غير لما يكون فيه
   // سياق رصيد دائن فعلًا: عميل على الفاتورة. وقرار credit مع مبلغ رد مش بينفذ
@@ -149,6 +173,7 @@ export function compareSalePhase4(
       });
     }
     pushRefundRows(rows, payload);
+    pushRecipientRow(rows, payload, sale, names);
   } else if (item.kind === 'void_sale') {
     // الإلغاء: الحالة، وكام فلوس هترجع وكام هيتشال من الدفتر.
     rows.push(
@@ -177,6 +202,12 @@ export function compareSalePhase4(
         before: { kind: 'empty' },
         after: moneyCell(sale?.paid_cash),
       },
+      {
+        // مستلم النقدي: عميل الفاتورة القديم (مراجعة ميوز، جولة 9 عالي-1).
+        labelKey: 'reviewRecipient',
+        before: { kind: 'empty' },
+        after: nameCell(sale?.customer_id, names),
+      },
     );
     pushRefundRows(rows, payload);
   } else if (item.kind === 'change_customer') {
@@ -194,6 +225,7 @@ export function compareSalePhase4(
       },
     );
     pushRefundRows(rows, payload);
+    pushRecipientRow(rows, payload, sale, names);
   } else if (item.kind === 'void_collection') {
     // قيد التحصيل: العميل والمبلغ من `current`، لأن الحمولة مالهاش فلوس
     // (مراجعة ميوز، جولة 4 عالي-7).
