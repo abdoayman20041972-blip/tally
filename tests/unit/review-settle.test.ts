@@ -195,6 +195,20 @@ describe('قفل عمليات المراجعة بعد قرار المالك', ()
     expect(data.products[0]?.price).toBe(12000);
   });
 
+  it('صف مستبدَل لسه معلّق ما بيتقفلش done قبل ما البديلة تتحسم', async () => {
+    // قفله done هنا كان بيضيّع قرار الرفض ويحلّ قفل الفاتورة والبديلة معلّقة
+    // (مراجعة ميوز، جولة 4 عالي-3).
+    const data = store();
+    data.review_queue[0]!.status = 'pending';
+    data.review_queue[0]!.state = 'superseded';
+
+    const result = await settleReviewDecisions({ db: fakeDb(data) });
+
+    expect(result).toEqual({ approved: 0, rejected: 0 });
+    expect(data.pending_ops[0]?.status).toBe('review');
+    expect(listFailedUploads()).toHaveLength(0);
+  });
+
   it('صف مستبدَل محسوم بالرفض بيقفل العملية بسبب مفهوم مش بمعرّف خام', async () => {
     // السيرفر بيقفل الأصلية بنوتة `superseded_by:<uuid>`؛ عرضها كما هي كان
     // بيوري للكاشير uuid في «فشل رفعه» (مراجعة ميوز، جولة 3 عالي-2).

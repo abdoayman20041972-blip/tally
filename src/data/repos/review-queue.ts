@@ -205,15 +205,10 @@ export async function settleReviewDecisions(deps: { db?: QueueDb } = {}): Promis
     }
     if (!decision) continue;
     if (decision.status === 'pending') {
-      // مستبدَلة ولسه pending (صف قديم قبل ما السيرفر يقفلها): العملية الأصلية
-      // بتتقفل كمان، وإلا `pending_ops` تفضل review والفاتورة مقفولة للأبد
-      // (مراجعة ميوز، جولة 3 عالي-2).
-      if (decision.state === 'superseded') {
-        await db.writeTransaction(async (tx: QueueTx) => {
-          await markOp(tx, op.opId, 'done', null);
-        });
-        result.approved += 1;
-      }
+      // مستبدَلة ولسه pending معناها البديلة لسه ما اتحسمتش: قفلها `done` هنا
+      // بيضيّع قرار الرفض لو البديلة اترفضت بعد كده، وبيفك قفل الفاتورة والتعديل
+      // وهي معلّقة. السيرفر بيقفلها في كل مساراته، فنسيبها لحد ما يقفلها
+      // (مراجعة ميوز، جولة 4 عالي-3).
       continue;
     }
 

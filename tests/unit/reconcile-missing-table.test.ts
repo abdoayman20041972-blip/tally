@@ -33,6 +33,16 @@ describe('مصالحة جدول غائب', () => {
     expect(writes.some((sql) => /insert|replace/i.test(sql))).toBe(false);
   });
 
+  it('حذف السطور الشبحية بيتخطى لما الجدول مش موجود محليًا', async () => {
+    // current بتيجي دايمًا بـsales[0].id وsale_lines، والـDELETE كان بيتنفذ على
+    // جدول مش موجود فيرمي ويعطّل الطابور (مراجعة ميوز، جولة 4 عالي-2).
+    const { tx, writes } = txWith([]);
+    await restoreTables(tx, {
+      tables: { sales: [{ id: 's1', total: 1000 }], sale_lines: [{ id: 'l1', sale_id: 's1' }] },
+    });
+    expect(writes.some((sql) => /delete/i.test(sql))).toBe(false);
+  });
+
   it('الجدول الموجود بيكتب أعمدته المعروفة بس', async () => {
     const { tx, writes } = txWith(['id', 'sale_id', 'qty']);
     await restoreTables(tx, {

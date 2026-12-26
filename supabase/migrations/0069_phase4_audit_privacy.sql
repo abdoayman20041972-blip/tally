@@ -202,6 +202,7 @@ declare
   v_payload jsonb;
   v_device text;
   v_parent uuid;
+  v_seen uuid[] := array[]::uuid[];
   v_depth int := 0;
   v_review_codes text[] := array['stale_base', 'sale_rev_conflict', 'owner_changed',
                                  'late_arrival'];
@@ -360,9 +361,19 @@ begin
       -- المسار ده بيرجع بدري، فلازم يقفل سلسلة الاستبدال بنفسه، وإلا العملية
       -- الأصلية تفضل معلّقة على جهاز صاحبها للأبد (مراجعة ميوز، جولة 3 عالي-2).
       v_parent := v_row.supersedes_op_id;
-      v_depth := 0;
-      while v_parent is not null and v_depth < 20 loop
-        update public.applied_ops a set status = 'rejected' where a.id = v_parent;
+      v_seen := array[]::uuid[];
+      -- من غير سقف: السقف كان بيسيب الجد الـ21 معلّقًا للأبد بصمت، ومصفوفة
+      -- الزيارات بتمنع الدوران لو السلسلة اتلفّت (مراجعة ميوز، جولة 4 عالي-4).
+      while v_parent is not null and not (v_parent = any(v_seen)) loop
+        v_seen := v_seen || v_parent;
+        update public.applied_ops a
+        set status = 'rejected'
+        where a.id = v_parent
+          and a.status = 'review'
+          and exists (
+            select 1 from public.review_queue r2
+            where r2.op_id = a.id and r2.shop_id = v_shop
+          );
         update public.review_queue r
         set status = 'rejected',
             state = 'superseded',
@@ -372,7 +383,6 @@ begin
         where r.op_id = v_parent and r.status = 'pending';
         select r.supersedes_op_id into v_parent
         from public.review_queue r where r.op_id = v_parent;
-        v_depth := v_depth + 1;
       end loop;
       return jsonb_build_object(
         'status', 'rejected', 'reason', v_reason, 'op_id', p_op_id, 'decision', 'rejected'
@@ -403,11 +413,17 @@ begin
     -- سلسلة الاستبدال كلها بتتقفل، مش الأب المباشر بس: أ←ب←ج كانت بتسيب أ
     -- معلّقة للأبد (مراجعة ميوز، جولة 3 عالي-2).
     v_parent := v_row.supersedes_op_id;
-    v_depth := 0;
-    while v_parent is not null and v_depth < 20 loop
+    v_seen := array[]::uuid[];
+    while v_parent is not null and not (v_parent = any(v_seen)) loop
+      v_seen := v_seen || v_parent;
       update public.applied_ops a
       set status = case when p_decision = 'approve' then 'applied' else 'rejected' end
-      where a.id = v_parent;
+      where a.id = v_parent
+        and a.status = 'review'
+        and exists (
+          select 1 from public.review_queue r2
+          where r2.op_id = a.id and r2.shop_id = v_shop
+        );
       update public.review_queue r
       set status = case when p_decision = 'approve' then 'approved' else 'rejected' end,
           state = 'superseded',
@@ -417,7 +433,6 @@ begin
       where r.op_id = v_parent and r.status = 'pending';
       select r.supersedes_op_id into v_parent
       from public.review_queue r where r.op_id = v_parent;
-      v_depth := v_depth + 1;
     end loop;
   end if;
 
@@ -515,8 +530,10 @@ begin
     v_payload := v_row.payload;
     -- بطاقة من غير sale_id بتبني أساسها من حمولة العميل، فـrev بيتفحص رقميًا
     -- قبل التحويل، وإلا الـreset بيفشل بخطأ خام والبطاقة تفضل معلّقة
-    -- (مراجعة ميوز، جولة 3 عالي-7).
-    if (v_base->>'rev') is null or (v_base->>'rev') !~ '^-?[0-9]{1,9}$' then
+    -- (مراجعة ميوز، جولة 3 عالي-7). الرفض لـrev موجود ومشوّه بس: حمولات
+    -- void_collection وforgive_customer_debt مالهاش rev خالص، والرفض على
+    -- غيابه كان بيسدّ مسار إعادة ضبطها كلها (مراجعة ميوز، جولة 4 عالي-1).
+    if (v_base ? 'rev') and (v_base->>'rev') !~ '^-?[0-9]{1,9}$' then
       return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload');
     end if;
   end if;

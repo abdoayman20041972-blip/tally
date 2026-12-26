@@ -123,7 +123,11 @@ export async function restoreTables(tx: OpTx, current: Record<string, unknown>):
     : undefined;
   const saleId = typeof sale?.id === 'string' ? sale.id : null;
   const lines = tables.sale_lines;
-  if (saleId && Array.isArray(lines)) {
+  // وجود الجدول محليًا شرط للحذف كمان، مش للكتابة بس: جهاز مفيهوش sale_lines
+  // كان الـDELETE بيرمي عليه فتلغي المعاملة كلها والطابور يعلّق (مراجعة ميوز،
+  // جولة 4 عالي-2).
+  const localLines = saleId && Array.isArray(lines) ? await localColumns(tx, 'sale_lines') : null;
+  if (saleId && Array.isArray(lines) && localLines && localLines.size > 0) {
     const ids = lines
       .map((row) => (row && typeof row === 'object' ? (row as Record<string, unknown>).id : null))
       .filter((id): id is string => typeof id === 'string');

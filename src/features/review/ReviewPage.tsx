@@ -60,12 +60,21 @@ export function ReviewPage() {
         if (!alive) return;
         const rows = shopId ? await listReviewItems(shopId, tab) : [];
         if (!alive) return;
-        if (shopId) {
-          const people = await listCustomers(shopId);
-          if (!alive) return;
-          setCustomerNames(Object.fromEntries(people.map((person) => [person.id, person.name])));
-        }
         setItems(rows.filter((row) => !decided.current.has(row.opId)));
+        if (shopId) {
+          // الأسماء تجميلية: فشل جلبها ما يوقّعش القائمة كلها كفشل (مراجعة ميوز،
+          // جولة 4 متوسط).
+          try {
+            const people = await listCustomers(shopId);
+            if (alive) {
+              setCustomerNames(
+                Object.fromEntries(people.map((person) => [person.id, person.name])),
+              );
+            }
+          } catch {
+            // البطاقات بتتعرض بالمعرّفات، والقائمة تفضل شغالة.
+          }
+        }
         setLoad('ready');
       } catch {
         if (!alive) return;

@@ -123,13 +123,13 @@ export async function localMatches(
         return false;
       }
       if ('rev' in sale && Number(row.rev ?? -1) !== Number(sale.rev ?? -2)) return false;
-      if ('status' in sale && String(row.status ?? '') !== String(sale.status ?? '?')) return false;
-      if (
-        'customer_id' in sale &&
-        String(row.customer_id ?? '') !== String(sale.customer_id ?? '?')
-      ) {
-        return false;
-      }
+      // null وغياب المفتاح بيتقروا نفس الحاجة: فاتورة بلا عميل كانت بتفشل
+      // المقارنة دايمًا ('' مقابل '?') فمصالحة رفضها بتتخطى (مراجعة ميوز،
+      // جولة 4 متوسط).
+      const same = (left: unknown, right: unknown) =>
+        (left ?? '') === (right ?? '') || String(left ?? '') === String(right ?? '');
+      if ('status' in sale && !same(row.status, sale.status)) return false;
+      if ('customer_id' in sale && !same(row.customer_id, sale.customer_id)) return false;
       return true;
     }
     return true;
