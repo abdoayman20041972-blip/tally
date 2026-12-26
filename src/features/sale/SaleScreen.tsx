@@ -115,7 +115,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     }
     await addLine(selected, picked.qty);
     setNumpad(reset());
-  }, [addLine, mode, numpad.text, selected, setMessage]);
+  }, [addLine, mode, numpad.text, sale, selected, setMessage]);
 
   // +1 ذبح: الصنف الجاهز بيتضاف بكمية 1 على طول بدل ما يتحدد ويستنى لوحة الأرقام.
   const handleAddHead = useCallback(async () => {
