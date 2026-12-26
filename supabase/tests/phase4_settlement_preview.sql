@@ -4,7 +4,7 @@
 -- وختم المعاينة في `before_snapshot` من أي مسار إدخال، ومنع anon من الدالة.
 begin;
 set search_path = public, extensions;
-select plan(12);
+select plan(15);
 
 insert into public.shops (id, name) values
   ('a9a9a9a9-0000-4000-8000-000000000001', 'shop-p4s');
@@ -205,6 +205,48 @@ select is(
                          'execute'),
   false,
   'authenticated ما بينفذش settlement_preview'
+);
+
+-- (١٣) فائض صفر: المستلم بيفضل والمطلوب بيتسجل زي ما هو.
+select is(
+  public.settlement_preview(
+    'a9a9a9a9-0000-4000-8000-000000000001', 'void_sale',
+    jsonb_build_object('sale_id', 'd9d9d9d9-0000-4000-8000-000000000002',
+                       'settle', 'refund', 'refund_amount', 700)
+  ),
+  jsonb_build_object('surplus', 0, 'refund', 0, 'credit_left', 0, 'refund_requested', 700,
+                     'settle', 'refund', 'customer_id', null),
+  'فائض صفر: المطلوب بيتسجل والسيرفر بينفذ صفر رد'
+);
+
+-- (١٤) و(١٥) نوع مش تسوية ما بيتختمش أصلًا.
+insert into public.applied_ops (id, status) values
+  ('09999999-0000-4000-8000-000000000004', 'review');
+
+insert into public.review_queue
+  (id, shop_id, op_id, kind, payload, before_snapshot, "by", performed_at, reason, status)
+values
+  ('08999999-0000-4000-8000-000000000004', 'a9a9a9a9-0000-4000-8000-000000000001',
+   '09999999-0000-4000-8000-000000000004', 'void_collection',
+   jsonb_build_object('entry_id', 'd9d9d9d9-0000-4000-8000-000000000032'),
+   null, 'e9e9e9e9-0000-4000-8000-000000000002', now(), 'late_arrival', 'pending');
+
+select is(
+  (select coalesce(before_snapshot ? 'settlement', false) from public.review_queue
+    where op_id = '09999999-0000-4000-8000-000000000004'),
+  false,
+  'نوع مش تسوية ما بيتختمش'
+);
+
+select is(
+  public.settlement_preview(
+    'a9a9a9a9-0000-4000-8000-000000000001', 'edit_sale',
+    jsonb_build_object('sale_id', 'd9d9d9d9-0000-4000-8000-000000000001',
+                       'customer_id', 'c9c9c9c9-0000-4000-8000-000000000001',
+                       'on_credit', 0, 'settle', 'credit', 'refund_amount', 40000)
+  )->>'refund_requested',
+  '40000',
+  'credit: المطلوب بيتسجل للعرض والسيرفر بينفذ صفر رد'
 );
 
 select * from finish();

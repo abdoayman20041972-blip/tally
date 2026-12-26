@@ -164,18 +164,54 @@ describe('بطاقات المرحلة 4', () => {
     });
   });
 
-  it('معاينة بفائض صفر ما بتضيفش صفوف تسوية', () => {
+  it('معاينة بفائض صفر ما بتضيفش صف فائض بس المستلم بيفضل', () => {
     const rows = compareReview(
       item({
         payload: { total: 9000, paid_cash: 9000, on_credit: 0, lines: [], settle: 'credit' },
         before: {
           ...saleTables,
-          settlement: { surplus: 0, refund: 0, credit_left: 0, settle: null, customer_id: null },
+          settlement: {
+            surplus: 0,
+            refund: 0,
+            credit_left: 0,
+            refund_requested: 0,
+            settle: 'credit',
+            customer_id: 'c1',
+          },
         },
       }),
+      { c1: 'أحمد' },
     );
     expect(rows.find((row) => row.labelKey === 'reviewSurplus')).toBeUndefined();
-    expect(rows.find((row) => row.labelKey === 'reviewRecipient')).toBeUndefined();
+    expect(rows.find((row) => row.labelKey === 'reviewRecipient')?.after).toEqual({
+      kind: 'text',
+      text: 'أحمد',
+    });
+  });
+
+  it('credit مع مبلغ رد: السيرفر بينفذ صفر، فما فيش ادعاء رفض', () => {
+    const rows = compareReview(
+      item({
+        payload: { total: 9000, paid_cash: 9000, on_credit: 0, lines: [], settle: 'credit' },
+        before: {
+          ...saleTables,
+          settlement: {
+            surplus: 25000,
+            refund: 0,
+            credit_left: 25000,
+            refund_requested: 40000,
+            settle: 'credit',
+            customer_id: 'c1',
+          },
+        },
+      }),
+      { c1: 'أحمد' },
+    );
+    expect(rows.find((row) => row.labelKey === 'reviewRefundTooBig')).toBeUndefined();
+    expect(rows.find((row) => row.labelKey === 'reviewRefundSkipped')?.after).toEqual({
+      kind: 'money',
+      piastres: 40000,
+    });
   });
 
   it('بطاقة التحصيل بتعرض مبلغ القيد وعميله من current', () => {

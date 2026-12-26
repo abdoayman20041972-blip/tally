@@ -89,20 +89,21 @@ begin
   end if;
 
   v_surplus := greatest(0, -v_balance_after);
-  if v_surplus = 0 then
-    return jsonb_build_object(
-      'surplus', 0, 'refund', 0, 'credit_left', 0, 'refund_requested', 0,
-      'settle', coalesce(v_settle, 'credit'), 'customer_id', null
-    );
-  end if;
-
+  -- المستلم بيتحسب حتى بفائض صفر: بطاقة الإلغاء لازم تقول النقدي بيرجع لمين
+  -- (مراجعة ميوز، جولة 12 عالي-2).
   v_surplus_customer := case
     when p_kind = 'change_customer' then v_old_customer
     when v_customer is distinct from v_old_customer then v_old_customer
     else v_customer
   end;
-
   v_requested := v_refund;
+  if v_surplus = 0 then
+    return jsonb_build_object(
+      'surplus', 0, 'refund', 0, 'credit_left', 0, 'refund_requested', v_requested,
+      'settle', coalesce(v_settle, 'credit'), 'customer_id', v_surplus_customer
+    );
+  end if;
+
   if v_settle = 'refund' then
     v_refund := least(greatest(v_refund, 0), v_surplus);
     v_credit_left := v_surplus - v_refund;

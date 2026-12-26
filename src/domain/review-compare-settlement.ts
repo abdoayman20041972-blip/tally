@@ -37,14 +37,15 @@ export function settlementRows(
   const settlement = settlementOf(item.before);
   if (!settlement) return null;
   const surplus = Number(settlement.surplus ?? 0);
-  if (!(surplus > 0)) return [];
+  const settle = typeof settlement.settle === 'string' ? settlement.settle : null;
   const refund = Number(settlement.refund ?? 0);
   const requested = Number(settlement.refund_requested ?? 0);
   const creditLeft = Number(settlement.credit_left ?? 0);
   const recipient = typeof settlement.customer_id === 'string' ? settlement.customer_id : null;
-  const rows: ComparisonRow[] = [
-    { labelKey: 'reviewSurplus', before: { kind: 'empty' }, after: moneyCell(surplus) },
-  ];
+  const rows: ComparisonRow[] = [];
+  if (surplus > 0) {
+    rows.push({ labelKey: 'reviewSurplus', before: { kind: 'empty' }, after: moneyCell(surplus) });
+  }
   if (refund > 0) {
     rows.push({
       labelKey: 'reviewRefundCash',
@@ -52,9 +53,9 @@ export function settlementRows(
       after: moneyCell(refund),
     });
   }
-  // رد أكبر من الفائض: السيرفر هيرفض التنفيذ، فالبطاقة تقول المبلغ المطلوب بدل
-  // ما تعرض المقصوص كأنه اللي هيتنفذ (مراجعة ميوز، جولة 11).
-  if (requested > surplus) {
+  // الرد المطلوب مش بيترفض غير لما التسوية refund؛ مع credit السيرفر بينفذ صفر
+  // رد، فالبطاقة تقول كده بدل ما تدّعي رفض (مراجعة ميوز، جولة 12 عالي-1).
+  if (settle === 'refund' && requested > surplus) {
     rows.push({
       labelKey: 'reviewRefundTooBig',
       before: { kind: 'empty' },
@@ -68,10 +69,20 @@ export function settlementRows(
       after: moneyCell(creditLeft),
     });
   }
-  rows.push({
-    labelKey: 'reviewRecipient',
-    before: { kind: 'empty' },
-    after: nameCell(recipient, names),
-  });
+  if (settle === 'credit' && requested > 0) {
+    rows.push({
+      labelKey: 'reviewRefundSkipped',
+      before: { kind: 'empty' },
+      after: moneyCell(requested),
+    });
+  }
+  // المستلم بيتعرض حتى بفائض صفر: بطاقة الإلغاء بتقول النقدي بيرجع لمين.
+  if (recipient) {
+    rows.push({
+      labelKey: 'reviewRecipient',
+      before: { kind: 'empty' },
+      after: nameCell(recipient, names),
+    });
+  }
   return rows;
 }
