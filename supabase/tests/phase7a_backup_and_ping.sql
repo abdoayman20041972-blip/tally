@@ -10,7 +10,7 @@
 
 begin;
 set search_path = public, extensions;
-select plan(33);
+select plan(32);
 
 -- ---------- 1-2: الأدوار ----------
 
@@ -272,34 +272,26 @@ select is(
 
 reset role;
 
-set local role backup_role;
+-- جلسة الاختبار مش superuser، فمش ممكن `set role` على أدوار مش عضو فيها.
+-- اللي بيتقاس هنا هو المنح نفسها بدوال has_*_privilege (نفس اللي بيحكم على
+-- الاستعلام وقت التشغيل)، + USAGE صريح على السكيما.
+select ok(
+  has_table_privilege('backup_role', 'public.backup_runs', 'SELECT')
+  and not has_table_privilege('backup_role', 'public.backup_runs', 'INSERT')
+  and not has_table_privilege('backup_role', 'public.backup_runs', 'UPDATE'),
+  'backup_role: SELECT only on backup_runs, no write'
+);
 
 select ok(
-  (select count(*) from public.backup_runs) >= 0,
-  'backup_role can read backup_runs (pg_read_all_data)'
+  has_schema_privilege('backup_role', 'public', 'USAGE')
+  and has_schema_privilege('ping_role', 'public', 'USAGE'),
+  'both roles hold explicit USAGE on schema public'
 );
 
-select throws_ok(
-  $$insert into public.backup_runs (id, status, release_tag) values (gen_random_uuid(), 'success', 'tally-20261226T020000Z-abc1234-0123456789ab')$$,
-  '42501'::char(5),
-  null::text,
-  'backup_role cannot insert into backup_runs directly'
-);
-
-reset role;
-
-set local role ping_role;
-
-select lives_ok(
-  $$select public.record_service_ping('supabase', 'ping-token-supabase')$$,
-  'ping_role can execute record_service_ping'
-);
-
-select throws_ok(
-  $$select count(*) from public.service_pings$$,
-  '42501'::char(5),
-  null::text,
-  'ping_role cannot read service_pings'
+select ok(
+  has_function_privilege('ping_role', 'public.record_service_ping(text,text,boolean,text)', 'EXECUTE')
+  and not has_table_privilege('ping_role', 'public.service_pings', 'SELECT'),
+  'ping_role executes the writer and reads no table'
 );
 
 select * from finish();
