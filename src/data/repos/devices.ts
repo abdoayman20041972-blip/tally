@@ -6,7 +6,6 @@
 import { getDb } from '../db';
 import { currentUserId } from './identity';
 
-
 export interface DeviceRow {
   id: string;
   code: string;
