@@ -35,7 +35,7 @@ function store(): Record<string, Record<string, unknown>[]> {
 describe('تعديل سطر', () => {
   it('تعديل الكمية على سطر مشال ما يرجّعوش للحياة', async () => {
     const data = store();
-    await spec?.apply(fakeTx(data), { line_id: 'l1', sale_id: 's1', qty: 2000 });
+    await spec?.apply(fakeTx(data), { line_id: 'l1', sale_id: 's1', qty: 2000 }, []);
 
     const line = data.sale_lines?.[0];
     expect(line).toMatchObject({
@@ -47,21 +47,19 @@ describe('تعديل سطر', () => {
 
   it('«رجّع السطر» بيمسح الشيل، و«شيل» بيسجّل مين شاله', async () => {
     const back = store();
-    await spec?.apply(fakeTx(back), {
-      line_id: 'l1',
-      sale_id: 's1',
-      removed: false,
-      user_id: 'u1',
-    });
+    await spec?.apply(
+      fakeTx(back),
+      { line_id: 'l1', sale_id: 's1', removed: false, user_id: 'u1' },
+      [],
+    );
     expect(back.sale_lines?.[0]).toMatchObject({ removed_at: null, removed_by: null });
 
     const removed = store();
-    await spec?.apply(fakeTx(removed), {
-      line_id: 'l1',
-      sale_id: 's1',
-      removed: true,
-      user_id: 'u2',
-    });
+    await spec?.apply(
+      fakeTx(removed),
+      { line_id: 'l1', sale_id: 's1', removed: true, user_id: 'u2' },
+      [],
+    );
     const line = removed.sale_lines?.[0];
     expect(line?.removed_by).toBe('u2');
     expect(typeof line?.removed_at).toBe('string');
@@ -69,7 +67,7 @@ describe('تعديل سطر', () => {
 
   it('علم «السعر متعدّل» بيتحرك مع السعر في الاتجاهين', async () => {
     const over = store();
-    await spec?.apply(fakeTx(over), { line_id: 'l1', sale_id: 's1', price: 12000 });
+    await spec?.apply(fakeTx(over), { line_id: 'l1', sale_id: 's1', price: 12000 }, []);
     expect(over.sale_lines?.[0]).toMatchObject({ price_overridden: 1 });
 
     // رجع السعر لسعره الأصلي؟ العلم لازم يرجع صفر، وإلا السطر بيفضل معلَّم غلط.
@@ -79,19 +77,21 @@ describe('تعديل سطر', () => {
       line.price_overridden = 1;
       line.price_snapshot = 12000;
     }
-    await spec?.apply(fakeTx(back), { line_id: 'l1', sale_id: 's1', price: 10000 });
+    await spec?.apply(fakeTx(back), { line_id: 'l1', sale_id: 's1', price: 10000 }, []);
     expect(back.sale_lines?.[0]).toMatchObject({ price_overridden: 0 });
   });
 
   it('الأعمدة المتأثرة بتتبع الحمولة، مش كل الأعمدة دايمًا', () => {
-    expect(spec?.touched({ line_id: 'l1', sale_id: 's1', qty: 2000 })).toEqual([
+    expect(spec?.touched?.({ line_id: 'l1', sale_id: 's1', qty: 2000 })).toEqual([
       'qty',
       'price_snapshot',
       'line_total',
       'rev',
     ]);
-    expect(spec?.touched({ line_id: 'l1', sale_id: 's1', removed: true })).toContain('removed_at');
-    expect(spec?.touched({ line_id: 'l1', sale_id: 's1', price: 12000 })).toContain(
+    expect(spec?.touched?.({ line_id: 'l1', sale_id: 's1', removed: true })).toContain(
+      'removed_at',
+    );
+    expect(spec?.touched?.({ line_id: 'l1', sale_id: 's1', price: 12000 })).toContain(
       'price_overridden',
     );
   });
