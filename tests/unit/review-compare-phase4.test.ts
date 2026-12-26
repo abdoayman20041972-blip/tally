@@ -121,6 +121,63 @@ describe('بطاقات المرحلة 4', () => {
     expect(rows.find((row) => row.labelKey === 'reviewSettleCredit')).toBeUndefined();
   });
 
+  it('معاينة السيرفر بتحط الفائض والرد والباقي والمستلم على البطاقة', () => {
+    // 0079: الأرقام من السيرفر، مش من الحمولة.
+    const rows = compareReview(
+      item({
+        payload: {
+          total: 0,
+          paid_cash: 0,
+          on_credit: 0,
+          lines: [],
+          customer_id: 'c2',
+          settle: 'credit',
+        },
+        before: {
+          ...saleTables,
+          settlement: {
+            surplus: 25000,
+            refund: 10000,
+            credit_left: 15000,
+            settle: 'refund',
+            customer_id: 'c1',
+          },
+        },
+      }),
+      { c1: 'أحمد', c2: 'منى' },
+    );
+    expect(rows.find((row) => row.labelKey === 'reviewSurplus')?.after).toEqual({
+      kind: 'money',
+      piastres: 25000,
+    });
+    expect(rows.find((row) => row.labelKey === 'reviewRefundCash')?.after).toEqual({
+      kind: 'money',
+      piastres: 10000,
+    });
+    expect(rows.find((row) => row.labelKey === 'reviewSettleCredit')?.after).toEqual({
+      kind: 'money',
+      piastres: 15000,
+    });
+    expect(rows.find((row) => row.labelKey === 'reviewRecipient')?.after).toEqual({
+      kind: 'text',
+      text: 'أحمد',
+    });
+  });
+
+  it('معاينة بفائض صفر ما بتضيفش صفوف تسوية', () => {
+    const rows = compareReview(
+      item({
+        payload: { total: 9000, paid_cash: 9000, on_credit: 0, lines: [], settle: 'credit' },
+        before: {
+          ...saleTables,
+          settlement: { surplus: 0, refund: 0, credit_left: 0, settle: null, customer_id: null },
+        },
+      }),
+    );
+    expect(rows.find((row) => row.labelKey === 'reviewSurplus')).toBeUndefined();
+    expect(rows.find((row) => row.labelKey === 'reviewRecipient')).toBeUndefined();
+  });
+
   it('بطاقة التحصيل بتعرض مبلغ القيد وعميله من current', () => {
     const rows = compareReview(
       item({

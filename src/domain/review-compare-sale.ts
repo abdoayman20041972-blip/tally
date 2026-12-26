@@ -3,6 +3,7 @@
  * اتفرزت من `review-ops` عشان الملف يفضل تحت حد الـ300 سطر.
  */
 import type { ComparisonRow, FieldValue, ReviewItem } from './review-ops';
+import { settlementRows } from './review-compare-settlement';
 
 export /** صف الفاتورة من `current` بتاع المرحلة 4 (`{tables: {sales: [...]}}`). */
 function saleRowOf(before: Record<string, unknown> | null): Record<string, unknown> | null {
@@ -90,6 +91,23 @@ function pushRecipientRow(
   });
 }
 
+/**
+ * المسار التقديري للبطاقات القديمة (قبل 0079): من `settle` و`refund_amount` في
+ * الحمولة، بلا رقم فائض لأن السيرفر ما كانش بيختمه.
+ */
+function fallbackSettlement(
+  rows: ComparisonRow[],
+  payload: Record<string, unknown>,
+  sale: Record<string, unknown> | null,
+  names?: Record<string, string>,
+): ComparisonRow[] {
+  const extra: ComparisonRow[] = [];
+  pushRefundRows(extra, payload);
+  pushRecipientRow(extra, payload, sale, names);
+  void rows;
+  return extra;
+}
+
 function pushRefundRows(rows: ComparisonRow[], payload: Record<string, unknown>): void {
   // `settle` الافتراضي `credit` (settleOf)، فالصف ما بيتعرضش غير لما يكون فيه
   // سياق رصيد دائن فعلًا: عميل على الفاتورة. وقرار credit مع مبلغ رد مش بينفذ
@@ -172,8 +190,7 @@ export function compareSalePhase4(
         after: nameCell(afterCustomer, names),
       });
     }
-    pushRefundRows(rows, payload);
-    pushRecipientRow(rows, payload, sale, names);
+    rows.push(...(settlementRows(item, names) ?? fallbackSettlement(rows, payload, sale, names)));
   } else if (item.kind === 'void_sale') {
     // الإلغاء: الحالة، وكام فلوس هترجع وكام هيتشال من الدفتر.
     rows.push(
@@ -203,13 +220,14 @@ export function compareSalePhase4(
         after: moneyCell(sale?.paid_cash),
       },
       {
-        // مستلم النقدي: عميل الفاتورة القديم (مراجعة ميوز، جولة 9 عالي-1).
+        // مستلم النقدي: عميل الفاتورة القديم. المعاينة السيرفرية تحت بتضيف
+        // الفائض والرد لو فيه (مراجعة ميوز، جولة 9 و10).
         labelKey: 'reviewRecipient',
         before: { kind: 'empty' },
         after: nameCell(sale?.customer_id, names),
       },
     );
-    pushRefundRows(rows, payload);
+    rows.push(...(settlementRows(item, names) ?? fallbackSettlement(rows, payload, sale, names)));
   } else if (item.kind === 'change_customer') {
     // أرقام الفلوس بدل معرّفات UUID خام: الدين اللي بيتشال واللي بيتحط.
     rows.push(
@@ -224,8 +242,7 @@ export function compareSalePhase4(
         after: nameCell(payload.customer_id, names),
       },
     );
-    pushRefundRows(rows, payload);
-    pushRecipientRow(rows, payload, sale, names);
+    rows.push(...(settlementRows(item, names) ?? fallbackSettlement(rows, payload, sale, names)));
   } else if (item.kind === 'void_collection') {
     // قيد التحصيل: العميل والمبلغ من `current`، لأن الحمولة مالهاش فلوس
     // (مراجعة ميوز، جولة 4 عالي-7).

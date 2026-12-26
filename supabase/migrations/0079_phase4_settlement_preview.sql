@@ -1,0 +1,138 @@
+-- المرحلة 4 — معاينة التسوية على بطاقة المراجعة.
+--
+-- المشكلة (مراجعة ميوز، جولة 10، مانع عالي-1): المالك بيقرر على بطاقة تعديل أو
+-- إلغاء وهو مش شايف الفائض اللي هيفضل رصيدًا دائنًا ولا مين هياخده. الرقم مش على
+-- البطاقة أصلًا: حمولة العملية فيها `settle` و`refund_amount` بس، ورصيد العميل
+-- مش جزء من أي صف بيتخزن. الحوار على شاشة الكاشير بيحسبه لحظيًا، فالمعلومة
+-- موجودة للكاشير ومحجوبة عن صاحب القرار.
+--
+-- الحل: السيرفر بيحسب المعاينة بنفس قواعده (نفس حساب `validate_edit_operation`
+-- و`execute_edit_operation`) ويختمها جوّه `before_snapshot` وقت إدخال البطاقة،
+-- في أي مسار (late_arrival، member_inactive، server_error، إعادة تأسيس الأساس).
+-- الأرقام سلطة السيرفر، مش أرقام بيبعتها العميل، والتنفيذ نفسه ما اتغيّرش.
+
+create or replace function public.settlement_preview(p_shop uuid, p_kind text, p_payload jsonb)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_sale public.sales%rowtype;
+  v_sale_id uuid;
+  v_customer uuid;
+  v_old_customer uuid;
+  v_old_credit int;
+  v_credit int;
+  v_balance_after int;
+  v_surplus int;
+  v_refund int;
+  v_credit_left int;
+  v_settle text;
+  v_surplus_customer uuid;
+begin
+  if p_kind not in ('edit_sale', 'void_sale', 'change_customer') then
+    return null;
+  end if;
+  if (p_payload->>'sale_id') is null then
+    return null;
+  end if;
+  begin
+    v_sale_id := (p_payload->>'sale_id')::uuid;
+  exception when others then
+    return null;
+  end;
+  select * into v_sale from public.sales s where s.id = v_sale_id and s.shop_id = p_shop;
+  if not found then
+    return null;
+  end if;
+
+  v_old_customer := v_sale.customer_id;
+  v_old_credit := v_sale.on_credit;
+  v_settle := p_payload->>'settle';
+  v_refund := coalesce((p_payload->>'refund_amount')::int, 0);
+  begin
+    v_customer := (p_payload->>'customer_id')::uuid;
+  exception when others then
+    v_customer := null;
+  end;
+
+  -- نفس قواعد التحقق والتنفيذ: تغيير العميل في التعديل بيحسب الفائض على العميل
+  -- القديم، وغير كده على عميل الفاتورة بعد فرق الآجل.
+  if p_kind = 'edit_sale' and v_customer is distinct from v_old_customer then
+    v_balance_after := public.customer_balance(p_shop, v_old_customer);
+    if v_old_customer is not null then
+      v_balance_after := v_balance_after - v_old_credit;
+    end if;
+  elsif p_kind = 'edit_sale' then
+    v_credit := coalesce((p_payload->>'on_credit')::int, 0);
+    v_balance_after := public.customer_balance(p_shop, v_customer);
+    v_balance_after := v_balance_after + (v_credit - v_old_credit);
+  else
+    v_balance_after := public.customer_balance(p_shop, v_old_customer);
+    if v_old_customer is not null then
+      v_balance_after := v_balance_after - v_old_credit;
+    end if;
+  end if;
+
+  v_surplus := greatest(0, -v_balance_after);
+  if v_surplus = 0 then
+    return jsonb_build_object(
+      'surplus', 0, 'refund', 0, 'credit_left', 0, 'settle', null, 'customer_id', null
+    );
+  end if;
+
+  v_surplus_customer := case
+    when p_kind = 'change_customer' then v_old_customer
+    when v_customer is distinct from v_old_customer then v_old_customer
+    else v_customer
+  end;
+
+  if v_settle = 'refund' then
+    v_refund := least(greatest(v_refund, 0), v_surplus);
+    v_credit_left := v_surplus - v_refund;
+  else
+    v_refund := 0;
+    v_credit_left := v_surplus;
+  end if;
+
+  return jsonb_build_object(
+    'surplus', v_surplus,
+    'refund', v_refund,
+    'credit_left', v_credit_left,
+    'settle', coalesce(v_settle, 'credit'),
+    'customer_id', v_surplus_customer
+  );
+end;
+$$;
+
+revoke all on function public.settlement_preview(uuid, text, jsonb) from public;
+revoke all on function public.settlement_preview(uuid, text, jsonb) from anon, authenticated;
+
+-- الختم على كل صف مراجعة، من أي مسار بيدخله (enqueue_review، إعادة تأسيس الأساس).
+create or replace function public.review_queue_stamp_settlement()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_preview jsonb;
+begin
+  v_preview := public.settlement_preview(new.shop_id, new.kind, new.payload);
+  if v_preview is not null and (v_preview->>'surplus')::int > 0 then
+    new.before_snapshot := coalesce(new.before_snapshot, '{}'::jsonb)
+      || jsonb_build_object('settlement', v_preview);
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.review_queue_stamp_settlement() from public;
+revoke all on function public.review_queue_stamp_settlement() from anon, authenticated;
+
+drop trigger if exists review_queue_stamp_settlement on public.review_queue;
+create trigger review_queue_stamp_settlement
+before insert on public.review_queue
+for each row execute function public.review_queue_stamp_settlement();
