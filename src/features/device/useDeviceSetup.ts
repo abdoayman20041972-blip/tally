@@ -6,11 +6,9 @@
  * `register_device` الموجود (المرحلة 1) — مفيش نوع جديد.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { getDb } from '../../data/db';
 import { currentShopId } from '../../data/repos/op-log';
 import { readDeviceCode, saveDeviceCode } from '../../data/repos/device';
-import { listDevices, registerDevice } from '../../data/repos/devices';
-import { opStatusForTarget } from '../../data/repos/pending-ops';
+import { dropLocalDevice, listDevices, registerDevice, waitForDeviceOp } from '../../data/repos/devices';
 import { nudgeUpload } from '../../data/ops-nudge';
 import { t } from '../../i18n/ar';
 
@@ -49,30 +47,6 @@ export function suggestCode(taken: string[], pick: () => number = Math.random): 
     }
   }
   return free[0] ?? 'A1';
-}
-
-/**
- * استنى رد السيرفر على عملية الجهاز (١٠ ثواني كحد أقصى، كل نص ثانية).
- *
- * أوفلاين بيرجع null بعد المهلة، والشاشة بتقول «مستني رد السيرفر» بدل ما تدّعي
- * إن الجهاز اتسجل — والكود مش بيتحفظ، فالشاشة بتفضل تعرض إن التسجيل لسه ما تمّ.
- */
-const OP_WAIT_MS = 10000;
-const OP_POLL_MS = 500;
-
-async function waitForOp(deviceId: string): Promise<string | null> {
-  const deadline = Date.now() + OP_WAIT_MS;
-  for (;;) {
-    const status = await opStatusForTarget(getDb(), 'devices', deviceId);
-    if (status === 'done' || status === 'review' || status === 'rejected') return status;
-    if (Date.now() >= deadline) return status;
-    await new Promise((resolve) => setTimeout(resolve, OP_POLL_MS));
-  }
-}
-
-/** صف جهاز اترفض على السيرفر: يتشال محليًا بدل ما يفضل جهاز وهمي في القايمة. */
-async function dropLocalDevice(deviceId: string): Promise<void> {
-  await getDb().execute('DELETE FROM devices WHERE id = ?', [deviceId]);
 }
 
 export function useDeviceSetup() {
@@ -123,7 +97,7 @@ export function useDeviceSetup() {
         state.name.trim() || t('deviceDefaultName'),
       );
       nudgeUpload();
-      const status = await waitForOp(deviceId);
+      const status = await waitForDeviceOp(deviceId);
       if (status === 'done') {
         saveDeviceCode(state.code);
         setState((prev) => ({ ...prev, busy: false, saved: state.code, message: t('deviceDone') }));

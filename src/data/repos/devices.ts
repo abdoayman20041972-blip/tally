@@ -6,6 +6,7 @@
 import { getDb } from '../db';
 import { currentUserId } from './identity';
 
+
 export interface DeviceRow {
   id: string;
   code: string;
@@ -38,4 +39,42 @@ export async function registerDevice(code: string, name: string): Promise<string
     );
   });
   return deviceId;
+}
+
+/**
+ * استنى رد السيرفر على عملية تسجيل الجهاز: `done` أو `review` أو `rejected`.
+ *
+ * أوفلاين بيرجع آخر حالة معروفة بعد المهلة (غالبًا `queued`)، والشاشة بتقول
+ * «مستني رد السيرفر» بدل ما تدّعي إن الجهاز اتسجل (مراجعة جيمناي هليوم، عالي-8).
+ */
+export async function waitForDeviceOp(deviceId: string, waitMs = 10000): Promise<string | null> {
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    const status = await deviceOpStatus(deviceId);
+    if (status === 'done' || status === 'review' || status === 'rejected') return status;
+    if (Date.now() >= deadline) return status;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+/** صف جهاز اترفض على السيرفر: يتشال محليًا بدل ما يفضل جهاز وهمي في القايمة. */
+export async function dropLocalDevice(deviceId: string): Promise<void> {
+  await getDb().execute('DELETE FROM devices WHERE id = ?', [deviceId]);
+}
+
+/** حالة أحدث عملية لمست صف الجهاز ده (`done`/`review`/`rejected`…) أو null. */
+async function deviceOpStatus(deviceId: string): Promise<string | null> {
+  const rows = await getDb().getAll<{ status: string; targets: string }>(
+    `SELECT status, targets FROM pending_ops WHERE targets LIKE ? ORDER BY created_at DESC`,
+    [`%"id":"${deviceId}"%`],
+  );
+  for (const row of rows) {
+    try {
+      const targets = JSON.parse(row.targets) as { table?: string; id?: string }[];
+      if (targets.some((t) => t.table === 'devices' && t.id === deviceId)) return row.status;
+    } catch {
+      // صف مش JSON سليم: نكمل على اللي بعده.
+    }
+  }
+  return null;
 }

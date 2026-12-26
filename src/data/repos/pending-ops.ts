@@ -250,24 +250,6 @@ export async function hasOpForTarget(db: QueueTx, table: string, id: string): Pr
 }
 
 /** العمليات المستنية موافقة المالك — الشاشات بتقفل الحقل اللي بيتحكم فيه. */
-/** حالة أحدث عملية لمست صفًا معيّنًا (`done`/`review`/`rejected`…) أو null. */
-export async function opStatusForTarget(
-  db: QueueTx,
-  table: string,
-  id: string,
-): Promise<OpStatus | null> {
-  const rows = await db.getAll<{ status: string; targets: string }>(
-    `SELECT status, targets FROM pending_ops WHERE targets LIKE ? ORDER BY created_at DESC`,
-    [`%"id":"${id}"%`],
-  );
-  const match = rows.find((row) =>
-    parseJson<{ table: string; id: string }[]>(row.targets, []).some(
-      (target) => target.table === table && target.id === id,
-    ),
-  );
-  return (match?.status as OpStatus) ?? null;
-}
-
 export async function listReviewOps(
   db: QueueTx,
   options: { includeBlocked?: boolean } = {},
