@@ -44,7 +44,9 @@ const PUSH_FORWARD = has('--push-forward');
 // --no-replica: المسار الاحتياطي (مفيش session_replication_role، فالتريجرز شغالة
 // والتحميل بيعدي بتعطيلها). على Supabase ده المسار الواقعي، ولازم يتجرّب.
 const NO_REPLICA = has('--no-replica');
-const ALLOW_NONEMPTY = has('--allow-nonempty');
+// --allow-nonempty بياخد هوية الهدف بالحرف (قاعدة@سيرفر) اللي بتتطبع في اللوج:
+// موافقة عامة على «هدف فيه جداول» مش موافقة على هدف بعينه.
+const ALLOW_NONEMPTY = get('--allow-nonempty');
 
 
 const PGOPTIONS = '-c session_replication_role=replica';
@@ -80,10 +82,12 @@ async function listSeedTriggers() {
 // الهدف الصح ومعانا النسخة الصح. من غير الحارس ده، TARGET_DB_URL غلط على
 // الإنتاج = مسح المحل والحسابات.
 async function assertTargetSafe(manifest, dumpPath) {
+  const expectedSha = manifest.backup?.sha256_dump;
+  if (!expectedSha) throw new Error('manifest has no backup.sha256_dump: the dump cannot be verified');
   const dump = await readFile(dumpPath);
   const sha = sha256Hex(dump);
-  if (manifest.backup?.sha256_dump && sha !== manifest.backup.sha256_dump) {
-    throw new Error(`dump sha256 ${sha.slice(0, 12)} does not match the manifest (${String(manifest.backup.sha256_dump).slice(0, 12)})`);
+  if (sha !== expectedSha) {
+    throw new Error(`dump sha256 ${sha.slice(0, 12)} does not match the manifest (${String(expectedSha).slice(0, 12)})`);
   }
 
   // فحص الـref اتشال: الاستعادة بتحصل على مشروع **جديد**، فمقارنة ref الهدف
@@ -101,10 +105,18 @@ async function assertTargetSafe(manifest, dumpPath) {
     { env: { PGOPTIONS: '' } },
   );
   const tables = Number(rows[0]?.[0] ?? 0);
-  if (tables > 0 && !ALLOW_NONEMPTY) {
-    throw new Error(
-      `target already has ${tables} table(s) in public: the drill truncates them. Pass --allow-nonempty only after confirming the target, or use a fresh project`,
-    );
+  const identityLabel = `${identity[0]?.[0]}@${identity[0]?.[1]}`;
+  if (tables > 0) {
+    if (!ALLOW_NONEMPTY) {
+      throw new Error(
+        `target ${identityLabel} already has ${tables} table(s) in public: the drill truncates them. Use a fresh project, or pass --allow-nonempty ${identityLabel} after confirming it`,
+      );
+    }
+    if (ALLOW_NONEMPTY !== identityLabel) {
+      throw new Error(
+        `--allow-nonempty was given for "${ALLOW_NONEMPTY}" but the target is ${identityLabel}`,
+      );
+    }
   }
   log(
     `drill: target guard passed (dump sha256 ok, target ${identity[0]?.[0]}@${identity[0]?.[1]}, public tables ${tables}, source ref ${manifest.source?.project_ref ?? 'unknown'})`,

@@ -93,10 +93,14 @@ node scripts/backups/compare.mjs --manifest <tag>.manifest.json --target-url "$T
 
 `restore-drill.mjs` بيرفض يبدأ لو:
 
-- بصمة `sha256` للـdump مش مطابقة للمانيفست؛
-- `TARGET_PROJECT_REF` متحدد ومختلف عن `manifest.source.project_ref`؛
-- الهدف فيه جداول في `public` (الـdrill بيمسح، ومش بياخد المخاطرة دي من غير
-  `--allow-nonempty`).
+- المانيفست مافيهوش `backup.sha256_dump`، أو بصمة الـdump مش مطابقة له؛
+- الهدف فيه جداول في `public` (الـdrill بيمسح). الموافقة لازم تكون على الهدف
+  بعينه: `--allow-nonempty <database>@<server>` بنفس الهوية اللي بتتطبع في
+  اللوج قبل أي مسح — موافقة عامة مرفوضة.
+
+مفيش فحص لـproject ref: الاستعادة بتحصل على مشروع جديد، فمقارنة ref الهدف
+بالمصدر بلا معنى. الهوية اللي بتتطبع (قاعدة@سيرفر) هي اللي بيتبني عليها
+التأكيد.
 
 **بعد** صفر فروق بس: ترحيلات لقدام.
 
