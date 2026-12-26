@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const disconnectAndClear = vi.fn(() => Promise.resolve());
-vi.mock('../../src/data/db', () => ({ getDb: () => ({ disconnectAndClear }) }));
+// الطابور بيتقرا قبل المسح وبيترجع بعده: القاعدة الوهمية بتدي طابور فاضي
+// (شكل الجهاز الأول)، وكتابة الرجوع بتعدّي.
+const writeTransaction = vi.fn(async (run: (tx: unknown) => Promise<void>) =>
+  run({ execute: () => Promise.resolve() }),
+);
+vi.mock('../../src/data/db', () => ({
+  getDb: () => ({ disconnectAndClear, getAll: () => Promise.resolve([]), writeTransaction }),
+}));
 vi.mock('../../src/data/supabase', () => ({ supabase: null }));
 
 const { prepareLocalUser, readLastUserId } = await import('../../src/data/sync');
