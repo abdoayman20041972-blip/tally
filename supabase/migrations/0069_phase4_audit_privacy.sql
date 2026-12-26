@@ -201,6 +201,8 @@ declare
   -- البطاقة للأبد والبطاقة تتحول stale بدل ما تتنفذ.
   v_payload jsonb;
   v_device text;
+  v_parent uuid;
+  v_depth int := 0;
   v_review_codes text[] := array['stale_base', 'sale_rev_conflict', 'owner_changed',
                                  'late_arrival'];
 begin
@@ -351,6 +353,23 @@ begin
         v_note, 'owner',
         jsonb_build_object('decision', 'rejected', 'reason', v_reason, 'validation', 'failed')
       );
+      -- المسار ده بيرجع بدري، فلازم يقفل سلسلة الاستبدال بنفسه، وإلا العملية
+      -- الأصلية تفضل معلّقة على جهاز صاحبها للأبد (مراجعة ميوز، جولة 3 عالي-2).
+      v_parent := v_row.supersedes_op_id;
+      v_depth := 0;
+      while v_parent is not null and v_depth < 20 loop
+        update public.applied_ops a set status = 'rejected' where a.id = v_parent;
+        update public.review_queue r
+        set status = 'rejected',
+            state = 'superseded',
+            decided_by = v_user,
+            decided_at = now(),
+            decision_note = 'superseded_by:' || p_op_id::text
+        where r.op_id = v_parent and r.status = 'pending';
+        select r.supersedes_op_id into v_parent
+        from public.review_queue r where r.op_id = v_parent;
+        v_depth := v_depth + 1;
+      end loop;
       return jsonb_build_object(
         'status', 'rejected', 'reason', v_reason, 'op_id', p_op_id, 'decision', 'rejected'
       );
@@ -377,19 +396,25 @@ begin
   -- الجهاز الأصلية تفضل `review` في `pending_ops` والفاتورة مقفولة على صاحبها
   -- للأبد (مراجعة ميوز، عالي-14).
   if v_row.supersedes_op_id is not null then
-    update public.applied_ops a
-    set status = case when p_decision = 'approve' then 'applied' else 'rejected' end
-    where a.id = v_row.supersedes_op_id;
-    -- وصف المراجعة الأصلي بيتقفل كمان: من غير كده بيفضل pending/superseded،
-    -- فالعميل بيعتبره شغل مفتوح والفاتورة تفضل مقفولة على صاحبها للأبد
-    -- (مراجعة ميوز، جولة 2 عالي-2).
-    update public.review_queue r
-    set status = case when p_decision = 'approve' then 'approved' else 'rejected' end,
-        state = 'superseded',
-        decided_by = v_user,
-        decided_at = now(),
-        decision_note = 'superseded_by:' || p_op_id::text
-    where r.op_id = v_row.supersedes_op_id and r.status = 'pending';
+    -- سلسلة الاستبدال كلها بتتقفل، مش الأب المباشر بس: أ←ب←ج كانت بتسيب أ
+    -- معلّقة للأبد (مراجعة ميوز، جولة 3 عالي-2).
+    v_parent := v_row.supersedes_op_id;
+    v_depth := 0;
+    while v_parent is not null and v_depth < 20 loop
+      update public.applied_ops a
+      set status = case when p_decision = 'approve' then 'applied' else 'rejected' end
+      where a.id = v_parent;
+      update public.review_queue r
+      set status = case when p_decision = 'approve' then 'approved' else 'rejected' end,
+          state = 'superseded',
+          decided_by = v_user,
+          decided_at = now(),
+          decision_note = 'superseded_by:' || p_op_id::text
+      where r.op_id = v_parent and r.status = 'pending';
+      select r.supersedes_op_id into v_parent
+      from public.review_queue r where r.op_id = v_parent;
+      v_depth := v_depth + 1;
+    end loop;
   end if;
 
   update public.review_queue r

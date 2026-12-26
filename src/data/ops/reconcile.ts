@@ -105,13 +105,32 @@ export async function localMatches(
         total: number | null;
         paid_cash: number | null;
         on_credit: number | null;
-      }>('SELECT total, paid_cash, on_credit FROM sales WHERE id = ?', [target.id]);
+        rev: number | null;
+        status: string | null;
+        customer_id: string | null;
+      }>('SELECT total, paid_cash, on_credit, rev, status, customer_id FROM sales WHERE id = ?', [
+        target.id,
+      ]);
       if (!row) return true;
-      return (
-        Number(row.total ?? -1) === Number(sale.total ?? -2) &&
-        Number(row.paid_cash ?? -1) === Number(sale.paid_cash ?? -2) &&
-        Number(row.on_credit ?? -1) === Number(sale.on_credit ?? -2)
-      );
+      // المقارنة على كل اللي اللقطة بترجّعه: الفلوس والحالة والعميل و`rev`.
+      // مقارنة الفلوس لوحدها كانت بتخلي إلغاء اتزامن يترجع لـfinal محليًا،
+      // وتبديل سطر بنفس الإجمالي يترجع فوق قيمة أحدث (جولة 3 عالي-8).
+      if (
+        Number(row.total ?? -1) !== Number(sale.total ?? -2) ||
+        Number(row.paid_cash ?? -1) !== Number(sale.paid_cash ?? -2) ||
+        Number(row.on_credit ?? -1) !== Number(sale.on_credit ?? -2)
+      ) {
+        return false;
+      }
+      if ('rev' in sale && Number(row.rev ?? -1) !== Number(sale.rev ?? -2)) return false;
+      if ('status' in sale && String(row.status ?? '') !== String(sale.status ?? '?')) return false;
+      if (
+        'customer_id' in sale &&
+        String(row.customer_id ?? '') !== String(sale.customer_id ?? '?')
+      ) {
+        return false;
+      }
+      return true;
     }
     return true;
   } catch {
