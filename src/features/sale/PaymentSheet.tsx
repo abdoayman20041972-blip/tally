@@ -13,7 +13,7 @@ import { Select } from '../../ui/Select';
 import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
 import { parseMoneyInput, moneyInputText } from '../../domain/amount-input';
-import { overLimit, paymentSplit } from '../../domain/payment';
+import { CASH_SHORTCUTS, change, overLimit, paymentSplit } from '../../domain/payment';
 import type { CustomerRow } from '../../domain/customers';
 import type { SaleRow } from '../../data/repos/sales';
 
@@ -43,6 +43,7 @@ export function PaymentSheet({
 }: PaymentSheetProps) {
   const [mode, setMode] = useState<PayMode>('cash');
   const [paidText, setPaidText] = useState('');
+  const [tenderedText, setTenderedText] = useState('');
   const [customerId, setCustomerId] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -51,6 +52,9 @@ export function PaymentSheet({
     if (!open) return;
     setMode('cash');
     setPaidText(moneyInputText(total));
+    // «المضبوط» هو الافتراضي: الكاشير بيبدأ بالمبلغ بالظبط وبيغيّره لو العميل
+    // مدّ ورقة أكبر (بند 8).
+    setTenderedText(moneyInputText(total));
     setCustomerId(sale.customer_id ?? '');
     setBusy(false);
     setProblem(null);
@@ -69,6 +73,11 @@ export function PaymentSheet({
   }, [mode, paidText, total]);
 
   const split = paid === null ? null : paymentSplit(total, paid);
+  // الفكة للعرض بس: اللي بيتحاسب هو المبلغ بالظبط، والمدفوع في الحمولة هو
+  // `split.paid` مش الورقة اللي في إيد العميل (بند 8).
+  const tendered = parseMoneyInput(tenderedText);
+  const changeDue = tendered.ok ? change(tendered.piastres, total) : 0;
+  const shortcut = nextCashShortcut(total);
   const over =
     customer && split ? overLimit(customer.balance, split.onCredit, customer.creditLimit) : false;
 
@@ -133,6 +142,37 @@ export function PaymentSheet({
           {t('payPartial')}
         </button>
       </div>
+
+      {mode !== 'credit' ? (
+        <div className="pay__cash">
+          <Field
+            label={t('payCash')}
+            numeric
+            value={tenderedText}
+            onChange={setTenderedText}
+            inputMode="decimal"
+          />
+          <div className="pay__modes" role="group">
+            <button type="button" onClick={() => setTenderedText(moneyInputText(total))}>
+              {t('payExact')}
+            </button>
+            {CASH_SHORTCUTS.filter((value) => value >= total).map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setTenderedText(moneyInputText(value))}
+              >
+                {moneyInputText(value)}
+              </button>
+            ))}
+          </div>
+          {changeDue > 0 ? (
+            <p className="pay__change">
+              {t('payChange')}: <MoneyText piastres={changeDue} />
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {mode === 'partial' ? (
         <Field

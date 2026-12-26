@@ -262,3 +262,16 @@
   gap: var(--space-1);
   padding-top: var(--space-2);
 }
+
+/* الفكة (بند 8): المبلغ اللي في إيد العميل، واختصارات الفئات، والباقي للعرض. */
+.pay__cash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pay__change {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-primary);
+}
