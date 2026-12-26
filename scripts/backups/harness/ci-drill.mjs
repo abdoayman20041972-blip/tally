@@ -147,37 +147,6 @@ async function main() {
     '--app-repo', APP_REPO,
   ]);
 
-  // 6ب) حارس الهدف: كل فرع رفض لازم يتنفذ هنا، وإلا تعديل بيرجّعه اختياري
-  // هيعدّي أخضر.
-  const guard = async (label, args, manifestOverride, targetRef = TARGET_REF) => {
-    const mf = manifestOverride ?? manifestPath;
-    const res = await run(
-      'node',
-      [
-        path.join(HERE, '..', 'restore-drill.mjs'),
-        '--manifest', mf,
-        '--dump', plain,
-        '--target-url', target,
-        '--target-project-ref', targetRef,
-        '--app-repo', APP_REPO,
-        ...args,
-      ],
-      { allowFailure: true, quiet: true },
-    );
-    if (res.code === 0) throw new Error(`target guard did not fire: ${label}`);
-    log(`harness: guard fired as expected (${label}, exit ${res.code})`);
-  };
-
-  const noSha = JSON.parse(JSON.stringify(manifest));
-  delete noSha.backup.sha256_dump;
-  const noShaPath = path.join(WORK, 'manifest-without-sha.json');
-  await writeFile(noShaPath, JSON.stringify(noSha));
-  await guard('manifest without sha256_dump', [], noShaPath);
-  await guard('non-empty target without a flag', []);
-  await guard('non-empty target with the wrong identity', ['--allow-nonempty', 'wrong-ref@tally_target@127.0.0.1']);
-  await guard('target is the backup source project', [], undefined, 'ci-drill');
-
-
   // 7) اختبار سلبي: تعديل صف واحد لازم يخلّي المقارنة تفشل.
   await query(
     target,
@@ -190,9 +159,45 @@ async function main() {
   if (negative.code === 0) throw new Error('negative test failed: a tampered row was not detected');
   log(`harness: negative test passed (compare exited ${negative.code} on a tampered row)`);
 
-  // auth لوحده: public فاضي وحسابات موجودة — الحارس لازم يمسكها برضه.
+  // 8) حارس الهدف: كل قاعدة لوحدها على هدف بيسمح بقاعدة واحدة بس تفشل —
+  // وإلا حذف قاعدة من الكود بيعدّي أخضر لأن قاعدة تانية بترفض.
+  const guard = async (label, args, { manifestOverride = manifestPath, targetRef = TARGET_REF } = {}) => {
+    const res = await run(
+      'node',
+      [
+        path.join(HERE, '..', 'restore-drill.mjs'),
+        '--manifest', manifestOverride,
+        '--dump', plain,
+        '--target-url', target,
+        '--target-project-ref', targetRef,
+        '--app-repo', APP_REPO,
+        ...args,
+      ],
+      { allowFailure: true, quiet: true },
+    );
+    if (res.code === 0) throw new Error(`target guard did not fire: ${label}`);
+    log(`harness: guard fired as expected (${label}, exit ${res.code})`);
+  };
+
+  // (أ) الهدف غير فاضي: مفيش فلاج، والفلاج بهوية تانية.
+  await guard('non-empty target without a flag', []);
+  await guard('non-empty target with the wrong identity', ['--allow-nonempty', 'wrong-ref@tally_target@127.0.0.1']);
+
+  // هدف فاضي: القواعد الباقية هي الوحيدة اللي تقدر ترفض.
   await recreateDatabase(TARGET_DB);
   await psqlFile(target, path.join(HERE, 'bootstrap.sql'));
+
+  // (ب) مانيفست بلا بصمة الـdump — الهدف فاضي فمفيش قاعدة تانية ترفض.
+  const noSha = JSON.parse(JSON.stringify(manifest));
+  delete noSha.backup.sha256_dump;
+  const noShaPath = path.join(WORK, 'manifest-without-sha.json');
+  await writeFile(noShaPath, JSON.stringify(noSha));
+  await guard('manifest without sha256_dump', [], { manifestOverride: noShaPath });
+
+  // (ج) الهدف هو مشروع المصدر نفسه.
+  await guard('target is the backup source project', [], { targetRef: manifest.source.project_ref });
+
+  // (د) auth فيه حسابات وpublic فاضي.
   await query(
     target,
     `insert into auth.users (id, email) values ('e0000000-0000-4000-8000-000000000001', 'stale@test.local')`,
