@@ -46,10 +46,7 @@ export async function registerDevice(code: string, name: string): Promise<string
  * أوفلاين بيرجع آخر حالة معروفة بعد المهلة (غالبًا `queued`)، والشاشة بتقول
  * «مستني رد السيرفر» بدل ما تدّعي إن الجهاز اتسجل (مراجعة جيمناي هليوم، عالي-8).
  */
-export async function waitForDeviceOp(
-  deviceId: string,
-  waitMs = 10000,
-): Promise<string | null> {
+export async function waitForDeviceOp(deviceId: string, waitMs = 10000): Promise<string | null> {
   const deadline = Date.now() + waitMs;
   for (;;) {
     const status = await deviceOpStatus(deviceId);
