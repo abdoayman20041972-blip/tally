@@ -10,6 +10,7 @@ import { clearFailedUploads } from './failed-uploads';
 import { clearSyncIssue } from './sync-errors';
 import { clearDeviceCode } from './repos/device';
 import { clearQueueDirty } from './repos/pending-ops';
+import { readQueueRows, restoreQueueRows } from './repos/queue-carry';
 import { resumePendingOps } from './ops-nudge';
 import { SupabaseConnector } from './connector';
 import { getDb } from './db';
@@ -169,8 +170,13 @@ export async function prepareLocalUser(userId: string): Promise<boolean> {
   const last = readLastUserId();
   if (last === userId) return false;
   if (last !== null) {
+    // الطابور بيعدّي تبديل الحساب: شغل حد مستني الرفع ما بيضيعش لما حد تاني
+    // يسجّل على نفس الجهاز (خطة المرحلة 3، بند 5). الصفوف بترجع بعد المسح،
+    // والرفع بيفلتر بصاحب العملية فما بيترفعش شغل حد بحساب حد.
+    const queue = await readQueueRows();
     await disconnectAndClearSync({ clearLocal: true });
     clearSyncLocalState();
+    await restoreQueueRows(queue);
   }
   try {
     localStorage.setItem(LAST_USER_KEY, userId);

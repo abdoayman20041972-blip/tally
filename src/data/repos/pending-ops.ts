@@ -126,6 +126,7 @@ export async function insertOp(
     payload: Record<string, unknown>;
     before: Record<string, Record<string, unknown>[]>;
     targets: { table: string; id: string }[];
+    userId: string | null;
   },
 ): Promise<void> {
   // ختم زمني متزايد بالبناء: عمليتان في نفس الميلي ثانية كان ترتيبهما بيقع على
@@ -148,8 +149,9 @@ export async function insertOp(
   ).toISOString();
   await tx.execute(
     `INSERT OR IGNORE INTO pending_ops
-       (id, op_id, kind, performed_at, payload, before_json, targets, status, attempts, last_error, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0, NULL, ?)`,
+       (id, op_id, kind, performed_at, payload, before_json, targets, status, attempts,
+        last_error, user_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0, NULL, ?, ?)`,
     [
       op.opId,
       op.opId,
@@ -158,6 +160,7 @@ export async function insertOp(
       JSON.stringify(op.payload),
       JSON.stringify(op.before),
       JSON.stringify(op.targets),
+      op.userId,
       createdAt,
     ],
   );
@@ -167,22 +170,29 @@ function defaultDb(): QueueDb {
   return getDb() as unknown as QueueDb;
 }
 
-export async function listQueued(db: QueueTx, limit = 50): Promise<PendingOp[]> {
+export async function listQueued(
+  db: QueueTx,
+  limit = 50,
+  userId: string | null = null,
+): Promise<PendingOp[]> {
   // الترتيب بـ`op_id` مش بـ`rowid`: جداول PowerSync المحلية بتتعمل `WITHOUT
   // ROWID`، فـ`rowid` مش موجود والاستعلام بيرمي «no such column: rowid».
   // `created_at` بقى متزايد بالبناء في `insertOp` (ميلي واحد على الأقل بين كل
   // عمليتين)، فـ`op_id` فاصل تعادل نظري بس مش عملي.
   const rows = await db.getAll<OpRow>(
-    `SELECT * FROM pending_ops WHERE status = 'queued' ORDER BY created_at, op_id LIMIT ?`,
-    [limit],
+    `SELECT * FROM pending_ops WHERE status = 'queued'
+       AND (user_id IS ? OR user_id IS NULL)
+     ORDER BY created_at, op_id LIMIT ?`,
+    [userId, limit],
   );
   return rows.map(parseOp);
 }
 
-export async function countQueued(db: QueueTx): Promise<number> {
+export async function countQueued(db: QueueTx, userId: string | null = null): Promise<number> {
   const row = await db.getOptional<{ n: number }>(
-    `SELECT count(*) AS n FROM pending_ops WHERE status = 'queued'`,
-    [],
+    `SELECT count(*) AS n FROM pending_ops WHERE status = 'queued'
+       AND (user_id IS ? OR user_id IS NULL)`,
+    [userId],
   );
   return row?.n ?? 0;
 }
@@ -193,10 +203,11 @@ export async function countQueued(db: QueueTx): Promise<number> {
  * عدّاد الخروج لازم يشوف `blocked` كمان: العملية المحجوزة مالهاش مخرج لوحدها،
  * ولو مسحنا القاعدة أو خرجنا وهي محجوزة بتضيع بصمت (مراجعة ميوز، ع-19).
  */
-export async function countPending(db: QueueTx): Promise<number> {
+export async function countPending(db: QueueTx, userId: string | null = null): Promise<number> {
   const row = await db.getOptional<{ n: number }>(
-    `SELECT count(*) AS n FROM pending_ops WHERE status IN ('queued', 'blocked')`,
-    [],
+    `SELECT count(*) AS n FROM pending_ops WHERE status IN ('queued', 'blocked')
+       AND (user_id IS ? OR user_id IS NULL)`,
+    [userId],
   );
   return row?.n ?? 0;
 }

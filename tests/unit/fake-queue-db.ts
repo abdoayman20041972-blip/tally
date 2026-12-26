@@ -220,6 +220,18 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         const needle = String(params[0] ?? '');
         return rows(QUEUE).filter((row) => String(row.payload).includes(needle)) as T[];
       }
+      if (
+        /FROM pending_ops WHERE status = 'queued'\s+AND \(user_id IS \? OR user_id IS NULL\)/i.test(
+          sql,
+        )
+      ) {
+        const userId = params[0] ?? null;
+        return rows(QUEUE).filter(
+          (row) =>
+            row.status === 'queued' &&
+            (userId === null || row.user_id === null || row.user_id === userId),
+        ) as T[];
+      }
       if (/FROM pending_ops WHERE status = 'queued'/i.test(sql)) {
         return rows(QUEUE)
           .filter((row) => row.status === 'queued')
@@ -265,6 +277,19 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
       if (/count\(\*\) AS n FROM pending_ops WHERE status IN \('queued', 'blocked'\)/i.test(sql)) {
         const n = rows(QUEUE).filter((row) =>
           ['queued', 'blocked'].includes(String(row.status)),
+        ).length;
+        return { n } as T;
+      }
+      if (
+        /count\(\*\) AS n FROM pending_ops WHERE status = 'queued'\s+AND \(user_id IS \? OR user_id IS NULL\)/i.test(
+          sql,
+        )
+      ) {
+        const userId = params[0] ?? null;
+        const n = rows(QUEUE).filter(
+          (row) =>
+            row.status === 'queued' &&
+            (userId === null || row.user_id === null || row.user_id === userId),
         ).length;
         return { n } as T;
       }

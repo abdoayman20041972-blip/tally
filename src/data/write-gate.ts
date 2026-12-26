@@ -16,6 +16,7 @@ import type { OpTarget, OpTx, OpValues } from './ops/types';
 import { safeTable } from './ops/types';
 import { nudgeUpload } from './ops-nudge';
 import { insertOp, markQueueDirty, type QueueDb } from './repos/pending-ops';
+import { currentUserId } from './repos/identity';
 
 export interface SubmitResult {
   opId: string;
@@ -80,6 +81,9 @@ export async function submitOp(
   if (!payload) throw new GateError(`bad-values:${kind}`);
 
   const db = deps.db ?? (getDb() as unknown as QueueDb);
+  // صاحب العملية: الطابور معزول بالمستخدم، فتبديل الحساب ما بيرفعش شغل حد
+  // بحساب حد تاني (خطة المرحلة 3، بند 5).
+  const userId = await currentUserId();
   const opId = crypto.randomUUID();
   const performedAt = new Date().toISOString();
   const full = { kind, op_id: opId, performed_at: performedAt, ...payload };
@@ -96,6 +100,7 @@ export async function submitOp(
       payload: full,
       before,
       targets: rows,
+      userId,
     });
     await spec.apply(tx, values, rows);
     return rows;

@@ -31,6 +31,7 @@ import {
   type QueueDb,
   type QueueTx,
 } from './repos/pending-ops';
+import { currentUserId } from './repos/identity';
 
 const MAX_OP_ATTEMPTS = 5;
 
@@ -148,7 +149,9 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
   await applyReviewDecisions(deps.db);
   // (2) حارس الترتيب: اللي ورا عملية في المراجعة بيتحجز (بند 5).
   await gateBlockedOps(deps.db);
-  const ops = await listQueued(deps.db);
+  // طابور المستخدم الحالي بس: عملية حد تاني ما تترفعش بحسابه (بند 5).
+  const userId = await currentUserId();
+  const ops = await listQueued(deps.db, 50, userId);
   // الفواتير اللي دخلت المراجعة في الدورة دي: اللي بعدها اتحجز في القاعدة، لكن
   // اللقطة فوق اتعملت قبل الحجز — فبنعدّيها هنا بدل ما تترفع وراها في نفس الدورة.
   const blockedSales = new Set<string>();
