@@ -155,8 +155,10 @@ values
    jsonb_build_object('sale_id', 'd9d9d9d9-0000-4000-8000-000000000002'),
    null, 'e9e9e9e9-0000-4000-8000-000000000002', now(), 'late_arrival', 'pending');
 
+-- `before_snapshot` بيفضل null لما مفيش ختم، و`null ? 'settlement'` نتيجته null
+-- مش false، فبنقراها بـcoalesce.
 select is(
-  (select before_snapshot ? 'settlement' from public.review_queue
+  (select coalesce(before_snapshot ? 'settlement', false) from public.review_queue
     where op_id = '09999999-0000-4000-8000-000000000002'),
   false,
   'بطاقة بلا فائض ما بتتختمش'
