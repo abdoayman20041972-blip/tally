@@ -210,7 +210,11 @@ export async function flushClientErrors(submit: Submitter = submitToServer): Pro
   }
 
   const settled = Math.min(result.inserted + result.invalid, batch.length);
-  const rest = rows.slice(settled);
+  // الحذف بالمعرّف من الطابور الحالي، مش `rows.slice(settled)` من اللقطة القديمة:
+  // أي خطأ بيتسجل أثناء انتظار الشبكة كان بيتمسح مع الكتابة فوق الطابور
+  // (مراجعة ميوز، مانع-1 في الجولة التانية).
+  const done = new Set(batch.slice(0, settled).map((row) => row.id));
+  const rest = readQueue().filter((row) => !done.has(row.id));
   writeQueue(rest);
   return {
     status: result.status === 'rate_limited' ? 'rate_limited' : 'sent',

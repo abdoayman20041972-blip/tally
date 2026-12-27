@@ -48,7 +48,7 @@ begin
   v := regexp_replace(v, '\msb_(?:publishable|secret)_[A-Za-z0-9_-]{8,}', '[key]', 'g');
   v := regexp_replace(v, '\mBearer\s+[A-Za-z0-9._~+/-]{8,}=*', 'Bearer [redacted]', 'gi');
   v := regexp_replace(v,
-    '\m(access_token|refresh_token|apikey|api_key|token|password|secret|pin|key)=[^&\s"'']{3,}',
+    '\m(access_token|refresh_token|apikey|api_key|token|password|secret|pin|key)\s*[:=]\s*[^&\s,;"'']{3,}',
     '\1=[redacted]', 'gi');
   v := regexp_replace(v, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[email]', 'g');
   -- الهاتف بيتكتب بنقط وشرطات كمان، والأرقام المشرقية (٠-٩ و۰-۹) كانت بتعدّي.

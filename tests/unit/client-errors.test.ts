@@ -118,3 +118,33 @@ describe('أخطاء الكلاينت (المرحلة ٧ب، بند ٦)', () => 
     expect(rows[0]?.id).toBe('y');
   });
 });
+
+describe('الرفع ما بيضيّعش خطأ بيتسجل أثناءه', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    clearClientErrorQueue();
+  });
+
+  it('صف دخل الطابور أثناء الرفع بيفضل ويتاخد في اللفة الجاية', async () => {
+    queueClientError('sale', new Error('first'));
+    let injected = false;
+    const submit = async (batch: QueuedClientError[]) => {
+      if (!injected) {
+        injected = true;
+        // بالظبط السيناريو اللي الحارس اتعمل عشانه: خطأ أثناء انتظار الشبكة.
+        queueClientError('sale', new Error('during-flush'));
+      }
+      return { status: 'ok' as const, inserted: batch.length, invalid: 0, limited: 0 };
+    };
+
+    const first = await flushClientErrors(submit);
+    expect(first.sent).toBe(1);
+    const left = readQueue();
+    expect(left).toHaveLength(1);
+    expect(left[0]?.message).toContain('during-flush');
+
+    const second = await flushClientErrors(submit);
+    expect(second.sent).toBe(1);
+    expect(readQueue()).toHaveLength(0);
+  });
+});
