@@ -70,6 +70,8 @@ export const demoPayments: PaymentRow[] = [
     businessDate: '2026-12-21',
     note: null,
     rev: 0,
+    createdBy: 'demo-cashier',
+    reversed: false,
   },
 ];
 

@@ -44,6 +44,8 @@ function SuppliersDemo({ openVoid }: { openVoid: boolean }) {
         purchases={demoPurchases}
         payments={demoPayments}
         canManage
+        userId="demo-cashier"
+        isOwner={false}
         busy={false}
         voidingPurchase={openVoid ? (demoPurchases[0] ?? null) : null}
         voidingPayment={null}
