@@ -85,7 +85,6 @@ describe('قراءة سجل العمليات', () => {
       userId: 'user-a',
       shopId: 'shop-b',
       seeAll: true,
-      isOwner: true,
     });
     expect(rows).toEqual([]);
   });
