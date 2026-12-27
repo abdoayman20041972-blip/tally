@@ -4,6 +4,10 @@
 -- الجلسة، والحقل الزيادة بيترفض، والتنقية بتمسح الإيميل والرقم والتوكن،
 -- والحدود (٢٠ للدفعة و١٠٠ للجهاز في اليوم)، و«مسح المقروء» للمالك بس،
 -- والمسح الدوري بدور `cleanup_role`، وقراءة المالك مقابل الكاشير.
+--
+-- ملاحظة على الأدوار: القراءة العادية محكومة بسياسة المالك، فالكاشير ما بيشوفش
+-- صفوفه هو كمان. عشان كده كل تأكيد على المحتوى بيتعمل بعد `reset role`
+-- (الدور الإداري بتاع الاختبار)، وكل نداء للدالة بيتعمل جوّه `authenticated`.
 begin;
 set search_path = public, extensions;
 select plan(24);
@@ -25,7 +29,7 @@ insert into public.shop_members (id, user_id, shop_id, display_name, role) value
   ('d7d7d7d7-0000-4000-8000-000000000003', 'c7c7c7c7-0000-4000-8000-000000000003',
    '7b7b7b7b-2222-4222-8222-222222222222', 'مالك تاني', 'owner');
 
--- ---------- 1-3: الباب ----------
+-- ---------- 1-2: الباب ----------
 
 select ok(
   not has_table_privilege('authenticated', 'public.client_errors', 'insert')
@@ -39,17 +43,20 @@ select ok(
   'submit_client_errors: authenticated only'
 );
 
+-- ---------- 3-4: الكاشير بيدخل، والمحل من عضويته ----------
+
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"c7c7c7c7-0000-4000-8000-000000000002"}';
 
--- 3. الكاشير بيدخل، والمحل بييجي من عضويته.
 select is(
-  (select (public.submit_client_errors(
+  (public.submit_client_errors(
      '[{"id":"a7a7a7a7-0000-4000-8000-000000000001","device_code":"dev-1","area":"sale",
-        "message":"boom","stack":"","at":"2026-12-27T10:00:00Z"}]'::jsonb)) ->> 'inserted'),
+        "message":"boom","stack":"","at":"2026-12-27T10:00:00Z"}]'::jsonb)) ->> 'inserted',
   '1',
   'cashier submits one row through the function'
 );
+
+reset role;
 
 select is(
   (select shop_id::text || '/' || user_id::text from public.client_errors
@@ -58,14 +65,20 @@ select is(
   'shop and user come from the session, not the payload'
 );
 
--- 5. حقل زيادة على الحمولة بيترفض كصف وحش، والباقي بيدخل.
+-- ---------- 5-6: حقل زيادة على الحمولة ----------
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"c7c7c7c7-0000-4000-8000-000000000002"}';
+
 select is(
-  (select (public.submit_client_errors(
+  (public.submit_client_errors(
      '[{"id":"a7a7a7a7-0000-4000-8000-000000000002","device_code":"dev-1","area":"sale",
-        "message":"ok","shop_id":"7b7b7b7b-2222-4222-8222-222222222222"}]'::jsonb)) ->> 'invalid'),
+        "message":"ok","shop_id":"7b7b7b7b-2222-4222-8222-222222222222"}]'::jsonb)) ->> 'invalid',
   '1',
   'an extra field makes the row invalid'
 );
+
+reset role;
 
 select is(
   (select count(*)::int from public.client_errors where id = 'a7a7a7a7-0000-4000-8000-000000000002'),
@@ -73,11 +86,17 @@ select is(
   'the invalid row is not written'
 );
 
--- 7. التنقية: إيميل وهاتف وسلسلة أرقام وتوكن.
+-- ---------- 7: التنقية ----------
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"c7c7c7c7-0000-4000-8000-000000000002"}';
+
 select public.submit_client_errors(
   '[{"id":"a7a7a7a7-0000-4000-8000-000000000003","device_code":"dev-2","area":"sale",
      "message":"mail a.b@shop.com tel 01012345678 total 1234567",
      "stack":"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghij"}]'::jsonb);
+
+reset role;
 
 select is(
   (select message || '|' || stack from public.client_errors
@@ -86,10 +105,16 @@ select is(
   'email, phone, long digit runs and JWTs are sanitized'
 );
 
--- 8. القطع عند ٥٠٠/٢٠٠٠.
+-- ---------- 8: القطع عند ٥٠٠/٢٠٠٠ ----------
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"c7c7c7c7-0000-4000-8000-000000000002"}';
+
 select public.submit_client_errors(
   format('[{"id":"a7a7a7a7-0000-4000-8000-000000000004","device_code":"dev-2","area":"sale","message":"%s","stack":"%s"}]',
          repeat('م', 900), repeat('س', 2500))::jsonb);
+
+reset role;
 
 select is(
   (select length(message) || '/' || length(stack) from public.client_errors
@@ -98,7 +123,11 @@ select is(
   'message and stack are truncated on the server'
 );
 
--- 9-10. الحدود: ٢١ صف في الدفعة، و١٠١ للجهاز في اليوم.
+-- ---------- 9-11: الحدود ----------
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"c7c7c7c7-0000-4000-8000-000000000002"}';
+
 select throws_ok(
   $$ select public.submit_client_errors(
        (select jsonb_agg(jsonb_build_object('id', gen_random_uuid()::text, 'device_code', 'dev-3',
@@ -132,12 +161,14 @@ select public.submit_client_errors(
      from generate_series(1, 20)));
 
 select is(
-  (select public.submit_client_errors(
-     '[{"id":"a7a7a7a7-0000-4000-8000-0000000000ff","device_code":"dev-4","area":"sale","message":"x"}]'::jsonb)
-   ->> 'status'),
+  (public.submit_client_errors(
+     '[{"id":"a7a7a7a7-0000-4000-8000-0000000000ff","device_code":"dev-4","area":"sale","message":"x"}]'::jsonb))
+   ->> 'status',
   'rate_limited',
   'the 101st row for one device in a day is rate limited'
 );
+
+reset role;
 
 select is(
   (select count(*)::int from public.client_errors where device_code = 'dev-4'),
@@ -145,23 +176,27 @@ select is(
   'exactly 100 rows landed for the device'
 );
 
--- 11. إعادة نفس المعرّف: صف وحش، مش خطأ.
+-- ---------- 12: إعادة نفس المعرّف ----------
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"c7c7c7c7-0000-4000-8000-000000000002"}';
+
 select is(
-  (select public.submit_client_errors(
-     '[{"id":"a7a7a7a7-0000-4000-8000-000000000001","device_code":"dev-1","area":"sale","message":"again"}]'::jsonb)
-   ->> 'invalid'),
+  (public.submit_client_errors(
+     '[{"id":"a7a7a7a7-0000-4000-8000-000000000001","device_code":"dev-1","area":"sale","message":"again"}]'::jsonb))
+   ->> 'invalid',
   '1',
   'a replayed id counts as invalid, not an error'
 );
 
--- 12. الكاشير مش بيقرا.
+-- ---------- 13-14: الكاشير ما بيقراش وما بيعلّمش ----------
+
 select is(
   (select count(*)::int from public.client_errors),
   0,
   'cashier sees no client_errors rows'
 );
 
--- 13. الكاشير ما يقدرش يعلّم مقروء.
 select throws_ok(
   $$ select public.mark_client_errors_read(array['a7a7a7a7-0000-4000-8000-000000000001']::uuid[]) $$::text,
   '42501'::char(5),
@@ -171,7 +206,8 @@ select throws_ok(
 
 reset role;
 
--- 14-16. المالك: بيقرا محلّه بس، وبيعلّم مقروء.
+-- ---------- 15-17: المالك ----------
+
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"c7c7c7c7-0000-4000-8000-000000000001"}';
 
@@ -195,7 +231,8 @@ select is(
 
 reset role;
 
--- 17. المسح الدوري: الأقدم من ٣٠ يوم بس.
+-- ---------- 18-20: المسح الدوري ----------
+
 insert into public.client_errors (id, device_code, shop_id, user_id, area, message, at, created_at)
 values ('a7a7a7a7-0000-4000-8000-0000000000aa', 'dev-old', '7b7b7b7b-1111-4111-8111-111111111111',
         'c7c7c7c7-0000-4000-8000-000000000002', 'sale', 'old', now() - interval '40 days',
@@ -215,7 +252,8 @@ select throws_ok(
   'purge rejects a non-positive window'
 );
 
--- 18. الدور: execute على دالة المسح بس، ومفيش أي صلاحية جدول.
+-- ---------- 21-22: الأدوار ----------
+
 select ok(
   has_function_privilege('cleanup_role', 'public.purge_client_errors(int)', 'execute')
   and not has_function_privilege('cleanup_role', 'public.submit_client_errors(jsonb)', 'execute')
@@ -230,7 +268,8 @@ select ok(
   'purge is not callable by anon or authenticated'
 );
 
--- 19-20. السياسات: قراءة وحذف للمالك بس.
+-- ---------- 23-24: السياسات ----------
+
 select is(
   (select array_agg(policyname || ':' || cmd order by policyname)
    from pg_policies where schemaname = 'public' and tablename = 'client_errors'),

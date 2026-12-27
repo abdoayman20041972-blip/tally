@@ -42,13 +42,22 @@ function App({ kind }: { kind: 'sheet' | 'dialog' }) {
     createElement('button', { id: 'opener', type: 'button', onClick: () => setOpen(true) }, 'افتح'),
     kind === 'sheet'
       ? createElement(Sheet, props, ...body)
-      : createElement(Dialog, { ...props, actions: createElement('button', { id: 'inside-ok', type: 'button' }, 'تمام') }, ...body),
+      : createElement(
+          Dialog,
+          {
+            ...props,
+            actions: createElement('button', { id: 'inside-ok', type: 'button' }, 'تمام'),
+          },
+          ...body,
+        ),
   );
 }
 
 function tab(shift = false) {
   act(() => {
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: shift, bubbles: true }));
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: shift, bubbles: true }),
+    );
   });
 }
 

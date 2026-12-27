@@ -52,7 +52,12 @@ describe('أخطاء الكلاينت (المرحلة ٧ب، بند ٦)', () => 
 
   it('الرفع بيبعت ٢٠ صف كحد أقصى ويشيل اللي اترفع', async () => {
     for (let i = 0; i < 25; i += 1) queueClientError('sale', new Error(`e${i}`));
-    const fake = fakeSubmit({ status: 'ok', inserted: CLIENT_ERROR_BATCH_MAX, invalid: 0, limited: 0 });
+    const fake = fakeSubmit({
+      status: 'ok',
+      inserted: CLIENT_ERROR_BATCH_MAX,
+      invalid: 0,
+      limited: 0,
+    });
 
     const first = await flushClientErrors(fake.submit);
     expect(fake.batches).toHaveLength(1);
@@ -103,7 +108,10 @@ describe('أخطاء الكلاينت (المرحلة ٧ب، بند ٦)', () => 
   it('الصفوف المش شكلها بتتجاهل عند القراءة', () => {
     localStorage.setItem(
       'tally.client_errors.v1',
-      JSON.stringify([{ id: 'x' }, { id: 'y', device_code: 'd', area: 'a', message: 'm', stack: '', at: 'now' }]),
+      JSON.stringify([
+        { id: 'x' },
+        { id: 'y', device_code: 'd', area: 'a', message: 'm', stack: '', at: 'now' },
+      ]),
     );
     const rows = readQueue();
     expect(rows).toHaveLength(1);

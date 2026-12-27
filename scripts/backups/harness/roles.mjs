@@ -18,6 +18,8 @@ const SCRIPT = path.join(HERE, '..', 'provision-backup-role.sql');
 export const PROVISION_PASSWORDS = {
   backup: 'provision-backup-password-0123456789',
   ping: 'provision-ping-password-0123456789',
+  // ٧ب: دور مسح `client_errors` — نفس مسار التزويد، باسورد تالت.
+  cleanup: 'provision-cleanup-password-0123456789',
 };
 
 async function provision(url) {
@@ -34,6 +36,8 @@ async function provision(url) {
       `pw=${PROVISION_PASSWORDS.backup}`,
       '-v',
       `ping_pw=${PROVISION_PASSWORDS.ping}`,
+      '-v',
+      `cleanup_pw=${PROVISION_PASSWORDS.cleanup}`,
       '-v',
       'ping_token=seed-ping-token',
       '-v',

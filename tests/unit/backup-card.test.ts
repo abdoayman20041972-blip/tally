@@ -19,7 +19,12 @@ describe('كارت آخر نسخة (المرحلة ٧ب، بند ٥)', () => {
 
   it('صف فاشل = فشل بسببه', () => {
     expect(
-      backupCardState({ status: 'failed', ran_at: '2026-12-27T02:00:00Z', release_tag: null, error: 'upload 403' }),
+      backupCardState({
+        status: 'failed',
+        ran_at: '2026-12-27T02:00:00Z',
+        release_tag: null,
+        error: 'upload 403',
+      }),
     ).toEqual({ kind: 'failed', at: '2026-12-27T02:00:00Z', error: 'upload 403' });
   });
 
@@ -30,7 +35,12 @@ describe('كارت آخر نسخة (المرحلة ٧ب، بند ٥)', () => {
 
   it('صف حالته غريبة ما بيتحسبش نجاح', () => {
     expect(
-      backupCardState({ status: 'running', ran_at: '2026-12-27T02:00:00Z', release_tag: null, error: null }).kind,
+      backupCardState({
+        status: 'running',
+        ran_at: '2026-12-27T02:00:00Z',
+        release_tag: null,
+        error: null,
+      }).kind,
     ).toBe('failed');
   });
 

@@ -21,9 +21,7 @@ export interface ClientErrorRow {
 }
 
 export type ClientErrorsResult =
-  | { status: 'ok'; rows: ClientErrorRow[] }
-  | { status: 'offline' }
-  | { status: 'error' };
+  { status: 'ok'; rows: ClientErrorRow[] } | { status: 'offline' } | { status: 'error' };
 
 const COLUMNS = 'id, device_code, area, message, stack, at, created_at, read_at';
 const LIMIT = 100;
