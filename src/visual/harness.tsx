@@ -36,6 +36,7 @@ import {
   ReviewDemo,
 } from './harness-screens-b';
 import { MonthlyReportDemo, StatementDemo, StockCountDemo } from './harness-reports';
+import { CollectDemo } from './harness-collect';
 
 type Screen =
   | 'products'
@@ -53,7 +54,8 @@ type Screen =
   | 'stock-count'
   | 'statement'
   | 'invoices'
-  | 'operations';
+  | 'operations'
+  | 'collection';
 
 const noop = () => undefined;
 
@@ -170,7 +172,8 @@ export function Harness() {
     requested === 'stock-count' ||
     requested === 'statement' ||
     requested === 'invoices' ||
-    requested === 'operations'
+    requested === 'operations' ||
+    requested === 'collection'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -248,6 +251,7 @@ export function Harness() {
           {screen === 'statement' ? <StatementDemo /> : null}
           {screen === 'invoices' ? <InvoicesDemo /> : null}
           {screen === 'operations' ? <OperationsDemo /> : null}
+          {screen === 'collection' ? <CollectDemo /> : null}
         </main>
 
         <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />

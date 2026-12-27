@@ -18,7 +18,7 @@ export const SCREENS = [
   { name: 'تفاصيل فاتورة', harness: 'receipt' },
   { name: 'العملاء', harness: 'customers' },
   { name: 'كشف حساب', harness: 'statement' },
-  { name: 'التحصيل', harness: null },
+  { name: 'التحصيل', harness: 'collection' },
   { name: 'تصحيح رصيد', harness: null },
   // «المشتريات» قايمة جوه شاشة كشف المورد (نفس المكوّن `SupplierStatementLists`).
   { name: 'المشتريات', harness: 'suppliers', stateOf: 'suppliers' },
