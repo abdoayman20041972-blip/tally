@@ -14,7 +14,6 @@ type State = { kind: 'loading' } | { kind: 'unknown' } | BackupCardState;
 
 export function LastBackupCard() {
   const [state, setState] = useState<State>({ kind: 'loading' });
-
   useEffect(() => {
     let alive = true;
     void readLastBackupRun().then((result) => {
@@ -25,7 +24,11 @@ export function LastBackupCard() {
       alive = false;
     };
   }, []);
+  return <BackupCardView state={state} />;
+}
 
+/** الرسم بس — المعرض البصري بيرسمه بحالة جاهزة. */
+export function BackupCardView({ state }: { state: State }) {
   return (
     <section className="card">
       <h2 className="card__title">{t('backupCardTitle')}</h2>

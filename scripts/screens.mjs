@@ -1,0 +1,43 @@
+/**
+ * قايمة الشاشات الـ٢٧ اللي بند ٧ بيطلبها (خطة المرحلة ٧، بند ٧)، وحالة كل واحدة
+ * في المعرض البصري (`visual.html`).
+ *
+ * `harness` = اسم الشاشة في المعرض لو مربوطة، أو `null` لو لسه محتاجة ربط.
+ * السكربتات (`a11y-all.mjs` و`screenshot-all.mjs`) بتلف على المربوطة بس،
+ * وبتطبع التغطية، فالناقص بيبان في كل تشغيل — مش بيتخبى.
+ */
+export const SCREENS = [
+  { name: 'تسجيل الدخول', harness: null },
+  { name: 'الرئيسية', harness: null },
+  { name: 'البيع', harness: 'sale' },
+  { name: 'اختيار الصنف', harness: null },
+  { name: 'السلة والدفع', harness: null },
+  { name: 'قايمة الفواتير', harness: null },
+  { name: 'تفاصيل فاتورة', harness: null },
+  { name: 'العملاء', harness: null },
+  { name: 'كشف حساب', harness: null },
+  { name: 'التحصيل', harness: null },
+  { name: 'تصحيح رصيد', harness: null },
+  { name: 'المشتريات', harness: null },
+  { name: 'الموردين', harness: null },
+  { name: 'كشف مورد', harness: 'suppliers' },
+  { name: 'دفعة مورد', harness: null },
+  { name: 'المصروفات', harness: 'expenses' },
+  { name: 'فئات المصروفات', harness: null },
+  { name: 'الهالك', harness: null },
+  { name: 'الجرد', harness: null },
+  { name: 'ملخص اليوم', harness: 'day' },
+  { name: 'التقرير الشهري', harness: null },
+  { name: 'المراجعة', harness: null },
+  { name: 'سجل الأخطاء', harness: 'client-errors' },
+  { name: 'الإعدادات', harness: 'backup-card' },
+  { name: 'المستخدمين والصلاحيات', harness: null },
+  { name: 'الأجهزة', harness: null },
+  { name: 'النسخ الاحتياطي', harness: 'backup-card' },
+];
+
+export const HARNESS_SCREENS = SCREENS.filter((screen) => screen.harness);
+
+export function coverage() {
+  return { covered: HARNESS_SCREENS.length, total: SCREENS.length };
+}
