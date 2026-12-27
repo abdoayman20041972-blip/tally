@@ -2,7 +2,6 @@
  * شاشات المعرض القديمة (المرحلة 2 و5) — اتقسمت من `harness.tsx` عشان الملف
  * يفضل تحت حد الـ300 سطر لما شاشات المرحلة 7 تدخل (بند 7).
  */
-import { MemoryRouter } from 'react-router-dom';
 import { t } from '../i18n/ar';
 import { MoneyText } from '../ui/MoneyText';
 import { SupplierStatementLists } from '../features/suppliers/SupplierStatementLists';
@@ -13,7 +12,7 @@ import type { DayData } from '../features/sale/day-data';
 const noop = () => undefined;
 
 /** شاشة كشف حساب المورد (المرحلة 5) بنفس مكوّنات الصفحة الحقيقية. */
-function SuppliersDemo({ openVoid }: { openVoid: boolean }) {
+export function SuppliersDemo({ openVoid }: { openVoid: boolean }) {
   return (
     <div className="page">
       <section className="card">
@@ -45,7 +44,7 @@ function SuppliersDemo({ openVoid }: { openVoid: boolean }) {
 }
 
 /** شاشة المصروفات (المرحلة 5) — نفس صفوف القايمة الحقيقية. */
-function ExpensesDemo() {
+export function ExpensesDemo() {
   const total = demoExpenses
     .filter((row) => row.status === 'final')
     .reduce((sum, row) => sum + row.amount, 0);
