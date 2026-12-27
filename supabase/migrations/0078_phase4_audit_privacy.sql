@@ -162,7 +162,9 @@ declare
 begin
   if p_type = 'sale' then
     v_sale := p_entity;
-    select s.created_by into v_owner from public.sales s where s.id = p_entity;
+    -- (ل-9) فلتر المحل: المعرّف لوحده كان يكفي لقراءة مالك فاتورة من محل تاني.
+    select s.created_by into v_owner
+    from public.sales s where s.id = p_entity and s.shop_id = p_shop;
   end if;
   perform pg_advisory_xact_lock(hashtext('entity_rev:' || p_type || ':' || p_entity::text));
   select coalesce(max(r.rev), 0) + 1 into v_rev
@@ -404,7 +406,7 @@ begin
             decision_note = 'superseded_by:' || p_op_id::text
         where r.op_id = v_parent and r.status = 'pending';
         select r.supersedes_op_id into v_parent
-        from public.review_queue r where r.op_id = v_parent;
+        from public.review_queue r where r.op_id = v_parent and r.shop_id = v_shop;
       end loop;
       return jsonb_build_object(
         'status', 'rejected', 'reason', v_reason, 'op_id', p_op_id, 'decision', 'rejected'
@@ -457,7 +459,7 @@ begin
           decision_note = 'superseded_by:' || p_op_id::text
       where r.op_id = v_parent and r.status = 'pending';
       select r.supersedes_op_id into v_parent
-      from public.review_queue r where r.op_id = v_parent;
+      from public.review_queue r where r.op_id = v_parent and r.shop_id = v_shop;
     end loop;
   end if;
 
@@ -564,7 +566,9 @@ begin
     -- (مراجعة ميوز، جولة 3 عالي-7). الرفض لـrev موجود ومشوّه بس: حمولات
     -- void_collection وforgive_customer_debt مالهاش rev خالص، والرفض على
     -- غيابه كان بيسدّ مسار إعادة ضبطها كلها (مراجعة ميوز، جولة 4 عالي-1).
-    if (v_base ? 'rev') and (v_base->>'rev') !~ '^-?[0-9]{1,9}$' then
+    -- (ل-11) `!~` على NULL بيرجع NULL فيمر صامتًا؛ coalesce بيحوّل الغياب لنص
+    -- فاضي، والغياب نفسه مسموح (حمولات مالهاش rev).
+    if (v_base ? 'rev') and coalesce(v_base->>'rev', '') !~ '^-?[0-9]{1,9}$' then
       return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload');
     end if;
   end if;

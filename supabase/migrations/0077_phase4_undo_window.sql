@@ -30,7 +30,12 @@ begin
     return new;
   end if;
 
-  v_minutes := coalesce((new.value->>'minutes')::int, 1440);
+  -- (ل-6) التحويل محروس: قيمة مش رقمية كانت بترمي استثناء وقت الكتابة.
+  begin
+    v_minutes := coalesce((new.value->>'minutes')::int, 1440);
+  exception when others then
+    v_minutes := 1440;
+  end;
   v_at := now();
 
   if tg_op = 'UPDATE' then
@@ -49,7 +54,8 @@ begin
     end if;
   end if;
 
-  new.value := jsonb_build_object(
+  -- (ل-6) دمج مش استبدال: أي مفتاح مستقبلي في القيمة ما بيتشالش.
+  new.value := coalesce(new.value, '{}'::jsonb) || jsonb_build_object(
     'minutes', v_minutes,
     'at', v_at,
     'history', v_history

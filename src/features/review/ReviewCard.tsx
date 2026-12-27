@@ -5,6 +5,7 @@
  * عرض بس — مفيش قراءة من القاعدة ولا قرار هنا، عشان تتختبر بالرندر المباشر
  * وتتعرض في المعرض بإثبات بصري من غير بيانات محل.
  */
+import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { MoneyText } from '../../ui/MoneyText';
 import { t, type Messages } from '../../i18n/ar';
@@ -33,6 +34,14 @@ export interface ReviewCardProps {
   customerNames?: Record<string, string>;
 }
 
+/** سبب المنع اللي السيرفر ختمه في معاينة التسوية (0079، م-4). */
+function settlementBlocked(item: ReviewItem): string | null {
+  const settlement = item.before?.settlement;
+  if (!settlement || typeof settlement !== 'object') return null;
+  const blocked = (settlement as Record<string, unknown>).blocked;
+  return typeof blocked === 'string' && blocked !== '' ? blocked : null;
+}
+
 export function ReviewCard({
   item,
   busy = false,
@@ -44,6 +53,7 @@ export function ReviewCard({
 }: ReviewCardProps) {
   const rows = compareReview(item, customerNames);
   const time = formatOperationTime(item.performedAt) ?? item.performedAt;
+  const blocked = settlementBlocked(item);
 
   return (
     <section className="card review-card">
@@ -60,6 +70,12 @@ export function ReviewCard({
           {time}
         </bdi>
       </p>
+
+      {blocked ? (
+        <Banner tone="danger">
+          {t('reviewSettlementBlocked', { reason: reasonLabel(blocked) })}
+        </Banner>
+      ) : null}
 
       {rows.length > 0 ? (
         <div

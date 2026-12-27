@@ -31,6 +31,7 @@ declare
   v_credit_left int;
   v_requested int;
   v_settle text;
+  v_blocked text;
   v_surplus_customer uuid;
 begin
   -- المعاينة عرض: ما ينفعش تكسر إدخال بطاقة أبدًا. أي حمولة مشوّهة بترجع null
@@ -55,16 +56,40 @@ begin
   v_old_customer := v_sale.customer_id;
   v_old_credit := v_sale.on_credit;
   v_settle := p_payload->>'settle';
-  if public.is_valid_piastres(p_payload->'refund_amount', 0, 100000000) then
-    v_refund := (p_payload->>'refund_amount')::int;
+  v_blocked := null;
+
+  -- (م-3) غياب `customer_id` معناها «سيب العميل الحالي» في 0076، مش «شيله».
+  -- قبل كده كانت بتتحوّل null فالمعاينة تحسبها إزالة عميل.
+  v_customer := v_old_customer;
+  if p_payload ? 'customer_id' then
+    if jsonb_typeof(p_payload->'customer_id') = 'null' then
+      v_customer := null;
+    else
+      begin
+        v_customer := (p_payload->>'customer_id')::uuid;
+      exception when others then
+        v_customer := null;
+        v_blocked := 'bad_payload';
+      end;
+    end if;
+  end if;
+
+  -- (م-3) القيم المشوّهة بتتحول «هتترفض» مش صفر صامت.
+  if p_payload ? 'refund_amount' and jsonb_typeof(p_payload->'refund_amount') <> 'null' then
+    if public.is_valid_piastres(p_payload->'refund_amount', 0, 100000000) then
+      v_refund := (p_payload->>'refund_amount')::int;
+    else
+      v_refund := 0;
+      v_blocked := coalesce(v_blocked, 'bad_payload');
+    end if;
   else
     v_refund := 0;
   end if;
-  begin
-    v_customer := (p_payload->>'customer_id')::uuid;
-  exception when others then
-    v_customer := null;
-  end;
+  if p_payload ? 'settle' and jsonb_typeof(p_payload->'settle') <> 'null'
+     and v_settle not in ('credit', 'refund') then
+    v_blocked := coalesce(v_blocked, 'bad_settle');
+    v_settle := null;
+  end if;
 
   -- نفس قواعد التحقق والتنفيذ: تغيير العميل في التعديل بيحسب الفائض على العميل
   -- القديم، وغير كده على عميل الفاتورة بعد فرق الآجل.
@@ -74,10 +99,15 @@ begin
       v_balance_after := v_balance_after - v_old_credit;
     end if;
   elsif p_kind = 'edit_sale' then
-    if public.is_valid_piastres(p_payload->'on_credit', 0, 100000000) then
-      v_credit := (p_payload->>'on_credit')::int;
+    if p_payload ? 'on_credit' and jsonb_typeof(p_payload->'on_credit') <> 'null' then
+      if public.is_valid_piastres(p_payload->'on_credit', 0, 100000000) then
+        v_credit := (p_payload->>'on_credit')::int;
+      else
+        v_credit := v_old_credit;
+        v_blocked := coalesce(v_blocked, 'bad_payload');
+      end if;
     else
-      v_credit := 0;
+      v_credit := v_old_credit;
     end if;
     v_balance_after := public.customer_balance(p_shop, v_customer);
     v_balance_after := v_balance_after + (v_credit - v_old_credit);
@@ -89,23 +119,45 @@ begin
   end if;
 
   v_surplus := greatest(0, -v_balance_after);
-  -- المستلم بيتحسب حتى بفائض صفر: بطاقة الإلغاء لازم تقول النقدي بيرجع لمين
-  -- (مراجعة ميوز، جولة 12 عالي-2).
+  v_requested := v_refund;
   v_surplus_customer := case
     when p_kind = 'change_customer' then v_old_customer
     when v_customer is distinct from v_old_customer then v_old_customer
     else v_customer
   end;
-  v_requested := v_refund;
-  if v_surplus = 0 then
+
+  -- (م-4) نفس أسباب الرفض اللي في 0076، عشان البطاقة ما تعرضش أرقام تنفيذ
+  -- لعملية مستحيلة: فائض بلا `settle`، `settle` غير معروف، رد صفر أو أكبر من
+  -- الفائض، وقيم مشوّهة.
+  if v_surplus > 0 and v_settle is null then
+    v_blocked := coalesce(v_blocked, 'settle_required');
+  end if;
+  if v_settle = 'refund' and v_refund <= 0 then
+    v_blocked := coalesce(v_blocked, 'bad_payload');
+  end if;
+  if v_settle = 'refund' and v_refund > v_surplus then
+    v_blocked := coalesce(v_blocked, 'refund_exceeds_surplus');
+  end if;
+
+  if v_blocked is not null then
     return jsonb_build_object(
-      'surplus', 0, 'refund', 0, 'credit_left', 0, 'refund_requested', v_requested,
+      'blocked', v_blocked, 'surplus', v_surplus, 'refund', 0,
+      'refund_requested', v_requested, 'credit_left', 0,
       'settle', coalesce(v_settle, 'credit'), 'customer_id', v_surplus_customer
     );
   end if;
 
+  if v_surplus = 0 then
+    -- (م-3و) صف «المستلم» مقصود في بطاقة الإلغاء بس: النقدي بيرجع لمين. على
+    -- التعديل وتغيير العميل بفائض صفر كان ضوضاء.
+    return jsonb_build_object(
+      'blocked', null, 'surplus', 0, 'refund', 0, 'credit_left', 0,
+      'refund_requested', v_requested, 'settle', coalesce(v_settle, 'credit'),
+      'customer_id', case when p_kind = 'void_sale' then v_surplus_customer end
+    );
+  end if;
+
   if v_settle = 'refund' then
-    v_refund := least(greatest(v_refund, 0), v_surplus);
     v_credit_left := v_surplus - v_refund;
   else
     v_refund := 0;
@@ -113,6 +165,7 @@ begin
   end if;
 
   return jsonb_build_object(
+    'blocked', null,
     'surplus', v_surplus,
     'refund', v_refund,
     'refund_requested', v_requested,

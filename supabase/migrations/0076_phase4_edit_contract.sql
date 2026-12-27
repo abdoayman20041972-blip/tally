@@ -242,6 +242,12 @@ begin
     return 1440;
   end if;
   if p_performed is not null and jsonb_typeof(v->'history') = 'array' then
+    -- (ل-1) عملية أقدم من أول تغيير مسجّل بتاخد الافتراضي 1440، زي ما التعليق
+    -- فوق بيقول؛ قبل كده كانت بترجع القيمة الحالية.
+    if jsonb_array_length(v->'history') > 0
+       and p_performed < (((v->'history')->0)->>'from')::timestamptz then
+      return 1440;
+    end if;
     for v_entry in select * from jsonb_array_elements(v->'history') loop
       if p_performed >= (v_entry->>'from')::timestamptz
          and p_performed < (v_entry->>'to')::timestamptz then
@@ -353,7 +359,6 @@ begin
       if v_line.removed_at is null and v_removed then
         -- شيل سطر: مش fix_weight حتى لو الكمية بتتصفّر.
         v_required := v_required || 'edit_saved_sale_items'::text;
-        v_removed_now := true;
       elsif v_line.removed_at is null then
         if v_qty is distinct from v_line.qty then
           v_required := v_required || 'fix_weight'::text;
@@ -475,7 +480,6 @@ declare
   v_product_price int;
   v_removed boolean;
   v_seen uuid[] := array[]::uuid[];
-  v_removed_now boolean := false;
   v_window text;
   v_performed timestamptz;
   v_received timestamptz := now();
@@ -856,10 +860,18 @@ begin
     if v_total = v_sale.total and v_paid = v_sale.paid_cash and v_credit = v_sale.on_credit
        and v_customer is not distinct from v_sale.customer_id
        and public.sale_open_lines_digest(v_sale_id) = public.edit_lines_digest(v_sale_id, v_lines)
-       -- (م-٥ب) الشيل الجديد بس هو اللي بيمنع «مفيش تغيير». الشرط القديم كان
-       -- بيسأل عن أي سطر مشال في الحمولة، فأي فاتورة فيها سطر متشال قبل كده
-       -- كانت بتتجاوز فحص no_change للأبد وتعيد كتابة removed_at/removed_by.
-       and not v_removed_now then
+       -- (م-٥ب) الشيل الجديد بس هو اللي بيمنع «مفيش تغيير»: سطر مشال في الحمولة
+       -- ولسه حي في القاعدة. الشرط القديم كان بيسأل عن أي سطر مشال في الحمولة،
+       -- فأي فاتورة فيها سطر متشال قبل كده كانت بتتجاوز فحص no_change للأبد
+       -- وتعيد كتابة removed_at وremoved_by.
+       and not exists (
+         select 1
+         from jsonb_array_elements(v_lines) i
+         join public.sale_lines l
+           on l.id = (i->>'line_id')::uuid and l.sale_id = v_sale_id
+         where coalesce((i->>'removed')::boolean, false)
+           and l.removed_at is null
+       ) then
       return 'no_change';
     end if;
   end if;
@@ -1525,6 +1537,14 @@ begin
   if p_role is distinct from 'owner' then
     return 'owner_only';
   end if;
+  -- (ل-2) مفاتيح الحمولة نفسها كمان: 0031 كان بيفحصها ومسار المرحلة 4 خد مكانه،
+  -- فأي مفتاح زيادة كان بيعدّي من غير فحص.
+  select string_agg(k, ',' order by k) into v_extra
+  from jsonb_object_keys(p_payload) k
+  where k <> all (array['op_id', 'kind', 'performed_at', 'key', 'value']);
+  if v_extra is not null then
+    return 'bad_payload';
+  end if;
   if jsonb_typeof(v_value) <> 'object' or v_value is null then
     return 'bad_setting_value';
   end if;
@@ -1998,9 +2018,16 @@ begin
   where m.user_id = v_user and m.active and m.removed_at is null;
   if v_memberships <> 1 then
     update public.applied_ops set status = 'rejected' where id = v_op_id;
+    -- (ل-2) العضو الموقوف مش «مفيش عضوية»: ليه صف عضوية بس مش نشط، والرد لازم
+    -- يقول كده بدل كود مضلل.
     return jsonb_build_object(
       'status', 'rejected',
-      'reason', case when v_memberships = 0 then 'no_membership' else 'duplicate_membership' end
+      'reason', case
+        when v_memberships > 1 then 'duplicate_membership'
+        when exists (select 1 from public.shop_members m where m.user_id = v_user)
+          then 'member_inactive'
+        else 'no_membership'
+      end
     );
   end if;
   select m.shop_id, m.role into v_shop, v_role
