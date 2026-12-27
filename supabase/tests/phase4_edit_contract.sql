@@ -587,6 +587,24 @@ values
    'd4d4d4d4-0000-4000-8000-000000000004', current_date, now(),
    'e4e4e4e4-0000-4000-8000-000000000003');
 
+-- (ل-1) التغيير بيسري على العمليات اللي performed_at بتاعها بعده بس (بند 1)،
+-- فسجل الإعداد بيتزرع من 10 أيام قبل حالة late_arrival اللي تحت: من غير كده
+-- العملية اللي اتعملت قبل التغيير بترجع للافتراضي 1440.
+alter table public.settings disable trigger settings_undo_window_value;
+insert into public.settings (id, shop_id, key, value)
+values (
+  gen_random_uuid(), 'a4a4a4a4-0000-4000-8000-000000000001', 'cashier_undo_minutes',
+  jsonb_build_object(
+    'minutes', 60,
+    'at', now() - interval '10 days',
+    'history', jsonb_build_array(jsonb_build_object(
+      'minutes', 60, 'from', now() - interval '10 days', 'to', now()
+    ))
+  )
+)
+on conflict (shop_id, key) do update set value = excluded.value;
+alter table public.settings enable trigger settings_undo_window_value;
+
 set local request.jwt.claims = '{"sub":"e4e4e4e4-0000-4000-8000-000000000001"}';
 select public.apply_operation(jsonb_build_object(
   'kind', 'update_setting', 'op_id', 'a4000000-0000-4000-8000-000000000010',

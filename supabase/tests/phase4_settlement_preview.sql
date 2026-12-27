@@ -59,8 +59,8 @@ select is(
                        'customer_id', 'c9c9c9c9-0000-4000-8000-000000000002',
                        'settle', 'credit')
   ),
-  jsonb_build_object('surplus', 25000, 'refund', 0, 'refund_requested', 0,
-                     'credit_left', 25000, 'settle', 'credit',
+  jsonb_build_object('blocked', null, 'surplus', 25000, 'refund', 0,
+                     'refund_requested', 0, 'credit_left', 25000, 'settle', 'credit',
                      'customer_id', 'c9c9c9c9-0000-4000-8000-000000000001'),
   'تغيير العميل: الفائض بيتحسب على العميل القديم وهو مستلمه'
 );
@@ -85,10 +85,12 @@ select is(
                        'customer_id', 'c9c9c9c9-0000-4000-8000-000000000002',
                        'settle', 'refund', 'refund_amount', 40000)
   ),
-  jsonb_build_object('surplus', 25000, 'refund', 25000, 'refund_requested', 40000,
-                     'credit_left', 0, 'settle', 'refund',
+  -- (م-3/م-4) السيرفر بيرفض الرد الأكبر من الفائض (`refund_exceeds_surplus`)،
+  -- فالمعاينة بتقول كده بدل ما تعرض رقمًا مقصوصًا التنفيذ ما بيعملوش.
+  jsonb_build_object('blocked', 'refund_exceeds_surplus', 'surplus', 25000, 'refund', 0,
+                     'refund_requested', 40000, 'credit_left', 0, 'settle', 'refund',
                      'customer_id', 'c9c9c9c9-0000-4000-8000-000000000001'),
-  'رد أكبر من الفائض بيتقصّ عليه والمطلوب بيتسجل'
+  'رد أكبر من الفائض: البطاقة بتتحسب ممنوعة مش مقصوصة'
 );
 
 select is(
@@ -140,8 +142,8 @@ values
 select is(
   (select before_snapshot->'settlement' from public.review_queue
     where op_id = '09999999-0000-4000-8000-000000000001'),
-  jsonb_build_object('surplus', 25000, 'refund', 0, 'refund_requested', 0,
-                     'credit_left', 25000, 'settle', 'credit',
+  jsonb_build_object('blocked', null, 'surplus', 25000, 'refund', 0,
+                     'refund_requested', 0, 'credit_left', 25000, 'settle', 'credit',
                      'customer_id', 'c9c9c9c9-0000-4000-8000-000000000001'),
   'البطاقة بتتخزن وفيها معاينة التسوية'
 );
