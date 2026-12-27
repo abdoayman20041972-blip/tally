@@ -20,6 +20,7 @@ import {
   blockLaterForCustomer,
   blockLaterForSale,
   gateBlockedOps,
+  releaseAfterDone,
 } from './op-gate';
 import { pruneOps } from './repos/op-queries';
 import { resequenceInQueue } from './ops/resequence';
@@ -140,6 +141,10 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
   // الفواتير اللي دخلت المراجعة في الدورة دي: اللي بعدها اتحجز في القاعدة، لكن
   // اللقطة فوق اتعملت قبل الحجز — فبنعدّيها هنا بدل ما تترفع وراها في نفس الدورة.
   const blockedSales = new Set<string>();
+  // عميل دخل المراجعة في الدورة دي: اللقطة فوق اتعملت قبل الحجز، فبنعدّي اللي
+  // بيشاور عليه هنا بدل ما يترفع ويترفض `customer_not_found` نهائيًا
+  // (مراجعة ميوز جولة 12، حرج).
+  const blockedCustomers = new Set<string>();
 
   // كل نهاية غير «applied» بتحجز اللي بعدها على نفس الفاتورة: الرفض والفشل
   // النهائي والمراجعة بيسيبوا الفاتورة في حالة مش مؤكدة، واللي بعدها ما ينفعش
@@ -152,6 +157,8 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
   for (const op of ops) {
     const saleId = typeof op.payload.sale_id === 'string' ? op.payload.sale_id : null;
     if (saleId && blockedSales.has(saleId)) continue;
+    const customerId = typeof op.payload.customer_id === 'string' ? op.payload.customer_id : null;
+    if (customerId && blockedCustomers.has(customerId)) continue;
     if (op.attempts >= MAX_OP_ATTEMPTS) {
       // فشل نهائي = مصالحة زي الرفض: القيمة المتفائلة ما تفضلش حقيقة على الجهاز.
       await settle(deps.db, op, 'failed', op.lastError ?? 'max-attempts', null);
@@ -197,6 +204,8 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
     const { outcome, reason } = readReply((reply.data ?? null) as ApplyReply | null);
     if (outcome === 'applied') {
       await markOp(deps.db, op.opId, 'done', null);
+      // الحجز مؤقت: اللي اترفض كان بيفضل محبوس للأبد.
+      await releaseAfterDone(deps.db, op.kind, op.opId, saleId);
       markUploadOk();
       result.applied += 1;
       continue;
@@ -252,6 +261,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       // عميل جديد دخل المراجعة: اللي بيشاور عليه بيستنى القرار، مش يترفض.
       if (op.kind === 'create_customer') {
         await blockLaterForCustomer(deps.db, op.opId, op.opId);
+        blockedCustomers.add(op.opId);
       }
       markUploadOk();
       result.review += 1;

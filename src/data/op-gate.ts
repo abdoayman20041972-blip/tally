@@ -120,6 +120,34 @@ export async function blockLaterForCustomer(
   }
 }
 
+/**
+ * بعد ما العملية تخلص بنجاح: اللي اتحجز وراها بيرجع للطابور.
+ *
+ * الحجز مؤقت بطبيعته (التابع مستني نتيجة الأصل)، ومن غير التحرير ده بيفضل
+ * محبوس للأبد: إعادة الترقيم كانت بتحجز تابعات الفاتورة وما بتحرّرهاش،
+ * والعميل الجديد نفسه الكلام (مراجعة ميوز جولة 12).
+ */
+export async function releaseAfterDone(
+  db: QueueDb,
+  kind: string,
+  opId: string,
+  saleId: string | null,
+): Promise<void> {
+  if (saleId) {
+    for (const next of await listOpsForSale(db, saleId)) {
+      if (next.status === 'blocked') await releaseBlocked(db, next.opId);
+    }
+  }
+  if (kind !== 'create_customer') return;
+  const waiting = await db.getAll<QueueRow>(
+    `SELECT * FROM pending_ops WHERE status = 'blocked'`,
+    [],
+  );
+  for (const row of waiting) {
+    if (customerIdOf(row.payload) === opId) await releaseBlocked(db, row.op_id);
+  }
+}
+
 export interface DecisionResult {
   approved: number;
   rejected: number;
@@ -156,15 +184,7 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
         await markOp(db, op.opId, 'done', null);
         result.approved += 1;
       }
-      if (op.kind === 'create_customer') {
-        const waiting = await db.getAll<QueueRow>(
-          `SELECT * FROM pending_ops WHERE status = 'blocked'`,
-          [],
-        );
-        for (const row of waiting) {
-          if (customerIdOf(row.payload) === op.opId) await releaseBlocked(db, row.op_id);
-        }
-      }
+      await releaseAfterDone(db, op.kind, op.opId, saleId);
       // اللي بعدها: ترجع queued، وأول واحدة تاخد rev_after.
       const later = saleId ? await listOpsForSale(db, saleId) : [];
       let patched = false;
