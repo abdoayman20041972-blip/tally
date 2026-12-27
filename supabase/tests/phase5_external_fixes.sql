@@ -13,12 +13,16 @@ select plan(17);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
-  ('a7777777-7777-4777-8777-777777777777', 'p5-fixes');
+  ('a7777777-7777-4777-8777-777777777777', 'p5-fixes'),
+  -- محل تاني للكاشير بلا منح: الصلاحيات على مستوى المحل (0011)، فكاشير في نفس
+  -- المحل بياخد منح زمايله بالغلط.
+  ('a7777777-7777-4777-8777-777777777778', 'p5-fixes-none');
 
 insert into auth.users (id, email) values
   ('d7777777-0000-4000-8000-000000000001', 'p5f-owner@test.local'),
   ('d7777777-0000-4000-8000-000000000002', 'p5f-cashier@test.local'),
-  ('d7777777-0000-4000-8000-000000000003', 'p5f-none@test.local');
+  ('d7777777-0000-4000-8000-000000000003', 'p5f-none@test.local'),
+  ('d7777777-0000-4000-8000-000000000004', 'p5f-other@test.local');
 
 insert into public.shop_members (id, user_id, shop_id, display_name, role) values
   ('e7777777-0000-4000-8000-000000000001', 'd7777777-0000-4000-8000-000000000001',
@@ -26,7 +30,9 @@ insert into public.shop_members (id, user_id, shop_id, display_name, role) value
   ('e7777777-0000-4000-8000-000000000002', 'd7777777-0000-4000-8000-000000000002',
    'a7777777-7777-4777-8777-777777777777', 'كاشير ممنوح', 'cashier'),
   ('e7777777-0000-4000-8000-000000000003', 'd7777777-0000-4000-8000-000000000003',
-   'a7777777-7777-4777-8777-777777777777', 'كاشير بلا منح', 'cashier');
+   'a7777777-7777-4777-8777-777777777777', 'كاشير بلا منح', 'cashier'),
+  ('e7777777-0000-4000-8000-000000000004', 'd7777777-0000-4000-8000-000000000004',
+   'a7777777-7777-4777-8777-777777777778', 'كاشير محل تاني', 'cashier');
 
 update public.cashier_permissions set allowed = true
  where shop_id = 'a7777777-7777-4777-8777-777777777777'
@@ -56,7 +62,7 @@ select is(
 -- ---------- 2. set_supplier_active للكاشير بلا منح ----------
 reset role;
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"d7777777-0000-4000-8000-000000000003"}';
+set local request.jwt.claims = '{"sub":"d7777777-0000-4000-8000-000000000004"}';
 select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'set_supplier_active', 'op_id', 'f7777777-0000-4000-8000-000000000002',
