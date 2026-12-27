@@ -7,15 +7,9 @@ import { Link } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { Confirm } from '../../ui/Confirm';
 import { MoneyText } from '../../ui/MoneyText';
-import { t, type Messages } from '../../i18n/ar';
+import { t } from '../../i18n/ar';
 import { balanceState, type SupplierRow } from '../../domain/suppliers';
-
-/** مفتاح نص حالة الرصيد — الشاشة بتعرض «علينا» أو «لينا عنده» أو «مسدد». */
-export function balanceLabelKey(state: 'due' | 'credit' | 'settled'): keyof Messages {
-  if (state === 'due') return 'suppliersBalanceDue';
-  if (state === 'credit') return 'suppliersBalanceCredit';
-  return 'suppliersBalanceSettled';
-}
+import { balanceLabelKey } from './supplier-balance-text';
 
 export interface SuppliersListProps {
   rows: SupplierRow[];
