@@ -8,15 +8,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import type { SaleRow } from '../../data/repos/sales';
-
-export type InvoiceFilter = 'all' | 'open' | 'final' | 'void';
-
-export const INVOICE_FILTERS: [InvoiceFilter, Parameters<typeof t>[0]][] = [
-  ['all', 'invoicesAll'],
-  ['open', 'invoicesOpen'],
-  ['final', 'invoicesFinal'],
-  ['void', 'invoicesVoid'],
-];
+import { INVOICE_FILTERS, type InvoiceFilter } from './invoice-filters';
 
 export interface InvoicesListProps {
   rows: SaleRow[];

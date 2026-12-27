@@ -12,7 +12,8 @@ import { takeOverSale } from '../../app/sale-ops';
 import { useNavigate } from 'react-router-dom';
 import { usePermissions } from '../permissions/usePermissions';
 import { ReceiptView } from './ReceiptView';
-import { InvoicesList, type InvoiceFilter } from './InvoicesList';
+import { InvoicesList } from './InvoicesList';
+import type { InvoiceFilter } from './invoice-filters';
 
 type Filter = InvoiceFilter;
 
