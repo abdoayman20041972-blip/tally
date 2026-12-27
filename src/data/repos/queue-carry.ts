@@ -27,7 +27,12 @@ export interface QueueCarryRow {
 
 export async function readQueueRows(): Promise<QueueCarryRow[]> {
   try {
-    return await getDb().getAll<QueueCarryRow>('SELECT * FROM pending_ops', []);
+    // اللي لسه له شغل بس: المنتهي والمرفوض والفاشل مالهم لازمة في التبديل،
+    // وحملهم كان بيكبّر المجلة لحد ما تعدّي السقف (مراجعة ميوز جولة 14).
+    return await getDb().getAll<QueueCarryRow>(
+      `SELECT * FROM pending_ops WHERE status IN ('queued', 'review', 'blocked')`,
+      [],
+    );
   } catch (error) {
     const message = String((error as Error)?.message ?? error).toLowerCase();
     // جدول مش موجود = مخطط أقدم من المرحلة 2، فمفيش طابور يتنقل.

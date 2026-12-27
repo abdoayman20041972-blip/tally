@@ -34,6 +34,10 @@ export function LoginPage() {
         );
         return;
       }
+      if (result.status === 'switch_failed') {
+        setError(t('authSwitchFailed'));
+        return;
+      }
       if (result.status === 'error') {
         setError(
           result.kind === 'credentials'
