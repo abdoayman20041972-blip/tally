@@ -12,6 +12,8 @@ import { Field } from '../../ui/Field';
 import { Loading } from '../../ui/Loading';
 import { Select } from '../../ui/Select';
 import { Sheet } from '../../ui/Sheet';
+import { WeightText } from '../../ui/WeightText';
+import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
 import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { currentShopId } from '../../data/repos/op-log';
@@ -25,8 +27,16 @@ import {
   type WasteRow,
 } from '../../data/repos/waste';
 import { usePermissions } from '../permissions/usePermissions';
+import { ScreenGate } from '../permissions/ScreenGate';
 
-export function WastePage() {
+/** وحدة الصنف بالعربي — `piece`/`head` كانت بتطلع إنجليزي في الشاشة. */
+function unitLabel(unit: string): string {
+  if (unit === 'kg') return t('unitKgLabel');
+  if (unit === 'head') return t('unitHeadLabel');
+  return t('unitPieceLabel');
+}
+
+function WastePageInner() {
   const permissions = usePermissions();
   const canManage = permissions.can('manage_products');
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -77,7 +87,12 @@ export function WastePage() {
 
   async function submit() {
     if (!shopId) return;
-    const quantity = Math.round(Number(qty));
+    const unit = correcting ? correcting.unit : (selected?.unit ?? 'kg');
+    // أصناف الكيلو: المستخدم بيكتب كيلو، والتخزين بالجرام (٣ كجم = 3000).
+    // الشاشة كانت بتبعت الرقم زي ما هو فـ«3» بتتخزن ٣ جرام (جولة الفحص
+    // الخارجي، عالي-4).
+    const typed = Number(qty.replace(/,/g, ''));
+    const quantity = unit === 'kg' ? Math.round(typed * 1000) : Math.round(typed);
     if (!productId) {
       setProblem(t('wasteProductRequired'));
       return;
@@ -112,6 +127,10 @@ export function WastePage() {
       setQty('');
       setNote('');
       reload();
+    } catch (error) {
+      // رفض البوابة (`bad_qty`/`over_correction`/`product_inactive`) كان بيضيع
+      // في صمت: الورقة بتقفل من غير ما تقول حاجة.
+      setProblem(rejectionText(error instanceof Error ? error.message : String(error)));
     } finally {
       setBusy(false);
     }
@@ -152,6 +171,14 @@ export function WastePage() {
       {status === 'loading' ? <Loading rows={3} /> : null}
       {status === 'error' ? <ErrorState title={t('wasteLoadFailed')} onRetry={reload} /> : null}
 
+      {pending.length > 0 ? (
+        <section className="card">
+          <p className="muted">
+            {pending.length} {t('wastePendingLabel')}
+          </p>
+        </section>
+      ) : null}
+
       {status === 'ready' && rows.length === 0 && pending.length === 0 ? (
         <section className="card">
           <EmptyState title={t('wasteEmptyTitle')} hint={t('wasteEmptyHint')} />
@@ -171,8 +198,16 @@ export function WastePage() {
                   ) : null}
                   <span className="muted">
                     {t('wasteNet')}:{' '}
-                    {row.kind === 'waste' ? (nets.get(row.id) ?? row.qty) : row.qty}{' '}
-                    {row.unit === 'kg' ? t('unitKg') : row.unit}
+                    {row.unit === 'kg' ? (
+                      <WeightText
+                        grams={row.kind === 'waste' ? (nets.get(row.id) ?? row.qty) : row.qty}
+                      />
+                    ) : (
+                      <>
+                        {row.kind === 'waste' ? (nets.get(row.id) ?? row.qty) : row.qty}{' '}
+                        {unitLabel(row.unit)}
+                      </>
+                    )}
                   </span>
                 </div>
                 {canManage && row.kind === 'waste' ? (
@@ -211,7 +246,15 @@ export function WastePage() {
             onChange={setProductId}
           />
         )}
-        <Field label={t('wasteQty')} value={qty} onChange={setQty} numeric />
+        <Field
+          label={`${t('wasteQty')} — ${unitLabel(correcting ? correcting.unit : (selected?.unit ?? 'kg'))}`}
+          value={qty}
+          onChange={setQty}
+          numeric
+        />
+        {(correcting ? correcting.unit : selected?.unit) === 'kg' ? (
+          <p className="muted">{t('wasteQtyKgHint')}</p>
+        ) : null}
         <Field label={t('wasteNote')} value={note} onChange={setNote} maxLength={500} />
         {problem ? (
           <p className="tag tag--warning" role="alert">
@@ -220,5 +263,18 @@ export function WastePage() {
         ) : null}
       </Sheet>
     </div>
+  );
+}
+
+/**
+ * الشاشة محروسة بصلاحية `manage_products`: المفتاح بقى بيفتح الهالك للكاشير بس
+ * (الأصناف نفسها مالك-بس في السيرفر)، والقفل هنا بيمنع فتح الرابط بالكتابة
+ * من غير الصلاحية (جولة الفحص الخارجي، منخفض-7).
+ */
+export function WastePage() {
+  return (
+    <ScreenGate permission="manage_products">
+      <WastePageInner />
+    </ScreenGate>
   );
 }

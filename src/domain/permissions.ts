@@ -33,11 +33,16 @@ export const PERMISSION_KEYS = [
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 
 /**
- * مفاتيح فضلت في الجدول لكنها مالك-بس على السيرفر (0034): شاشة الأصناف وزر حد
- * الدين مالك-بس، و`validate_operation` بقت بترفض الأنواع دي بـ`owner_only` قبل
- * ما تبص على المفتاح. الشاشة بتعرضهم «مالك بس» بدل ما تدّي وهم إنهم بيفتحوا.
+ * مفاتيح مالك-بس على السيرفر (0034): زر حد الدين، و`validate_operation` بترفض
+ * أنواعه بـ`owner_only` قبل ما تبص على المفتاح. الشاشة بتعرضه «مالك بس» بدل ما
+ * تدّي وهم إنه بيفتح حاجة.
+ *
+ * `manage_products` خرج من القايمة (جولة الفحص الخارجي، متوسط-9): أنواع الأصناف
+ * نفسها مالك-بس في `validate_operation_core` بغض النظر عن المفتاح، لكن الهالك
+ * (`record_waste`/`correct_waste`) متسجل على المفتاح ده في 0058 والخطة بتحط
+ * الهالك في قايمة الكاشير — فالمفتاح بقى معروض للتفعيل عشان يفتح الهالك بس.
  */
-export const OWNER_ONLY_PERMISSIONS = ['manage_products', 'set_credit_limit'] as const;
+export const OWNER_ONLY_PERMISSIONS = ['set_credit_limit'] as const;
 
 export function isOwnerOnlyPermission(action: string): boolean {
   return (OWNER_ONLY_PERMISSIONS as readonly string[]).includes(action);
