@@ -237,7 +237,7 @@ export function SettingsPage() {
         </section>
       ) : null}
 
-      {/* ٧ب (بند ٥): آخر نسخة احتياطية — المالك بس، والقراءة بسياسة 0082. */}
+      {/* 7ب (بند 5): آخر نسخة احتياطية — المالك بس، والقراءة بسياسة 0082. */}
       {owner ? <LastBackupCard /> : null}
 
       {owner ? <RebindDeviceCard /> : null}

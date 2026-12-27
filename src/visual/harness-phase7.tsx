@@ -1,5 +1,5 @@
 /**
- * شاشات المرحلة ٧ب في المعرض البصري: أخطاء الأجهزة وكارت آخر نسخة.
+ * شاشات المرحلة 7ب في المعرض البصري: أخطاء الأجهزة وكارت آخر نسخة.
  *
  * المكوّنات دي هي نفسها اللي في التطبيق (`ClientErrorsScreen` و`BackupCardView`)،
  * وبتاخد الحالة جاهزة بدل ما تقرا من السيرفر — عشان اللقطات وفحص axe يشتغلوا
@@ -7,8 +7,10 @@
  */
 import { ClientErrorsScreen } from '../features/logs/ClientErrorsScreen';
 import { BackupCardView } from '../features/settings/LastBackupCard';
+import type { BackupCardState } from '../domain/backup-card';
 import { t } from '../i18n/ar';
 import type { ClientErrorRow } from '../data/repos/client-errors';
+import type { ClientErrorsView } from '../features/logs/ClientErrorsScreen';
 
 const noop = () => undefined;
 
@@ -47,7 +49,7 @@ const demoRows: ClientErrorRow[] = [
 
 /** `mode=offline` بيرسم حالة «مش معروف دلوقتي»، و`mode=empty` الحالة الفاضية. */
 export function ClientErrorsDemo({ mode }: { mode: string }) {
-  const state =
+  const state: ClientErrorsView =
     mode === 'offline'
       ? ({ kind: 'offline' } as const)
       : mode === 'empty'
@@ -67,7 +69,7 @@ export function ClientErrorsDemo({ mode }: { mode: string }) {
 
 /** كارت آخر نسخة بالحالات التلاتة: نجحت / فشلت / مش معروفة. */
 export function BackupCardDemo({ mode }: { mode: string }) {
-  const state =
+  const state: BackupCardState =
     mode === 'failed'
       ? ({
           kind: 'failed',
