@@ -687,12 +687,6 @@ begin
   v_old_credit := v_sale.on_credit;
   v_old_paid := v_sale.paid_cash;
   v_anchor := coalesce(v_sale.finalized_at, v_sale.opened_at);
-  -- (ميوز جولة 15) «قبل الفاتورة» ما بقاش رفضًا نهائيًا: ساعة جهاز متأخرة
-  -- دقايق عن ختم السيرفر كانت بترفض تعديلًا شرعيًا. الحالة دي بتروح مراجعة
-  -- (`late_arrival`) صاحب المحل يحسمها.
-  if v_performed < v_anchor then
-    return 'late_arrival';
-  end if;
   v_device := nullif(btrim(coalesce(p_payload->>'device_code', '')), '');
 
   -- ---------- تعديل الفاتورة: الشكل والأرقام ----------
@@ -913,6 +907,13 @@ begin
   -- الكاشير نفسها — مش بصلاحية المالك، وإلا القرار بيمنح صلاحيات ما كانتش
   -- عنده (مراجعة ميوز، جولة 2 عالي-5).
   v_approval := coalesce(current_setting('app.review_approval', true), '') = 'on';
+  -- (ميوز جولة 15) «قبل الفاتورة» ما بقاش رفضًا نهائيًا: ساعة جهاز متأخرة
+  -- دقايق عن ختم السيرفر كانت بترفض تعديلًا شرعيًا. بتروح مراجعة صاحب المحل
+  -- يحسمها، وبعد موافقته (`app.review_approval`) لازم تعدّي — الفحص هنا بعد
+  -- قراءة الموافقة، مش قبلها، وإلا القرار بيلف على نفسه للأبد.
+  if v_performed < v_anchor and not v_approval then
+    return 'late_arrival';
+  end if;
   v_window := public.edit_window_state(p_shop, p_role, v_anchor, v_performed, v_received);
   if v_window = 'past_window' and not v_approval then
     return 'past_window';
