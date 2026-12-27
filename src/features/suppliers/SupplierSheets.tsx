@@ -72,9 +72,11 @@ export function PurchaseSheet({
   const grams = Math.round(toNumber(kilos || '0') * 1000);
   const price = Math.round(toNumber(pricePerKg || '0') * 100);
   const computed = purchaseTotal(grams, price);
+  // الإجمالي المكتوب (أو المحسوب من الوزن/السعر) — التحذير والتسجيل بيقروا منه.
+  const enteredTotal = total.trim() === '' ? computed : Math.round(toNumber(total) * 100);
 
   function submit() {
-    const totalPiastres = total.trim() === '' ? computed : Math.round(toNumber(total) * 100);
+    const totalPiastres = enteredTotal;
     if (!Number.isFinite(totalPiastres) || totalPiastres <= 0) {
       setProblem(t('purchaseTotalRequired'));
       return;
@@ -82,6 +84,12 @@ export function PurchaseSheet({
     const paidPiastres = paid.trim() === '' ? 0 : Math.round(toNumber(paid) * 100);
     if (!Number.isFinite(paidPiastres) || paidPiastres < 0) {
       setProblem(t('purchaseTotalRequired'));
+      return;
+    }
+    // السيرفر بيرفض `paid > total` (قيد 0008 على `purchases.paid`)، والرفض
+    // بعد الحفظ كان مفاجأة. التحذير هنا قبل الإرسال، والزيادة تتسجل كدفعة.
+    if (paidPiastres > totalPiastres) {
+      setProblem(t('purchasePaidTooBig'));
       return;
     }
     if (!date) {
@@ -121,6 +129,11 @@ export function PurchaseSheet({
       <Field label={t('purchaseHeads')} value={heads} onChange={setHeads} numeric />
       <Field label={t('purchaseNetGrams')} value={kilos} onChange={setKilos} numeric />
       <Field label={t('purchasePricePerKg')} value={pricePerKg} onChange={setPricePerKg} numeric />
+      {paid.trim() !== '' && Math.round(toNumber(paid) * 100) > enteredTotal ? (
+        <p className="tag tag--warning" role="alert">
+          {t('purchasePaidTooBigHint')}
+        </p>
+      ) : null}
       <p className="muted">
         {t('purchaseTotal')}: {formatMoney(computed)}
       </p>

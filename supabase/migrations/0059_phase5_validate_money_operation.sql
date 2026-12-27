@@ -260,10 +260,14 @@ begin
     end if;
 
     if p_kind = 'record_purchase' then
-      -- الدفع الأكبر من الإجمالي مسموح (قرار المرحلة، بند 3): الفرق بيبقى رصيد
-      -- لينا عند المورد، و`record_supplier_payment` بتسمحه من الأول. اللي كان
-      -- ناقص هو إن سقف رجوع الشراء ما كانش بياخد الإجمالي في الحساب — اتصلح
-      -- تحت في `void_purchase`/`edit_purchase` بـ`least(paid_net, total)`.
+      -- الدفع الأكبر من الإجمالي مرفوض في **إنشاء الشراء**، ومسموح في
+      -- `record_supplier_payment` (قرار المرحلة): `purchases.paid` عليه قيد
+      -- `paid <= total` من 0008 على main، والقيد ده هو اللي بيحمي حساب الرجوع.
+      -- الفرق إن الدفعة الزيادة بتتسجل كدفعة غير مربوطة أو كدفعة على الشراء
+      -- بعد إنشائه، والواجهة بتحذر قبل الإرسال (`purchasePaidTooBig`).
+      if coalesce((p_payload->>'paid')::int, 0) > coalesce((p_payload->>'total')::int, 0) then
+        return 'bad_amount';
+      end if;
       if coalesce((p_payload->>'paid')::int, 0) > 0 then
         if not public.is_valid_uuid_text(p_payload->'payment_id') then
           return 'bad_payload';
