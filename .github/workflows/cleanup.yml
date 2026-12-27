@@ -1,0 +1,63 @@
+name: cleanup
+
+# مسح `client_errors` اليومي (خطة المرحلة ٧، بند ٦).
+#
+# ليه هنا: 7أ حسمت إن الـworkflows المجدولة في الريبو العام `tally` (Actions
+# مجاني، والأسرار على الريبو)، والنسخ المشفّرة بس في `tally-backups` الخاص.
+# فالمسح اليومي زي النسخة والنبض: workflow في الريبو ده.
+#
+# بمين: دور `cleanup_role` (0090) — execute على `purge_client_errors(int)` بس،
+# ومفيش أي صلاحية جدول. مش service role، ومش توكن النسخ. الاتصال في سر
+# `CLEANUP_DB_URL` (بيتزوّد ويتدور بـscripts/backups/provision-backup-role.sql،
+# زي backup_role وping_role بالحرف).
+#
+# ٠١:٣٠ UTC = ٠٣:٣٠ القاهرة في الشتاء. الصيف (UTC+3) بيبقى ٠٤:٣٠ — مزحة ساعة
+# مقبولة لمسح يومي، ومسجّلة في docs/launch.md بدل ما نفترض إن التوقيت ثابت.
+
+on:
+  schedule:
+    - cron: '30 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  purge:
+    name: Purge client_errors older than 30 days
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # مسحين مع بعض بيقفلوا على نفس الصفوف؛ مفيش داعي لإلغاء واحد للتاني.
+    concurrency:
+      group: cleanup
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Purge rows older than 30 days
+        env:
+          CLEANUP_DB_URL: ${{ secrets.CLEANUP_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLEANUP_DB_URL:-}" ]; then
+            echo "::error::CLEANUP_DB_URL is not set. Provision cleanup_role with scripts/backups/provision-backup-role.sql and add the secret (docs/launch.md)."
+            exit 1
+          fi
+          # الدالة بترجع عدد الصفوف الممسوحة. أي فشل في الاتصال أو التنفيذ بيفشل
+          # الـjob (ON_ERROR_STOP)، وGitHub بيبعت بريد الفشل لصاحب الريبو.
+          purged=$(psql "$CLEANUP_DB_URL" -v ON_ERROR_STOP=1 -tAc "select public.purge_client_errors(30)")
+          case "$purged" in
+            ''|*[!0-9]*)
+              echo "::error::purge_client_errors returned an unexpected value: $purged"
+              exit 1
+              ;;
+          esac
+          echo "purged rows: $purged"
+          {
+            echo "## client_errors cleanup"
+            echo ""
+            echo "- window: 30 days"
+            echo "- purged rows: $purged"
+            echo "- run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } >> "$GITHUB_STEP_SUMMARY"
