@@ -1,5 +1,5 @@
 /**
- * مصدر تقارير وهمي للمعرض البصري (خطة المرحلة ٧، بند ٧).
+ * مصدر تقارير وهمي للمعرض البصري (خطة المرحلة 7، بند 7).
  *
  * الشاشات الحقيقية (`MonthlyReportScreen`، `StockCountScreen`، `StatementSheet`)
  * بتاخد `ReportsSource`، فالمعرض بياخد نفس المكوّنات بمصدر ثابت من غير سيرفر
@@ -9,13 +9,23 @@
 import type { ReportsSource } from '../features/reports/reports-source';
 import type { MonthlyReport } from '../domain/report';
 import type { Statement } from '../domain/statement';
+import type { CountRow } from '../domain/stock';
 
 const demoMonthly: MonthlyReport = {
   month: '2026-11',
   sales: 4820500,
   purchases: 2410000,
   expenses: 315000,
-  opening: { value: 1250000, source: 'count', gapDays: 0, partial: false, sourceMonth: '2026-10' },
+  opening: {
+    value: 1250000,
+    source: 'count',
+    gapDays: 0,
+    partial: false,
+    sourceMonth: '2026-10',
+    assumedZero: false,
+    linesCount: 4,
+    activeProducts: 6,
+  },
   closing: 1412500,
   profit: 1107500,
   assumedZeroOpening: false,
@@ -76,7 +86,7 @@ const demoStatement: Statement = {
 export const demoReportsSource: ReportsSource = {
   daily: async () => null,
   monthly: async () => demoMonthly,
-  counts: async () => [
+  counts: async (): Promise<CountRow[]> => [
     {
       id: 'c1',
       targetMonth: '2026-11',
