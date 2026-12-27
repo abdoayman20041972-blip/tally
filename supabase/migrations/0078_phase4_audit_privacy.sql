@@ -60,34 +60,38 @@ where q.state = 'open' and q.status <> 'pending';
 create index if not exists review_queue_state_idx on public.review_queue (shop_id, state);
 
 -- ---------- (3) شرط رؤية المراجعة (بند 9) ----------
+-- (م-٧) دور العضو بيتقرا مرة واحدة، وبشرط العضوية النشطة جوه نفس الاستعلام:
+-- الاستعلام الفرعي كان بيتكرر لكل صف، والأمان كان معتمد على ترتيب التقييم بدل
+-- اشتراط active وremoved_at is null صراحةً.
 create or replace function public.can_view_revision(
   p_shop uuid, p_entity_type text, p_sale_owner uuid
 )
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select public.is_active_member(p_shop)
-    and (
-      (
-        select m.role from public.shop_members m
-        where m.user_id = auth.uid() and m.shop_id = p_shop
-      ) = 'owner'
-      or (
-        p_entity_type = 'sale'
-        and p_sale_owner = auth.uid()
-        and public.has_cashier_permission(
-          p_shop,
-          (
-            select m.role from public.shop_members m
-            where m.user_id = auth.uid() and m.shop_id = p_shop
-          ),
-          'full_edit_history'
-        )
-      )
-    );
+declare
+  v_role text;
+begin
+  select m.role into v_role
+  from public.shop_members m
+  where m.user_id = auth.uid()
+    and m.shop_id = p_shop
+    and m.active
+    and m.removed_at is null
+  limit 1;
+  if v_role is null then
+    return false;
+  end if;
+  if v_role = 'owner' then
+    return true;
+  end if;
+  return p_entity_type = 'sale'
+    and p_sale_owner = auth.uid()
+    and public.has_cashier_permission(p_shop, v_role, 'full_edit_history');
+end;
 $$;
 
 revoke all on function public.can_view_revision(uuid, text, uuid) from public;
@@ -214,6 +218,7 @@ declare
   -- بصلاحية المالك وبجهاز الفاتورة نفسه، وإلا إعادة التحقق بترجّع نفس سبب
   -- البطاقة للأبد والبطاقة تتحول stale بدل ما تتنفذ.
   v_payload jsonb;
+  v_exec_payload jsonb;
   v_device text;
   v_parent uuid;
   v_seen uuid[] := array[]::uuid[];
@@ -265,6 +270,9 @@ begin
   limit 1;
   v_performer_role := coalesce(v_performer_role, 'cashier');
   v_payload := v_row.payload;
+  -- (م-٨) الحمولة اللي هتتنفّذ منفصلة عن المخزّنة: حقن owner_device_code لازم
+  -- لإعادة التحقق، لكنه ما يغيّرش حمولة البطاقة اللي في السجل.
+  v_exec_payload := v_row.payload;
   if v_payload ? 'sale_id' then
     begin
       v_sale_id := (v_payload->>'sale_id')::uuid;
@@ -282,7 +290,7 @@ begin
   if v_row.reason in ('late_arrival', 'owner_changed') and v_sale_id is not null then
     select s.owner_device_code into v_device from public.sales s where s.id = v_sale_id;
     if v_device is not null then
-      v_payload := jsonb_set(v_payload, '{device_code}', to_jsonb(v_device), true);
+      v_exec_payload := jsonb_set(v_exec_payload, '{device_code}', to_jsonb(v_device), true);
     end if;
   end if;
 
@@ -339,7 +347,7 @@ begin
     if v_row.reason in ('late_arrival', 'owner_changed') or v_row.supersedes_op_id is not null then
       perform set_config('app.review_approval', 'on', true);
     end if;
-    v_reason := public.validate_operation(v_shop, v_role_for_check, v_row.kind, v_payload);
+    v_reason := public.validate_operation(v_shop, v_role_for_check, v_row.kind, v_exec_payload);
     perform set_config('app.review_approval', '', true);
     perform set_config('app.acting_user', '', true);
 
@@ -404,14 +412,17 @@ begin
     end if;
 
     v_rows := public.execute_operation(
-      v_shop, v_performer, v_role_for_check, v_row.kind, v_row.payload, p_op_id
+      v_shop, v_performer, v_role_for_check, v_row.kind, v_exec_payload, p_op_id
     );
     if v_rows <> 1 and v_row.kind not in ('set_prices', 'reorder_products') then
       raise exception 'decide_review: لم يتم كتابة أي صف للعملية %', p_op_id;
     end if;
+    -- (م-٨) القلب محروس: صف applied_ops بيتغيّر من review لـapplied بس، فسباق
+    -- تزامن ما بيقلبش حالة صف اتقفل على قرار تاني.
     insert into public.applied_ops (id, status, at)
     values (p_op_id, 'applied', now())
-    on conflict (id) do update set status = 'applied';
+    on conflict (id) do update set status = 'applied'
+    where public.applied_ops.status = 'review';
 
     if v_sale_id is not null then
       select s.rev into v_rev_after from public.sales s where s.id = v_sale_id;

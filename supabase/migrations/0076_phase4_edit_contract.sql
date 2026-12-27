@@ -353,6 +353,7 @@ begin
       if v_line.removed_at is null and v_removed then
         -- شيل سطر: مش fix_weight حتى لو الكمية بتتصفّر.
         v_required := v_required || 'edit_saved_sale_items'::text;
+        v_removed_now := true;
       elsif v_line.removed_at is null then
         if v_qty is distinct from v_line.qty then
           v_required := v_required || 'fix_weight'::text;
@@ -474,6 +475,7 @@ declare
   v_product_price int;
   v_removed boolean;
   v_seen uuid[] := array[]::uuid[];
+  v_removed_now boolean := false;
   v_window text;
   v_performed timestamptz;
   v_received timestamptz := now();
@@ -854,10 +856,10 @@ begin
     if v_total = v_sale.total and v_paid = v_sale.paid_cash and v_credit = v_sale.on_credit
        and v_customer is not distinct from v_sale.customer_id
        and public.sale_open_lines_digest(v_sale_id) = public.edit_lines_digest(v_sale_id, v_lines)
-       and not exists (
-         select 1 from jsonb_array_elements(v_lines) i
-         where coalesce((i->>'removed')::boolean, false)
-       ) then
+       -- (م-٥ب) الشيل الجديد بس هو اللي بيمنع «مفيش تغيير». الشرط القديم كان
+       -- بيسأل عن أي سطر مشال في الحمولة، فأي فاتورة فيها سطر متشال قبل كده
+       -- كانت بتتجاوز فحص no_change للأبد وتعيد كتابة removed_at/removed_by.
+       and not v_removed_now then
       return 'no_change';
     end if;
   end if;
@@ -1075,7 +1077,13 @@ declare
   v_new_rev int;
   v_lock_customer uuid;
 begin
-  v_today := coalesce((public.safe_timestamptz(p_payload->>'performed_at'))::date, current_date);
+  -- (م-١) يوم العمل بتوقيت القاهرة مش منطقة الجلسة: `::date` على timestamptz
+  -- بيحوّل بمنطقة الجلسة (UTC)، فكل تعديل أو إلغاء أو رد بين 00:00 و02:00
+  -- (03:00 صيفًا) كان بيتسجل بتاريخ اليوم السابق.
+  v_today := coalesce(
+    (public.safe_timestamptz(p_payload->>'performed_at') at time zone 'Africa/Cairo')::date,
+    (now() at time zone 'Africa/Cairo')::date
+  );
 
   -- ---------- مسامحة الدين (بند 11) ----------
   if p_kind = 'forgive_customer_debt' then
@@ -1266,8 +1274,18 @@ begin
             unit = v_unit,
             price_snapshot = v_price,
             price_overridden = (v_price <> v_orig),
-            price_overridden_at = case when v_price <> v_orig then now() else null end,
-            price_overridden_by = case when v_price <> v_orig then p_user else null end,
+            -- (م-٥ج) تعديل الكمية ما بيكتبش فوق حدث السعر: الحدث بيتغيّر لما السعر
+            -- نفسه يتغيّر بس، وإلا تاب «سعر متغير» بيقول منفّذ ووقت غلط.
+            price_overridden_at = case
+              when v_price = v_line.price_snapshot then v_line.price_overridden_at
+              when v_price <> v_orig then now()
+              else null
+            end,
+            price_overridden_by = case
+              when v_price = v_line.price_snapshot then v_line.price_overridden_by
+              when v_price <> v_orig then p_user
+              else null
+            end,
             line_total = public.sale_line_total(v_unit, v_qty, v_price)
         where l.id = v_line.id;
         v_total := v_total + public.sale_line_total(v_unit, v_qty, v_price);
