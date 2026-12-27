@@ -8,7 +8,7 @@
 // السياسات في (2) بتتكتب بنفس جملة 0080، عشان الشكل اللي بيتقاس هو الشكل اللي
 // الترحيل بيكتبه.
 
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { log, run } from '../lib/exec.mjs';
@@ -49,6 +49,31 @@ async function archiveCounts(dumpPath, side) {
   return counts;
 }
 
+async function readManifest(workDir) {
+  const files = await readdir(workDir);
+  const name = files.find((f) => f.endsWith('.manifest.json'));
+  if (!name) throw new Error('policy route: no manifest was produced');
+  return JSON.parse(await readFile(path.join(workDir, name), 'utf8'));
+}
+
+// مقارنة الهاش لكل جدول، مش عدد الصفوف بس: عددين متساويين بصفوف مختلفة كانوا
+// بيعدّوا (مراجعة ميوز).
+export function diffTableHashes(expected, actual) {
+  const key = (t) => `${t.schema}.${t.table}`;
+  const a = new Map((expected ?? []).map((t) => [key(t), t]));
+  const b = new Map((actual ?? []).map((t) => [key(t), t]));
+  const diffs = [];
+  for (const k of new Set([...a.keys(), ...b.keys()])) {
+    const left = a.get(k);
+    const right = b.get(k);
+    if (!left || !right) diffs.push(`${k}: missing on one side`);
+    else if (Number(left.rows) !== Number(right.rows) || left.sha256 !== right.sha256) {
+      diffs.push(`${k}: rows ${left.rows}/${right.rows} hash ${left.sha256 === right.sha256 ? 'same' : 'differs'}`);
+    }
+  }
+  return diffs;
+}
+
 async function dumpPolicy({ backupUrl, workDir, ageIdentityFile, env, allowFailure }) {
   await mkdir(workDir, { recursive: true });
   const out = await run('node', [path.join(HERE, '..', 'backup.mjs'), '--skip-upload'], {
@@ -56,6 +81,9 @@ async function dumpPolicy({ backupUrl, workDir, ageIdentityFile, env, allowFailu
     allowFailure,
   });
   if (allowFailure) return out;
+  if (!out.stdout.includes('rls read check ok (bypassrls=false)')) {
+    throw new Error('policy route: the backup ran with BYPASSRLS, so the route was not exercised');
+  }
   const files = await readdir(workDir);
   const manifestName = files.find((f) => f.endsWith('.manifest.json'));
   if (!manifestName) throw new Error('policy route: no manifest was produced');
@@ -115,8 +143,14 @@ export async function checkPolicyRoute({ sourceUrl, backupUrl, plainDumpPath, wo
     await query(sourceUrl, 'alter role backup_role bypassrls', { env: { PGOPTIONS: '' } });
   }
 
-  const diffs = diffCounts(await archiveCounts(plainDumpPath, 'bypassrls'), await archiveCounts(policyDump, 'policy'));
+  const [bypassManifest, policyManifest] = await Promise.all([
+    readManifest(path.dirname(plainDumpPath)),
+    readManifest(path.join(workDir, 'policies')),
+  ]);
+  const hashDiffs = diffTableHashes(bypassManifest.tables, policyManifest.tables);
+  if (hashDiffs.length) throw new Error(`policy route changed table hashes: ${hashDiffs.slice(0, 5).join(', ')}`);
+  const countDiffs = diffCounts(await archiveCounts(plainDumpPath, 'bypassrls'), await archiveCounts(policyDump, 'policy'));
   await rm(policyDump, { force: true });
-  if (diffs.length) throw new Error(`policy route dump lost rows: ${diffs.slice(0, 5).join(', ')}`);
-  log('harness: policy route (no BYPASSRLS + policies) dumped the same row counts as the BYPASSRLS dump');
+  if (countDiffs.length) throw new Error(`policy route dump lost rows: ${countDiffs.slice(0, 5).join(', ')}`);
+  log('harness: policy route (no BYPASSRLS + policies) dumped identical table hashes and row counts');
 }

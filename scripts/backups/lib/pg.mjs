@@ -155,9 +155,16 @@ export async function assertBackupRoleCanReadRls(session) {
       where n.nspname in ('public', 'auth') and c.relkind in ('r', 'p')
         and (c.relrowsecurity or c.relforcerowsecurity)
         and not exists (
+          -- السياسة بتتحسب بس لو فعلاً بتقرا كل حاجة: أمر قراءة، مسموحة (مش
+          -- مقيدة)، وشرطها true. سياسة موجودة بشرط زي is_any_shop_owner() أو
+          -- سياسة restrictive بتعدّي الفحص وتخلي النسخة تاخد جزء من الصفوف
+          -- بصمت — وده بالظبط اللي الفحص موجود عشانه (مراجعة ميوز).
           select 1 from pg_policies p
            where p.schemaname = n.nspname and p.tablename = c.relname
-             and ('backup_role' = any(p.roles) or 'public' = any(p.roles)))
+             and ('backup_role' = any(p.roles) or 'public' = any(p.roles))
+             and p.cmd in ('SELECT', 'ALL')
+             and p.permissive = 'PERMISSIVE'
+             and coalesce(p.qual, 'true') = 'true')
       order by 1, 2`,
   );
   const tables = rows.map(([schema, table]) => `${schema}.${table}`);
