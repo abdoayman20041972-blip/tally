@@ -17,6 +17,7 @@ import { migrationFilesAt, appHead, showFile } from '../lib/git.mjs';
 import { checkProvisionedRoles } from './roles.mjs';
 import { runAsSupabaseProject } from './non-superuser.mjs';
 import { runGuardCases } from './guards.mjs';
+import { checkPolicyRoute } from './rls-route.mjs';
 
 const SUPER = process.env.PGSUPER; // postgres://postgres:pw@host:5432/postgres
 const APP_REPO = process.env.APP_REPO ?? 'app';
@@ -143,6 +144,24 @@ async function main() {
   const plainSha = sha256Hex(await readFile(plain));
   if (plainSha !== manifest.backup.sha256_dump) throw new Error('decrypted dump does not match the manifest');
   log('harness: decrypted dump matches the manifest sha256');
+
+  // 5ب) المسار الاحتياطي: نفس النسخة بدور من غير BYPASSRLS — السياسات +
+  //     --enable-row-security + الفحص. المراجعة لقت إن المسار ده ما كانش بيطلع
+  //     نسخة شغالة، والـdrill لازم يقيسه مش يفترضه.
+  await checkPolicyRoute({
+    sourceUrl: source,
+    backupUrl,
+    plainDumpPath: plain,
+    workDir: path.join(WORK, 'policy-route'),
+    ageIdentityFile: AGE_IDENTITY_FILE,
+    env: {
+      SUPABASE_PROJECT_REF: 'ci-drill-policy',
+      AGE_PUBLIC_KEY: pub,
+      AGE_IDENTITY: AGE_IDENTITY_FILE,
+      APP_REPO_DIR: APP_REPO,
+      APP_REF: process.env.APP_REF ?? 'main',
+    },
+  });
 
   // 6) الاستعادة + المقارنة.
   await run('node', [
