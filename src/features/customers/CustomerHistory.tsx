@@ -13,12 +13,16 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { customerLedgerRows, customerBalance, type LedgerRow } from '../../data/repos/sales';
+import { currentUserId } from '../../app/auth-operations';
+import { ledgerReasonText } from './customer-text';
 import { VoidCollectionDialog } from '../sale/VoidCollectionDialog';
 
 export interface CustomerHistoryProps {
   customerId: string;
   deviceCode: string | null;
   canVoidCollection: boolean;
+  /** (م-19) المالك بيلغي تحصيل أي حد؛ الكاشير تحصيله هو بس. */
+  isOwner: boolean;
 }
 
 interface Row extends LedgerRow {
@@ -29,11 +33,17 @@ export function CustomerHistory({
   customerId,
   deviceCode,
   canVoidCollection,
+  isOwner,
 }: CustomerHistoryProps) {
+  const [userId, setUserId] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [balance, setBalance] = useState(0);
   const [target, setTarget] = useState<LedgerRow | null>(null);
   const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    void currentUserId().then(setUserId);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -80,10 +90,13 @@ export function CustomerHistory({
             canVoidCollection &&
             row.reason === 'collection' &&
             row.reversed_ref_id === null &&
-            !reversedIds.has(row.id);
+            !reversedIds.has(row.id) &&
+            // (م-19) زر إلغاء التحصيل كان بيظهر للكاشير على تحصيلات غيره،
+            // والسيرفر يرفضه `not_collection_owner`.
+            (isOwner || row.created_by === userId);
           return (
             <li key={row.id} className="history__row">
-              <span className="history__action">{row.reason}</span>
+              <span className="history__action">{ledgerReasonText(row.reason)}</span>
               <span className="history__time">{row.business_date}</span>
               <MoneyText piastres={Number(row.amount)} />
               <span className="history__running">

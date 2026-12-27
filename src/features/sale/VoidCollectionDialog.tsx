@@ -64,7 +64,8 @@ export function VoidCollectionDialog({
     >
       <p className="muted">{t('voidCollectionIntro')}</p>
       <p>
-        {t('voidCollectionAmount')}: <MoneyText piastres={amount} />
+        {/* (م-19) مبلغ التحصيل بيتعرض موجب: القيد نفسه سالب في الدفتر. */}
+        {t('voidCollectionAmount')}: <MoneyText piastres={Math.abs(amount)} />
       </p>
       <Field label={t('voidCollectionReason')} value={reason} onChange={setReason} />
       {error ? <p className="field__error">{error}</p> : null}

@@ -152,10 +152,13 @@ export function useEditSale(input: {
     if (!saleState) return null;
     const paid = parseMoneyInput(state.paidText);
     const credit = parseMoneyInput(state.creditText);
+    // (م-18) الخانة الفاضية معناها صفر مش «سيب القيمة القديمة»: مسح النقدي كان
+    // بيسيب القيمة القديمة صامتة والحفظ بيمشي على رقم المستخدم مش شايفه.
+    const empty = (text: string) => text.trim() === '';
     return {
       ...saleState,
-      paidCash: paid.ok ? paid.piastres : saleState.paidCash,
-      onCredit: credit.ok ? credit.piastres : saleState.onCredit,
+      paidCash: paid.ok ? paid.piastres : empty(state.paidText) ? 0 : saleState.paidCash,
+      onCredit: credit.ok ? credit.piastres : empty(state.creditText) ? 0 : saleState.onCredit,
       customerId: state.customerId,
       lines: state.lines.map((line) => ({
         lineId: line.lineId,
@@ -224,6 +227,9 @@ export function useEditSale(input: {
       // تغيير العميل لوحده نوع عملية مستقل (بند 1)، مش تعديل سطور.
       const customerOnly =
         diff.customerChanged &&
+        // (م-18) تغيير العميل لنull مرفوض في 0076 (change_customer لازم عميل)،
+        // فما يتصنّفش «تغيير عميل» لوحده.
+        nextState.customerId !== null &&
         diff.linesAdded === 0 &&
         diff.linesRemoved === 0 &&
         !diff.qtyChanged &&
@@ -276,6 +282,8 @@ export function useEditSale(input: {
       !diff.empty &&
       missing.length === 0 &&
       !state.pending &&
+      // (م-18) فاتورة مستنية قرار المالك مش هتتحفظ تاني.
+      !state.reviewPending &&
       state.window !== 'past_window',
     linesTotal: nextState ? saleTotal(nextState.lines) : 0,
     lineTotalOf: lineTotal,

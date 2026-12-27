@@ -26,6 +26,7 @@ import type { CustomerRow } from '../../domain/customers';
 import { listProducts, type ProductRow } from '../../data/repos/products';
 import { Select } from '../../ui/Select';
 import { readUndoMinutes } from '../../data/repos/undo-window';
+import { permissionLabelKey } from '../owner/permission-text';
 import { usePermissions } from '../permissions/usePermissions';
 import { EditLinesCard } from './EditLinesCard';
 import { EditSummaryDialog } from './EditSummaryDialog';
@@ -71,7 +72,9 @@ export function EditSalePage() {
       if (!shopId) return;
       const [people, items] = await Promise.all([listCustomers(shopId), listProducts(shopId)]);
       if (!alive) return;
-      setCustomers(people.filter((person) => person.active !== false));
+      // (م-18) العملاء كلهم، مش النشطين بس: العميل الحالي الموقوف كان بيختفي
+      // من اختياره هو. السيرفر بيقبل أي عميل في المحل (0076).
+      setCustomers(people);
       setProducts(items.filter((item) => item.active !== false));
     })();
     return () => {
@@ -152,7 +155,13 @@ export function EditSalePage() {
           <Banner tone="danger">{t('editPastWindow')}</Banner>
         ) : null}
         {saleVoid ? <Banner tone="danger">{t('editSaleVoided')}</Banner> : null}
-        {permissions.can('void_sale') && !edit.pending && !saleVoid ? (
+        {/* (م-18) زر الإلغاء ما يظهرش على فاتورة مستنية مراجعة أو بره المهلة:
+            الضغط عليه كان بيرجع pending_exists/past_window خام. */}
+        {permissions.can('void_sale') &&
+        !edit.pending &&
+        !edit.reviewPending &&
+        !saleVoid &&
+        windowState !== 'past_window' ? (
           <Button variant="danger" onClick={() => setVoidOpen(true)}>
             {t('editVoidSale')}
           </Button>
@@ -165,8 +174,10 @@ export function EditSalePage() {
           value={edit.customerId ?? ''}
           onChange={(value) => edit.update({ customerId: value === '' ? null : value })}
           disabled={locked}
+          // (م-18) «بدون عميل» ظاهر دايمًا، والعميل الحالي بيظهر حتى لو موقوف:
+          // القايمة بتتفلتر على النشط، فكان العميل الحالي يختفي من اختياره.
           options={[
-            ...(edit.customerId === null ? [{ value: '', label: t('editNoCustomer') }] : []),
+            { value: '', label: t('editNoCustomer') },
             ...customers.map((person) => ({ value: person.id, label: person.name })),
           ]}
         />
@@ -215,7 +226,8 @@ export function EditSalePage() {
         </div>
         {edit.missing.length > 0 ? (
           <p className="muted">
-            {t('editLocked')}: {edit.missing.join(', ')}
+            {/* (م-18) أسماء عربية بدل مفاتيح إنجليزية خام. */}
+            {t('editLocked')}: {edit.missing.map((key) => t(permissionLabelKey(key))).join('، ')}
           </p>
         ) : null}
       </section>

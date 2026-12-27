@@ -195,6 +195,8 @@ export async function saleRevisions(saleId: string): Promise<SaleRevision[]> {
 export interface LedgerRow {
   id: string;
   amount: number;
+  /** (م-19) مين عمل القيد: إلغاء التحصيل لصاحبه أو للمالك. */
+  created_by: string | null;
   reason: string;
   ref_id: string | null;
   reversed_ref_id: string | null;
@@ -206,7 +208,7 @@ export interface LedgerRow {
 export async function customerLedgerRows(customerId: string): Promise<LedgerRow[]> {
   const db = getDb();
   return db.getAll<LedgerRow>(
-    `SELECT id, amount, reason, ref_id, reversed_ref_id, business_date, at, note
+    `SELECT id, amount, reason, ref_id, reversed_ref_id, business_date, at, note, created_by
      FROM customer_ledger WHERE customer_id = ? ORDER BY at, id`,
     [customerId],
   );

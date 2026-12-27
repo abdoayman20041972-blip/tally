@@ -4,6 +4,14 @@ export const arPhase4 = {
   permChangeCustomer: 'تغيير عميل الفاتورة',
   permRefundCustomerCredit: 'رد الرصيد الدائن نقدي',
 
+  // ---------- أنواع قيود كشف العميل (م-19) ----------
+  ledgerReasonSaleCredit: 'آجل فاتورة',
+  ledgerReasonCollection: 'تحصيل',
+  ledgerReasonCollectionVoid: 'إلغاء تحصيل',
+  ledgerReasonVoid: 'إلغاء فاتورة',
+  ledgerReasonAdjust: 'تسوية',
+  ledgerReasonOpeningBalance: 'رصيد افتتاحي',
+
   // ---------- بطاقة المراجعة (0079) ----------
   // (م-4) معاينة السيرفر بقت تقول إن البطاقة نفسها هتترفض عند الموافقة، بدل ما
   // تعرض أرقام تنفيذ لعملية مستحيلة.

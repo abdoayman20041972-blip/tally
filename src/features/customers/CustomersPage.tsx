@@ -27,6 +27,7 @@ import {
   updateCustomer,
 } from '../../data/repos/customers';
 import { cancelOpeningBalance, recordOpeningBalance } from '../../data/repos/customer-opening';
+import { readDeviceCode } from '../../data/repos/device';
 import { CustomersView } from './CustomersView';
 import { CustomerHistory } from './CustomerHistory';
 import { ForgiveSheet } from './ForgiveSheet';
@@ -264,8 +265,11 @@ export function CustomersPage() {
         {historyRow ? (
           <CustomerHistory
             customerId={historyRow.id}
-            deviceCode={null}
+            // (م-19) كود الجهاز الحقيقي بدل null: السيرفر بيسجّل منفّذ إلغاء
+            // التحصيل، والـnull كان بيمنع فحص الجهاز.
+            deviceCode={readDeviceCode()}
             canVoidCollection={isOwner || permissions.can('void_collection')}
+            isOwner={isOwner}
           />
         ) : null}
       </Sheet>
@@ -274,7 +278,7 @@ export function CustomersPage() {
         <ForgiveSheet
           customerId={forgiveRow.id}
           balance={Number(forgiveRow.balance)}
-          deviceCode={null}
+          deviceCode={readDeviceCode()}
           open
           onClose={() => setForgiveRow(null)}
           onDone={() => {

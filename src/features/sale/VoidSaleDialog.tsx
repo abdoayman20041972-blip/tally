@@ -96,11 +96,9 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone, canRefund }: Voi
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'unknown';
       // أكواد التسوية بتتعرض بالعربي زي أي كود رفض من السيرفر.
-      setError(
-        message === 'refund_required' || message === 'refund_exceeds_surplus'
-          ? rejectionText(message)
-          : message,
-      );
+      // (م-18) أي كود رفض بيتعرض بالعربي؛ الكود الخام كان بيطلع زي pending_exists.
+      const known = new Set(['refund_required', 'refund_exceeds_surplus', 'pending_exists']);
+      setError(known.has(message) ? rejectionText(message) : message);
     } finally {
       setBusy(false);
     }
