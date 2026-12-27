@@ -3,7 +3,7 @@
  * بدل ما يمسكوا قاعدة الجهاز بنفسهم.
  */
 import { getDb } from '../db';
-import { pendingOpCountOrMissing } from './pending-ops';
+import { pendingOpCountOrMissing } from './op-queries';
 
 export interface SyncStatusSnapshot {
   connected: boolean;

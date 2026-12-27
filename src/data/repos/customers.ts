@@ -8,6 +8,8 @@
  */
 import { getDb } from '../db';
 import { submitOp } from '../write-gate';
+import { currentShopId } from './op-log';
+import { currentUserId } from './identity';
 import { listQueued, listReviewOps, type QueueDb, type QueueTx } from './pending-ops';
 import type { CustomerRow } from '../../domain/customers';
 
@@ -117,12 +119,22 @@ function writeDeps(deps: CustomerDeps): { db?: QueueDb; nudge?: () => void } {
   return out;
 }
 
-/** إضافة عميل: الحمولة بس (السيرفر بيولّد `id`)، وبعدها دفعة رفع صريحة. */
+/**
+ * إضافة عميل: بترجع **معرّف العميل**، وهو `op_id` نفسه.
+ *
+ * السيرفر بيدرج العميل بنفس معرّف العملية، فالصف المتفائل على الجهاز بيطابق
+ * اللي بينزل من المزامنة، والفاتورة الآجلة تقدر تشاور على العميل قبل ما يترفع.
+ */
 export async function createCustomer(
   input: CustomerInput,
   deps: CustomerDeps = {},
 ): Promise<string> {
-  const values: Record<string, unknown> = { name: input.name };
+  const [shopId, userId] = await Promise.all([currentShopId(), currentUserId()]);
+  const values: Record<string, unknown> = {
+    name: input.name,
+    shop_id: shopId,
+    user_id: userId,
+  };
   if (input.phone !== undefined) values.phone = input.phone;
   if (input.note !== undefined) values.note = input.note;
   // البوابة نفسها بتعمل إشارة الرفع بعد العملية (شوف write-gate + ops-nudge):

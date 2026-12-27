@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../ui/Button';
+import { RebindDeviceCard } from './RebindDeviceCard';
 import { Chip } from '../../ui/Chip';
 import { Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
@@ -229,6 +230,8 @@ export function SettingsPage() {
           </Link>
         </section>
       ) : null}
+
+      {owner ? <RebindDeviceCard /> : null}
 
       {owner ? (
         <section className="card">

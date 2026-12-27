@@ -7,6 +7,7 @@
  */
 import type { OpSpec } from './types';
 import { num, text } from './helpers';
+import { insertRow } from './specs-sales-shared';
 import {
   BATCH_MAX,
   BATCH_MIN,
@@ -46,7 +47,7 @@ const createProduct: OpSpec = {
 
 const createCustomer: OpSpec = {
   kind: 'create_customer',
-  tables: [],
+  tables: ['customers'],
   payload: (values) => {
     if (!nameOk(values.name)) return null;
     if ('credit_limit' in values) return null;
@@ -61,8 +62,27 @@ const createCustomer: OpSpec = {
     }
     return payload;
   },
-  targets: async () => [],
-  apply: async () => undefined,
+  // العميل الجديد بياخد معرّفه من `op_id`: السيرفر بيدرجه بنفس المعرّف
+  // (`execute_operation` بقى بيستخدم `p_op_id`)، فالصف المتفائل اللي بنكتبه هنا
+  // هو نفسه اللي بينزل من المزامنة، والفاتورة الآجلة تقدر تشاور عليه أوفلاين.
+  targets: async (_tx, _values, opId) => [{ table: 'customers', id: opId ?? '' }],
+  apply: async (tx, values, targets) => {
+    for (const target of targets) {
+      await insertRow(tx, 'customers', {
+        id: target.id,
+        shop_id: text(values.shop_id),
+        name: text(values.name),
+        phone: text(values.phone),
+        note: text(values.note),
+        credit_limit: null,
+        active: 1,
+        created_at: new Date().toISOString(),
+        created_by: text(values.user_id),
+      });
+    }
+  },
+  dropCreated: true,
+  touched: () => ['name', 'phone', 'note', 'credit_limit', 'active'],
 };
 
 /** ترتيب الأصناف: عناصر الدفعة مفتاحين بس (`product_id` و`sort`) — زي السيرفر. */

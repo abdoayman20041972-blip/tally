@@ -35,12 +35,16 @@ select ok(
   'RLS forced on every public table'
 );
 
--- 3. الـ25 جدول بتاعة الخطة + poc_notes + جدولي 7أ (service_pings وprivate_tokens).
+-- 3. الـ25 جدول بتاعة الخطة + poc_notes + review_decisions (0046) + جداول 7أ
+-- (service_pings وprivate_tokens).
+-- جداول البيع (sales/sale_lines/sale_payments) من ضمن الـ25 أصلاً؛ 0045 بيزوّد
+-- أعمدة وفهارس عليها، مش جداول جديدة.
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r'),
-  28,
-  '28 tables in public (25 plan tables + poc_notes + service_pings + private_tokens)'
+  29,
+  '29 tables in public (25 plan tables + poc_notes + review_decisions + service_pings + private_tokens)'
+
 );
 
 -- ---------- الصلاحيات: anon ممنوع تمامًا ----------
@@ -56,9 +60,11 @@ select ok(
 
 -- ---------- الصلاحيات: authenticated — المصفوفة بالكامل، جدول جدول ----------
 
--- 5. المصفوفة الكاملة: 14 صف بالظبط. أي grant زيادة على أي جدول بيفشل هنا.
+-- 5. المصفوفة الكاملة: 18 صف بالظبط. أي grant زيادة على أي جدول بيفشل هنا.
 -- `backup_runs:SELECT` و`service_pings:SELECT` جايين من 7أ (0081/0082):
--- المالك بيقرا آخر نسخة وسجل النبض باستعلام مباشر.
+-- المالك بيقرا آخر نسخة وسجل النبض باستعلام مباشر. و`sale_lines` و`sale_payments`
+-- و`sales` جايين من 3 (0053).
+
 -- INSERT/UPDATE على poc_notes مش هنا بقصد: 0026 نقلتهم لمستوى الأعمدة عشان
 -- العمود اللي بيكتبه السيرفر (written_while_inactive) ما يبقاش قابل للكتابة.
 select is(
@@ -76,12 +82,17 @@ select is(
     'op_log:SELECT',
     'poc_notes:SELECT',
     'products:SELECT',
+    'review_decisions:SELECT',
     'review_queue:SELECT',
+    'sale_lines:SELECT',
+    'sale_payments:SELECT',
+    'sales:SELECT',
     'service_pings:SELECT',
     'settings:SELECT',
     'shop_members:SELECT'
   ]::text[],
-  'authenticated: exactly these 14 table privileges, nothing else'
+  'authenticated: exactly these 18 table privileges, nothing else'
+
 );
 
 -- 6-11. جداول المرحلة 1: قراءة بس، ومفيش كتابة مباشرة (الكتابة من apply_operation).
@@ -182,10 +193,10 @@ select ok(
 );
 
 -- 16. جداول التشغيل لسه مقفولة: الصلاحيات بتتفتح جدول جدول مع المرحلة.
---     (customers خرجت من القايمة في 0030 مع المرحلة ٢؛ المتبقي لسه مقفول.)
+--     (customers خرجت في 0030 مع المرحلة ٢، وجداول البيع خرجت في 0053 مع
+--     المرحلة ٣؛ المتبقي لسه مقفول.)
 select ok(
-  not has_table_privilege('authenticated', 'public.sales', 'select')
-  and not has_table_privilege('authenticated', 'public.suppliers', 'select'),
+  not has_table_privilege('authenticated', 'public.suppliers', 'select'),
   'operational tables grant nothing to authenticated yet'
 );
 
@@ -224,7 +235,8 @@ select is(
 
 -- ---------- السياسات: المصفوفة بالكامل، سياسة سياسة ----------
 
--- 21. ستاشر سياسة بالظبط، بنوع الأمر والدور. أي سياسة زيادة بتفشل هنا.
+-- 21. عشرين سياسة بالظبط، بنوع الأمر والدور. أي سياسة زيادة بتفشل هنا.
+
 select is(
   (select array_agg((tablename || '.' || policyname || ':' || cmd || ':' || array_to_string(roles, ','))::text
                     order by tablename, policyname)
@@ -243,12 +255,17 @@ select is(
     'poc_notes.poc_notes_update:UPDATE:authenticated',
     'poc_notes.poc_notes_write:INSERT:authenticated',
     'products.products_select:SELECT:authenticated',
+    'review_decisions.review_decisions_select:SELECT:authenticated',
     'review_queue.review_queue_select:SELECT:authenticated',
+    'sale_lines.sale_lines_select:SELECT:authenticated',
+    'sale_payments.sale_payments_select:SELECT:authenticated',
+    'sales.sales_select:SELECT:authenticated',
     'service_pings.service_pings_select_owner:SELECT:authenticated',
     'settings.settings_select:SELECT:authenticated',
     'shop_members.shop_members_select:SELECT:authenticated'
   ]::text[],
-  'public holds exactly these 16 policies, nothing else'
+  'public holds exactly these 20 policies, nothing else'
+
 );
 
 -- 22-31. كل سياسة باسمها: موجودة، على الأمر الصح، وللدور الصح.

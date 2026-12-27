@@ -1,4 +1,4 @@
-# Tally sync streams — المرحلتين 1 و2 (حسابات ودخول + أصناف وأسعار وعملاء)
+# Tally sync streams — المراحل 1 و2 و3 (حسابات + أصناف وعملاء + بيع وتحصيل)
 # لغة Sync Streams بتدعم الفلترة بـsubqueries (`IN (SELECT ...)`) و`auth.user_id()`،
 # وده اللي مستخدم هنا. اللي مش مدعوم: `LIKE` و`EXISTS` — بنستخدم `IN (SELECT ...)`
 # بدالهم. الفلترة الكاملة حسب الدور (streams لكل صلاحية) لسه في بند 10 بعد الهوك.
@@ -81,3 +81,27 @@ streams:
     auto_subscribe: true
     queries:
       - SELECT * FROM entity_revisions WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL)
+
+  # المرحلة ٣ — الفواتير والأسطر والدفعات وقرارات المراجعة.
+  # نفس شرط 0053 بالحرف: العضوية النشطة غير المشالة.
+  sales:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM sales WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  sale_lines:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM sale_lines WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  sale_payments:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM sale_payments WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  # قرارات المراجعة: كل عضو نشط، زي سياسة 0046 — الجهاز صاحب العملية لازم
+  # يوصله القرار عشان يفك الحجز أو يتراجع.
+  review_decisions:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM review_decisions WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)

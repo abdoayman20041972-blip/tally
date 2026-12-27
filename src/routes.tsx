@@ -15,6 +15,10 @@ import { PricesPage } from './features/prices/PricesPage';
 import { ProductsPage } from './features/products/ProductsPage';
 import { ReviewPage } from './features/review/ReviewPage';
 import { CustomersPage } from './features/customers/CustomersPage';
+import { SalePage } from './features/sale/SalePage';
+import { InvoicesPage } from './features/invoices/InvoicesPage';
+import { CashierDaySummary } from './features/sale/CashierDaySummary';
+import { DeviceSetupPage } from './features/device/DeviceSetupPage';
 
 /**
  * معارض التطوير (`/ui` و`/customers-preview`): مسارات للمطورين بس.
@@ -139,6 +143,42 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <CustomersPage />
+          </RequireSession>
+        }
+      />
+      {/* المرحلة 3: البيع (صلاحية sale_open)، الفواتير (كل الأدوار)، وإعداد
+          الجهاز (أول دخول — الشاشة نفسها بتقترح الكود). */}
+      <Route
+        path="/sale"
+        element={
+          <RequireSession>
+            <SalePage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/invoices"
+        element={
+          <RequireSession>
+            <InvoicesPage />
+          </RequireSession>
+        }
+      />
+      {/* ملخص اليوم (بند 11): كان مبني ومش موصول بأي مسار — كاشير من غير
+          إجمالي يومه ما يقدرش يقفل وردية بأمانة. */}
+      <Route
+        path="/day"
+        element={
+          <RequireSession>
+            <CashierDaySummary />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/device"
+        element={
+          <RequireSession>
+            <DeviceSetupPage />
           </RequireSession>
         }
       />

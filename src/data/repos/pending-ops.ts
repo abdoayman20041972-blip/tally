@@ -9,12 +9,15 @@
  * من غير ما يقرا القاعدة في كل دورة رفع — وقاعدة الجهاز نفسها هي المصدر،
  * فالعلامة مجرد اختصار (لو ضاعت، أول دورة رفع بتلاقي الصفوف).
  */
-import { getDb } from '../db';
 
 const FLAG_KEY = 'tally.pending_ops.v1';
 
-/** الحالات: queued → (done | rejected | review | failed). */
-export type OpStatus = 'queued' | 'done' | 'rejected' | 'review' | 'failed';
+/**
+ * الحالات: queued → (done | rejected | review | failed)، ومعاها `blocked`
+ * (المرحلة 3، بند 5): عملية مستنية عملية تانية على نفس الفاتورة (مراجعة أو
+ * رفع جاري). `blocked` بترجع `queued` لما القرار يوصل.
+ */
+export type OpStatus = 'queued' | 'done' | 'rejected' | 'review' | 'failed' | 'blocked';
 
 export interface PendingOp {
   opId: string;
@@ -26,6 +29,9 @@ export interface PendingOp {
   status: OpStatus;
   attempts: number;
   lastError: string | null;
+  /** العملية اللي بتحجز دي (بند 5). */
+  blockedBy: string | null;
+  blockedAt: string | null;
   createdAt: string;
 }
 
@@ -40,7 +46,7 @@ export interface QueueDb extends QueueTx {
   writeTransaction<T>(work: (tx: QueueTx) => Promise<T>): Promise<T>;
 }
 
-interface OpRow {
+export interface OpRow {
   op_id: string;
   kind: string;
   performed_at: string;
@@ -50,10 +56,12 @@ interface OpRow {
   status: string;
   attempts: number | null;
   last_error: string | null;
+  blocked_by: string | null;
+  blocked_at: string | null;
   created_at: string;
 }
 
-function parseJson<T>(raw: string | null, fallback: T): T {
+export function parseJson<T>(raw: string | null, fallback: T): T {
   if (!raw) return fallback;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -74,6 +82,8 @@ export function parseOp(row: OpRow): PendingOp {
     status: (row.status as OpStatus) ?? 'queued',
     attempts: row.attempts ?? 0,
     lastError: row.last_error,
+    blockedBy: row.blocked_by ?? null,
+    blockedAt: row.blocked_at ?? null,
     createdAt: row.created_at,
   };
 }
@@ -114,12 +124,32 @@ export async function insertOp(
     payload: Record<string, unknown>;
     before: Record<string, Record<string, unknown>[]>;
     targets: { table: string; id: string }[];
+    userId?: string | null;
   },
 ): Promise<void> {
+  // ختم زمني متزايد بالبناء: عمليتان في نفس الميلي ثانية كان ترتيبهما بيقع على
+  // `op_id` العشوائي (UUID v4)، والجداول WITHOUT ROWID فمفيش rowid. بنبص على
+  // آخر ختم ونزوّد عليه ميلي واحد، فترتيب الإدخال محفوظ دايمًا.
+  //
+  // **انحراف مقصود (بموافقة صاحب المشروع):** `created_at` هنا ختم ترتيب، مش
+  // وقت إنشاء صادق — ممكن يكون متقدّم عن الساعة الحقيقية بميلي أو أكتر لو
+  // الساعة رجعت لورا. ممنوع يُستخدم كوقت حقيقي في أي عرض أو تقرير؛ الوقت
+  // الحقيقي هو `performed_at`. البديل النظيف عمود `seq` تصاعدي مع ترحيل مخطط
+  // الجهاز، مؤجل بقرار: مخاطرة ترحيل خاطئ على طابور فيه عمليات مش مرسلة أكبر.
+  const last = await tx.getOptional<{ last: string | null }>(
+    'SELECT max(created_at) AS last FROM pending_ops',
+    [],
+  );
+  const nowMs = Date.now();
+  const lastMs = last?.last ? Date.parse(last.last) : Number.NaN;
+  const createdAt = new Date(
+    Number.isFinite(lastMs) && lastMs >= nowMs ? lastMs + 1 : nowMs,
+  ).toISOString();
   await tx.execute(
     `INSERT OR IGNORE INTO pending_ops
-       (id, op_id, kind, performed_at, payload, before_json, targets, status, attempts, last_error, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0, NULL, ?)`,
+       (id, op_id, kind, performed_at, payload, before_json, targets, status, attempts,
+        last_error, user_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0, NULL, ?, ?)`,
     [
       op.opId,
       op.opId,
@@ -128,29 +158,67 @@ export async function insertOp(
       JSON.stringify(op.payload),
       JSON.stringify(op.before),
       JSON.stringify(op.targets),
-      new Date().toISOString(),
+      op.userId ?? null,
+      createdAt,
     ],
   );
 }
 
-export async function listQueued(db: QueueTx, limit = 50): Promise<PendingOp[]> {
+export async function listQueued(
+  db: QueueTx,
+  limit = 50,
+  userId: string | null = null,
+): Promise<PendingOp[]> {
   // الترتيب بـ`op_id` مش بـ`rowid`: جداول PowerSync المحلية بتتعمل `WITHOUT
   // ROWID`، فـ`rowid` مش موجود والاستعلام بيرمي «no such column: rowid».
-  // الترتيب الحقيقي هو `created_at`، و`op_id` فاصل تعادل ثابت بس — البوابة
-  // بتولّده بـ`crypto.randomUUID()` (إصدار 4)، فترتيبه النصي عشوائي مش زمني.
+  // `created_at` بقى متزايد بالبناء في `insertOp` (ميلي واحد على الأقل بين كل
+  // عمليتين)، فـ`op_id` فاصل تعادل نظري بس مش عملي.
   const rows = await db.getAll<OpRow>(
-    `SELECT * FROM pending_ops WHERE status = 'queued' ORDER BY created_at, op_id LIMIT ?`,
-    [limit],
+    `SELECT * FROM pending_ops WHERE status = 'queued'
+       AND (user_id = ? OR (? IS NULL AND user_id IS NULL))
+     ORDER BY created_at, op_id LIMIT ?`,
+    [userId, userId, limit],
   );
   return rows.map(parseOp);
 }
 
-export async function countQueued(db: QueueTx): Promise<number> {
+export async function countQueued(db: QueueTx, userId: string | null = null): Promise<number> {
   const row = await db.getOptional<{ n: number }>(
-    `SELECT count(*) AS n FROM pending_ops WHERE status = 'queued'`,
-    [],
+    `SELECT count(*) AS n FROM pending_ops WHERE status = 'queued'
+       AND (user_id = ? OR (? IS NULL AND user_id IS NULL))`,
+    [userId, userId],
   );
   return row?.n ?? 0;
+}
+
+/**
+ * شغل لسه مستني: اللي في الطابور + اللي محجوز ورا عملية في المراجعة.
+ *
+ * عدّاد الخروج لازم يشوف `blocked` كمان: العملية المحجوزة مالهاش مخرج لوحدها،
+ * ولو مسحنا القاعدة أو خرجنا وهي محجوزة بتضيع بصمت (مراجعة ميوز، ع-19).
+ */
+export async function countPending(db: QueueTx, userId: string | null = null): Promise<number> {
+  const row = await db.getOptional<{ n: number }>(
+    `SELECT count(*) AS n FROM pending_ops WHERE status IN ('queued', 'blocked')
+       AND (user_id = ? OR (? IS NULL AND user_id IS NULL))`,
+    [userId, userId],
+  );
+  return row?.n ?? 0;
+}
+
+/**
+ * تحديث حمولة العملية وهي لسه في الطابور (إعادة ترقيم الفاتورة): الحمولة
+ * الجديدة بتتحفظ قبل إعادة الإرسال، فإعادة التشغيل بتكمّل بالرقم الجديد.
+ */
+export async function updateOpPayload(
+  db: QueueTx,
+  opId: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  await db.execute('UPDATE pending_ops SET payload = ? WHERE op_id = ?', [
+    JSON.stringify(payload),
+    opId,
+  ]);
 }
 
 export async function markOp(
@@ -182,117 +250,4 @@ export async function bumpAttempt(
   return row?.attempts ?? 0;
 }
 
-/** فيه عملية (بأي حالة) لمست الصف ده؟ ده اللي بيميز صدى الكتابة عن صف قديم. */
-export async function hasOpForTarget(db: QueueTx, table: string, id: string): Promise<boolean> {
-  const row = await db.getOptional<{ n: number }>(
-    `SELECT count(*) AS n FROM pending_ops WHERE targets LIKE ?`,
-    [`%"id":"${id}"%`],
-  );
-  if (!row?.n) return false;
-  // تأكيد الجدول كمان: نفس المعرّف ممكن يكون في جدول تاني.
-  const rows = await db.getAll<{ targets: string }>(
-    `SELECT targets FROM pending_ops WHERE targets LIKE ?`,
-    [`%"id":"${id}"%`],
-  );
-  return rows.some((item) =>
-    parseJson<{ table: string; id: string }[]>(item.targets, []).some(
-      (target) => target.table === table && target.id === id,
-    ),
-  );
-}
-
-/** العمليات المستنية موافقة المالك — الشاشات بتقفل الحقل اللي بيتحكم فيه. */
-export async function listReviewOps(db: QueueTx): Promise<PendingOp[]> {
-  const rows = await db.getAll<OpRow>(
-    `SELECT * FROM pending_ops WHERE status = 'review' ORDER BY created_at`,
-    [],
-  );
-  return rows.map(parseOp);
-}
-
-/**
- * عمليات من نوع معيّن في حالة معيّنة — شاشات الإنشاء بتعرض منها كارت
- * «مستني الرفع» لأن نوع الإنشاء مالوش صف محلي.
- */
-export async function listOpsByKind(
-  kind: string,
-  status: OpStatus = 'queued',
-  db: QueueTx = defaultDb(),
-): Promise<PendingOp[]> {
-  const rows = await db.getAll<OpRow>(
-    'SELECT * FROM pending_ops WHERE status = ? AND kind = ? ORDER BY created_at',
-    [status, kind],
-  );
-  return rows.map(parseOp);
-}
-
-/** معرّفات الصفوف اللي عليها عملية مستنية موافقة المالك (الحقول دي مقفولة). */
-export async function listReviewTargets(
-  table: string,
-  db: QueueTx = defaultDb(),
-): Promise<string[]> {
-  const ops = await listReviewOps(db);
-  const ids = new Set<string>();
-  for (const op of ops) {
-    for (const target of op.targets) {
-      if (target.table === table) ids.add(target.id);
-    }
-  }
-  return [...ids];
-}
-
-/**
- * حد أقصى للاحتفاظ: الصفوف المحسومة بتتشال بعد أسبوع.
- *
- * `failed` مستثناة: صاحبها لسه ما قررش («حاول تاني»/«تجاهل»)، ومسحها بيخلي
- * «حاول تاني» يعدّل صفر صف بصمت (مراجعة ميوز 1، عالي-4).
- */
-export async function pruneOps(db: QueueTx): Promise<void> {
-  const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  await db.execute(
-    `DELETE FROM pending_ops WHERE status IN ('done', 'rejected') AND created_at < ?`,
-    [cutoff],
-  );
-}
-
-function defaultDb(): QueueDb {
-  return getDb() as unknown as QueueDb;
-}
-
-/** نسخة مع قاعدة الجهاز الحقيقية — للاستخدام من الواجهة والشاشات. */
-export async function listPendingReviews(): Promise<PendingOp[]> {
-  return listReviewOps(defaultDb());
-}
-
-/** حقل بيتحكم فيه قرار معلّق؟ الشاشة بتقفله لحد ما المالك يحسم. */
-export async function isFieldLocked(table: string, id: string): Promise<boolean> {
-  const ops = await listReviewOps(defaultDb());
-  return ops.some((op) => op.targets.some((target) => target.table === table && target.id === id));
-}
-
-export async function pendingOpCount(): Promise<number> {
-  return countQueued(defaultDb());
-}
-
-/**
- * عدد العمليات المستنية الرفع، مع تسامح مع مخطط أقدم من المرحلة 2.
- *
- * الجهاز اللي عليه بناء قديم (قبل `pending_ops`) مالهوش طابور عمليات أصلًا،
- * فغياب الجدول معناه صفر عمليات مش «مش عارف». أي فشل تاني بيطلع للنداء اللي
- * فوقه عشان يقرر (الخروج والتصفير بيقفلوا عند «مش عارف»).
- */
-export async function pendingOpCountOrMissing(): Promise<number> {
-  try {
-    // الحارس (خروج/تصفير) بيعدّ كل ما لسه له تسوية على الجهاز: المستني الرفع،
-    // والمستني قرار المالك (تسوية القرار بتحصل هنا)، والفاشل اللي ليه «حاول تاني»
-    // (مراجعة ميوز، متوسط-1).
-    const row = await defaultDb().getOptional<{ n: number }>(
-      `SELECT count(*) AS n FROM pending_ops WHERE status IN ('queued', 'review', 'failed')`,
-      [],
-    );
-    return row?.n ?? 0;
-  } catch (error) {
-    if (/no such table/i.test(String((error as { message?: string })?.message ?? ''))) return 0;
-    throw error;
-  }
-}
+export { hasOpForTarget, listOpsByKind, listReviewOps, listReviewTargets } from './queue-review';

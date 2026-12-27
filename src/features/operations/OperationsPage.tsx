@@ -6,12 +6,14 @@
  * وبنفس الشرط في القراءة المحلية كمان عشان جهاز فضل فيه صفوف حساب سابق.
  */
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { t } from '../../i18n/ar';
 import { currentLogViewer, listOperations } from '../../data/repos/op-log';
 import { groupOperations, type OperationSection } from '../../domain/op-log-group';
 import { OperationsSections } from './OperationsSections';
 
 export function OperationsPage() {
+  const navigate = useNavigate();
   const [sections, setSections] = useState<OperationSection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +55,10 @@ export function OperationsPage() {
       {sections === null ? (
         <p className="muted">{t('operationsLoading')}</p>
       ) : (
-        <OperationsSections sections={sections} />
+        <OperationsSections
+          sections={sections}
+          onOpenProduct={(productId) => navigate('/prices', { state: { highlight: productId } })}
+        />
       )}
     </div>
   );

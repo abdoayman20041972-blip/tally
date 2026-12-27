@@ -30,11 +30,18 @@ export interface OpSpec {
   /** حمولة السيرفر بدون `op_id` و`performed_at` (الاتنين بيتحطوا في البوابة). */
   payload(values: OpValues): Record<string, unknown> | null;
   /** الصفوف اللي هتتلمس. نوع من غير صفوف = حمولة بس، الصف بييجي من المزامنة. */
-  targets(tx: OpTx, values: OpValues): Promise<OpTarget[]>;
+  targets(tx: OpTx, values: OpValues, opId?: string): Promise<OpTarget[]>;
   /** الكتابة المتفائلة. نوع بدون صفوف = مفيش كتابة محلية. */
-  apply(tx: OpTx, values: OpValues, targets: OpTarget[]): Promise<void>;
+  apply(tx: OpTx, values: OpValues, targets: OpTarget[], opId?: string): Promise<void>;
   /** تطبيق `current` اللي السيرفر بيرجّعه مع `review` (شكله مختلف لكل نوع). */
   restoreCurrent?(tx: OpTx, current: Record<string, unknown>, targets: OpTarget[]): Promise<void>;
+  /**
+   * المصالحة بتشيل أي target مالهوش لقطة في `before_json` — يعني العملية هي
+   * اللي أنشأته (دفعة، قيد آجل، سطر متفائل). مقصورة على أنواع البيع بقصد:
+   * لأنواع تانية زي `set_prices` الـtarget هو صف موجود أصلاً، وشيله بالغلط
+   * كارثة (مراجعة ميوز جولة 1، حرج-4).
+   */
+  dropCreated?: boolean;
   /**
    * الأعمدة اللي النوع ده بيكتبها. المصالحة بترجّع **دي بس** من اللقطة، عشان
    * عملية مرفوضة ما تمسحش عمود تاني جه بالمزامنة من جهاز تاني (مراجعة ميوز
@@ -44,12 +51,35 @@ export interface OpSpec {
 }
 
 /** رد `apply_operation` زي ما 0031 بيرجّعه. */
+/**
+ * شكل لقطة الأسطر اللي `sale_lines_snapshot` بترجّعه: كائن فيه مصفوفة
+ * `lines` وعناصرها `{line_id, qty, price, removed}` — مش صفوف الجدول.
+ *
+ * `product_id` و`name` و`unit` بيخلوا الجهاز يقدر يكتب سطر السيرفر الغائب
+ * محليًا (مراجعة ميوز جولة 10: السطر الغائب كان بيتجاهل فيفضل مش موجود).
+ */
+export interface SaleLinesSnapshot {
+  lines?: {
+    line_id?: string;
+    product_id?: string | null;
+    name?: string | null;
+    unit?: string | null;
+    qty?: number;
+    price?: number;
+    removed?: boolean;
+  }[];
+  total?: number;
+  lines_count?: number;
+}
+
 export interface ApplyReply {
   status?: string;
   reason?: string;
   op_id?: string;
   rows?: number;
   current?: Record<string, unknown>;
+  /** لقطة أسطر السيرفر مع رفض `lines_diverged` — الجهاز بيزامن منها. */
+  lines?: SaleLinesSnapshot | null;
   conflicts?: unknown;
 }
 

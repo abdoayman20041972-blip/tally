@@ -10,6 +10,13 @@ import { clearFailedUploads } from './failed-uploads';
 import { clearSyncIssue } from './sync-errors';
 import { clearDeviceCode } from './repos/device';
 import { clearQueueDirty } from './repos/pending-ops';
+import {
+  clearQueueJournal,
+  journalQueue,
+  readQueueJournal,
+  readQueueRows,
+  restoreQueueRows,
+} from './repos/queue-carry';
 import { resumePendingOps } from './ops-nudge';
 import { SupabaseConnector } from './connector';
 import { getDb } from './db';
@@ -166,11 +173,29 @@ export function readLastUserId(): string | null {
  * بيرجّع true لو حصل تبديل.
  */
 export async function prepareLocalUser(userId: string): Promise<boolean> {
+  // تبديل حساب اتقطع في النص (مسح تم والرجوع ما تمّش): الطابور محفوظ في المجلة،
+  // وبنرجّعه قبل أي حاجة تانية.
+  const journal = readQueueJournal();
+  if (journal.length > 0) {
+    await restoreQueueRows(journal);
+    clearQueueJournal();
+  }
   const last = readLastUserId();
   if (last === userId) return false;
   if (last !== null) {
+    // الطابور بيعدّي تبديل الحساب: شغل حد مستني الرفع ما بيضيعش لما حد تاني
+    // يسجّل على نفس الجهاز (خطة المرحلة 3، بند 5). الصفوف بترجع بعد المسح،
+    // والرفع بيفلتر بصاحب العملية فما بيترفعش شغل حد بحساب حد.
+    const queue = await readQueueRows();
+    // نسخة على التخزين المحلي قبل المسح: إغلاق في النص كان بيضيع الطابور كله.
+    // مش قادر أكتبها؟ التبديل بيتأجل: المسح من غير نسخة = ضياع صامت.
+    if (!journalQueue(queue)) {
+      throw new Error('queue_carry_failed');
+    }
     await disconnectAndClearSync({ clearLocal: true });
     clearSyncLocalState();
+    await restoreQueueRows(queue);
+    clearQueueJournal();
   }
   try {
     localStorage.setItem(LAST_USER_KEY, userId);

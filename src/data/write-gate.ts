@@ -16,6 +16,7 @@ import type { OpTarget, OpTx, OpValues } from './ops/types';
 import { safeTable } from './ops/types';
 import { nudgeUpload } from './ops-nudge';
 import { insertOp, markQueueDirty, type QueueDb } from './repos/pending-ops';
+import { currentUserId } from './repos/identity';
 
 export interface SubmitResult {
   opId: string;
@@ -39,8 +40,13 @@ export class GateError extends Error {
   }
 }
 
-/** لقطة الصفوف قبل الكتابة — أساس رجوع الصف فورًا لو اترفض. */
-async function snapshot(
+/**
+ * لقطة الصفوف قبل الكتابة — أساس رجوع الصف فورًا لو اترفض.
+ *
+ * مخدوعة بره الملف عشان اختبارات المصالحة تبني اللقطة بنفس الدالة اللي البوابة
+ * بتستخدمها، مش بشكل يدوي ممكن يختلف عن الإنتاج (مراجعة ميوز جولة 2، حرج-4).
+ */
+export async function snapshot(
   tx: OpTx,
   targets: OpTarget[],
 ): Promise<Record<string, Record<string, unknown>[]>> {
@@ -75,6 +81,9 @@ export async function submitOp(
   if (!payload) throw new GateError(`bad-values:${kind}`);
 
   const db = deps.db ?? (getDb() as unknown as QueueDb);
+  // صاحب العملية: الطابور معزول بالمستخدم، فتبديل الحساب ما بيرفعش شغل حد
+  // بحساب حد تاني (خطة المرحلة 3، بند 5).
+  const userId = await currentUserId();
   const opId = crypto.randomUUID();
   const performedAt = new Date().toISOString();
   const full = { kind, op_id: opId, performed_at: performedAt, ...payload };
@@ -82,7 +91,7 @@ export async function submitOp(
   if (payloadBytes(full) > PAYLOAD_MAX_BYTES) throw new GateError(`payload-too-large:${kind}`);
 
   const targets = await db.writeTransaction(async (tx) => {
-    const rows = await spec.targets(tx, values);
+    const rows = await spec.targets(tx, values, opId);
     const before = await snapshot(tx, rows);
     await insertOp(tx, {
       opId,
@@ -91,8 +100,9 @@ export async function submitOp(
       payload: full,
       before,
       targets: rows,
+      userId,
     });
-    await spec.apply(tx, values, rows);
+    await spec.apply(tx, values, rows, opId);
     return rows;
   });
 

@@ -24,6 +24,8 @@ import {
 export type SignInResult =
   | { status: 'ok' }
   | { status: 'blocked'; membership: MembershipState }
+  /** التبديل ما تمّش: الطابور ما اتحفظش، فما ينفعش نمسح ولا نفتح حساب جديد. */
+  | { status: 'switch_failed' }
   | { status: 'error'; kind: SignInErrorKind };
 
 export async function signIn(email: string, password: string): Promise<SignInResult> {
@@ -76,7 +78,12 @@ export async function signIn(email: string, password: string): Promise<SignInRes
       try {
         await prepareLocalUser(userId);
       } catch (error) {
+        // ابتلاع الخطأ كان بيسيب بيانات الحساب السابق مقروءة للحساب الجديد
+        // وبلا مزامنة وبلا رسالة (مراجعة ميوز جولة 14). بنقفل الجلسة الجديدة
+        // وبنرجّع حالة صريحة للشاشة.
         logError('auth.prepareUser', error);
+        await supabase.auth.signOut({ scope: 'local' });
+        return { status: 'switch_failed' };
       }
     }
   }

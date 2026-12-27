@@ -81,7 +81,9 @@ function clientKeys(kind: string): string[] {
   return Object.keys(built).filter((key) => !['op_id', 'kind', 'performed_at'].includes(key));
 }
 
-const i18nSource = ['ar.ts', 'ar-phase1.ts', 'ar-phase2.ts']
+// نصوص المرحلة 3 في ملفها (`ar-phase3.ts`) وبتتدمج في `ar` زي الباقي، فأكواد
+// رفض البيع والتحصيل لازم تتقاس من نفس المصدر (مراجعة جيمناي هليوم، عالي-7).
+const i18nSource = ['ar.ts', 'ar-phase1.ts', 'ar-phase2.ts', 'ar-phase3.ts']
   .map((file) => fs.readFileSync(path.resolve('src/i18n', file), 'utf8'))
   .join('\n');
 
@@ -106,7 +108,13 @@ describe('مرآة عقد 0031 + 0033', () => {
   });
 
   it('أنواع المرآة = أنواع العقد', () => {
-    const mirror = [...OP_SPECS.map((spec) => spec.kind), 'register_device', 'rename_device'];
+    // المرآة اتوسّعت في المرحلة ٣ (0048)؛ الملف ده بيقارن عقد 0031 + 0033 بس،
+    // فبناخد من المرآة الأنواع اللي العقد ده بيعرفها ونسيب الباقي لملف المرحلة ٣.
+    const mirror = [
+      ...OP_SPECS.map((spec) => spec.kind),
+      'register_device',
+      'rename_device',
+    ].filter((kind) => kinds.includes(kind));
     expect(mirror.sort()).toEqual([...kinds].sort());
   });
 

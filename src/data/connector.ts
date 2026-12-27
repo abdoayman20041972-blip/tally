@@ -39,9 +39,11 @@ import { readInstallId } from './repos/device';
 import { getDb } from './db';
 import { GATE_TABLES } from './ops/specs';
 import { requestDrain, type DrainDeps, type OpRpcResult } from './ops-upload';
+import { currentUserId } from './repos/identity';
+import { resequenceOpenSale } from './repos/sale-resequence';
 import {
   clearQueueDirty,
-  countQueued,
+  countPending,
   hasOpForTarget,
   insertOp,
   markQueueDirty,
@@ -166,7 +168,9 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
   private async hasQueuedWork(database: AbstractPowerSyncDatabase): Promise<boolean> {
     let queued: number | null = null;
     try {
-      queued = await countQueued(database as unknown as QueueDb);
+      // بنفس شرط الرفع: طابور المستخدم الحالي بس. من غير `userId` العدّاد
+      // بيسأل عن صفوف بلا صاحب، والتفريغ ما بيحصلش أبدًا (مراجعة ميوز جولة 11).
+      queued = await countPending(database as unknown as QueueDb, await currentUserId());
     } catch {
       queued = null;
     }
@@ -275,6 +279,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
 export function defaultDrainDeps(): DrainDeps {
   return {
     db: getDb() as unknown as QueueDb,
+    resequence: resequenceOpenSale,
     call: async (payload: Record<string, unknown>): Promise<OpRpcResult> => {
       if (!supabase) throw new Error('supabase-not-configured');
       const { data, error, status } = await supabase.rpc('apply_operation', { payload });

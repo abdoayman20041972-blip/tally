@@ -46,7 +46,13 @@ function useOnline(): boolean {
   return online;
 }
 
-export function PricesScreen({ source }: { source: PricesSource }) {
+export interface PricesScreenProps {
+  source: PricesSource;
+  /** صنف جاي من سجل العمليات: بيتعلّم ويتظبط عليه بدل ما المستخدم يدوّر. */
+  highlightId?: string | null;
+}
+
+export function PricesScreen({ source, highlightId = null }: PricesScreenProps) {
   const [status, setStatus] = useState<Status>('loading');
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [locked, setLocked] = useState<string[]>([]);
@@ -116,6 +122,13 @@ export function PricesScreen({ source }: { source: PricesSource }) {
   // لازم تفتح الحفظ عشان الخطأ يظهر تحتها، وإلا الزرار بيفضل مقفول ومفيش رسالة
   // (مراجعة جيمناي هليوم، حرج-4).
   const touched = draftList.filter((draft) => draft.raw !== priceFieldValue(draft.base)).length;
+
+  // الصنف اللي جاي من السجل: بينزل عليه الشاشة مرة واحدة بعد ما الصفوف تترسم.
+  useEffect(() => {
+    if (!highlightId) return;
+    const field = document.getElementById(`price-${highlightId}`);
+    field?.scrollIntoView({ block: 'center' });
+  }, [highlightId, products]);
 
   async function save() {
     const batch = priceBatch(draftList);
@@ -187,6 +200,7 @@ export function PricesScreen({ source }: { source: PricesSource }) {
               value={drafts[product.id] ?? ''}
               error={errors[product.id] ? priceErrorText(errors[product.id] as PriceError) : null}
               locked={locked.includes(product.id)}
+              highlighted={product.id === highlightId}
               disabled={saving}
               onChange={(value) => {
                 // رجوع الخانة لقيمتها الأصلية = مش متلمّسة: من غير كده بتفضل
