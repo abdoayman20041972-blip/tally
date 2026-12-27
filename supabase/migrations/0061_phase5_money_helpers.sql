@@ -79,7 +79,10 @@ as $$
   select jsonb_build_object(
     'name', s.name, 'phone', s.phone, 'note', s.note, 'active', s.active, 'rev', s.rev,
     'balance', (
-      select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.supplier_id = s.id
+      -- ربط بالمحل كمان مش بالمورد بس: المورد نفسه ما بيتكررش بين محلات، لكن
+      -- الربط الصريح بيمنع أي قيد شارد من محل تاني يظهر في اللقطة.
+      select coalesce(sum(l.amount), 0) from public.supplier_ledger l
+      where l.shop_id = s.shop_id and l.supplier_id = s.id
     )
   )
   from public.suppliers s where s.id = p_id;
@@ -107,6 +110,10 @@ revoke all on function public.purchase_snapshot(uuid) from public;
 revoke all on function public.purchase_snapshot(uuid) from anon, authenticated;
 
 -- صافي المدفوع على شراء = Σ(out) − Σ(in) لصفوفه المربوطة.
+--
+-- المجموع بيتحسب `bigint` وبيتشبّع على حدود `int4` قبل التحويل: التحويل المباشر
+-- (`::int`) كان بيرمي `22003` لو تراكمت دفعات كبيرة، والرمي ده بيوصل للمستخدم
+-- كـ`server_error` في المراجعة بدل رقم مفهوم (جولة الفحص الخارجي، متوسط-3).
 create or replace function public.purchase_paid_net(p_shop uuid, p_purchase uuid)
 returns int
 language sql
@@ -114,12 +121,47 @@ stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select coalesce(sum(
+  select least(greatest(coalesce(sum(
     case when sp.direction = 'out' then sp.amount else -sp.amount end
-  ), 0)::int
+  ), 0), -2147483648), 2147483647)::int
   from public.supplier_payments sp
   where sp.shop_id = p_shop and sp.purchase_id = p_purchase;
 $$;
 
 revoke all on function public.purchase_paid_net(uuid, uuid) from public;
 revoke all on function public.purchase_paid_net(uuid, uuid) from anon, authenticated;
+
+-- نصوص `op_log.summary` كانت بتكتب القروش والجرامات الخام («شراء بمبلغ 171900»،
+-- «هالك: 3000 kg»). النص اللي بيقراه المستخدم لازم يقول جنيه وكيلو
+-- (جولة الفحص الخارجي، منخفض-2). التحويل هنا مش في الكلاينت: السجل بيتكتب مرة
+-- واحدة على السيرفر، والقراءة بتحصل من أكتر من شاشة.
+create or replace function public.p5_money_text(p_piastres int)
+returns text
+language sql
+immutable
+as $$
+  select case
+    when p_piastres is null then ''
+    when p_piastres % 100 = 0 then (p_piastres / 100)::text
+    else (p_piastres / 100)::text || '.' || lpad((abs(p_piastres) % 100)::text, 2, '0')
+  end;
+$$;
+
+revoke all on function public.p5_money_text(int) from public;
+revoke all on function public.p5_money_text(int) from anon, authenticated;
+
+-- كمية بوحدتها: الجرام لأصناف الكيلو، والعدد للقطعة/الراس.
+create or replace function public.p5_qty_text(p_qty int, p_unit text)
+returns text
+language sql
+immutable
+as $$
+  select case p_unit
+    when 'kg' then (p_qty / 1000)::text || '.' || lpad((p_qty % 1000)::text, 3, '0') || ' كجم'
+    when 'head' then p_qty::text || ' راس'
+    else p_qty::text || ' قطعة'
+  end;
+$$;
+
+revoke all on function public.p5_qty_text(int, text) from public;
+revoke all on function public.p5_qty_text(int, text) from anon, authenticated;
