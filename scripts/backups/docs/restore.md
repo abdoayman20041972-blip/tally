@@ -39,7 +39,26 @@ supabase db push
 `supabase/migrations` في الشجرة المستخرجة، وآخر اسم فيها = `migration_head`.
 أي فرق = توقف.
 
-## 2) بيانات auth (users + identities بس)
+## الطريق اللي بيتنفذ فعلاً — الأمر الواحد
+
+خطوات 2 و3 و4 تحت مكتوبة بأوامر `pg_restore` يدوية، والأوامر دي بتفترض دور
+**سوبر يوزر** (بتضبط `session_replication_role`). على مشروع Supabase الدور مش
+سوبر يوزر، فالأوامر دي بتفشل من أول خطوة. المسار اللي بيشتغل هناك هو:
+
+```bash
+node scripts/backups/restore-drill.mjs --manifest <tag>.manifest.json \
+  --dump dump.pgcustom --target-url "$TARGET" --app-repo . --no-replica
+# لو الهدف مش فاضي، الهوية بالحرف زي ما بتتطبع في اللوج:
+#   --allow-nonempty <ref>@<database>@<server>
+```
+
+الأمر ده بيعمل كل اللي تحت: الترحيلات عند كوميت النسخة، تفريغ الهدف، تحميل
+`auth` بأمرين بالترتيب، تحميل `public` بمفاتيح خارجية مسقوطة وتريجرز مستخدم
+متعطلة، فك RLS وإرجاعه **بعد** المقارنة، والحارس اللي بيرفض هدف مش مطابق.
+الأوامر اليدوية تحت للفحص المحلي أو لدور سوبر يوزر بس — مش للاستعادة على
+Supabase.
+
+## 2) بيانات auth (users + identities بس) — مسار سوبر يوزر
 
 قبل التحميل: **فضّي auth كمان** — الترحيلات بتبني السكيما بحسابات موجودة
 (المشروع النضيف بيبدأ بصفوف بذرة/حساب)، والتحميل فوقهم بيصطدم على الإيميل.
@@ -106,7 +125,12 @@ PGOPTIONS="-c session_replication_role=replica" pg_restore -d "$TARGET" \
    نفسها بتقرا صفر صفوف لو RLS رجع قبلها.
 
 كله جوه `try` واحد: لو خطوة فشلت، الباقي بيرجع في `finally`، والـdrill بيبلّغ
-عن كل اللي فشل — ومش بيغطي على خطأ التحميل الأصلي. النتيجة على مشروع بشكل
+عن كل اللي فشل — ومش بيغطي على خطأ التحميل الأصلي.
+
+**RLS ما يترجعش في آخر خطوة 3.** لو رجع هنا، خطوة 4 (المقارنة) بتقرا الجداول
+المفروض عليها RLS بصفر صفوف وتطلع فروق كاذبة. الترتيب الصح: تفكيك RLS قبل
+التحميل، تحميل، **مقارنة**، وبعدها بس رجّع RLS بنفس الجداول اللي اتفكّت
+(`relrowsecurity` و`relforcerowsecurity` من الكتالوج قبل التفكيك). النتيجة على مشروع بشكل
 Supabase (دور غير سوبر يوزر و`auth` مملوك لـ`supabase_auth_admin`) متغطية في
 CI، وبتتسجل في `docs/restore-log.md`.
 
@@ -147,7 +171,11 @@ node scripts/backups/compare.mjs --manifest <tag>.manifest.json --target-url "$T
 **بعد** صفر فروق بس: ترحيلات لقدام.
 
 ```bash
-cd ../tally && supabase db push   # بيسجل في الـledger؛ لو الترقيم اتغيّر بيتوقف
+# الترحيلات الجديدة بتيجي من main، مش من شجرة كوميت النسخة: اعمل checkout
+# تاني لـmain جنب الأول (مفيش `cd ../tally`؛ مفيش ضمان إن فيه شجرة تانية).
+git clone https://github.com/abdoayman20041972-blip/tally.git tally-forward
+cd tally-forward && supabase link --project-ref <ref> && supabase db push
+# بيسجل في الـledger؛ لو الترقيم اتغيّر بيتوقف
 ```
 
 ## 5) الخدمة

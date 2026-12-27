@@ -100,7 +100,6 @@ async function main() {
     if (reportQuarantine) {
       log(`prune: ${plan.quarantine.length} quarantined, ${due.length} due for manual deletion`);
       for (const d of due) log(`prune: due ${d.tag} (${d.createdAt}) — ${d.reason}`);
-      await markQuarantined(client, releases, plan);
     }
 
     if (dryRun) {
@@ -132,9 +131,15 @@ async function main() {
     // التقرير بيتكتب بعد الحذف ومن الحالة اللي بعده: تقرير مكتوب قبل الحذف
     // ممكن يوصف واقع ما اتنفذش لو التشغيل وقع في النص (مراجعة ميوز).
     if (reportQuarantine) {
+      // بعد ما الحذف نجح، فشل الوسم أو كتابة التقرير ما يفشّلش التشغيل: النسخ
+      // اتحذفت فعلاً، والـping اتبعت. بيتسجل كتحذير واضح بدل ما يقلب النتيجة.
       const afterDue = quarantineDue(after);
-      await markQuarantined(client, after, replan);
-      await writeReport(client, after, replan, afterDue);
+      try {
+        await markQuarantined(client, after, replan);
+        await writeReport(client, after, replan, afterDue);
+      } catch (e) {
+        log(`prune: WARNING the deletions succeeded but the quarantine report failed (${e.message})`);
+      }
     }
   });
 

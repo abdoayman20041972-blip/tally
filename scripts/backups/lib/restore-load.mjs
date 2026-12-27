@@ -155,11 +155,17 @@ export async function suspendRls(targetUrl) {
     }
   } catch (e) {
     // سقوط في النص معناه جداول مفتوحة والمستدعي ما عندهوش قايمتها: بنرجّع اللي
-    // اتفك قبل ما نفشل (مراجعة ميوز، ع-1).
-    await restoreRls(targetUrl, suspended).catch((err) =>
-      log(`drill: could not re-enable the RLS already suspended (${err.message})`),
-    );
-    throw new Error(`could not suspend RLS (${e.message}); re-enabled ${suspended.length} table(s)`);
+    // اتفك قبل ما نفشل، والرسالة بتقول إذا كان الإصلاح نجح ولا لأ (مراجعة ميوز).
+    let repair = 'nothing had been suspended yet';
+    if (suspended.length) {
+      try {
+        await restoreRls(targetUrl, suspended);
+        repair = `re-enabled ${suspended.length} table(s)`;
+      } catch (err) {
+        repair = `re-enabling the ${suspended.length} suspended table(s) ALSO FAILED (${err.message})`;
+      }
+    }
+    throw new Error(`could not suspend RLS (${e.message}); ${repair}`);
   }
   if (tables.length) log(`drill: suspended RLS on ${tables.length} public table(s) for the load`);
   return tables;

@@ -25,12 +25,23 @@
    age --decrypt --identity tally-age-<old>.key -o tmp.dump <tag>.dump.age
    age --encrypt --recipient <new-pub> -o <tag>.dump.age.new tmp.dump
    ```
-   **استبدال الأصل على الـrelease نفسه** (GitHub ما بيعملش overwrite لأصل موجود):
-   ارفع `<tag>.dump.age` الجديد، وبعد ما تتأكد إنه اترفع كامل، امسح القديم من
-   نفس الـrelease — أو امسح القديم الأول لو المساحة/الاسم بيمنعوا الرفع، بس في
-   الحالة دي النسخة تفضل بلا أصل لحد ما الجديد يخلص. الاسم لازم يفضل زي ما هو:
-   `deadman.mjs` و`prune` بيدوّروا على `<tag>.dump.age` بالاسم بالظبط، ونسخة
-   باسم مختلف بتتحسب مفقودة.
+   **استبدال الأصل على الـrelease**: GitHub بيرفض رفع أصل بنفس اسم أصل موجود
+   (مفيش overwrite)، فالترتيب القابل للتنفيذ:
+   ```bash
+   # 1) ارفع بالاسم المؤقت
+   gh release upload <tag> <tag>.dump.age.new --repo abdoayman20041972-blip/tally-backups
+   # 2) تحقق إنه اترفع كامل
+   gh release download <tag> --pattern '<tag>.dump.age.new' -O /tmp/check.age \
+     --repo abdoayman20041972-blip/tally-backups && cmp /tmp/check.age <tag>.dump.age.new
+   # 3) امسح القديم، 4) غيّر اسم الجديد للاسم الرسمي
+   gh release delete-asset <tag> <tag>.dump.age --yes --repo abdoayman20041972-blip/tally-backups
+   gh api -X PATCH repos/abdoayman20041972-blip/tally-backups/releases/assets/<asset-id> \
+     -f name='<tag>.dump.age'
+   ```
+   الاسم لازم يفضل `<tag>.dump.age` بالظبط: `deadman.mjs` و`prune` بيدوّروا
+   عليه بالاسم، ونسخة باسم مختلف بتتحسب مفقودة (والـdeadman بيصرخ).
+   نفس الشيء للمانيفست و`<tag>.sha256`: بيتعدلوا محليًا (خطوة 4)، فبيترفعوا
+   كأصول برضه — ارفعهم بأسماء مؤقتة، امسح القديم، وغيّر الاسم، بنفس الترتيب.
    ```
 3. فك تشفير **عيّنة من كل شهر** بالمفتاح الجديد للتأكد.
 4. **حدّث سر `AGE_PUBLIC_KEY`** على ريبو `tally` بالمفتاح العام الجديد، وبعدين
