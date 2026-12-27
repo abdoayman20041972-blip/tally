@@ -30,6 +30,15 @@ interface QueueRow {
   created_at: string;
 }
 
+function customerIdOf(payloadRaw: string): string | null {
+  try {
+    const payload = JSON.parse(payloadRaw) as { customer_id?: unknown };
+    return typeof payload.customer_id === 'string' ? payload.customer_id : null;
+  } catch {
+    return null;
+  }
+}
+
 function saleIdOf(payloadRaw: string): string | null {
   try {
     const payload = JSON.parse(payloadRaw) as { sale_id?: unknown };
@@ -60,6 +69,24 @@ export async function gateBlockedOps(db: QueueDb): Promise<void> {
     }
     if (row.status === 'review' || row.status === 'blocked') blocker.set(saleId, row.op_id);
   }
+
+  // عميل لسه في المراجعة: معرّفه هو `op_id` بتاع الإنشاء، فأي عملية بتشاور
+  // عليه (`set_sale_customer`) بتستنى القرار. من غير كده بترفع وتترفض
+  // `customer_not_found` نهائيًا والعميل يفضل معلّق (مراجعة ميوز جولة 11).
+  const pendingCustomers = new Set<string>();
+  for (const row of rows) {
+    if (row.kind !== 'create_customer') continue;
+    if (row.status === 'review' || row.status === 'blocked') pendingCustomers.add(row.op_id);
+  }
+  if (pendingCustomers.size > 0) {
+    for (const row of rows) {
+      if (row.status !== 'queued') continue;
+      const customerId = customerIdOf(row.payload);
+      if (customerId && pendingCustomers.has(customerId)) {
+        await markBlocked(db, row.op_id, customerId);
+      }
+    }
+  }
 }
 
 /** بعد ما عملية تدخل المراجعة: اللي بعدها على نفس الفاتورة بيتحجز. */
@@ -77,6 +104,19 @@ export async function blockLaterForSale(
       continue;
     }
     if (seen && op.status === 'queued') await markBlocked(db, op.opId, opId);
+  }
+}
+
+/** بعد ما `create_customer` تدخل المراجعة: كل عملية بتشاور على العميل بتتحجز. */
+export async function blockLaterForCustomer(
+  db: QueueDb,
+  customerId: string,
+  opId: string,
+): Promise<void> {
+  const rows = await db.getAll<QueueRow>(`SELECT * FROM pending_ops WHERE status = 'queued'`, []);
+  for (const row of rows) {
+    if (row.op_id === opId) continue;
+    if (customerIdOf(row.payload) === customerId) await markBlocked(db, row.op_id, opId);
   }
 }
 
@@ -116,6 +156,15 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
         await markOp(db, op.opId, 'done', null);
         result.approved += 1;
       }
+      if (op.kind === 'create_customer') {
+        const waiting = await db.getAll<QueueRow>(
+          `SELECT * FROM pending_ops WHERE status = 'blocked'`,
+          [],
+        );
+        for (const row of waiting) {
+          if (customerIdOf(row.payload) === op.opId) await releaseBlocked(db, row.opId);
+        }
+      }
       // اللي بعدها: ترجع queued، وأول واحدة تاخد rev_after.
       const later = saleId ? await listOpsForSale(db, saleId) : [];
       let patched = false;
@@ -133,6 +182,21 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
     // رفض: العملية ترجع rejected بمصالحة، واللي بعدها cascade.
     await db.writeTransaction(async (tx: QueueTx) => {
       if (!saleId) {
+        // عميل مرفوض: اللي بيشاور عليه بيترفض معاه، وإلا بيفضل محجوز للأبد.
+        if (op.kind === 'create_customer') {
+          const waiting = await tx.getAll<QueueRow>(
+            `SELECT * FROM pending_ops WHERE status IN ('queued', 'blocked')`,
+            [],
+          );
+          for (const row of waiting) {
+            if (row.op_id === op.opId) continue;
+            if (customerIdOf(row.payload) !== op.opId) continue;
+            const next = parseOp(row);
+            await reconcileOp(tx, next, null);
+            await markOp(tx, next.opId, 'rejected', `cascade_of:${op.opId}`);
+            handled.add(next.opId);
+          }
+        }
         if (op.status === 'review') {
           await reconcileOp(tx, op, null);
           await markOp(tx, op.opId, 'rejected', 'review_rejected');
