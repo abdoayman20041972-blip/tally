@@ -17,4 +17,12 @@ export const arPhase7 = {
   ceActionFailed: 'العملية ما تمتش. جرّب تاني.',
   ceMarkedRead: 'اتعلّم {count} خطأ كمقروء',
   ceDeleted: 'اتمسح {count} خطأ مقروء',
+
+  backupCardTitle: 'آخر نسخة احتياطية',
+  backupCardIntro:
+    'النسخة اليومية بتشتغل من GitHub لوحدها، وبتتحفظ مشفّرة. الكارت ده بيسأل السيرفر كل مرة بتفتح الشاشة.',
+  backupCardLoading: 'بنجيب آخر نسخة…',
+  backupCardUnknown: 'آخر نسخة مش معروفة دلوقتي — مفيش اتصال.',
+  backupCardSuccess: 'آخر نسخة نجحت: {at}',
+  backupCardFailed: 'آخر نسخة فشلت: {at}',
 };
