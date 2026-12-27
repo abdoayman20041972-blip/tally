@@ -1,0 +1,85 @@
+name: Visual (a11y + screenshots)
+
+# بوابة بند 7.4: فحص الوصول بـaxe (WCAG 2.1 AA) على كل شاشات المعرض في 390
+# و1280 والثيمين، وفحص overflow من 320 لـ1920، ولقطات لكل شاشة كأرتيفاكت.
+#
+# وركفلو لوحده مقصود: تشغيل المتصفح أبطأ وأهشّ من البوابة الأساسية، وفشله ما
+# ينفعش يوقف ci.yml، وينفع نعيد تشغيله لوحده من تبويب Actions (workflow_dispatch).
+#
+# البوابة بتفشل لو: فيه مخالفة axe من نوع serious/critical، أو سكرول أفقي على أي
+# عرض، أو شاشة طلعت فاضية (صفحة بيضا بتعدي axe من غير ولا مخالفة).
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main, 'phase1/**', 'phase2/**', 'phase3/**', 'feat/**', 'phase7a/**', 'phase7b/**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  a11y:
+    name: axe AA + overflow + screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+
+      # axe مش من تبعيات المشروع: بنجيبه بترقيم مثبّت ونتأكد من بصمة الملف، عشان
+      # نتيجة الفحص ما تتغيرش من ورا حد.
+      - name: Fetch axe-core (pinned)
+        run: |
+          curl -fsSL https://cdn.jsdelivr.net/npm/axe-core@4.14.1/axe.min.js -o "$RUNNER_TEMP/axe.min.js"
+          echo "29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c  $RUNNER_TEMP/axe.min.js" | sha256sum -c -
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # السكربتات بتاخد مسار المتصفح من CHROME_PATH؛ بنجيبه من playwright نفسه
+      # عشان ما نعتمدش على إن صورة الـrunner فيها كروم.
+      - name: Resolve Chromium path
+        run: |
+          node --input-type=module -e "import { chromium } from 'playwright'; console.log('CHROME_PATH=' + chromium.executablePath())" >> "$GITHUB_ENV"
+
+      # `--host 127.0.0.1` مقصود: vite بيفتح على `localhost` اللي بيتحول لـ::1
+      # على الـrunner، وcurl وplaywright بيروحوا لـ127.0.0.1، فالخادم كان بيبان
+      # واقف والخدمة شغالة.
+      - name: Start dev server
+        run: |
+          npm run dev -- --port 5178 --strictPort --host 127.0.0.1 > "$RUNNER_TEMP/vite.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5178/visual.html > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "::error::dev server did not come up on :5178"
+          cat "$RUNNER_TEMP/vite.log"
+          exit 1
+
+      - name: axe AA + overflow
+        env:
+          AXE_PATH: ${{ runner.temp }}/axe.min.js
+          VISUAL_URL: http://127.0.0.1:5178/visual.html
+        run: node scripts/a11y-all.mjs
+
+      # حتى لو الفحص فشل، اللقطات بتتاخد وتترفع: المطلوب تشوف الشاشة اللي وقعت،
+      # مش تشوف رقم فشل بس.
+      - name: Screenshots
+        if: always()
+        env:
+          VISUAL_URL: http://127.0.0.1:5178/visual.html
+        run: node scripts/screenshot-all.mjs "$RUNNER_TEMP/shots"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: error
+          retention-days: 14

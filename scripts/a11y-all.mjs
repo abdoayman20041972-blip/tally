@@ -22,6 +22,11 @@ const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbo
 
 let serious = 0;
 let overflow = 0;
+// شاشة فاضية بتعدّي axe من غير ولا مخالفة، فالبوابة كانت هتبقى خضرا على صفحة
+// بيضا. بنشترط نص حقيقي في `<main>` لكل شاشة (مراجعة مالك: ما نسمحش بالمرور
+// على صفحة فاضية).
+const MIN_TEXT = 30;
+let blank = 0;
 const rows = [];
 
 for (const theme of ['light', 'dark']) {
@@ -34,6 +39,14 @@ for (const theme of ['light', 'dark']) {
       const page = await context.newPage();
       await page.goto(`${BASE}?screen=${screen.harness}&theme=${theme}`, { waitUntil: 'load' });
       await page.waitForTimeout(400);
+      const textLength = await page.evaluate(
+        () => (document.querySelector('main')?.innerText ?? '').trim().length,
+      );
+      const isEmpty = textLength < MIN_TEXT;
+      if (isEmpty) {
+        blank += 1;
+        console.log(`\n${screen.name} ${width} ${theme}: شاشة فاضية (${textLength} حرف)`);
+      }
       await page.addScriptTag({ content: axeSource });
       const result = await page.evaluate(async () => {
         const out = await window.axe.run(document, {
@@ -56,6 +69,7 @@ for (const theme of ['light', 'dark']) {
         screen: screen.name,
         width,
         theme,
+        empty: isEmpty,
         total: result.violations.length,
         serious: bad.length,
         incomplete: result.incomplete,
@@ -92,7 +106,7 @@ console.log('\n--- ملخص ---');
 for (const row of rows) {
   const unsure = row.incomplete.length > 0 ? ` — مش متأكد: ${row.incomplete.join(', ')}` : '';
   console.log(
-    `${row.screen} ${row.width} ${row.theme}: ${row.total} مخالفة، منها ${row.serious} خطيرة${unsure}`,
+    `${row.screen} ${row.width} ${row.theme}: ${row.empty ? 'فاضية، ' : ''}${row.total} مخالفة، منها ${row.serious} خطيرة${unsure}`,
   );
 }
 const cov = coverage();
@@ -102,8 +116,8 @@ for (const screen of SCREENS) {
 }
 
 await browser.close();
-if (serious > 0 || overflow > 0) {
-  console.log(`\nفشل: ${serious} مخالفة خطيرة، ${overflow} overflow.`);
+if (serious > 0 || overflow > 0 || blank > 0) {
+  console.log(`\nفشل: ${serious} مخالفة خطيرة، ${overflow} overflow، ${blank} شاشة فاضية.`);
   process.exit(1);
 }
-console.log('\nنظيف: مفيش مخالفات خطيرة ولا overflow على الشاشات المربوطة.');
+console.log('\nنظيف: مفيش مخالفات خطيرة ولا overflow ولا شاشة فاضية.');

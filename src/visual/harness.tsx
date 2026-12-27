@@ -14,22 +14,33 @@ import { NavBar } from '../ui/NavBar';
 import { SyncPill } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
 import { t } from '../i18n/ar';
-import { MoneyText } from '../ui/MoneyText';
 import { ProductsScreen } from '../features/products/ProductsScreen';
-import { SupplierStatementLists } from '../features/suppliers/SupplierStatementLists';
-import { supplierBalance } from '../domain/suppliers';
-import { demoExpenses, demoLedger, demoPayments, demoPurchases } from './fake-phase5';
 import { NAV_MORE, NAV_PRIMARY, visibleNav } from '../app/nav-items';
 import type { PermissionMap } from '../domain/permissions';
 import { PricesScreen } from '../features/prices/PricesScreen';
 import { SaleScreen } from '../features/sale/SaleScreen';
 import { CashierDaySummary } from '../features/sale/CashierDaySummary';
-import type { DayData } from '../features/sale/day-data';
 import { demoSaleSource } from './fake-sale-source';
 import { demoPricesSource, demoProductsSource } from './fake-source';
 import { BackupCardDemo, ClientErrorsDemo } from './harness-phase7';
-import { CustomersDemo, ReceiptDemo, ReviewDemo } from './harness-screens-b';
+import {
+  CustomersDemo,
+  InvoicesDemo,
+  OperationsDemo,
+  ReceiptDemo,
+  ReviewDemo,
+} from './harness-screens-b';
 import { MonthlyReportDemo, StatementDemo, StockCountDemo } from './harness-reports';
+import { AdjustDemo, CollectDemo } from './harness-collect';
+import { SuppliersListDemo } from './harness-suppliers';
+import { CategoriesDemo, PaymentDemo } from './harness-sheets';
+import { LoginPage } from '../features/auth/LoginPage';
+import { HomePage } from '../features/home/HomePage';
+import { WasteDemo } from './harness-waste';
+import { PermissionsDemo } from './harness-permissions';
+import { DeviceSetupDemo } from './harness-device';
+import { ExpensesDemo, SuppliersDemo } from './harness-legacy-demos';
+import { demoDay } from './harness-day-data';
 
 type Screen =
   | 'products'
@@ -45,73 +56,19 @@ type Screen =
   | 'receipt'
   | 'monthly'
   | 'stock-count'
-  | 'statement';
-
-const noop = () => undefined;
-
-/** شاشة كشف حساب المورد (المرحلة 5) بنفس مكوّنات الصفحة الحقيقية. */
-function SuppliersDemo({ openVoid }: { openVoid: boolean }) {
-  return (
-    <div className="page">
-      <section className="card">
-        <h1 className="card__title">{t('statementTitle')}</h1>
-        <p className="muted">{t('statementIntro')}</p>
-        <p className="customers__balance">
-          {t('statementBalance')}: <MoneyText piastres={supplierBalance(demoLedger)} strong />
-        </p>
-      </section>
-      <SupplierStatementLists
-        ledger={demoLedger}
-        purchases={demoPurchases}
-        payments={demoPayments}
-        canManage
-        userId="demo-cashier"
-        isOwner={false}
-        busy={false}
-        voidingPurchase={openVoid ? (demoPurchases[0] ?? null) : null}
-        voidingPayment={null}
-        onVoidPurchase={noop}
-        onVoidPayment={noop}
-        onVoidPurchaseSettle={noop}
-        onVoidPaymentConfirm={noop}
-        onEditPurchase={noop}
-        onEditPayment={noop}
-      />
-    </div>
-  );
-}
-
-/** شاشة المصروفات (المرحلة 5) — نفس صفوف القايمة الحقيقية. */
-function ExpensesDemo() {
-  const total = demoExpenses
-    .filter((row) => row.status === 'final')
-    .reduce((sum, row) => sum + row.amount, 0);
-  return (
-    <div className="page">
-      <section className="card">
-        <h1 className="card__title">{t('expensesTitle')}</h1>
-        <p className="customers__balance">
-          {t('expensesTotal')}: <MoneyText piastres={total} strong />
-        </p>
-      </section>
-      <section className="card">
-        <ul className="list">
-          {demoExpenses.map((row) => (
-            <li className="list__row list__row--wrap" key={row.id}>
-              <div className="list__body">
-                <span>
-                  {row.businessDate} · {row.categoryName}
-                </span>
-                {row.status === 'void' ? <span className="chip">{t('expensesVoided')}</span> : null}
-              </div>
-              <MoneyText piastres={row.amount} strong />
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
-  );
-}
+  | 'statement'
+  | 'invoices'
+  | 'operations'
+  | 'collection'
+  | 'adjust'
+  | 'suppliers-list'
+  | 'categories'
+  | 'supplier-payment'
+  | 'login'
+  | 'home'
+  | 'waste'
+  | 'permissions'
+  | 'devices';
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine !== false);
@@ -127,22 +84,6 @@ function useOnline(): boolean {
   }, []);
   return online;
 }
-
-/** ملخص يوم للمعرض: أرقام عرض، مش نصوص واجهة. */
-const demoDay = async (): Promise<DayData> => ({
-  date: '2026-12-25',
-  summary: {
-    salesTotal: 184500,
-    salesCount: 12,
-    cashTotal: 120000,
-    creditTotal: 64500,
-    cashReturns: 5000,
-    collections: 30000,
-    openCount: 2,
-    voidCount: 1,
-  },
-  pending: 1,
-});
 
 export function Harness() {
   const params = new URLSearchParams(window.location.search);
@@ -160,7 +101,19 @@ export function Harness() {
     requested === 'receipt' ||
     requested === 'monthly' ||
     requested === 'stock-count' ||
-    requested === 'statement'
+    requested === 'statement' ||
+    requested === 'invoices' ||
+    requested === 'operations' ||
+    requested === 'collection' ||
+    requested === 'adjust' ||
+    requested === 'suppliers-list' ||
+    requested === 'categories' ||
+    requested === 'supplier-payment' ||
+    requested === 'login' ||
+    requested === 'home' ||
+    requested === 'waste' ||
+    requested === 'permissions' ||
+    requested === 'devices'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -236,6 +189,18 @@ export function Harness() {
           {screen === 'monthly' ? <MonthlyReportDemo /> : null}
           {screen === 'stock-count' ? <StockCountDemo /> : null}
           {screen === 'statement' ? <StatementDemo /> : null}
+          {screen === 'invoices' ? <InvoicesDemo /> : null}
+          {screen === 'operations' ? <OperationsDemo /> : null}
+          {screen === 'collection' ? <CollectDemo /> : null}
+          {screen === 'adjust' ? <AdjustDemo /> : null}
+          {screen === 'suppliers-list' ? <SuppliersListDemo /> : null}
+          {screen === 'categories' ? <CategoriesDemo /> : null}
+          {screen === 'supplier-payment' ? <PaymentDemo /> : null}
+          {screen === 'login' ? <LoginPage /> : null}
+          {screen === 'home' ? <HomePage /> : null}
+          {screen === 'waste' ? <WasteDemo /> : null}
+          {screen === 'permissions' ? <PermissionsDemo /> : null}
+          {screen === 'devices' ? <DeviceSetupDemo mode={params.get('mode') ?? ''} /> : null}
         </main>
 
         <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />

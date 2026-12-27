@@ -12,7 +12,6 @@ import { Field } from '../../ui/Field';
 import { Loading } from '../../ui/Loading';
 import { Select } from '../../ui/Select';
 import { Sheet } from '../../ui/Sheet';
-import { WeightText } from '../../ui/WeightText';
 import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
 import { watchSyncChanges } from '../../data/repos/sync-watch';
@@ -28,13 +27,8 @@ import {
 } from '../../data/repos/waste';
 import { usePermissions } from '../permissions/usePermissions';
 import { ScreenGate } from '../permissions/ScreenGate';
-
-/** وحدة الصنف بالعربي — `piece`/`head` كانت بتطلع إنجليزي في الشاشة. */
-function unitLabel(unit: string): string {
-  if (unit === 'kg') return t('unitKgLabel');
-  if (unit === 'head') return t('unitHeadLabel');
-  return t('unitPieceLabel');
-}
+import { WasteList } from './WasteList';
+import { unitLabel } from './waste-units';
 
 function WastePageInner() {
   const permissions = usePermissions();
@@ -188,39 +182,7 @@ function WastePageInner() {
       ) : null}
 
       {rows.length > 0 ? (
-        <section className="card">
-          <ul className="list">
-            {rows.map((row) => (
-              <li className="list__row list__row--wrap" key={row.id}>
-                <div className="list__body">
-                  <span>{row.productName}</span>
-                  <span className="muted">{row.businessDate}</span>
-                  {row.kind === 'correction' ? (
-                    <span className="chip">{t('wasteCorrect')}</span>
-                  ) : null}
-                  <span className="muted">
-                    {t('wasteNet')}:{' '}
-                    {row.unit === 'kg' ? (
-                      <WeightText
-                        grams={row.kind === 'waste' ? (nets.get(row.id) ?? row.qty) : row.qty}
-                      />
-                    ) : (
-                      <>
-                        {row.kind === 'waste' ? (nets.get(row.id) ?? row.qty) : row.qty}{' '}
-                        {unitLabel(row.unit)}
-                      </>
-                    )}
-                  </span>
-                </div>
-                {canManage && row.kind === 'waste' ? (
-                  <Button variant="ghost" onClick={() => openCorrect(row)}>
-                    {t('wasteCorrect')}
-                  </Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <WasteList rows={rows} nets={nets} canManage={canManage} onCorrect={openCorrect} />
       ) : null}
 
       <Sheet

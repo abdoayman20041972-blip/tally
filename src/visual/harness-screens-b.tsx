@@ -4,6 +4,8 @@
  * `ReviewList`، `ReceiptView`) ببيانات وهمية.
  */
 import { CustomersView } from '../features/customers/CustomersView';
+import { InvoicesList } from '../features/invoices/InvoicesList';
+import { OperationsSections } from '../features/operations/OperationsSections';
 import { ReviewList } from '../features/review/ReviewList';
 import { ReceiptView } from '../features/invoices/ReceiptView';
 import type { CustomerRow } from '../domain/customers';
@@ -50,6 +52,115 @@ const demoCustomers: CustomerRow[] = [
     balance: -5000,
   },
 ];
+
+const demoSale: SaleRow = {
+  id: 's1',
+  receipt_no: '1042',
+  day_seq: 12,
+  opened_date: '2026-12-27',
+  business_date: '2026-12-27',
+  status: 'final',
+  customer_id: 'c1',
+  owner_device_code: 'POC-4A1B',
+  opened_at: '2026-12-27T09:02:00Z',
+  finalized_at: '2026-12-27T09:04:00Z',
+  total: 48500,
+  paid_cash: 20000,
+  on_credit: 28500,
+  over_limit: 0,
+  rev: 2,
+  note: null,
+  taken_over_by: null,
+  taken_over_at: null,
+  created_by: 'u1',
+};
+
+const demoInvoices: SaleRow[] = [
+  {
+    ...demoSale,
+    id: 's2',
+    receipt_no: '1041',
+    status: 'open',
+    total: 22000,
+    paid_cash: 0,
+    on_credit: 22000,
+  },
+  {
+    ...demoSale,
+    id: 's3',
+    receipt_no: '1040',
+    status: 'void',
+    total: 9000,
+    paid_cash: 0,
+    on_credit: 0,
+  },
+  demoSale,
+];
+
+/** قايمة الفواتير (المرحلة 3، بند 9) — نفس مكوّن الشاشة. */
+export function InvoicesDemo() {
+  return (
+    <InvoicesList
+      rows={demoInvoices}
+      search=""
+      filter="all"
+      onSearch={noop}
+      onFilter={noop}
+      onOpen={noop}
+    />
+  );
+}
+
+const demoOperations = [
+  {
+    memberId: 'u1',
+    name: 'محمود',
+    rows: [
+      {
+        id: 'o1',
+        at: '2026-12-27T09:12:00Z',
+        by: 'u1',
+        kind: 'sale_finalize',
+        summary: 'فاتورة 1042 — 485.00 ج',
+        by_name: 'محمود',
+        flags: null,
+      },
+      {
+        id: 'o2',
+        at: '2026-12-27T09:40:00Z',
+        by: 'u1',
+        kind: 'collect_debt',
+        summary: 'تحصيل 150.00 ج من أحمد محمود',
+        by_name: 'محمود',
+        flags: null,
+      },
+    ],
+  },
+  {
+    memberId: 'u2',
+    name: 'سيد',
+    rows: [
+      {
+        id: 'o3',
+        at: '2026-12-27T08:20:00Z',
+        by: 'u2',
+        kind: 'expense_create',
+        summary: 'مصروف 60.00 ج — كهربا',
+        by_name: 'سيد',
+        flags: null,
+      },
+    ],
+  },
+];
+
+/** سجل العمليات (قرار 23 ديسمبر) — نفس مكوّن الشاشة. */
+export function OperationsDemo() {
+  return (
+    <div className="page">
+      <OperationsSections sections={demoOperations} />
+    </div>
+  );
+}
 
 export function CustomersDemo() {
   return (
@@ -120,28 +231,6 @@ export function ReviewDemo() {
     </div>
   );
 }
-
-const demoSale: SaleRow = {
-  id: 's1',
-  receipt_no: '1042',
-  day_seq: 12,
-  opened_date: '2026-12-27',
-  business_date: '2026-12-27',
-  status: 'final',
-  customer_id: 'c1',
-  owner_device_code: 'POC-4A1B',
-  opened_at: '2026-12-27T09:02:00Z',
-  finalized_at: '2026-12-27T09:04:00Z',
-  total: 48500,
-  paid_cash: 20000,
-  on_credit: 28500,
-  over_limit: 0,
-  rev: 2,
-  note: null,
-  taken_over_by: null,
-  taken_over_at: null,
-  created_by: 'u1',
-};
 
 const demoLines: SaleLineRow[] = [
   {

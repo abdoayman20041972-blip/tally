@@ -25,6 +25,11 @@ export interface CollectSheetProps {
   canVoid: boolean;
   onClose: () => void;
   onDone: (message: string) => void;
+  /**
+   * قايمة التحصيلات السابقة. الافتراضي هو القاعدة المحلية، والمعرض البصري
+   * بيمرّر بديل ثابت — نفس السلوك في التطبيق بالحرف.
+   */
+  fetchCollections?: (customerId: string) => Promise<LedgerRow[]>;
 }
 
 export function CollectSheet({
@@ -34,6 +39,7 @@ export function CollectSheet({
   canVoid,
   onClose,
   onDone,
+  fetchCollections = listCollections,
 }: CollectSheetProps) {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -45,8 +51,8 @@ export function CollectSheet({
 
   const loadCollections = useCallback(async () => {
     if (!row) return;
-    setCollections(await listCollections(row.id));
-  }, [row]);
+    setCollections(await fetchCollections(row.id));
+  }, [fetchCollections, row]);
 
   useEffect(() => {
     if (!open) return;

@@ -24,7 +24,11 @@ const SIZES = [
   { tag: '1280', width: 1280, height: 800 },
 ];
 
+// لقطة صفحة فاضية بتطلع صغيرة جدًا: بنفشل عليها عشان مجلد اللقطات ما يبقاش
+// فيه صور بيضا من غير ما حد ياخد باله.
+const MIN_BYTES = 3000;
 let shots = 0;
+let blanks = 0;
 for (const size of SIZES) {
   for (const theme of ['light', 'dark']) {
     for (const screen of HARNESS_SCREENS) {
@@ -37,7 +41,12 @@ for (const size of SIZES) {
       await page.goto(`${BASE}?screen=${screen.harness}&theme=${theme}`, { waitUntil: 'load' });
       await page.waitForTimeout(400);
       const name = `${screen.harness}-${size.tag}-${theme}`;
-      await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: size.tag === '390' });
+      const file = `${OUT}/${name}.png`;
+      await page.screenshot({ path: file, fullPage: size.tag === '390' });
+      if (fs.statSync(file).size < MIN_BYTES) {
+        blanks += 1;
+        console.log(`${name}: لقطة فاضية (${fs.statSync(file).size} بايت)`);
+      }
       const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
       console.log(`${name}: scrollWidth ${scroll} / viewport ${size.width}`);
       shots += 1;
@@ -53,3 +62,8 @@ for (const screen of SCREENS) {
 }
 
 await browser.close();
+if (blanks > 0) {
+  console.log(`\nفشل: ${blanks} لقطة فاضية من ${shots}.`);
+  process.exit(1);
+}
+console.log(`\n${shots} لقطة سليمة.`);
