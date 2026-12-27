@@ -47,9 +47,12 @@ jobs:
         run: |
           node --input-type=module -e "import { chromium } from 'playwright'; console.log('CHROME_PATH=' + chromium.executablePath())" >> "$GITHUB_ENV"
 
+      # `--host 127.0.0.1` مقصود: vite بيفتح على `localhost` اللي بيتحول لـ::1
+      # على الـrunner، وcurl وplaywright بيروحوا لـ127.0.0.1، فالخادم كان بيبان
+      # واقف والخدمة شغالة.
       - name: Start dev server
         run: |
-          npm run dev -- --port 5178 --strictPort > "$RUNNER_TEMP/vite.log" 2>&1 &
+          npm run dev -- --port 5178 --strictPort --host 127.0.0.1 > "$RUNNER_TEMP/vite.log" 2>&1 &
           for _ in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:5178/visual.html > /dev/null; then exit 0; fi
             sleep 1
