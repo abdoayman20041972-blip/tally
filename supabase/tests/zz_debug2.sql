@@ -27,7 +27,7 @@ begin
     || ' | row=' || coalesce((select s.rev::text || '/' || s.active::text from public.suppliers s
          where s.id = 'a8888888-0000-4000-8000-00000000000a'), 'missing');
 exception when others then
-  return 'ERR:' || SQLERRM || ' @ ' || coalesce(pg_exception_context(), 'no-context');
+  return 'ERR:' || SQLERRM;
 end $$;
 
 select is(pg_temp.probe(), 'PROBE', 'probe');
