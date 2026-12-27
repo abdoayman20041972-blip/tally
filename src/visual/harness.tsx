@@ -27,8 +27,25 @@ import { CashierDaySummary } from '../features/sale/CashierDaySummary';
 import type { DayData } from '../features/sale/day-data';
 import { demoSaleSource } from './fake-sale-source';
 import { demoPricesSource, demoProductsSource } from './fake-source';
+import { BackupCardDemo, ClientErrorsDemo } from './harness-phase7';
+import { CustomersDemo, ReceiptDemo, ReviewDemo } from './harness-screens-b';
+import { MonthlyReportDemo, StatementDemo, StockCountDemo } from './harness-reports';
 
-type Screen = 'products' | 'prices' | 'sale' | 'day' | 'suppliers' | 'expenses';
+type Screen =
+  | 'products'
+  | 'prices'
+  | 'sale'
+  | 'day'
+  | 'suppliers'
+  | 'expenses'
+  | 'client-errors'
+  | 'backup-card'
+  | 'customers'
+  | 'review'
+  | 'receipt'
+  | 'monthly'
+  | 'stock-count'
+  | 'statement';
 
 const noop = () => undefined;
 
@@ -135,7 +152,15 @@ export function Harness() {
     requested === 'sale' ||
     requested === 'day' ||
     requested === 'suppliers' ||
-    requested === 'expenses'
+    requested === 'expenses' ||
+    requested === 'client-errors' ||
+    requested === 'backup-card' ||
+    requested === 'customers' ||
+    requested === 'review' ||
+    requested === 'receipt' ||
+    requested === 'monthly' ||
+    requested === 'stock-count' ||
+    requested === 'statement'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -203,6 +228,14 @@ export function Harness() {
           {screen === 'day' ? <CashierDaySummary loadData={demoDay} /> : null}
           {screen === 'suppliers' ? <SuppliersDemo openVoid={openVoid} /> : null}
           {screen === 'expenses' ? <ExpensesDemo /> : null}
+          {screen === 'client-errors' ? <ClientErrorsDemo mode={params.get('mode') ?? ''} /> : null}
+          {screen === 'backup-card' ? <BackupCardDemo mode={params.get('mode') ?? ''} /> : null}
+          {screen === 'customers' ? <CustomersDemo /> : null}
+          {screen === 'review' ? <ReviewDemo /> : null}
+          {screen === 'receipt' ? <ReceiptDemo /> : null}
+          {screen === 'monthly' ? <MonthlyReportDemo /> : null}
+          {screen === 'stock-count' ? <StockCountDemo /> : null}
+          {screen === 'statement' ? <StatementDemo /> : null}
         </main>
 
         <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />

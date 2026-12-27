@@ -15,7 +15,7 @@ export interface SheetProps {
  * بتتحول لكارت في نص الشاشة. الإغلاق بـEscape أو بالمقبض أو بالخلفية.
  */
 export function Sheet({ open, title, onClose, children, footer }: SheetProps) {
-  useOverlay(open, onClose);
+  const overlayRef = useOverlay(open, onClose);
   const titleId = useId();
   if (!open) return null;
   return (
@@ -26,7 +26,14 @@ export function Sheet({ open, title, onClose, children, footer }: SheetProps) {
         aria-label={t('sheetClose')}
         onClick={onClose}
       />
-      <section className="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <section
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        ref={overlayRef}
+        tabIndex={-1}
+      >
         <span className="sheet__handle" aria-hidden="true" />
         <header className="sheet__header">
           <h2 className="sheet__title" id={titleId}>

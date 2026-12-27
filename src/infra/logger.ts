@@ -125,11 +125,31 @@ function writeLog(rows: LogRow[]): void {
   }
 }
 
+/**
+ * مستقبِل الأخطاء: `src/data/client-errors.ts` بيسجّل نفسه هنا عشان أي خطأ
+ * مستوى `error` يدخل طابور الرفع من غير ما الـlogger يعرف حاجة عن الشبكة
+ * (ولو عرف، هيبقى فيه استيراد دائري بين infra وdata).
+ */
+export type ErrorSink = (row: LogRow) => void;
+let sink: ErrorSink | null = null;
+
+export function setErrorSink(next: ErrorSink | null): void {
+  sink = next;
+}
+
 export function log(level: LogLevel, area: string, error: unknown): LogRow {
   const { message, stack } = describe(error);
   const row: LogRow = { id: newId(), at: new Date().toISOString(), level, area, message, stack };
   const rows = [row, ...readLog()].slice(0, limits.errorLogRows);
   writeLog(rows);
+  if (level === 'error' && sink) {
+    // الطابور ما يوقفش التطبيق لو التخزين اتملى أو اتمنع.
+    try {
+      sink(row);
+    } catch {
+      /* ignore */
+    }
+  }
   if (import.meta.env.DEV) {
     const line = `[${level}] ${area}: ${message}`;
     if (level === 'error') console.error(line);

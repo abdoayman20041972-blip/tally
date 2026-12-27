@@ -72,6 +72,8 @@ export const NAV_MORE: NavItemSpec[] = [
   // والكاشير بيفتحه للفواتير اللي عنده صلاحية تاريخها.
   { to: '/audit', labelKey: 'navAudit', visibility: { kind: 'session' } },
   { to: '/logs', labelKey: 'logsTitle', visibility: { kind: 'session' } },
+  // أخطاء الأجهزة (المرحلة 7ب): المالك بس، زي شاشة المراجعة.
+  { to: '/client-errors', labelKey: 'navClientErrors', visibility: { kind: 'owner' } },
   // إعداد الجهاز: متاح لكل دور — الكود بيدخل رقم الفاتورة، والمالك بيسجّل
   // أجهزة المحل من هنا.
   { to: '/device', labelKey: 'deviceTitle', visibility: { kind: 'session' } },

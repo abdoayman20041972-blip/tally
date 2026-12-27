@@ -26,6 +26,7 @@ import {
 } from '../../domain/pin';
 import { usePinGate } from '../pin/usePinGate';
 import { UndoWindowCard } from './UndoWindowCard';
+import { LastBackupCard } from './LastBackupCard';
 import { pinProblemKey } from '../pin/pin-text';
 
 export function SettingsPage() {
@@ -235,6 +236,9 @@ export function SettingsPage() {
           </Link>
         </section>
       ) : null}
+
+      {/* 7ب (بند 5): آخر نسخة احتياطية — المالك بس، والقراءة بسياسة 0082. */}
+      {owner ? <LastBackupCard /> : null}
 
       {owner ? <RebindDeviceCard /> : null}
 

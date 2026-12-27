@@ -33,13 +33,22 @@
       الباسورد والمنح.
    التأكيد: `select rolname, rolbypassrls from pg_roles where rolname='backup_role';`
    لازم `rolbypassrls = true`.
-3. **الترحيلات**: `supabase db push` بيطبّق 0080–0082 (الدورين بيتعملوا في
+3. **الترحيلات**: `supabase db push` بيطبّق 0080–0082 و0090 (التلات أدوار
+   بيتعملوا في
    الترحيل نفسه). لازم ده يحصل **قبل** خطوة ٤، لأن provision بيمنح صلاحيات على
-   دوال 0082.
+   دوال 0082 و0090.
+   **`cleanup_role` (٧ب):** الترحيل بيعمله لو الدور اللي بيطبّق الترحيلات عنده
+   CREATEROLE. على الحي (Supabase) ده مش مضمون، فلو `db push` طبع
+   `cleanup_role: create role needs CREATEROLE`، اعمله من الداشبورد قبل خطوة ٤:
+   `create role cleanup_role login inherit password '<64 حرف>';` — وبعدها
+   provision بيحط الباسورد والمنح. ولحد ما سر `CLEANUP_DB_URL` يتزوّد،
+   `cleanup.yml` بيفشل بصوت عالي كل يوم (وده المقصود: مسح مش شغال أحسن من مسح
+   صامت).
 4. **الأدوار**: `provision-backup-role.sql` بيتنفذ بدور إداري على المشروع الحي،
-   بأربع قيم من `openssl rand -hex 32` (`pw`, `ping_pw`, `ping_token`,
-   `ping_token_ps`). بيعمل باسورد الدورين وبيدخل التوكنين هاش. الأمر كامل في أول
-   الملف.
+   بخمس قيم من `openssl rand -hex 32` (`pw`, `ping_pw`, `cleanup_pw`,
+   `ping_token`, `ping_token_ps`). بيعمل باسورد التلات أدوار وبيدخل التوكنين
+   هاش. الأمر كامل في أول الملف. `cleanup_role` (٧ب، 0090) دور المسح اليومي
+   لـ`client_errors`: execute على `purge_client_errors(int)` بس.
 5. **الأسرار على ريبو `tally` العام** (Settings → Secrets and variables → Actions):
 
 | السر | إيه ده | مين بيستخدمه |
@@ -52,6 +61,7 @@
 | `ALERT_REPO` | **مش سر**، متغير في الـworkflow: `${{ github.repository }}` — الـissue بتتفتح وتتقفل على ريبو التطبيق العام، والنسخ بتتقرا من `tally-backups`. الـlabel `backup-alert` بيتعمل تلقائيًا لو مش موجود | alert + deadman |
 | `HEALTHCHECK_URL` | رابط بينج healthchecks.io (إعداد الـcheck تحت) | ping |
 | `PING_DB_URL` | اتصال `ping_role` | keepalive + deadman |
+| `CLEANUP_DB_URL` | اتصال `cleanup_role` (Session mode + sslmode=require) | cleanup |
 | `PING_TOKEN` | التوكن الخام لمصدر supabase (بيتقارن بالهاش) | keepalive |
 | `PING_TOKEN_PS` | التوكن الخام لمصدر powersync | keepalive |
 | `SUPABASE_URL` + `SUPABASE_ANON_KEY` | نداء `keepalive_ping()` | keepalive |

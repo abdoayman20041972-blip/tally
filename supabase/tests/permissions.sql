@@ -1,7 +1,8 @@
 -- Permission gate tests (plan 7.3). Run with: supabase test db
 -- These assert the database state, not the app: anon can read and write
--- nothing, signed-in users can only touch poc_notes and their own
--- client_errors row, and nobody can delete.
+-- nothing, signed-in users can only touch poc_notes directly, and the owner
+-- reads and deletes client_errors rows (7ب: الإدراج بيمر على دالة، والقراءة
+-- والحذف للمالك).
 --
 -- كل تأكيد هنا مكتوب بالاسم: جدول باسمه، صلاحية بنوعها، سياسة باسمها.
 -- مفيش عدّاد مجمّع زي «4 grants / 4 policies»: العدّاد بيفضل يعدّي لما المرحلة
@@ -75,7 +76,8 @@ select is(
     'backup_runs:SELECT',
     'cash_flow:SELECT',
     'cashier_permissions:SELECT',
-    'client_errors:INSERT',
+    'client_errors:DELETE',
+    'client_errors:SELECT',
     'customer_ledger:SELECT',
     'customers:SELECT',
     'devices:SELECT',
@@ -171,35 +173,39 @@ select is(
   'poc_notes: authenticated reads every column, writes only the five client columns'
 );
 
+-- 13. client_errors (7ب، 0090): الإدراج المباشر اتسحب — كل صف بيدخل من
+-- `submit_client_errors` اللي بتشتق المحل والمستخدم من الجلسة. اللي فضل
+-- للكلاينت: قراءة المالك وحذفه، والاتنين محكومين بسياسة على المحل.
 select is(
   (select array_agg(privilege_type::text order by privilege_type)
    from information_schema.table_privileges
    where table_schema = 'public' and grantee = 'authenticated' and table_name = 'client_errors'),
-  array['INSERT']::text[],
-  'client_errors: authenticated has INSERT only'
+  array['DELETE', 'SELECT']::text[],
+  'client_errors: authenticated has SELECT and DELETE only (no INSERT)'
 );
 
--- 14. مفيش DELETE لحد: التصحيح بالعكس أو بالإيقاف.
+-- 14. الحذف الوحيد المسموح للكلاينت هو client_errors للمالك؛ الباقي لسه مقفول.
 select ok(
   not exists (
     select 1 from information_schema.table_privileges
     where table_schema = 'public'
       and grantee in ('anon', 'authenticated')
       and privilege_type = 'DELETE'
+      and table_name <> 'client_errors'
   ),
-  'no DELETE grant for anon or authenticated'
+  'no DELETE grant outside client_errors'
 );
 
--- 15. مفيش INSERT/UPDATE من الكلاينت بره poc_notes وclient_errors.
+-- 15. مفيش INSERT/UPDATE من الكلاينت بره poc_notes (0026).
 select ok(
   not exists (
     select 1 from information_schema.table_privileges
     where table_schema = 'public'
       and grantee in ('anon', 'authenticated')
       and privilege_type in ('INSERT', 'UPDATE')
-      and table_name not in ('poc_notes', 'client_errors')
+      and table_name <> 'poc_notes'
   ),
-  'no client INSERT/UPDATE outside poc_notes and client_errors'
+  'no client INSERT/UPDATE outside poc_notes'
 );
 
 -- 16. جداول التشغيل لسه مقفولة: الصلاحيات بتتفتح جدول جدول مع المرحلة.
@@ -249,7 +255,7 @@ select is(
 
 -- ---------- السياسات: المصفوفة بالكامل، سياسة سياسة ----------
 
--- 21. 27 سياسة بالظبط، بنوع الأمر والدور. أي سياسة زيادة بتفشل هنا.
+-- 21. 28 سياسة بالظبط، بنوع الأمر والدور. أي سياسة زيادة بتفشل هنا.
 
 select is(
   (select array_agg((tablename || '.' || policyname || ':' || cmd || ':' || array_to_string(roles, ','))::text
@@ -259,7 +265,8 @@ select is(
   array[
     'backup_runs.backup_runs_select_owner:SELECT:authenticated',
     'cashier_permissions.cashier_permissions_select:SELECT:authenticated',
-    'client_errors.client_errors_insert_own:INSERT:authenticated',
+    'client_errors.client_errors_delete_owner:DELETE:authenticated',
+    'client_errors.client_errors_select_owner:SELECT:authenticated',
     'customer_ledger.customer_ledger_select:SELECT:authenticated',
     'customers.customers_select:SELECT:authenticated',
     'devices.devices_select:SELECT:authenticated',
@@ -301,9 +308,9 @@ select is(
 
 select is(
   (select (cmd || ':' || array_to_string(roles, ','))::text from pg_policies
-   where schemaname = 'public' and tablename = 'client_errors' and policyname = 'client_errors_insert_own'),
-  'INSERT:authenticated',
-  'client_errors_insert_own is INSERT to authenticated'
+   where schemaname = 'public' and tablename = 'client_errors' and policyname = 'client_errors_select_owner'),
+  'SELECT:authenticated',
+  'client_errors_select_owner is SELECT to authenticated'
 );
 
 select is(

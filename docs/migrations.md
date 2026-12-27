@@ -33,3 +33,10 @@
 - `0073_phase3_review_highs_execute`: تعديل السطر ما يرجّعش المشال، و`price_overridden` بيتحدّث.
 - `0074_phase3_customer_client_id`: `create_customer` بيدرج العميل بمعرّف العملية بدل `gen_random_uuid()`، فالجهاز بيكتب الصف المتفائل بنفس المعرّف ويقدر يربط عميل جديد بفاتورة آجلة أوفلاين.
 - `0075_phase3_rebind_device`: نوع `rebind_device` للمالك (عضو نشط في نفس المحل، وسطر في `op_log`)، وموزّع `validate_operation`/`execute_operation` بيفوّض للأصل في كل نوع تاني.
+
+## الترحيلات المضافة في `phase7b/polish`
+
+- `0090_phase7b_client_errors`: `read_at`، وسياسة قراءة وحذف للمالك، وسحب الإدراج
+  المباشر، و`submit_client_errors` (اشتقاق المحل والمستخدم من الجلسة، تنقية،
+  حد ٢٠ للدفعة و١٠٠ للجهاز في اليوم، savepoint لكل صف)، و`mark_client_errors_read`،
+  و`purge_client_errors` بدور `cleanup_role`.
