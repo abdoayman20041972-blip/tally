@@ -105,7 +105,9 @@ begin
       if public.is_valid_piastres(p_payload->'on_credit', 0, 100000000) then
         v_credit := (p_payload->>'on_credit')::int;
       else
-        v_credit := v_old_credit;
+        -- قيمة مشوّهة: البطاقة ممنوعة، والرقم بيتحسب على أسوأ حالة (آجل صفر)
+        -- زي السلوك القديم، عشان المعاينة ما تقلّلش الفائض المحتمل.
+        v_credit := 0;
         v_blocked := coalesce(v_blocked, 'bad_payload');
       end if;
     else
