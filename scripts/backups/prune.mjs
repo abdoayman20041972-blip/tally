@@ -21,16 +21,17 @@ const reportQuarantine = args.has('--quarantine-report');
 const REPORT_BRANCH = 'reports';
 const REPORT_PATH = 'quarantine-report.md';
 
-async function listReleases(client) {
-  // إعادة الحساب بعد الحذف بتقرا الـAPI، والـAPI بيتأخر لحظات في عكس الحذف.
-  // محاولة واحدة كانت بتطلع «prune is not idempotent» على تشغيل سليم (ل-10).
-  let last;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    last = await client.listReleases();
-    if (attempt === 1 || !planPrune(last).remove.length) return last;
+// إعادة الحساب بعد الحذف بتقرا الـAPI، والـAPI بيتأخر لحظات في عكس الحذف.
+// المحاولة الواحدة كانت بتطلع «prune is not idempotent» على تشغيل سليم (ل-10)،
+// والحلقة القديمة ما كانتش بتلف أصلاً: `attempt === 1` كانت بترجع على طول
+// (مراجعة ميوز). الإعادة بقت حوالين القرا نفسه.
+async function relistUntilStable(client) {
+  let releases = await client.listReleases();
+  for (let attempt = 1; attempt <= 2 && planPrune(releases).remove.length; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 2000).unref?.());
+    releases = await client.listReleases();
   }
-  return last;
+  return releases;
 }
 
 async function markQuarantined(client, releases, plan) {
@@ -121,7 +122,7 @@ async function main() {
     log(`prune: done, ${deleted} deleted`);
 
     // إعادة الحساب على الواقع بعد الحذف: لو فيه حاجة لسه المفروض تتحذف، ده خلل.
-    const after = await listReleases(client);
+    const after = await relistUntilStable(client);
     const replan = planPrune(after);
     if (replan.remove.length) {
       throw new Error(`prune is not idempotent: ${replan.remove.join(', ')} still planned for deletion`);

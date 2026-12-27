@@ -96,7 +96,10 @@ export function planPrune(releases, options = {}) {
   // المحذوف: أي نسخة عندها مانيفست ومش محمية ومش في الحجر (ومعاها الحالة
   // اللي الـverify فشل فيها: مانيفست موجود بس `verified: false`).
   const quarantined = new Set(quarantine);
+  // بوابة صريحة على التاج: أي تاج مش بالنمط بيتساب في حاله، حتى لو عنده أصول
+  // بأسماء شبه أسماء نسخنا. الحذف ما بيمسش حاجة مش من إنتاجنا (مراجعة ميوز).
   const remove = sorted
+    .filter((r) => TAG_RE.test(r.tag ?? ''))
     .filter((r) => !keep.has(r.tag) && !quarantined.has(r.tag))
     .map((r) => r.tag);
 

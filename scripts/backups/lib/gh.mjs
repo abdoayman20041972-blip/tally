@@ -37,10 +37,16 @@ export function gh({ token, repo }) {
   return {
     async listReleases() {
       const out = [];
-      for (let page = 1; page <= 20; page += 1) {
+      const MAX_PAGES = 20;
+      for (let page = 1; page <= MAX_PAGES; page += 1) {
         const batch = await call(`${API}/repos/${repo}/releases?per_page=100&page=${page}`);
         out.push(...batch);
         if (batch.length < 100) break;
+        // صفحة أخيرة مليانة = فيه صفحات ما اتقرتش. السكوت هنا معناه إن التقليم
+        // بيخطط على قايمة ناقصة (م-8، مراجعة ميوز).
+        if (page === MAX_PAGES) {
+          throw new Error(`release list truncated at ${MAX_PAGES * 100} releases; raise the page cap before pruning`);
+        }
       }
       return out.map((r) => ({
         id: r.id,
