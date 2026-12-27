@@ -85,6 +85,7 @@ export const ar = {
   contrastDangerSoft: 'الخطر على خلفيته',
   contrastSuccessSoft: 'النجاح على خلفيته',
   contrastWarningSoft: 'التحذير على خلفيته',
+  contrastTextWarningSoft: 'النص على خلفية التحذير',
   contrastPrimarySurface: 'الأساسي على البطاقة',
   contrastPrimarySoft: 'الأساسي على خلفيته الفاتحة',
   contrastOnPrimaryPress: 'نص الزر على حالة الضغط',

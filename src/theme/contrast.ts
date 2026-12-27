@@ -99,6 +99,13 @@ export const contrastPairs: ContrastPair[] = [
     min: 4.5,
   },
   {
+    id: 'text-warning-soft',
+    labelKey: 'contrastTextWarningSoft',
+    foreground: 'text',
+    background: 'warningSoft',
+    min: 4.5,
+  },
+  {
     id: 'primary-soft',
     labelKey: 'contrastPrimarySoft',
     foreground: 'primary',
