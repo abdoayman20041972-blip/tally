@@ -19,6 +19,7 @@ import {
   applyReviewDecisions,
   blockLaterForCustomer,
   blockLaterForSale,
+  cascadeRejectCustomer,
   gateBlockedOps,
   releaseAfterDone,
 } from './op-gate';
@@ -36,7 +37,6 @@ import {
   type QueueDb,
 } from './repos/pending-ops';
 import { currentUserId } from './repos/identity';
-import { adoptOrphanOps } from './repos/pending-ops';
 
 const MAX_OP_ATTEMPTS = 5;
 
@@ -72,8 +72,7 @@ export interface DrainResult {
  * أنواع الإنشاء اللي مالهاش صف محلي. من غير القفل ده، إنشاء صنف بيتكتب وبعده
  * كتابة تانية = تفريغين متوازيين على نفس الصفوف.
  *
- * عملية بتتكتب والتفريغ شغال؟ بنسجل طلب دورة تانية بعده بدل ما نسيبها مستنية
- * الدورة الجاية — الطلب بيرجع نفس السلسلة، فاللي بينادي بيستنى آخر دورة.
+ * عملية بتتكتب والتفريغ شغال؟ بنسجل دورة تانية بعده بدل ما نسيبه مستني.
  */
 let drainChain: Promise<DrainResult> | null = null;
 let rerunRequested = false;
@@ -138,16 +137,12 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
   await gateBlockedOps(deps.db);
   // طابور المستخدم الحالي بس: عملية حد تاني ما تترفعش بحسابه (بند 5).
   const userId = await currentUserId();
-  // صفوف اتكتبت قبل ما الجلسة توجد (أول تشغيل) بتتبنّى لصاحب الجلسة الحالي؛
-  // من غير كده بتفضل بلا صاحب: ما بتترفعش أبدًا وبتعدّ في عدّاد الخروج للأبد.
-  if (userId) await adoptOrphanOps(deps.db, userId);
   const ops = await listQueued(deps.db, 50, userId);
   // الفواتير اللي دخلت المراجعة في الدورة دي: اللي بعدها اتحجز في القاعدة، لكن
   // اللقطة فوق اتعملت قبل الحجز — فبنعدّيها هنا بدل ما تترفع وراها في نفس الدورة.
   const blockedSales = new Set<string>();
-  // عميل دخل المراجعة في الدورة دي: اللقطة فوق اتعملت قبل الحجز، فبنعدّي اللي
-  // بيشاور عليه هنا بدل ما يترفع ويترفض `customer_not_found` نهائيًا
-  // (مراجعة ميوز جولة 12، حرج).
+  // عميل دخل المراجعة في الدورة دي: اللقطة اتعملت قبل الحجز، فبنعدّي اللي
+  // بيشاور عليه هنا بدل ما يترفض `customer_not_found` نهائيًا (جولة 12).
   const blockedCustomers = new Set<string>();
 
   // كل نهاية غير «applied» بتحجز اللي بعدها على نفس الفاتورة: الرفض والفشل
@@ -156,6 +151,11 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
   const blockAfter = async (targetSaleId: string | null, opId: string): Promise<void> => {
     await blockLaterForSale(deps.db, targetSaleId, opId);
     if (targetSaleId) blockedSales.add(targetSaleId);
+  };
+
+  /** عميل مرفوض أو فاشل: تابعاته بتترفض معاه، في أي مخرج من مخارج الحلقة. */
+  const cascadeCustomer = async (op: PendingOp): Promise<void> => {
+    if (op.kind === 'create_customer') await cascadeRejectCustomer(deps.db, op.opId, op.opId);
   };
 
   for (const op of ops) {
@@ -167,6 +167,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       // فشل نهائي = مصالحة زي الرفض: القيمة المتفائلة ما تفضلش حقيقة على الجهاز.
       await settle(deps.db, op, 'failed', op.lastError ?? 'max-attempts', null);
       await blockAfter(saleId, op.opId);
+      await cascadeCustomer(op);
       recordOpFailure(op, op.lastError ?? 'max-attempts', op.attempts);
       result.failed += 1;
       continue;
@@ -183,6 +184,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       if (attempts < MAX_OP_ATTEMPTS) throw error;
       await settle(deps.db, op, 'failed', 'max-attempts', null);
       await blockAfter(saleId, op.opId);
+      await cascadeCustomer(op);
       recordOpFailure(op, String((error as Error).message), attempts);
       result.failed += 1;
       continue;
@@ -198,6 +200,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       if (kind === 'permanent' || attempts >= MAX_OP_ATTEMPTS) {
         await settle(deps.db, op, 'failed', message, null);
         await blockAfter(saleId, op.opId);
+        await cascadeCustomer(op);
         recordOpFailure(op, message, attempts);
         result.failed += 1;
         continue;
@@ -217,8 +220,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
     if (outcome === 'rejected') {
       // تعارض رقم الفاتورة: رقم جديد ونفس العملية، بدل ما الفاتورة تتمسح محليًا.
       if (deps.resequence && (await resequenceInQueue(deps.db, op, reason, deps.resequence))) {
-        // اللي بعدها على نفس الفاتورة بيستنى: الفتح لسه ما اتبعتش برقمها الجديد،
-        // وأي سطر أو إتمام قبلها بيترفض sale_not_found والمصالحة بتمسحه (جولة 11).
+        // اللي بعدها بيستنى: الفتح لسه ما اتبعتش برقمها الجديد (جولة 11).
         await blockAfter(saleId, op.opId);
         result.resequenced += 1;
         continue;
@@ -234,6 +236,8 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
         rejectedReply.lines ?? null,
       );
       await blockAfter(saleId, op.opId);
+      // عميل مرفوض: اللي بيشاور عليه بيترفض معاه، مش يترفع ويترفض نهائيًا.
+      await cascadeCustomer(op);
       recordOpFailure(op, reason || 'rejected', op.attempts);
       result.rejected += 1;
       continue;
@@ -247,6 +251,10 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       if (current === null && reason === 'already_review') {
         await markOp(deps.db, op.opId, 'review', reason);
         await blockAfter(saleId, op.opId);
+        if (op.kind === 'create_customer') {
+          await blockLaterForCustomer(deps.db, op.opId, op.opId);
+          blockedCustomers.add(op.opId);
+        }
         markUploadOk();
         result.review += 1;
         continue;

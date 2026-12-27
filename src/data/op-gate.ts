@@ -148,6 +148,32 @@ export async function releaseAfterDone(
   }
 }
 
+/**
+ * رفض عميل: كل عملية بتشاور عليه بتترفض معاه.
+ *
+ * من غير كده بتفضل `queued` في نفس اللقطة وتترفع، فتترفض `customer_not_found`
+ * نهائيًا — يعني سطر أو إتمام فاتورة بيضيع بسبب عميل اترفض (جولة 13).
+ */
+export async function cascadeRejectCustomer(
+  db: QueueDb,
+  customerId: string,
+  opId: string,
+): Promise<void> {
+  const rows = await db.getAll<QueueRow>(
+    `SELECT * FROM pending_ops WHERE status IN ('queued', 'blocked')`,
+    [],
+  );
+  for (const row of rows) {
+    if (row.op_id === opId) continue;
+    if (customerIdOf(row.payload) !== customerId) continue;
+    const next = parseOp(row);
+    await db.writeTransaction(async (tx: QueueTx) => {
+      await reconcileOp(tx, next, null);
+      await markOp(tx, next.opId, 'rejected', `cascade_of:${opId}`);
+    });
+  }
+}
+
 export interface DecisionResult {
   approved: number;
   rejected: number;
@@ -184,8 +210,12 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
         await markOp(db, op.opId, 'done', null);
         result.approved += 1;
       }
-      await releaseAfterDone(db, op.kind, op.opId, saleId);
       // اللي بعدها: ترجع queued، وأول واحدة تاخد rev_after.
+      //
+      // الترتيب مقصود (مراجعة ميوز جولة 13): الترقيع لازم يحصل **قبل** التحرير
+      // العام، وإلا `releaseAfterDone` بتحرّر الكل والحلقة ما بتلاقيش محجوز
+      // فـ`base_rev` ما بياخدش `rev_after` أبدًا — تراجع صامت في مسار الموافقة
+      // في الحالة اللي الفاتورة اتغيّرت أثناء المراجعة.
       const later = saleId ? await listOpsForSale(db, saleId) : [];
       let patched = false;
       for (const next of later) {
@@ -196,6 +226,7 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
           patched = true;
         }
       }
+      await releaseAfterDone(db, op.kind, op.opId, saleId);
       continue;
     }
 

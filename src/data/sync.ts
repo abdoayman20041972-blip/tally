@@ -188,7 +188,10 @@ export async function prepareLocalUser(userId: string): Promise<boolean> {
     // والرفع بيفلتر بصاحب العملية فما بيترفعش شغل حد بحساب حد.
     const queue = await readQueueRows();
     // نسخة على التخزين المحلي قبل المسح: إغلاق في النص كان بيضيع الطابور كله.
-    journalQueue(queue);
+    // مش قادر أكتبها؟ التبديل بيتأجل: المسح من غير نسخة = ضياع صامت.
+    if (!journalQueue(queue)) {
+      throw new Error('queue_carry_failed');
+    }
     await disconnectAndClearSync({ clearLocal: true });
     clearSyncLocalState();
     await restoreQueueRows(queue);

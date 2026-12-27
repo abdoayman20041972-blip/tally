@@ -85,20 +85,31 @@ export async function restoreQueueRows(rows: QueueCarryRow[]): Promise<void> {
 const JOURNAL_KEY = 'tally.queue_carry.v1';
 const JOURNAL_MAX_BYTES = 2_000_000;
 
-export function journalQueue(rows: QueueCarryRow[]): void {
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/**
+ * بترجّع `true` لو الطابور اتحفظ. لو ما اتحفظش، **المسح ما ينفعش يكمل**:
+ * استدعينا هنا بيرمي، فتبديل الحساب بيتأجل بدل ما يمسح شغل مش محفوظ
+ * (مراجعة ميوز جولة 13). السقف بالبايت مش بالحرف — نص عربي بيكبّر بالضعف.
+ */
+export function journalQueue(rows: QueueCarryRow[]): boolean {
+  if (rows.length === 0) {
+    try {
+      localStorage.removeItem(JOURNAL_KEY);
+    } catch {
+      /* مفيش حاجة تتحفظ */
+    }
+    return true;
+  }
+  const payload = JSON.stringify(rows);
+  if (byteLength(payload) > JOURNAL_MAX_BYTES) return false;
   try {
-    if (rows.length === 0) {
-      localStorage.removeItem(JOURNAL_KEY);
-      return;
-    }
-    const payload = JSON.stringify(rows);
-    if (payload.length > JOURNAL_MAX_BYTES) {
-      localStorage.removeItem(JOURNAL_KEY);
-      return;
-    }
     localStorage.setItem(JOURNAL_KEY, payload);
+    return true;
   } catch {
-    /* التخزين ممنوع أو اتملى: الرجوع من الذاكرة بس */
+    return false;
   }
 }
 
@@ -107,7 +118,16 @@ export function readQueueJournal(): QueueCarryRow[] {
     const raw = localStorage.getItem(JOURNAL_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as QueueCarryRow[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    // فحص شكل بسيط: صف بلا `op_id` أو بلا `payload` مش صف طابور، وكتابته في
+    // القاعدة بترمي في النص وتسيب الطابور نصف مرجّع.
+    return parsed.filter(
+      (row): row is QueueCarryRow =>
+        !!row &&
+        typeof (row as QueueCarryRow).op_id === 'string' &&
+        typeof (row as QueueCarryRow).payload === 'string' &&
+        typeof (row as QueueCarryRow).kind === 'string',
+    );
   } catch {
     return [];
   }
