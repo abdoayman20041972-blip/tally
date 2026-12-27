@@ -57,7 +57,11 @@ export interface PaymentRow {
  * هل الصف ده قابل للتعديل/الإلغاء من الشاشة؟ نفس شروط السيرفر (0059):
  * دفعة أصلية (`out`)، مش ملغية، والمالك أو كاتبها.
  */
-export function canReversePayment(row: PaymentRow, userId: string | null, isOwner: boolean): boolean {
+export function canReversePayment(
+  row: PaymentRow,
+  userId: string | null,
+  isOwner: boolean,
+): boolean {
   if (row.direction !== 'out' || row.reversed) return false;
   return isOwner || (userId !== null && row.createdBy === userId);
 }

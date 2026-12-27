@@ -132,7 +132,6 @@ function ExpensesPageInner() {
                     </Button>
                   </>
                 ) : null}
-
               </li>
             ))}
           </ul>

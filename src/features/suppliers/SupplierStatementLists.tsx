@@ -6,7 +6,12 @@ import { Button } from '../../ui/Button';
 import { VoidReasonSheet } from './VoidReasonSheet';
 import { MoneyText } from '../../ui/MoneyText';
 import { t, type Messages } from '../../i18n/ar';
-import { canReversePayment, type LedgerRow, type PaymentRow, type PurchaseRow } from '../../domain/suppliers';
+import {
+  canReversePayment,
+  type LedgerRow,
+  type PaymentRow,
+  type PurchaseRow,
+} from '../../domain/suppliers';
 
 /**
  * مفاتيح أسباب الدفتر والدفعات. `purchase_refund` (النقد الراجع من إلغاء أو

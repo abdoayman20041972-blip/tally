@@ -18,11 +18,7 @@ import { recordFailedUpload } from './failed-uploads';
 import { recordSyncIssue } from './sync-errors';
 import { logError } from '../infra/logger';
 import { reconcileOp } from './ops/reconcile';
-import {
-  PENDING_PARENT_REASON,
-  isPendingParent,
-  pendingParentExpired,
-} from './ops/pending-parent';
+import { PENDING_PARENT_REASON, isPendingParent, pendingParentExpired } from './ops/pending-parent';
 import { readReply, type ApplyReply } from './ops/types';
 import {
   bumpAttempt,
