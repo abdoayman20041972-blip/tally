@@ -512,16 +512,24 @@ begin
     return 'bad_payload';
   end if;
 
+  -- المرحلة ٣ كانت بتسمي القيد `collection_entry_id` وتبعت `business_date`؛
+  -- المرحلة ٤ `entry_id` و`depends_on`. بنطبّع الشكل القديم هنا قبل فحص
+  -- المفاتيح، فالجهاز اللي لسه بيبعت الشكل القديم ما يتكسرش والعقد يفضل واحد.
+  if p_kind = 'void_collection' then
+    p_payload := p_payload
+      || case when p_payload ? 'collection_entry_id'
+              then jsonb_build_object('entry_id', p_payload -> 'collection_entry_id')
+              else '{}'::jsonb end
+      - 'collection_entry_id' - 'business_date';
+  end if;
+
   v_allowed := array['op_id', 'kind', 'performed_at'] || case p_kind
     when 'edit_sale' then array['sale_id', 'device_code', 'base_rev', 'base_snapshot', 'lines',
                                 'total', 'customer_id', 'paid_cash', 'on_credit', 'settle',
                                 'refund_amount', 'reason', 'depends_on']
     when 'void_sale' then array['sale_id', 'device_code', 'base_rev', 'base_snapshot', 'settle',
                                 'refund_amount', 'reason', 'depends_on']
-    -- المرحلة ٣ بتبعت `collection_entry_id` و`business_date`، والمرحلة ٤
-    -- `entry_id` و`depends_on`: الشكلين مقبولين، والتنفيذ بيقرا الاتنين.
-    when 'void_collection' then array['entry_id', 'collection_entry_id', 'device_code',
-                                      'reason', 'business_date', 'depends_on']
+    when 'void_collection' then array['entry_id', 'device_code', 'reason', 'depends_on']
     when 'change_customer' then array['sale_id', 'device_code', 'base_rev', 'base_snapshot',
                                       'customer_id', 'settle', 'refund_amount', 'reason',
                                       'depends_on']
