@@ -35,6 +35,7 @@ import { AdjustDemo, CollectDemo } from './harness-collect';
 import { SuppliersListDemo } from './harness-suppliers';
 import { CategoriesDemo, PaymentDemo } from './harness-sheets';
 import { LoginPage } from '../features/auth/LoginPage';
+import { HomePage } from '../features/home/HomePage';
 import { demoDay, ExpensesDemo, SuppliersDemo } from './harness-legacy-demos';
 
 type Screen =
@@ -59,7 +60,8 @@ type Screen =
   | 'suppliers-list'
   | 'categories'
   | 'supplier-payment'
-  | 'login';
+  | 'login'
+  | 'home';
 
 const noop = () => undefined;
 
@@ -102,7 +104,8 @@ export function Harness() {
     requested === 'suppliers-list' ||
     requested === 'categories' ||
     requested === 'supplier-payment' ||
-    requested === 'login'
+    requested === 'login' ||
+    requested === 'home'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -186,6 +189,7 @@ export function Harness() {
           {screen === 'categories' ? <CategoriesDemo /> : null}
           {screen === 'supplier-payment' ? <PaymentDemo /> : null}
           {screen === 'login' ? <LoginPage /> : null}
+          {screen === 'home' ? <HomePage /> : null}
         </main>
 
         <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />
