@@ -68,7 +68,9 @@ begin
       begin
         v_customer := (p_payload->>'customer_id')::uuid;
       exception when others then
-        v_customer := null;
+        -- معرّف مشوّه: البطاقة ممنوعة، والأرقام تتحسب كأن العميل ما اتغيّرش
+        -- عشان تفضل معنى (مش صفر مضلل).
+        v_customer := v_old_customer;
         v_blocked := 'bad_payload';
       end;
     end if;
