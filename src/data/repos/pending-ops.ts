@@ -175,9 +175,9 @@ export async function listQueued(
   // عمليتين)، فـ`op_id` فاصل تعادل نظري بس مش عملي.
   const rows = await db.getAll<OpRow>(
     `SELECT * FROM pending_ops WHERE status = 'queued'
-       AND (user_id IS ? OR user_id IS NULL)
+       AND (user_id = ? OR (? IS NULL AND user_id IS NULL))
      ORDER BY created_at, op_id LIMIT ?`,
-    [userId, limit],
+    [userId, userId, limit],
   );
   return rows.map(parseOp);
 }
@@ -185,8 +185,8 @@ export async function listQueued(
 export async function countQueued(db: QueueTx, userId: string | null = null): Promise<number> {
   const row = await db.getOptional<{ n: number }>(
     `SELECT count(*) AS n FROM pending_ops WHERE status = 'queued'
-       AND (user_id IS ? OR user_id IS NULL)`,
-    [userId],
+       AND (user_id = ? OR (? IS NULL AND user_id IS NULL))`,
+    [userId, userId],
   );
   return row?.n ?? 0;
 }
@@ -200,8 +200,8 @@ export async function countQueued(db: QueueTx, userId: string | null = null): Pr
 export async function countPending(db: QueueTx, userId: string | null = null): Promise<number> {
   const row = await db.getOptional<{ n: number }>(
     `SELECT count(*) AS n FROM pending_ops WHERE status IN ('queued', 'blocked')
-       AND (user_id IS ? OR user_id IS NULL)`,
-    [userId],
+       AND (user_id = ? OR (? IS NULL AND user_id IS NULL))`,
+    [userId, userId],
   );
   return row?.n ?? 0;
 }

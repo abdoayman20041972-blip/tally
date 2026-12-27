@@ -38,7 +38,7 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
       const insert = sql.match(/INSERT OR IGNORE INTO (\w+)/i);
       if (insert) {
         const table = insert[1] as string;
-        const [id, opId, kind, performedAt, payload, before, targets, createdAt] = params;
+        const [id, opId, kind, performedAt, payload, before, targets, userId, createdAt] = params;
         if (!rows(table).some((row) => row.op_id === opId)) {
           rows(table).push({
             id,
@@ -51,6 +51,7 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
             status: 'queued',
             attempts: 0,
             last_error: null,
+            user_id: userId ?? null,
             created_at: createdAt,
           });
         }
@@ -236,17 +237,21 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
         const needle = String(params[0] ?? '');
         return rows(QUEUE).filter((row) => String(row.payload).includes(needle)) as T[];
       }
-      if (
-        /FROM pending_ops WHERE status = 'queued'\s+AND \(user_id IS \? OR user_id IS NULL\)/i.test(
-          sql,
-        )
-      ) {
+      // عزل الطابور: العملية بتترفع بحساب صاحبها بس، والصفوف اللي بلا صاحب
+      // (جهاز قديم / من غير جلسة) ما بتترفعش بحساب حد.
+      const owned = /user_id = \? OR \(\? IS NULL AND user_id IS NULL\)/i.test(sql);
+      if (owned) {
         const userId = params[0] ?? null;
-        return rows(QUEUE).filter(
-          (row) =>
-            row.status === 'queued' &&
-            (userId === null || row.user_id === null || row.user_id === userId),
-        ) as T[];
+        const wanted = sql.includes("status IN ('queued', 'blocked')")
+          ? ['queued', 'blocked']
+          : ['queued'];
+        return rows(QUEUE)
+          .filter((row) => {
+            if (!wanted.includes(String(row.status))) return false;
+            const owner = row.user_id ?? null;
+            return userId === null ? owner === null : owner === userId;
+          })
+          .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) as T[];
       }
       if (/FROM pending_ops WHERE status = 'queued'/i.test(sql)) {
         return rows(QUEUE)

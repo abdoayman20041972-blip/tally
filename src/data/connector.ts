@@ -39,6 +39,7 @@ import { readInstallId } from './repos/device';
 import { getDb } from './db';
 import { GATE_TABLES } from './ops/specs';
 import { requestDrain, type DrainDeps, type OpRpcResult } from './ops-upload';
+import { currentUserId } from './repos/identity';
 import { resequenceOpenSale } from './repos/sale-resequence';
 import {
   clearQueueDirty,
@@ -167,7 +168,9 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
   private async hasQueuedWork(database: AbstractPowerSyncDatabase): Promise<boolean> {
     let queued: number | null = null;
     try {
-      queued = await countPending(database as unknown as QueueDb);
+      // بنفس شرط الرفع: طابور المستخدم الحالي بس. من غير `userId` العدّاد
+      // بيسأل عن صفوف بلا صاحب، والتفريغ ما بيحصلش أبدًا (مراجعة ميوز جولة 11).
+      queued = await countPending(database as unknown as QueueDb, await currentUserId());
     } catch {
       queued = null;
     }
