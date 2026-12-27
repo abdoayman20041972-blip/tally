@@ -363,6 +363,36 @@ begin
     perform set_config('app.review_approval', '', true);
     perform set_config('app.acting_user', '', true);
 
+    -- فحوص الحالة بتاعة المرحلة ٣ (انحراف السعر، نافذة الإلغاء، انحراف
+    -- التاريخ، تغيّر rev): 0071 بتنادي `sale_precheck` من مسار الموافقة بالسبب
+    -- اللي المالك حسمه. 0078 (المرحلة ٤) ندت `validate_operation` بس، فالقرار
+    -- كان بينفّذ أرقام المالك ما شافهاش بدل ما يعيد عرض الصف.
+    if v_reason is null and v_row.kind in (
+         'open_sale', 'add_sale_line', 'update_sale_line', 'set_sale_customer',
+         'finalize_sale', 'void_open_sale', 'take_over_open_sale', 'collect_debt',
+         'adjust_customer_balance', 'set_sale_note', 'void_collection') then
+      begin
+        v_reason := public.sale_precheck(
+          v_shop, v_performer, v_performer_role, v_row.kind, v_exec_payload,
+          v_row.reason, v_row.base_rev);
+      exception when others then
+        v_reason := 'bad_payload';
+      end;
+    end if;
+    if v_reason = 'row_changed_review_again' then
+      -- الفاتورة اتغيّرت بعد ما المالك شاف الصف: مش رفض ومش تنفيذ. الصف بيفضل
+      -- معلّق و`base_rev` بيتظبط على rev السيرفر الحالي، فالكارت يرجع للمالك
+      -- بالقيم الجديدة (قرار 26 ديسمبر، 0071).
+      update public.review_queue r
+      set base_rev = coalesce(
+        (select s.rev from public.sales s where s.id = v_row.sale_id), r.base_rev
+      )
+      where r.op_id = p_op_id and r.status = 'pending';
+      return jsonb_build_object(
+        'status', 'review', 'reason', 'row_changed_review_again', 'op_id', p_op_id
+      );
+    end if;
+
     if v_reason is not null and v_reason = any (v_review_codes) then
       update public.review_queue r
       set state = 'stale'
@@ -418,6 +448,13 @@ begin
         select r.supersedes_op_id into v_parent
         from public.review_queue r where r.op_id = v_parent and r.shop_id = v_shop;
       end loop;
+      -- سلسلة الفاتورة: رفض العملية الأولى بيقفل اللواحق المعلّقة على نفس
+      -- الفاتورة (0052). 0078 ندت مسار الرفض من غير النداء ده، فاللاحقة كانت
+      -- تفضل pending وقابلة للموافقة بعد ما الجهاز شالها.
+      if v_row.sale_id is not null then
+        perform public.cascade_reject_sale(
+          v_shop, v_row.sale_id, p_op_id, v_user, v_rev_after, null, v_row.created_at);
+      end if;
       return jsonb_build_object(
         'status', 'rejected', 'reason', v_reason, 'op_id', p_op_id, 'decision', 'rejected'
       );
@@ -427,7 +464,7 @@ begin
       v_shop, v_performer, v_role_for_check, v_row.kind, v_exec_payload, p_op_id
     );
     if v_rows <> 1 and v_row.kind not in ('set_prices', 'reorder_products') then
-      raise exception 'decide_review: لم يتم كتابة أي صف للعملية %', p_op_id;
+      raise exception 'decide_review: لم يتم كتابة أي صف للعملية % (rows=%)', p_op_id, v_rows;
     end if;
     -- (م-٨) القلب محروس: صف applied_ops بيتغيّر من review لـapplied بس، فسباق
     -- تزامن ما بيقلبش حالة صف اتقفل على قرار تاني.
@@ -486,6 +523,14 @@ begin
     return jsonb_build_object(
       'status', 'decided', 'reason', 'already_decided', 'op_id', p_op_id
     );
+  end if;
+
+  -- رفض المالك بيقفل سلسلة الفاتورة على السيرفر (0052/0071): نفس النداء في
+  -- مسار الرفض الصريح، وإلا اللواحق تفضل معلّقة.
+  if p_decision = 'reject' and v_row.sale_id is not null then
+    perform public.cascade_reject_sale(
+      v_shop, v_row.sale_id, p_op_id, v_user, v_rev_after,
+      'cascade_of:' || p_op_id, v_row.created_at);
   end if;
 
   insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
