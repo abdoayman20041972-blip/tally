@@ -2,6 +2,7 @@
  * ورقة التحصيل في المعرض البصري (المرحلة 3، بند 10): نفس `CollectSheet` بمصدر
  * تحصيلات ثابت، فالمعرض بيشتغل من غير قاعدة ولا جلسة.
  */
+import { AdjustSheet } from '../features/customers/AdjustSheet';
 import { CollectSheet } from '../features/customers/CollectSheet';
 import type { CustomerRow } from '../domain/customers';
 import type { LedgerRow } from '../data/repos/customer-ledger';
@@ -56,6 +57,25 @@ export function CollectDemo() {
         onClose={() => undefined}
         onDone={() => undefined}
         fetchCollections={async () => demoCollections}
+      />
+    </div>
+  );
+}
+
+/** تصحيح الرصيد الافتتاحي (بند 10، المالك بس) — نفس الورقة الحقيقية. */
+export function AdjustDemo() {
+  return (
+    <div className="page">
+      <section className="card">
+        <h1 className="card__title">تصحيح رصيد</h1>
+        <p className="muted">ورقة تصحيح الرصيد الافتتاحي زي ما المالك بيفتحها.</p>
+      </section>
+      <AdjustSheet
+        open
+        row={demoCustomer}
+        openingAmount={20000}
+        onClose={() => undefined}
+        onDone={() => undefined}
       />
     </div>
   );
