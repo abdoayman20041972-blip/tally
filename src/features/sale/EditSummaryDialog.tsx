@@ -21,7 +21,7 @@ export interface EditSummaryDialogProps {
   onConfirm: () => void;
   onClose: () => void;
   busy: boolean;
-  /** رد الفائض نقدي للمالك بس (0076، ع-٤) — الكاشير بيشوف الرصيد الدائن بس. */
+  /** رد الفائض نقدي للمالك بس (0076، ع-4) — الكاشير بيشوف الرصيد الدائن بس. */
   canRefund: boolean;
 }
 

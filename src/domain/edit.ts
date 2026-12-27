@@ -171,7 +171,7 @@ export function canEdit(input: {
   undoMinutes: number;
 }): EditWindow {
   if (input.role === 'owner') return 'allowed';
-  // (ع-١) الشاشة كانت بتفتح على «مسموح» لما مرجع الوقت ناقص أو مش قابل للقراءة،
+  // (ع-1) الشاشة كانت بتفتح على «مسموح» لما مرجع الوقت ناقص أو مش قابل للقراءة،
   // زي ما السيرفر كان بيرجّع `in_window` لغياب `performed_at`. الاتنين بقوا
   // fail-closed: من غير مرجع نافذة مفيش نافذة.
   if (!input.anchorAt) return 'past_window';

@@ -27,7 +27,7 @@ export interface VoidSaleDialogProps {
   open: boolean;
   onClose: () => void;
   onDone: () => void;
-  /** رد الفائض نقدي للمالك بس (0076، ع-٤). */
+  /** رد الفائض نقدي للمالك بس (0076، ع-4). */
   canRefund: boolean;
 }
 
@@ -78,7 +78,7 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone, canRefund }: Voi
       // نفس حارس حوار التعديل: اختيار `refund` قديم بعد ما الفائض يختفي ما
       // بيتبعتش، والرد لازم يكون موجب وما يعديش الفائض.
       // الخيار مخفي لغير المالك، والحارس هنا كمان: اختيار قديم أو حمولة مبنية
-      // خارج الشاشة ما ترفعش `refund` لدور السيرفر بيرفضه كله (ع-٤، م-٩).
+      // خارج الشاشة ما ترفعش `refund` لدور السيرفر بيرفضه كله (ع-4، م-9).
       const wanted = canRefund ? settle : 'credit';
       const wire = settleWire(wanted, canRefund && refund.ok ? refund.piastres : 0, surplus);
       if (wire.problem) throw new Error(wire.problem);
