@@ -182,6 +182,8 @@ export const REJECTION_KEYS: Record<string, string> = {
   not_collection_owner: 'rejectNotCollectionOwner',
   settle_required: 'rejectSettleRequired',
   refund_exceeds_surplus: 'rejectRefundExceedsSurplus',
+  // حارس الشاشة قبل الإرسال (settleWire): رد بلا مبلغ.
+  refund_required: 'rejectRefundRequired',
   bad_settle: 'rejectBadSettle',
   reason_required: 'rejectReasonRequired',
   nothing_to_forgive: 'rejectNothingToForgive',

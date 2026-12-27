@@ -18,7 +18,7 @@ import { MoneyText } from '../../ui/MoneyText';
 import { showToast } from '../../ui/toast-store';
 import { ar, t, type Messages } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
-import { canEdit } from '../../domain/edit';
+import { canEdit, surplusFor } from '../../domain/edit';
 import { customerBalance } from '../../data/repos/sales';
 import { currentShopId } from '../../data/repos/op-log';
 import { listCustomers } from '../../data/repos/customers';
@@ -125,9 +125,11 @@ export function EditSalePage() {
   const balanceAfter = customerChanged
     ? oldBalance - edit.sale.sale.on_credit
     : balance + (creditAfter.ok ? creditAfter.piastres : 0) - edit.sale.sale.on_credit;
+  // نفس رقم الفائض اللي الحوار بيعرضه — الحمولة بتتبني عليه (settleWire).
+  const surplus = surplusFor(balanceAfter);
 
   async function confirmSave() {
-    const result = await edit.save();
+    const result = await edit.save(surplus);
     setSummaryOpen(false);
     if (result.ok) {
       showToast(t('editSaved'), { tone: 'success' });

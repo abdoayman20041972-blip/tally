@@ -8,6 +8,7 @@ import {
   lineTotal,
   linesDigest,
   settleFor,
+  settleWire,
   surplusFor,
   unionPermissions,
   type EditLine,
@@ -317,5 +318,43 @@ describe('ملخّص السطور (نفس صيغة السيرفر)', () => {
     expect(
       linesDigest([{ lineId: 'a', qty: 1000, price: 12000, unit: 'kg', removed: false }]),
     ).toBe('e0c8e7726f6eb41a8c24e5f2b05348a9');
+  });
+});
+
+describe('حارس حمولة التسوية (settleWire)', () => {
+  it('فائض صفر: credit وبلا رد حتى لو الاختيار refund', () => {
+    expect(settleWire('refund', 4000, 0)).toEqual({ settle: 'credit', refund: 0 });
+  });
+
+  it('فائض سالب (مدين): برضه credit وبلا رد', () => {
+    expect(settleWire('refund', 4000, -500)).toEqual({ settle: 'credit', refund: 0 });
+  });
+
+  it('credit: مفيش رد مهما كان المبلغ المكتوب', () => {
+    expect(settleWire('credit', 4000, 4000)).toEqual({ settle: 'credit', refund: 0 });
+  });
+
+  it('refund كامل: الرد = الفائض', () => {
+    expect(settleWire('refund', 4000, 4000)).toEqual({ settle: 'refund', refund: 4000 });
+  });
+
+  it('refund جزئي: الرد أقل من الفائض', () => {
+    expect(settleWire('refund', 1500, 4000)).toEqual({ settle: 'refund', refund: 1500 });
+  });
+
+  it('refund أكبر من الفائض: مشكلة قبل الإرسال', () => {
+    expect(settleWire('refund', 9000, 4000)).toEqual({
+      settle: 'refund',
+      refund: 0,
+      problem: 'refund_exceeds_surplus',
+    });
+  });
+
+  it('refund بلا مبلغ: مشكلة قبل الإرسال', () => {
+    expect(settleWire('refund', 0, 4000)).toEqual({
+      settle: 'refund',
+      refund: 0,
+      problem: 'refund_required',
+    });
   });
 });

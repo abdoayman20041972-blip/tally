@@ -10,7 +10,8 @@ import { Select } from '../../ui/Select';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
-import { surplusFor, type Settle } from '../../domain/edit';
+import { rejectionText } from '../../ui/rejection-text';
+import { settleWire, surplusFor, type Settle } from '../../domain/edit';
 import { readDeviceCode } from '../../data/repos/device';
 import {
   baseSnapshotOf,
@@ -71,19 +72,29 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone }: VoidSaleDialog
       if (pending.some((op) => op.status === 'queued' || op.status === 'review')) {
         throw new Error('pending_exists');
       }
+      // نفس حارس حوار التعديل: اختيار `refund` قديم بعد ما الفائض يختفي ما
+      // بيتبعتش، والرد لازم يكون موجب وما يعديش الفائض.
+      const wire = settleWire(settle, refund.ok ? refund.piastres : 0, surplus);
+      if (wire.problem) throw new Error(wire.problem);
       await submitOp('void_sale', {
         saleId,
         deviceCode: readDeviceCode(),
         baseRev: Number(loaded.sale.rev),
         baseSnapshot: baseSnapshotOf(loaded),
-        settle,
-        refundAmount: settle === 'refund' && refund.ok ? refund.piastres : 0,
+        settle: wire.settle,
+        refundAmount: wire.refund,
         reason: reason.trim() === '' ? null : reason.trim(),
         dependsOn: [],
       });
       onDone();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'unknown');
+      const message = caught instanceof Error ? caught.message : 'unknown';
+      // أكواد التسوية بتتعرض بالعربي زي أي كود رفض من السيرفر.
+      setError(
+        message === 'refund_required' || message === 'refund_exceeds_surplus'
+          ? rejectionText(message)
+          : message,
+      );
     } finally {
       setBusy(false);
     }

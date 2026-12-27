@@ -32,6 +32,7 @@ export const arPhase4 = {
   rejectNotCollectionOwner: 'التحصيل ده مش بتاعك',
   rejectSettleRequired: 'لازم تحدد: الرصيد الدائن يفضل ولا يترد نقدي',
   rejectRefundExceedsSurplus: 'المبلغ المردود أكبر من الفائض',
+  rejectRefundRequired: 'اكتب المبلغ اللي هيرجع نقدي',
   rejectBadSettle: 'اختيار التسوية غلط',
   rejectReasonRequired: 'السبب مطلوب (3 حروف على الأقل)',
   rejectNothingToForgive: 'مفيش دين يتسامح — الرصيد مش مدين',

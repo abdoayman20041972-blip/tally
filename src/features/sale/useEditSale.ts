@@ -203,7 +203,7 @@ export function useEditSale(input: {
     }));
   }, []);
 
-  const save = useCallback(async (): Promise<{ ok: boolean; problem?: string }> => {
+  const save = useCallback(async (surplus: number): Promise<{ ok: boolean; problem?: string }> => {
     if (!saleState || !nextState || !state.sale || !diff) return { ok: false, problem: 'loading' };
     if (diff.empty) return { ok: false, problem: 'no_change' };
     if (state.window === 'past_window') return { ok: false, problem: 'past_window' };
@@ -242,6 +242,7 @@ export function useEditSale(input: {
         customerId: nextState.customerId,
         settle: state.settle,
         refundText: state.refundText,
+        surplus,
       });
       setAttempt((value) => value + 1);
       return { ok: true };
