@@ -131,7 +131,21 @@ jobs:
         with:
           node-version: '22'
       - name: Install clients
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client age
+        # النسخة لازم تطابق major السيرفر الحي (17.12): الحارس في lib/pg.mjs بيرفض
+        # اختلاف الـmajor، وصورة الـrunner (ubuntu-26.04) بقت بتجيب pg_dump 18.
+        # فبنضيف PGDG بكودنيم الصورة، ونثبّت 17 صريحًا، وبنقدّمه على PATH بـsymlink
+        # عشان pg_wrapper ما يفضلش يختار 18. لما المشروع يترقّى لـ18 الرقم ده يتغيّر معاه.
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${codename}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17 age
+          sudo ln -sf /usr/lib/postgresql/17/bin/pg_dump /usr/local/bin/pg_dump
+          sudo ln -sf /usr/lib/postgresql/17/bin/pg_restore /usr/local/bin/pg_restore
+          pg_dump --version
       - name: Backup
         run: node scripts/backups/backup.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
       - name: Prune
