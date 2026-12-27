@@ -155,7 +155,10 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
 
   /** عميل مرفوض أو فاشل: تابعاته بتترفض معاه، في أي مخرج من مخارج الحلقة. */
   const cascadeCustomer = async (op: PendingOp): Promise<void> => {
-    if (op.kind === 'create_customer') await cascadeRejectCustomer(deps.db, op.opId, op.opId);
+    if (op.kind !== 'create_customer') return;
+    await cascadeRejectCustomer(deps.db, op.opId, op.opId);
+    // اللقطة اتعملت قبل الرفض، فبنعدّي تابعاته هنا كمان.
+    blockedCustomers.add(op.opId);
   };
 
   for (const op of ops) {
