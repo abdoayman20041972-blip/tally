@@ -216,9 +216,12 @@ select is(
     jsonb_build_object('sale_id', 'd9d9d9d9-0000-4000-8000-000000000002',
                        'settle', 'refund', 'refund_amount', 700)
   ),
-  jsonb_build_object('surplus', 0, 'refund', 0, 'credit_left', 0, 'refund_requested', 700,
+  -- (م-4) رد مطلوب أكبر من فائض صفر: 0076 بيرفضه refund_exceeds_surplus، فالبطاقة
+  -- بتقول ممنوعة بدل ما تعد بأرقام تنفيذ.
+  jsonb_build_object('blocked', 'refund_exceeds_surplus', 'surplus', 0, 'refund', 0,
+                     'credit_left', 0, 'refund_requested', 700,
                      'settle', 'refund', 'customer_id', null),
-  'فائض صفر: المطلوب بيتسجل والسيرفر بينفذ صفر رد'
+  'فائض صفر مع رد مطلوب: البطاقة ممنوعة مش ناجحة'
 );
 
 -- (١٤) و(١٥) نوع مش تسوية ما بيتختمش أصلًا.
