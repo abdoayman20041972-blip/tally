@@ -15,6 +15,7 @@ import { log, run } from '../lib/exec.mjs';
 import { query, quoteLiteral } from '../lib/pg.mjs';
 import { migrationFilesAt, appHead, showFile } from '../lib/git.mjs';
 import { checkProvisionedRoles } from './roles.mjs';
+import { runAsSupabaseProject } from './non-superuser.mjs';
 
 const SUPER = process.env.PGSUPER; // postgres://postgres:pw@host:5432/postgres
 const APP_REPO = process.env.APP_REPO ?? 'app';
@@ -276,6 +277,15 @@ async function main() {
     throw new Error('negative test on the no-replica path failed: a tampered row was not detected');
   }
   log(`harness: negative test on the no-replica path passed (compare exited ${negativeNoReplica.code})`);
+
+  // 7د) الشكل الحقيقي لمشروع Supabase: الدور مش superuser، وجداول auth مملوكة
+  //     لدور تاني. ده الفحص اللي بيثبت المسار الاحتياطي (المراجعة الموحّدة، ع-1).
+  await runAsSupabaseProject({
+    superUrl: SUPER,
+    manifestPath,
+    dumpPath: plain,
+    appRepo: APP_REPO,
+  });
 
   log('harness: DRILL PASSED — backup, encrypt, restore, zero-diff comparison, and the negative test');
   log(`harness: tag ${tag}, app commit ${manifest.app.commit}, tables ${manifest.tables.length}`);
