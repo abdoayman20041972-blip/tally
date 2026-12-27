@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { log, run } from '../lib/exec.mjs';
 import { query, quoteLiteral } from '../lib/pg.mjs';
 import { migrationFilesAt, appHead, showFile } from '../lib/git.mjs';
+import { checkProvisionedRoles } from './roles.mjs';
 
 const SUPER = process.env.PGSUPER; // postgres://postgres:pw@host:5432/postgres
 const APP_REPO = process.env.APP_REPO ?? 'app';
@@ -91,6 +92,10 @@ async function main() {
   await applyAppMigrations(source, head);
   await psqlFile(source, path.join(HERE, 'seed.sql'));
   log('harness: source seeded');
+
+  // 1ب) سكربت التزويد الحقيقي + التأكد إن الدورين شغالين بعده: `ping_role`
+  //     كان بيطلع من السكربت بلا USAGE على public (المراجعة الموحّدة، ع-3).
+  await checkProvisionedRoles(source);
 
   // 2) دور النسخ: الباسورد بس هنا (في الإنتاج بيتحط بسكربت provision).
   await query(

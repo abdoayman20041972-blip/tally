@@ -6,23 +6,27 @@
 --   psql "$SUPABASE_DB_URL_ADMIN" -v pw="$PW" -v ping_pw="$PING_PW" \
 --        -v ping_token="$PING_TOKEN" -v ping_token_ps="$PING_TOKEN_PS" \
 --        -f scripts/backups/provision-backup-role.sql
---   (القيمتين دول بيتحطوا بعدها في الأسرار: pw في SUPABASE_DB_URL، ping_pw في PING_DB_URL)
---   (وبعدها تحط الباسورد في secret اسمه SUPABASE_DB_URL للـbackup_role،
---    و PING_DB_URL + PING_TOKEN للـping_role، وتشيل الباسورد من أي مكان تاني)
 --
--- الأدوار نفسها بتتعمل في ترحيلات التطبيق (0080) قبل أي منح. السكربت ده
--- بيعمل اللي مش ممكن يتعمل في ترحيل: باسورد.
+-- بعدها بيتحدّثوا أربع أسرار على ريبو `tally` (القايمة الكاملة في
+-- docs/launch.md): `SUPABASE_DB_URL` (اتصال backup_role بباسورده الجديد)،
+-- `PING_DB_URL` (اتصال ping_role)، `PING_TOKEN`، و`PING_TOKEN_PS`. لو السكربت
+-- اتنفذ والأسرار ما اتحدّثتش، النسخ والنبض بيقفوا — والتدوير كله في
+-- docs/secrets-rotation.md.
 --
--- التدوير كل ٩٠ يوم أو عند أي شك (docs/secrets-rotation.md). التدوير هنا مش
--- بيكسر أي نسخة قديمة: النسخ مشفّرة بمفتاح age، والباسورد مش جزء منها.
+-- الأدوار نفسها بتتعمل في ترحيلات التطبيق (0080) قبل أي منح. السكربت ده بيعمل
+-- اللي مش ممكن يتعمل في ترحيل: الباسورد.
+--
+-- التدوير كل 90 يوم أو عند أي شك. التدوير هنا مش بيكسر أي نسخة قديمة: النسخ
+-- مشفّرة بمفتاح age، والباسورد مش جزء منها.
 
 \set ON_ERROR_STOP on
 
 alter role backup_role with login inherit bypassrls password :'pw';
-alter role ping_role with login inherit password :'ping_pw';
+alter role ping_role with login inherit nobypassrls password :'ping_pw';
 
--- التوكنات: صف لكل مصدر، والقيمة الخام بتروح في سر PING_TOKEN، والهاش بس
--- بيفضل هنا. الأمر ده بيتنفذ مرة واحدة لكل مصدر (وبعد أي تدوير).
+-- التوكنات: صف لكل مصدر، والقيمة الخام بتروح في سر (PING_TOKEN للمصدر
+-- supabase و PING_TOKEN_PS للمصدر powersync)، والهاش بس بيفضل هنا.
+-- التوكن الخام مش مخزّن في القاعدة أصلاً، فالنسخة بتشيل الهاش بس جوه أرشيف age.
 insert into public.private_tokens (name, token_hash)
 values
   ('supabase', encode(sha256(convert_to(:'ping_token', 'UTF8')), 'hex')),
@@ -30,18 +34,22 @@ values
 on conflict (name) do update
   set token_hash = excluded.token_hash, rotated_at = now();
 
--- تذكير بالصلاحيات (موجودة في الترحيلات، والسكربت بيثبتها لو حد لعب فيها).
+-- الصلاحيات: موجودة في الترحيلات (0080-0082)، والسكربت بيثبتها لو حد لعب فيها.
 grant pg_read_all_data to backup_role;
+
+-- ping_role: مفيش وصول لسكيما public غير الدوال الممنوحة له في 0081. الـrevoke
+-- لوحده كان بيسحب USAGE اللي 0080 منحه (المراجعة الموحّدة، ع-3)، فأول تشديد على
+-- USAGE بتاعة PUBLIC أو أول تدوير باسوردات كان بيقفل النبض بـ
+-- `permission denied for schema public`. الـgrant بعد الـrevoke هو اللي بيمنع
+-- ده، ونفس الاتنين لـbackup_role اتساقًا مع 0080.
 revoke all on schema public from ping_role;
+grant usage on schema public to ping_role;
+revoke all on schema public from backup_role;
+grant usage on schema public to backup_role;
+
 grant execute on function public.record_backup_run(text, text, text) to backup_role;
 grant execute on function public.record_service_ping(text, text, boolean, text) to ping_role;
 grant execute on function public.last_service_ping(text) to ping_role;
-
--- التوكن اللي الـkeepalive بيستخدمه: هاش بس، ومفيش قراءة على الجدول.
--- (بيتحط مرة واحدة لكل مصدر؛ `record_service_ping` بيقارن الهاش.)
---   insert into public.private_tokens (name, token_hash)
---   values ('supabase', encode(sha256(convert_to('<token>', 'UTF8')), 'hex'))
---   on conflict (name) do update set token_hash = excluded.token_hash, rotated_at = now();
 
 select rolname, rolcanlogin, rolbypassrls
   from pg_roles
