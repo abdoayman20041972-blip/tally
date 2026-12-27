@@ -5,6 +5,7 @@
  */
 import { CustomersView } from '../features/customers/CustomersView';
 import { InvoicesList } from '../features/invoices/InvoicesList';
+import { OperationsSections } from '../features/operations/OperationsSections';
 import { ReviewList } from '../features/review/ReviewList';
 import { ReceiptView } from '../features/invoices/ReceiptView';
 import type { CustomerRow } from '../domain/customers';
@@ -107,6 +108,57 @@ export function InvoicesDemo() {
       onFilter={noop}
       onOpen={noop}
     />
+  );
+}
+
+const demoOperations = [
+  {
+    memberId: 'u1',
+    name: 'محمود',
+    rows: [
+      {
+        id: 'o1',
+        at: '2026-12-27T09:12:00Z',
+        by: 'u1',
+        kind: 'sale_finalize',
+        summary: 'فاتورة 1042 — 485.00 ج',
+        by_name: 'محمود',
+        flags: null,
+      },
+      {
+        id: 'o2',
+        at: '2026-12-27T09:40:00Z',
+        by: 'u1',
+        kind: 'collect_debt',
+        summary: 'تحصيل 150.00 ج من أحمد محمود',
+        by_name: 'محمود',
+        flags: null,
+      },
+    ],
+  },
+  {
+    memberId: 'u2',
+    name: 'سيد',
+    rows: [
+      {
+        id: 'o3',
+        at: '2026-12-27T08:20:00Z',
+        by: 'u2',
+        kind: 'expense_create',
+        summary: 'مصروف 60.00 ج — كهربا',
+        by_name: 'سيد',
+        flags: null,
+      },
+    ],
+  },
+];
+
+/** سجل العمليات (قرار 23 ديسمبر) — نفس مكوّن الشاشة. */
+export function OperationsDemo() {
+  return (
+    <div className="page">
+      <OperationsSections sections={demoOperations} />
+    </div>
   );
 }
 

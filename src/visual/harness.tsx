@@ -28,7 +28,13 @@ import type { DayData } from '../features/sale/day-data';
 import { demoSaleSource } from './fake-sale-source';
 import { demoPricesSource, demoProductsSource } from './fake-source';
 import { BackupCardDemo, ClientErrorsDemo } from './harness-phase7';
-import { CustomersDemo, InvoicesDemo, ReceiptDemo, ReviewDemo } from './harness-screens-b';
+import {
+  CustomersDemo,
+  InvoicesDemo,
+  OperationsDemo,
+  ReceiptDemo,
+  ReviewDemo,
+} from './harness-screens-b';
 import { MonthlyReportDemo, StatementDemo, StockCountDemo } from './harness-reports';
 
 type Screen =
@@ -46,7 +52,8 @@ type Screen =
   | 'monthly'
   | 'stock-count'
   | 'statement'
-  | 'invoices';
+  | 'invoices'
+  | 'operations';
 
 const noop = () => undefined;
 
@@ -162,7 +169,8 @@ export function Harness() {
     requested === 'monthly' ||
     requested === 'stock-count' ||
     requested === 'statement' ||
-    requested === 'invoices'
+    requested === 'invoices' ||
+    requested === 'operations'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -239,6 +247,7 @@ export function Harness() {
           {screen === 'stock-count' ? <StockCountDemo /> : null}
           {screen === 'statement' ? <StatementDemo /> : null}
           {screen === 'invoices' ? <InvoicesDemo /> : null}
+          {screen === 'operations' ? <OperationsDemo /> : null}
         </main>
 
         <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />
