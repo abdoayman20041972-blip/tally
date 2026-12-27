@@ -21,7 +21,9 @@ begin
      'kind', 'set_supplier_active', 'op_id', 'f8888888-0000-4000-8000-000000000001',
      'supplier_id', 'a8888888-0000-4000-8000-00000000000a', 'base_rev', 0,
      'active', false));
-  return 'ok:' || v::text;
+  return 'ok:' || v::text || ' | queue:' || coalesce(
+    (select q.reason from public.review_queue q
+      where q.op_id = 'f8888888-0000-4000-8000-000000000001' limit 1), 'none');
 exception when others then
   return 'ERR:' || SQLERRM || ' @ ' || coalesce(pg_exception_context(), 'no-context');
 end $$;
