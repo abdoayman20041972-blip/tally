@@ -132,6 +132,22 @@ $$;
 revoke all on function public.last_service_ping(text) from public, anon, authenticated, service_role;
 grant execute on function public.last_service_ping(text) to ping_role;
 
+-- شبكة أمان backup_role على الجدولين اللي الترحيل ده بيعملهم: 0080 بيلف على
+-- الجداول الموجودة وقتها بس، والجدولين دول بيتعملوا بعده (مراجعة ميوز، 27
+-- ديسمبر). الشرط زي 0080: السياسة بتتعمل بس لو BYPASSRLS مش متاح.
+do $$
+declare
+  t text;
+begin
+  if (select rolbypassrls from pg_roles where rolname = 'backup_role') then
+    return;
+  end if;
+  foreach t in array array['private_tokens', 'service_pings'] loop
+    execute format('drop policy if exists backup_role_read on public.%I', t);
+    execute format('create policy backup_role_read on public.%I for select to backup_role using (true)', t);
+  end loop;
+end $$;
+
 create policy service_pings_select_owner on public.service_pings
   for select to authenticated
   using (public.is_any_shop_owner());
