@@ -128,7 +128,7 @@ export function quarantineDue(releases, { now = new Date(), days = 90 } = {}) {
 
 // تقرير الحجر: بيتكتب على فرع `reports` في ريبو النسخ كل تشغيل تقليم. المحجور
 // حديثًا ليه سطر بتاريخ استحقاق الحذف، والمنتهية مهلتهم بيتكتبوا كمان (بند 4).
-export function quarantineReport({ plan, due, releases, now = new Date() }) {
+export function quarantineReport({ plan, due, releases, deleted = plan.counts.removed, now = new Date() }) {
   const byTag = new Map((releases ?? []).map((r) => [r.tag, r]));
   const dueTags = new Set((due ?? []).map((d) => d.tag));
   const lines = [
@@ -137,7 +137,7 @@ export function quarantineReport({ plan, due, releases, now = new Date() }) {
     `- إجمالي النسخ الحية: ${plan.counts.total}`,
     `- محجورة (بلا مانيفست): ${plan.counts.quarantined}`,
     `- مستحقة للحذف اليدوي: ${dueTags.size}`,
-    `- محذوفة في هذا التشغيل: ${plan.counts.removed}`,
+    `- محذوفة في هذا التشغيل: ${deleted}`,
     '',
     '| النسخة | تاريخها | الحالة | استحقاق الحذف |',
     '| --- | --- | --- | --- |',

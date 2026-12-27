@@ -35,6 +35,9 @@
      --repo abdoayman20041972-blip/tally-backups && cmp /tmp/check.age <tag>.dump.age.new
    # 3) امسح القديم، 4) غيّر اسم الجديد للاسم الرسمي
    gh release delete-asset <tag> <tag>.dump.age --yes --repo abdoayman20041972-blip/tally-backups
+   # رقم الأصل من الـrelease نفسه
+   gh api repos/abdoayman20041972-blip/tally-backups/releases/tags/<tag> \
+     --jq '.assets[] | "\(.id)\t\(.name)"'
    gh api -X PATCH repos/abdoayman20041972-blip/tally-backups/releases/assets/<asset-id> \
      -f name='<tag>.dump.age'
    ```
@@ -42,7 +45,6 @@
    عليه بالاسم، ونسخة باسم مختلف بتتحسب مفقودة (والـdeadman بيصرخ).
    نفس الشيء للمانيفست و`<tag>.sha256`: بيتعدلوا محليًا (خطوة 4)، فبيترفعوا
    كأصول برضه — ارفعهم بأسماء مؤقتة، امسح القديم، وغيّر الاسم، بنفس الترتيب.
-   ```
 3. فك تشفير **عيّنة من كل شهر** بالمفتاح الجديد للتأكد.
 4. **حدّث سر `AGE_PUBLIC_KEY`** على ريبو `tally` بالمفتاح العام الجديد، وبعدين
    في **كل** مانيفست لنسخة اتعاد تشفيرها: `age_recipient` (المفتاح العام)،

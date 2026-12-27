@@ -47,8 +47,8 @@ async function markQuarantined(client, releases, plan) {
   if (marked) log(`prune: labelled ${marked} quarantined asset(s)`);
 }
 
-async function writeReport(client, releases, plan, due) {
-  const content = quarantineReport({ plan, due, releases });
+async function writeReport(client, releases, plan, due, deleted) {
+  const content = quarantineReport({ plan, due, releases, deleted });
   if (dryRun) {
     log(`prune: quarantine report (dry run, not uploaded)\n${content}`);
     return;
@@ -104,7 +104,7 @@ async function main() {
 
     if (dryRun) {
       // في الـdry run مفيش حذف، فالتقرير بيتكتب من الحالة الحالية.
-      if (reportQuarantine) await writeReport(client, releases, plan, due);
+      if (reportQuarantine) await writeReport(client, releases, plan, due, 0);
       log('prune: dry run, nothing deleted');
       return;
     }
@@ -136,7 +136,7 @@ async function main() {
       const afterDue = quarantineDue(after);
       try {
         await markQuarantined(client, after, replan);
-        await writeReport(client, after, replan, afterDue);
+        await writeReport(client, after, replan, afterDue, deleted);
       } catch (e) {
         log(`prune: WARNING the deletions succeeded but the quarantine report failed (${e.message})`);
       }
