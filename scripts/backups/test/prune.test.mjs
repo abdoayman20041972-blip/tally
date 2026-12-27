@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planPrune, quarantineDue, monthKey } from '../lib/prune-rules.mjs';
+import { planPrune, quarantineDue, monthKey, quarantineReport } from '../lib/prune-rules.mjs';
 
 function release(tag, createdAt, { manifest = true, dump = true, checksums = true } = {}) {
   const assets = [];
@@ -145,4 +145,16 @@ test('8. مانيفست أصغر من 200 بايت مش دليل تحقق', () =
   // مفيش مانيفست حقيقي = حجر (مش بيتحذف تلقائيًا)، ومش بياخد خانة شهرية.
   assert.ok(plan.quarantine.includes(tag));
   assert.ok(!plan.keep.includes(tag));
+});
+
+test('تقرير الحجر بيذكر المحجور حديثًا واستحقاق حذفه', () => {
+  const old = release(tagAt('2026-06-01T02:00:00Z'), '2026-06-01T02:00:00Z', { manifest: false });
+  const fresh = release(tagAt('2026-12-01T02:00:00Z'), '2026-12-01T02:00:00Z', { manifest: false });
+  const plan = planPrune([old, fresh]);
+  const due = quarantineDue([old, fresh], { now: new Date('2026-12-25T00:00:00Z') });
+  const report = quarantineReport({ plan, due, releases: [old, fresh], now: new Date('2026-12-25T00:00:00Z') });
+  assert.match(report, /محجورة \(بلا مانيفست\): 2/);
+  assert.match(report, /مستحقة للحذف اليدوي: 1/);
+  assert.ok(report.includes(fresh.tag), 'المحجور الحديث لازم يظهر');
+  assert.ok(report.includes('2026-08-30'), 'استحقاق الحذف بعد 90 يوم');
 });

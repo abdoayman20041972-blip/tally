@@ -122,3 +122,31 @@ export function quarantineDue(releases, { now = new Date(), days = 90 } = {}) {
     .filter((r) => new Date(r.createdAt).getTime() < cutoff)
     .map((r) => ({ tag: r.tag, createdAt: r.createdAt, reason: 'quarantined > 90 days' }));
 }
+
+// تقرير الحجر: بيتكتب على فرع `reports` في ريبو النسخ كل تشغيل تقليم. المحجور
+// حديثًا ليه سطر بتاريخ استحقاق الحذف، والمنتهية مهلتهم بيتكتبوا كمان (بند 4).
+export function quarantineReport({ plan, due, releases, now = new Date() }) {
+  const byTag = new Map((releases ?? []).map((r) => [r.tag, r]));
+  const dueTags = new Set((due ?? []).map((d) => d.tag));
+  const lines = [
+    `# تقرير الحجر — ${new Date(now).toISOString()}`,
+    '',
+    `- إجمالي النسخ الحية: ${plan.counts.total}`,
+    `- محجورة (بلا مانيفست): ${plan.counts.quarantined}`,
+    `- مستحقة للحذف اليدوي: ${dueTags.size}`,
+    `- محذوفة في هذا التشغيل: ${plan.counts.removed}`,
+    '',
+    '| النسخة | تاريخها | الحالة | استحقاق الحذف |',
+    '| --- | --- | --- | --- |',
+  ];
+  for (const tag of plan.quarantine) {
+    const createdAt = byTag.get(tag)?.createdAt ?? '';
+    const stamp = releaseStamp({ tag, createdAt });
+    const deadline = new Date(stamp + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    lines.push(
+      `| ${tag} | ${createdAt} | ${dueTags.has(tag) ? 'مستحقة للحذف اليدوي' : 'محجورة'} | ${deadline} |`,
+    );
+  }
+  if (!plan.quarantine.length) lines.push('| — | — | مفيش نسخة محجورة | — |');
+  return `${lines.join('\n')}\n`;
+}
