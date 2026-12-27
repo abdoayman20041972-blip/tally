@@ -26,6 +26,11 @@ export function dumpArgs({ dbUrl, dumpPath, snapshotId, exclusions }) {
     '--schema=public',
     '--schema=auth',
     '--schema=supabase_migrations',
+    // من غير العلم ده pg_dump بيمشي بـrow_security=off، وأي دور من غير BYPASSRLS
+    // بيفشل على أول جدول عليه RLS (مراجعة ميوز). الفحص اللي في backup.mjs
+    // بيضمن إن كل جدول عليه RLS عنده سياسة لـbackup_role قبل الـdump، فالمرور
+    // بالسياسات مش بيسقط صفوف.
+    '--enable-row-security',
     ...exclusions,
     '-f',
     dumpPath,
