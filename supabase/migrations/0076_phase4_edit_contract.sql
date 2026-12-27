@@ -516,11 +516,17 @@ begin
   -- المرحلة ٤ `entry_id` و`depends_on`. بنطبّع الشكل القديم هنا قبل فحص
   -- المفاتيح، فالجهاز اللي لسه بيبعت الشكل القديم ما يتكسرش والعقد يفضل واحد.
   if p_kind = 'void_collection' then
-    p_payload := p_payload
-      || case when p_payload ? 'collection_entry_id'
-              then jsonb_build_object('entry_id', p_payload -> 'collection_entry_id')
-              else '{}'::jsonb end
-      - 'collection_entry_id' - 'business_date';
+    if p_payload ? 'collection_entry_id' then
+      p_payload := p_payload
+        || jsonb_build_object('entry_id', p_payload -> 'collection_entry_id');
+    end if;
+    -- وقت العملية: المرحلة ٣ كانت بتسمّيه `business_date`، والمرحلة ٤
+    -- `performed_at`. بنحوّله قبل الفحص عشان الجهاز القديم ما يتكسرش.
+    if not (p_payload ? 'performed_at') and p_payload ? 'business_date' then
+      p_payload := p_payload
+        || jsonb_build_object('performed_at', p_payload -> 'business_date');
+    end if;
+    p_payload := p_payload - 'collection_entry_id' - 'business_date';
   end if;
 
   v_allowed := array['op_id', 'kind', 'performed_at'] || case p_kind
