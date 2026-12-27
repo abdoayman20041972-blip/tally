@@ -10,8 +10,10 @@ export const SCREENS = [
   { name: 'تسجيل الدخول', harness: null },
   { name: 'الرئيسية', harness: null },
   { name: 'البيع', harness: 'sale' },
-  { name: 'اختيار الصنف', harness: null },
-  { name: 'السلة والدفع', harness: null },
+  // «اختيار الصنف» و«السلة والدفع» حالات جوه شاشة البيع نفسها (نص الخطة:
+  // «بطاقة الإدخال» و«إتمام البيع» مش شاشات) — بيتصوّروا من نفس المعرض.
+  { name: 'اختيار الصنف', harness: 'sale', stateOf: 'sale' },
+  { name: 'السلة والدفع', harness: 'sale', stateOf: 'sale' },
   { name: 'قايمة الفواتير', harness: 'invoices' },
   { name: 'تفاصيل فاتورة', harness: 'receipt' },
   { name: 'العملاء', harness: 'customers' },
