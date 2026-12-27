@@ -2072,20 +2072,26 @@ revoke all on function public.apply_undo_setting(jsonb) from anon, authenticated
 -- `validate_operation` و`execute_operation` بيتوسّعوا كمان عشان `decide_review`
 -- (الموافقة) تمشي على نفس مصدر التحقق والتنفيذ — قاعدة «مفيش نسختين».
 
-alter function public.validate_operation(uuid, text, text, jsonb)
+-- التوقيع هنا خمسة معاملات مش أربعة: 0048 (المرحلة 3) شالت الرباعي وخلّت
+-- الخماسي (`p_approved`)، والنداء على الرباعي في الشجرة المدموجة بيفشل
+-- (`does not exist`). الاسم `validate_operation_0031` فضل زي ما هو لأنه مجرد
+-- تسمية للنسخة اللي تحته، والموزّع بيمرّر `p_approved` لها.
+alter function public.validate_operation(uuid, text, text, jsonb, boolean)
   rename to validate_operation_0031;
 alter function public.execute_operation(uuid, uuid, text, text, jsonb, uuid)
   rename to execute_operation_0031;
-alter function public.apply_operation(jsonb) rename to apply_operation_0033;
+-- الاسم `apply_operation_0033` محجوز: 0051 (المرحلة 3) سمّت بيه نسخة 0033 الأصلية
+-- قبل ما تحط نسختها. فإعادة التسمية هنا باسم مختلف، والموزّع بيفوّض له.
+alter function public.apply_operation(jsonb) rename to apply_operation_phase4_base;
 
 -- النداء المباشر للنسخة القديمة بعد إعادة التسمية كان بيفضل ممنوح لـauthenticated
 -- (0032/0033 كانوا بيسحبوا المنح بعد التسمية). نداء مباشر بعملية مرحلة 4 كان
 -- بيحرق op_id معروف ويوصفها `unknown_kind` (مراجعة ميوز، متوسط).
-revoke all on function public.apply_operation_0033(jsonb) from public;
-revoke all on function public.apply_operation_0033(jsonb) from anon, authenticated;
+revoke all on function public.apply_operation_phase4_base(jsonb) from public;
+revoke all on function public.apply_operation_phase4_base(jsonb) from anon, authenticated;
 
 create or replace function public.validate_operation(
-  p_shop uuid, p_role text, p_kind text, p_payload jsonb
+  p_shop uuid, p_role text, p_kind text, p_payload jsonb, p_approved boolean default false
 )
 returns text
 language plpgsql
@@ -2107,12 +2113,13 @@ begin
   if p_kind = 'update_setting' and (p_payload->>'key') = 'cashier_undo_minutes' then
     return public.validate_undo_setting(p_shop, p_role, p_payload);
   end if;
-  return public.validate_operation_0031(p_shop, p_role, p_kind, p_payload);
+  return public.validate_operation_0031(p_shop, p_role, p_kind, p_payload, p_approved);
 end;
 $$;
 
-revoke all on function public.validate_operation(uuid, text, text, jsonb) from public;
-revoke all on function public.validate_operation(uuid, text, text, jsonb) from anon, authenticated;
+revoke all on function public.validate_operation(uuid, text, text, jsonb, boolean) from public;
+revoke all on function public.validate_operation(uuid, text, text, jsonb, boolean)
+  from anon, authenticated;
 
 create or replace function public.execute_operation(
   p_shop uuid, p_user uuid, p_role text, p_kind text, p_payload jsonb, p_op_id uuid
@@ -2153,7 +2160,7 @@ begin
      and coalesce(payload->>'key', '') = 'cashier_undo_minutes' then
     return public.apply_undo_setting(payload);
   end if;
-  return public.apply_operation_0033(payload);
+  return public.apply_operation_phase4_base(payload);
 end;
 $$;
 
