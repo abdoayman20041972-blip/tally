@@ -17,13 +17,15 @@ declare
 begin
   set local role authenticated;
   set local request.jwt.claims = '{"sub":"d8888888-0000-4000-8000-000000000001"}';
-  v := public.apply_operation(jsonb_build_object(
+  v := jsonb_build_object(
      'kind', 'set_supplier_active', 'op_id', 'f8888888-0000-4000-8000-000000000001',
      'supplier_id', 'a8888888-0000-4000-8000-00000000000a', 'base_rev', 0,
-     'active', false));
-  return 'ok:' || v::text || ' | queue:' || coalesce(
-    (select q.reason from public.review_queue q
-      where q.op_id = 'f8888888-0000-4000-8000-000000000001' limit 1), 'none');
+     'active', false);
+  return 'exec_ret=' || public.execute_operation(
+             'a8888888-8888-4888-8888-888888888888', 'd8888888-0000-4000-8000-000000000001',
+             'owner', 'set_supplier_active', v, 'f8888888-0000-4000-8000-000000000002')::text
+    || ' | row=' || coalesce((select s.rev::text || '/' || s.active::text from public.suppliers s
+         where s.id = 'a8888888-0000-4000-8000-00000000000a'), 'missing');
 exception when others then
   return 'ERR:' || SQLERRM || ' @ ' || coalesce(pg_exception_context(), 'no-context');
 end $$;
