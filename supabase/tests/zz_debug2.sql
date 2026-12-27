@@ -1,7 +1,7 @@
--- مؤقت: شكل رد apply_operation لأنواع المرحلة 5 بعد الدمج.
+-- مؤقت: نص الخطأ الحقيقي جوه مسار المرحلة 5.
 begin;
 set search_path = public, extensions;
-select plan(3);
+select plan(1);
 
 insert into public.shops (id, name) values ('a8888888-8888-4888-8888-888888888888', 'dbg');
 insert into auth.users (id, email) values ('d8888888-0000-4000-8000-000000000001', 'dbg@test.local');
@@ -11,21 +11,21 @@ values ('e8888888-0000-4000-8000-000000000001', 'd8888888-0000-4000-8000-0000000
 insert into public.suppliers (id, shop_id, name)
 values ('a8888888-0000-4000-8000-00000000000a', 'a8888888-8888-4888-8888-888888888888', 'مورد');
 
-select is(
-  (select m.role from public.shop_members m where m.user_id = 'd8888888-0000-4000-8000-000000000001'),
-  'ROLE', 'membership role');
-
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"d8888888-0000-4000-8000-000000000001"}';
-
-select is(auth.uid()::text, 'UID', 'auth.uid()');
-
-select is(
-  (public.apply_operation(jsonb_build_object(
+create function pg_temp.probe() returns text language plpgsql as $$
+declare
+  v jsonb;
+begin
+  set local role authenticated;
+  set local request.jwt.claims = '{"sub":"d8888888-0000-4000-8000-000000000001"}';
+  v := public.apply_operation(jsonb_build_object(
      'kind', 'set_supplier_active', 'op_id', 'f8888888-0000-4000-8000-000000000001',
      'supplier_id', 'a8888888-0000-4000-8000-00000000000a', 'base_rev', 0,
-     'active', false))::text),
-  'REPLY', 'apply_operation reply');
+     'active', false));
+  return 'ok:' || v::text;
+exception when others then
+  return 'ERR:' || SQLERRM || ' @ ' || coalesce(pg_exception_context(), 'no-context');
+end $$;
 
+select is(pg_temp.probe(), 'PROBE', 'probe');
 select * from finish();
 rollback;
