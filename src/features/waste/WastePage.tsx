@@ -88,8 +88,8 @@ function WastePageInner() {
   async function submit() {
     if (!shopId) return;
     const unit = correcting ? correcting.unit : (selected?.unit ?? 'kg');
-    // أصناف الكيلو: المستخدم بيكتب كيلو، والتخزين بالجرام (٣ كجم = 3000).
-    // الشاشة كانت بتبعت الرقم زي ما هو فـ«3» بتتخزن ٣ جرام (جولة الفحص
+    // أصناف الكيلو: المستخدم بيكتب كيلو، والتخزين بالجرام (3 كجم = 3000).
+    // الشاشة كانت بتبعت الرقم زي ما هو فـ«3» بتتخزن 3 جرام (جولة الفحص
     // الخارجي، عالي-4).
     const typed = Number(qty.replace(/,/g, ''));
     const quantity = unit === 'kg' ? Math.round(typed * 1000) : Math.round(typed);

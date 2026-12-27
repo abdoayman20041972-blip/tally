@@ -14,7 +14,7 @@ import {
  */
 describe('مفاتيح مالك-بس', () => {
   it('الأصناف وحد الدين بس', () => {
-    expect([...OWNER_ONLY_PERMISSIONS].sort()).toEqual(['manage_products', 'set_credit_limit']);
+    expect([...OWNER_ONLY_PERMISSIONS].sort()).toEqual(['set_credit_limit']);
   });
 
   it('والمفتاحين لسه في قايمة الـ19 (الصفوف ما اتشالتش)', () => {
@@ -36,6 +36,8 @@ describe('مفاتيح مالك-بس', () => {
     expect(canDo('owner', {}, 'manage_products')).toBe(true);
     expect(canDo('cashier', { manage_products: true }, 'manage_products')).toBe(true);
     // المفتاح بيفتح في الواجهة القديمة، والسيرفر هو اللي بيرفض (0034).
-    expect(isOwnerOnlyPermission('manage_products')).toBe(true);
+    // الهالك على manage_products (0058)، والخطة بتحط الهالك في قايمة الكاشير —
+    // فالمفتاح بقى معروض للتفعيل ويفتح الهالك بس (جولة الفحص الخارجي، متوسط-9).
+    expect(isOwnerOnlyPermission('manage_products')).toBe(false);
   });
 });

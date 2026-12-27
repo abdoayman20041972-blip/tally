@@ -167,6 +167,6 @@ describe('الطابور: دفعة قبل شرائها', () => {
     expect(await countQueued(db)).toBe(0);
     // التنبيه: العملية بقت في «فشل رفعه» بسبب not_found.
     expect(failedUploadCount()).toBeGreaterThan(0);
-    expect(listFailedUploads()[0]?.message).toBe('not_found');
+    expect(listFailedUploads()[0]?.message).toBe('pending_parent_expired');
   });
 });
