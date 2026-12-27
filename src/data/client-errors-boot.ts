@@ -13,6 +13,8 @@ import { flushAllClientErrors, queueFromLog, type Submitter } from './client-err
 
 /** أقل من كده مش محتاج: الرفع بيحصل كمان عند عودة النت. */
 const FLUSH_INTERVAL_MS = 60_000;
+/** منطقة الخطأ اللي بيجي من الرفع نفسه — ما ترجعش للطابور. */
+const UPLOAD_AREA = 'client-errors-upload';
 
 let flushing = false;
 
@@ -23,7 +25,7 @@ async function flushNow(submit?: Submitter): Promise<void> {
     await flushAllClientErrors(submit);
   } catch (error) {
     // بيتسجل محليًا بس (مفيش sink وقتها) — شوف حارس التكرار فوق.
-    logError('client-errors-upload', error);
+    logError(UPLOAD_AREA, error);
   } finally {
     flushing = false;
   }
@@ -35,8 +37,9 @@ export function startClientErrorUpload(submit?: Submitter): {
   flush: () => Promise<void>;
 } {
   setErrorSink((row) => {
-    // الخطأ اللي جاي من الرفع نفسه ما يدخلش الطابور تاني.
-    if (flushing) return;
+    // الحارس على منطقة الرفع بس، مش على `flushing`: الرفع بيفضل شغال ثواني،
+    // ولو الحارس اتعلق بالعلم ده كل خطأ بيحصل في الوقت ده كان بيضيع.
+    if (row.area === UPLOAD_AREA) return;
     queueFromLog(row);
   });
 
