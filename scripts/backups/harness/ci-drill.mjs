@@ -16,6 +16,7 @@ import { query, quoteLiteral } from '../lib/pg.mjs';
 import { migrationFilesAt, appHead, showFile } from '../lib/git.mjs';
 import { checkProvisionedRoles } from './roles.mjs';
 import { runAsSupabaseProject } from './non-superuser.mjs';
+import { runGuardCases } from './guards.mjs';
 
 const SUPER = process.env.PGSUPER; // postgres://postgres:pw@host:5432/postgres
 const APP_REPO = process.env.APP_REPO ?? 'app';
@@ -165,86 +166,19 @@ async function main() {
   if (negative.code === 0) throw new Error('negative test failed: a tampered row was not detected');
   log(`harness: negative test passed (compare exited ${negative.code} on a tampered row)`);
 
-  // 8) حارس الهدف: كل قاعدة لوحدها على هدف بيسمح بقاعدة واحدة بس تفشل —
-  // وإلا حذف قاعدة من الكود بيعدّي أخضر لأن قاعدة تانية بترفض.
-  // كل حالة بتتأكد من نص الرفض كمان: فشل بسبب تاني مش دليل إن القاعدة شغالة.
-  const guard = async (label, args, { manifestOverride = manifestPath, targetRef = TARGET_REF, expect } = {}) => {
-    const res = await run(
-      'node',
-      [
-        path.join(HERE, '..', 'restore-drill.mjs'),
-        '--manifest', manifestOverride,
-        '--dump', plain,
-        '--target-url', target,
-        '--target-project-ref', targetRef,
-        '--app-repo', APP_REPO,
-        ...args,
-      ],
-      { allowFailure: true, quiet: true },
-    );
-    if (res.code === 0) throw new Error(`target guard did not fire: ${label}`);
-    if (expect && !`${res.stdout}\n${res.stderr}`.includes(expect)) {
-      throw new Error(`guard fired for the wrong reason (${label}): expected "${expect}"`);
-    }
-    log(`harness: guard fired as expected (${label}, exit ${res.code})`);
-  };
-
-  // (أ) الهدف غير فاضي: مفيش فلاج، والفلاج بهوية تانية.
-  await guard('non-empty target without a flag', [], { expect: 'already has' });
-  await guard('non-empty target with the wrong identity', ['--allow-nonempty', 'wrong-ref@wrong_db@0.0.0.0'], {
-    expect: '--allow-nonempty was given for',
+  // 8) حارس الهدف: كل قاعدة لوحدها على هدف بيسمح بقاعدة واحدة بس تفشل.
+  await runGuardCases({
+    targetUrl: target,
+    targetRef: TARGET_REF,
+    manifestPath,
+    manifest,
+    dumpPath: plain,
+    appRepo: APP_REPO,
+    resetTarget: async () => {
+      await recreateDatabase(TARGET_DB);
+      await psqlFile(target, path.join(HERE, 'bootstrap.sql'));
+    },
   });
-
-  // الهوية الصح بتتقرا من الهدف نفسه، مش من نص ثابت.
-  const idRow = await query(
-    target,
-    "select current_database(), coalesce(inet_server_addr()::text, 'local')",
-    { env: { PGOPTIONS: '' } },
-  );
-  const correctIdentity = `${TARGET_REF}@${idRow[0][0]}@${idRow[0][1]}`;
-
-  // (أ٢) إعادة تشغيل بالهوية الصح على نفس الهدف: لازم تنجح وتصلّح العبث
-  // اللي عملناه في الخطوة ٧ — وإلا «الموافقة على الهدف» شكلية.
-  const rerun = await run(
-    'node',
-    [
-      path.join(HERE, '..', 'restore-drill.mjs'),
-      '--manifest', manifestPath,
-      '--dump', plain,
-      '--target-url', target,
-      '--target-project-ref', TARGET_REF,
-      '--app-repo', APP_REPO,
-      '--allow-nonempty', correctIdentity,
-    ],
-    { allowFailure: true, quiet: true },
-  );
-  if (rerun.code !== 0) throw new Error('re-run with the correct identity failed: the guard is not passable');
-  log('harness: re-run with the correct identity passed (guard is passable, tamper repaired)');
-
-  // هدف فاضي: القواعد الباقية هي الوحيدة اللي تقدر ترفض.
-  await recreateDatabase(TARGET_DB);
-  await psqlFile(target, path.join(HERE, 'bootstrap.sql'));
-
-  // (ب) مانيفست بلا بصمة الـdump — الهدف فاضي فمفيش قاعدة تانية ترفض.
-  const noSha = JSON.parse(JSON.stringify(manifest));
-  delete noSha.backup.sha256_dump;
-  const noShaPath = path.join(WORK, 'manifest-without-sha.json');
-  await writeFile(noShaPath, JSON.stringify(noSha));
-  await guard('manifest without sha256_dump', [], { manifestOverride: noShaPath, expect: 'sha256_dump' });
-
-  // (ج) الهدف هو مشروع المصدر نفسه.
-  await guard('target is the backup source project', [], {
-    targetRef: manifest.source.project_ref,
-    expect: 'own source project',
-  });
-
-  // (د) auth فيه حسابات وpublic فاضي.
-  await query(
-    target,
-    `insert into auth.users (id, email) values ('e0000000-0000-4000-8000-000000000001', 'stale@test.local')`,
-    { env: { PGOPTIONS: '' } },
-  );
-  await guard('target with auth users but an empty public', [], { expect: 'auth user' });
 
   // 7ب) المسار الواقعي على Supabase: مفيش session_replication_role، فالتريجرز
   // شغالة والتحميل بيعدي بتعطيلها. بنعيد الهدف من الأول وبنعيد الـdrill كده.
