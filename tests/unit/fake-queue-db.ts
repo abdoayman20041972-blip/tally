@@ -228,6 +228,11 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
           .filter((row) => ['queued', 'review', 'blocked'].includes(String(row.status)))
           .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) as T[];
       }
+      if (/FROM pending_ops WHERE status IN \('queued', 'blocked'\)/i.test(sql)) {
+        return rows(QUEUE)
+          .filter((row) => ['queued', 'blocked'].includes(String(row.status)))
+          .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) as T[];
+      }
       if (/FROM pending_ops WHERE status IN \('review', 'blocked'\)/i.test(sql)) {
         return rows(QUEUE)
           .filter((row) => ['review', 'blocked'].includes(String(row.status)))
