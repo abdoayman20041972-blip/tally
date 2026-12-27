@@ -19,15 +19,14 @@ import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
 import { monthLabel } from '../../domain/report-copy';
 import {
-  daysAfter,
   defaultCountMonth,
-  monthEnd,
   pickCountForMonth,
   previousMonth,
   stockValue,
   type AckRow,
   type CountRow,
 } from '../../domain/stock';
+import { countWarnings, wholeNumber } from './count-draft';
 import type { ProductRow } from '../../data/repos/products';
 import type { PendingStockCount } from '../../data/repos/stock-count';
 import { todayInCairo, type ReportsSource } from './reports-source';
@@ -40,12 +39,6 @@ interface DraftLine {
   qty: string;
   value: string;
   counted: boolean;
-}
-
-/** رقم صحيح من نص فارغ = 0؛ الكسور بتترفض قبل ما توصل للسيرفر. */
-function wholeNumber(value: string): number {
-  const parsed = Number(value.trim() === '' ? '0' : value);
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
 export function StockCountScreen({ source }: { source: ReportsSource }) {
@@ -117,19 +110,6 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
       [productId]: { qty: '0', value: '0', counted: false, ...current[productId], ...patch },
     }));
 
-  function warningsFor(): string[] {
-    const out: string[] = [];
-    for (const line of lines) {
-      if (line.value === 0 && line.qty > 0) out.push(t('countWarnZeroValue'));
-      if (previousAverage !== null && line.value > previousAverage * 3) {
-        out.push(t('countWarnAverage', { value: previousAverage }));
-      }
-    }
-    // اتجاه واحد: التحذير لما العد يبقى بعد آخر الشهر بأكتر من 3 أيام، مش قبله.
-    if (daysAfter(monthEnd(month), countedAt) > 3) out.push(t('countWarnFarDate'));
-    return [...new Set(out)];
-  }
-
   async function save() {
     setBusy(true);
     setError(null);
@@ -160,7 +140,7 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
   }
 
   function requestSave() {
-    const found = warningsFor();
+    const found = countWarnings({ month, countedAt, lines, previousAverage });
     if (found.length > 0) {
       setWarning(found);
       return;

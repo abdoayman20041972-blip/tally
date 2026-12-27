@@ -19,7 +19,7 @@ export interface CountRow {
   partial: boolean;
   /** الجرد اللي ده بيستبدله، لو المستخدم أكد الاستبدال. */
   supersedesId?: string | null;
-  /** عدد الأصناف النشطة وقت العد — بيخلي «١٢ من ٤٠» ممكنة (بند 2). */
+  /** عدد الأصناف النشطة وقت العد — بيخلي «12 من 40» ممكنة (بند 2). */
   activeProducts: number;
 }
 

@@ -9,7 +9,7 @@
  */
 import type { AckRow, CountRow, OpeningResult } from './stock';
 import { closingForMonth, openingForMonth, pickCountForMonth } from './stock';
-import { cairoDayStart } from './dates';
+import { partialCountOf, staleSyncFor } from './report-parts';
 
 /** أنواع صفوف `cash_flow` (نفس الـview في 0070). */
 export type CashKind =
@@ -225,31 +225,7 @@ export interface MonthlyInput {
   computedAt: string;
 }
 
-/** الجرد الناقص: الختامي الأول، وبعده الافتتاحي لو هو اللي ناقص (مراجعة موحّدة، عالية-5). */
-function partialCountOf(
-  closingRow: CountRow | null,
-  opening: OpeningResult,
-): MonthlyReport['partialCount'] {
-  if (closingRow?.partial) {
-    return { linesCount: closingRow.linesCount, activeProducts: closingRow.activeProducts };
-  }
-  if (opening.partial) {
-    return { linesCount: opening.linesCount, activeProducts: opening.activeProducts };
-  }
-  return null;
-}
-
-/** آخر مزامنة أقدم من نهاية الشهر المطلوب (بتوقيت القاهرة) = التقرير ناقص. */
-export function staleSyncFor(lastSyncAt: string | null, monthEndDate: string): boolean {
-  if (lastSyncAt === null) return false;
-  const synced = Date.parse(lastSyncAt);
-  if (Number.isNaN(synced)) return false;
-  // بداية اليوم اللي بعد آخر يوم في الشهر: أي مزامنة قبله ما شافتش آخر يوم.
-  const nextDay = new Date(Date.parse(`${monthEndDate}T00:00:00Z`) + 86400000)
-    .toISOString()
-    .slice(0, 10);
-  return synced < cairoDayStart(nextDay);
-}
+export { staleSyncFor };
 
 export interface MonthlyReport {
   month: string;
@@ -263,7 +239,7 @@ export interface MonthlyReport {
   incomplete: boolean;
   reasons: IncompleteReason[];
   completeness: Completeness;
-  /** الجرد الناقص: كام سطر من كام صنف نشط (بند 2: «١٢ من ٤٠ صنف»). */
+  /** الجرد الناقص: كام سطر من كام صنف نشط (بند 2: «12 من 40 صنف»). */
   partialCount: { linesCount: number; activeProducts: number } | null;
   movement: CashMovement;
   retro: RetroAdjustment;
