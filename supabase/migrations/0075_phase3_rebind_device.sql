@@ -153,3 +153,52 @@ $$;
 
 revoke all on function public.execute_operation(uuid, uuid, text, text, jsonb, uuid) from public;
 revoke all on function public.execute_operation(uuid, uuid, text, text, jsonb, uuid) from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- قرار المراجعة بيوصل الأجهزة لكل الأنواع، مش لأنواع البيع بس.
+--
+-- `decide_review` (0052) بيكتب `review_decisions` في مساره، لكن مسار الأنواع
+-- الأساسية (create_customer وغيره) بيروح لنسخة 0031 اللي ما بتكتبش الصف — فالجهاز
+-- بيفضل شايف العملية `review` للأبد، ولو كان عليها حجز، المحجوز وراها بيتحبس
+-- (مراجعة ميوز جولة 12). الحل هنا تريجر على `review_queue`: أي تحوّل من
+-- `pending` لقرار، من أي مسار (موافقة، رفض، cascade)، بيكتب صف القرار مرة واحدة.
+--
+-- `rev_after` لعمليات البيع = `sales.rev` بعد التنفيذ؛ لأنواع مالهاش فاتورة
+-- بتفضل null (العمود nullable أصلًا في 0046).
+
+create or replace function public.review_queue_decision_row()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_rev integer;
+begin
+  if new.status = old.status then
+    return new;
+  end if;
+  if new.status not in ('approved', 'rejected') then
+    return new;
+  end if;
+
+  if new.sale_id is not null then
+    select s.rev into v_rev from public.sales s where s.id = new.sale_id;
+  end if;
+
+  insert into public.review_decisions
+    (id, shop_id, op_id, decision, rev_after, decided_at, decided_by)
+  values
+    (gen_random_uuid(), new.shop_id, new.op_id, new.status, v_rev, now(), new.decided_by)
+  on conflict (op_id) do nothing;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.review_queue_decision_row() from public, anon, authenticated;
+
+drop trigger if exists review_queue_decision_row on public.review_queue;
+create trigger review_queue_decision_row
+  after update on public.review_queue
+  for each row execute function public.review_queue_decision_row();

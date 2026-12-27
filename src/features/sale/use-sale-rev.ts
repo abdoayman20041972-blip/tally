@@ -3,8 +3,19 @@
  *
  * قراءة `sale.rev` من حالة React بتتأخر خطوة عن الكتابة، فإضافتان ورا بعض
  * (قبل إعادة الرسم) بيرسلوا نفس الـrev، والتانية بترجع `sale_rev_conflict`
- * كاذبة (مراجعة ميوز، ع-20). الهوك بيحتفظ بالـrev محليًا، بيتقدّم مع كل كتابة،
- * وبيسوّيه من صف السيرفر كل ما الصف يتغيّر — منفّذ أو مراجعة أو مرفوض.
+ * كاذبة (مراجعة ميوز، ع-20).
+ *
+ * النموذج: `base` = آخر rev مؤكد من صف السيرفر، و`pending` = عدد الكتابات
+ * المحلية اللي لسه ما اتأكدتش. `nextRev` = الاتنين مجموعين.
+ *
+ * **التصحيح (مراجعة ميوز جولة 12):** النسخة القديمة كانت بتاخد أكبر قيمة
+ * وخلاص، فالـrev المحلي بعد الرفض ما كانش بينزل أبدًا (الصف بيرجع لآخر حالة
+ * مؤكدة بـrev أقل)، وكل محاولة بعدها تاخد تعارض متكرر. هنا كل ما الصف يتغيّر
+ * (تنفيذ، مراجعة، رفض) بنعيد الأساس من الصف وبنصفّر المعلّق: الصف هو الحقيقة،
+ * والمعلّق كله إما اتنفذ (فرجع في الصف) أو اترفض (فرجع الصف لحالته).
+ *
+ * إعادة القراءة الأقدم من أحدث ما بتوصلش هنا أصلًا: `useSaleData` بيرمي أي رد
+ * جيله قديم.
  */
 import { useCallback, useEffect, useRef } from 'react';
 import type { SaleRow } from '../../data/repos/sales';
@@ -17,28 +28,20 @@ export interface SaleRev {
 }
 
 export function useSaleRev(sale: SaleRow | null): SaleRev {
-  const revRef = useRef<number | null>(null);
+  const baseRef = useRef(0);
+  const pendingRef = useRef(0);
   const saleIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     const id = sale ? sale.id : null;
-    if (id !== saleIdRef.current) {
-      // فاتورة تانية: المرجع يبدأ من rev بتاعها.
-      saleIdRef.current = id;
-      revRef.current = sale ? sale.rev : null;
-      return;
-    }
-    // نفس الفاتورة: الـrev ما بيرجعش لورا. استجابة قديمة (أو إعادة قراءة أسبق)
-    // بترجع rev أصغر، ولو نزّلنا المرجع معاها العملية الجاية بتتقارن بـrev قديم
-    // وتاخد sale_rev_conflict كاذب (عالي-6).
-    if (sale && (revRef.current === null || sale.rev > revRef.current)) {
-      revRef.current = sale.rev;
-    }
+    baseRef.current = sale ? sale.rev : 0;
+    pendingRef.current = 0;
+    saleIdRef.current = id;
   }, [sale]);
 
-  const nextRev = useCallback(() => revRef.current ?? sale?.rev ?? 0, [sale]);
+  const nextRev = useCallback(() => baseRef.current + pendingRef.current, []);
   const bumpRev = useCallback(() => {
-    if (revRef.current !== null) revRef.current += 1;
+    pendingRef.current += 1;
   }, []);
 
   return { nextRev, bumpRev };
