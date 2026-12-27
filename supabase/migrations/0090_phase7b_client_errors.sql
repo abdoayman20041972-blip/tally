@@ -203,9 +203,21 @@ end $$;
 do $$
 begin
   if not exists (select 1 from pg_roles where rolname = 'cleanup_role') then
-    execute 'create role cleanup_role login inherit';
+    begin
+      execute 'create role cleanup_role login inherit';
+    exception
+      when insufficient_privilege then
+        -- قاعدة الاستعادة في drill بتتبني بدور مش سوبر يوزر (شكل Supabase
+        -- الحقيقي). الدور في الحالة دي بيتعمل من الداشبورد، والترحيل بيكمّل.
+        raise notice 'cleanup_role: create role needs CREATEROLE; create it from the dashboard';
+    end;
   else
-    execute 'alter role cleanup_role login inherit';
+    begin
+      execute 'alter role cleanup_role login inherit';
+    exception
+      when insufficient_privilege then
+        raise notice 'cleanup_role exists but cannot be altered by this role; leaving it as is';
+    end;
   end if;
 end $$;
 
@@ -236,7 +248,14 @@ revoke all on function public.purge_client_errors(int) from public, anon, authen
 
 grant execute on function public.submit_client_errors(jsonb) to authenticated;
 grant execute on function public.mark_client_errors_read(uuid[]) to authenticated;
-grant execute on function public.purge_client_errors(int) to cleanup_role;
+-- المنح مشروط بوجود الدور: لو الترحيل اتنفذ بدور مش قادر ينشئه (شكل الاستعادة
+-- على قاعدة مش سوبر يوزر)، الدور بيتعمل من الداشبورد والمنح بيحصل في السكربت.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'cleanup_role') then
+    execute 'grant execute on function public.purge_client_errors(int) to cleanup_role';
+  end if;
+end $$;
 
 -- الإدراج المباشر اتسحب: كل صف بيدخل من الدالة (اللي بتشتق المحل والمستخدم).
 drop policy if exists client_errors_insert_own on public.client_errors;
