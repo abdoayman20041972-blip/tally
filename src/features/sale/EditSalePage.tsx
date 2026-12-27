@@ -238,6 +238,7 @@ export function EditSalePage() {
           showToast(t('voidDone'), { tone: 'success' });
           edit.reload();
         }}
+        canRefund={permissions.role === 'owner'}
       />
 
       <EditSummaryDialog
@@ -251,6 +252,7 @@ export function EditSalePage() {
         onConfirm={() => void confirmSave()}
         onClose={() => setSummaryOpen(false)}
         busy={edit.busy}
+        canRefund={permissions.role === 'owner'}
       />
     </div>
   );

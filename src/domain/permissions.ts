@@ -42,6 +42,17 @@ export type PermissionMap = Record<string, boolean>;
 
 export type Role = 'owner' | 'cashier';
 
+/**
+ * مفاتيح المالك بس (0076، ع-٤): مش «مفتاح الكاشير بيقدر المالك يفتحه». رد الرصيد
+ * الدائن نقدي قراره للمالك، والسيرفر بيرفضه لأي دور تاني، فالشاشة ما تعرضهوش
+ * ولا تسمح بمنحه.
+ */
+export const OWNER_ONLY_PERMISSIONS = ['refund_customer_credit'] as const;
+
+export function isOwnerOnlyPermission(action: string): boolean {
+  return (OWNER_ONLY_PERMISSIONS as readonly string[]).includes(action);
+}
+
 export function isPermissionKey(value: string): value is PermissionKey {
   return (PERMISSION_KEYS as readonly string[]).includes(value);
 }
@@ -57,5 +68,6 @@ export function canDo(
 ): boolean {
   if (role === 'owner') return true;
   if (role !== 'cashier') return false;
+  if (isOwnerOnlyPermission(action)) return false;
   return permissions[action] === true;
 }

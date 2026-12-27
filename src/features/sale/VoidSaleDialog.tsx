@@ -27,9 +27,17 @@ export interface VoidSaleDialogProps {
   open: boolean;
   onClose: () => void;
   onDone: () => void;
+  /** رد الفائض نقدي للمالك بس (0076، ع-٤). */
+  canRefund: boolean;
 }
 
-export function VoidSaleDialog({ saleId, open, onClose, onDone }: VoidSaleDialogProps) {
+export function VoidSaleDialog({
+  saleId,
+  open,
+  onClose,
+  onDone,
+  canRefund,
+}: VoidSaleDialogProps) {
   const [paid, setPaid] = useState(0);
   const [credit, setCredit] = useState(0);
   const [balance, setBalance] = useState(0);
@@ -75,7 +83,10 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone }: VoidSaleDialog
       }
       // نفس حارس حوار التعديل: اختيار `refund` قديم بعد ما الفائض يختفي ما
       // بيتبعتش، والرد لازم يكون موجب وما يعديش الفائض.
-      const wire = settleWire(settle, refund.ok ? refund.piastres : 0, surplus);
+      // الخيار مخفي لغير المالك، والحارس هنا كمان: اختيار قديم أو حمولة مبنية
+      // خارج الشاشة ما ترفعش `refund` لدور السيرفر بيرفضه كله (ع-٤، م-٩).
+      const wanted = canRefund ? settle : 'credit';
+      const wire = settleWire(wanted, canRefund && refund.ok ? refund.piastres : 0, surplus);
       if (wire.problem) throw new Error(wire.problem);
       await submitOp('void_sale', {
         saleId,
@@ -142,16 +153,20 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone }: VoidSaleDialog
       </dl>
       {surplus > 0 ? (
         <>
-          <Select
-            label={t('editSummaryCreditLeft')}
-            value={settle}
-            onChange={(value) => setSettle(value === 'refund' ? 'refund' : 'credit')}
-            options={[
-              { value: 'credit', label: t('editSummarySettleCredit') },
-              { value: 'refund', label: t('editSummarySettleRefund') },
-            ]}
-          />
-          {settle === 'refund' ? (
+          {canRefund ? (
+            <Select
+              label={t('editSummaryCreditLeft')}
+              value={settle}
+              onChange={(value) => setSettle(value === 'refund' ? 'refund' : 'credit')}
+              options={[
+                { value: 'credit', label: t('editSummarySettleCredit') },
+                { value: 'refund', label: t('editSummarySettleRefund') },
+              ]}
+            />
+          ) : (
+            <p className="muted">{t('editSummarySettleCredit')}</p>
+          )}
+          {canRefund && settle === 'refund' ? (
             <Field
               label={t('editSummaryRefund')}
               value={refundText}

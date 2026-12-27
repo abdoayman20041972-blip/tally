@@ -171,11 +171,16 @@ export function canEdit(input: {
   undoMinutes: number;
 }): EditWindow {
   if (input.role === 'owner') return 'allowed';
-  if (!input.anchorAt) return 'allowed';
+  // (ع-١) الشاشة كانت بتفتح على «مسموح» لما مرجع الوقت ناقص أو مش قابل للقراءة،
+  // زي ما السيرفر كان بيرجّع `in_window` لغياب `performed_at`. الاتنين بقوا
+  // fail-closed: من غير مرجع نافذة مفيش نافذة.
+  if (!input.anchorAt) return 'past_window';
   const anchor = Date.parse(input.anchorAt);
   const performed = Date.parse(input.performedAt);
   const received = Date.parse(input.receivedAt);
-  if (Number.isNaN(anchor) || Number.isNaN(performed) || Number.isNaN(received)) return 'allowed';
+  if (Number.isNaN(anchor) || Number.isNaN(performed) || Number.isNaN(received)) {
+    return 'past_window';
+  }
   const end = anchor + input.undoMinutes * 60_000;
   if (performed > end) return 'past_window';
   if (received > end) return 'late_arrival';

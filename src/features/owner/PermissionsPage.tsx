@@ -13,6 +13,7 @@ import {
   type MemberLogAccessRow,
 } from '../../data/repos/op-log';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
+import { isOwnerOnlyPermission } from '../../domain/permissions';
 import { permissionLabelKey } from './permission-text';
 
 type Screen = 'checking' | 'denied' | 'ready';
@@ -102,7 +103,9 @@ export function PermissionsPage() {
           </p>
         ) : null}
         <ul className="list">
-          {rows.map((row) => (
+          {rows
+            .filter((row) => !isOwnerOnlyPermission(row.action))
+            .map((row) => (
             <li className="list__row" key={row.action}>
               <span>{t(permissionLabelKey(row.action))}</span>
               <button

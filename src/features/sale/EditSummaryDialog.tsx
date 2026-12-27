@@ -21,6 +21,8 @@ export interface EditSummaryDialogProps {
   onConfirm: () => void;
   onClose: () => void;
   busy: boolean;
+  /** رد الفائض نقدي للمالك بس (0076، ع-٤) — الكاشير بيشوف الرصيد الدائن بس. */
+  canRefund: boolean;
 }
 
 export function EditSummaryDialog({
@@ -34,6 +36,7 @@ export function EditSummaryDialog({
   onConfirm,
   onClose,
   busy,
+  canRefund,
 }: EditSummaryDialogProps) {
   const surplus = surplusFor(balanceAfter);
   return (
@@ -80,16 +83,20 @@ export function EditSummaryDialog({
           <p className="muted">
             {t('editSummaryCreditLeft')}: <MoneyText piastres={surplus} />
           </p>
-          <Select
-            label={t('editSummaryCreditLeft')}
-            value={settle}
-            onChange={(value) => onSettle(value === 'refund' ? 'refund' : 'credit')}
-            options={[
-              { value: 'credit', label: t('editSummarySettleCredit') },
-              { value: 'refund', label: t('editSummarySettleRefund') },
-            ]}
-          />
-          {settle === 'refund' ? (
+          {canRefund ? (
+            <Select
+              label={t('editSummaryCreditLeft')}
+              value={settle}
+              onChange={(value) => onSettle(value === 'refund' ? 'refund' : 'credit')}
+              options={[
+                { value: 'credit', label: t('editSummarySettleCredit') },
+                { value: 'refund', label: t('editSummarySettleRefund') },
+              ]}
+            />
+          ) : (
+            <p className="muted">{t('editSummarySettleCredit')}</p>
+          )}
+          {canRefund && settle === 'refund' ? (
             <Field
               label={t('editSummaryRefund')}
               value={refundText}
