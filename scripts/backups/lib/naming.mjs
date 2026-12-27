@@ -8,6 +8,11 @@ import { createHash } from 'node:crypto';
 
 export const TAG_RE = /^tally-\d{8}T\d{6}Z-[0-9a-f]{7}-[0-9a-f]{12}$/;
 
+// أقل حجم لمانيفست حقيقي. المانيفست بيوصف كل جدول فحجمه بالكيلوبايتات؛ أصل
+// صغير بنفس الاسم مش دليل تحقق. الرقم واحد في التقليم والـdeadman (كان > في
+// واحد و>= في التاني).
+export const MIN_MANIFEST_BYTES = 200;
+
 export function utcStamp(date) {
   const d = new Date(date);
   const p = (n, w = 2) => String(n).padStart(w, '0');

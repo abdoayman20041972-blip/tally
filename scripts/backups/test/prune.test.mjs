@@ -4,13 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planPrune, quarantineDue, monthKey } from '../lib/prune-rules.mjs';
 
-function release(tag, createdAt, { manifest = true, verified = true, dump = true, checksums = true } = {}) {
+function release(tag, createdAt, { manifest = true, dump = true, checksums = true } = {}) {
   const assets = [];
   if (dump) assets.push({ name: `${tag}.dump.age`, size: 1024 });
   if (manifest) assets.push({ name: `${tag}.manifest.json`, size: 512 });
   // النسخة الإنتاجية بتطلع بثلاث أصول؛ الأصل الناقص = مش متحققة.
   if (checksums) assets.push({ name: `${tag}.sha256`, size: 128 });
-  return { tag, createdAt, draft: false, verified, assets };
+  return { tag, createdAt, draft: false, assets };
 }
 
 // تاق بشكل الإنتاج: tally-YYYYMMDDTHHMMSSZ-<sha7>-<sha12>
@@ -49,10 +49,12 @@ test('2. نسختان في نفس اليوم + 59 قبلهن: العدد 60 وا
   assert.equal(plan.remove[0], tagAt(new Date('2026-11-01T02:00:00Z')));
 });
 
-test('3. شهري تالف: خانة الشهر تروح للتانية والتالفة بتتمسح', () => {
-  // 60 يومية حديثة (شهرين) + نسختان في شهر قديم: الأولى verify فشل، التانية سليمة.
+test('3. شهري ناقص أصل البصمات: خانة الشهر تروح للتانية والناقصة بتتمسح', () => {
+  // 60 يومية حديثة (شهرين) + نسختان في شهر قديم: الأولى ناقصة أصل `.sha256`
+  // (يعني التحقق ما اتمش)، التانية سليمة. `verified` حقل ميت في GitHub Releases
+  // API، فالنقص في الأصول هو الإشارة الحقيقية.
   const recent = daily('2026-11-01T02:00:00Z', 60);
-  const corrupt = release(tagAt('2026-09-01T02:00:00Z'), '2026-09-01T02:00:00Z', { verified: false });
+  const corrupt = release(tagAt('2026-09-01T02:00:00Z'), '2026-09-01T02:00:00Z', { checksums: false });
   const good = release(tagAt('2026-09-02T02:00:00Z'), '2026-09-02T02:00:00Z');
   const plan = planPrune([...recent, corrupt, good]);
   assert.ok(plan.keep.includes(good.tag), 'التانية السليمة بقت خانة الشهر');
@@ -96,6 +98,24 @@ test('الحجر بعد 90 يوم بيتحدد للحذف اليدوي بس', ()
   assert.deepEqual(due.map((d) => d.tag), [old.tag]);
 });
 
+test('9. الترتيب على وقت التاج UTC مش على published_at', () => {
+  // النسخة الأحدث تاجًا لكن published_at قديم (إعادة نشر/تدوير مفتاح age):
+  // لازم تتقرا كأحدث، وإلا النسخة القديمة تاخد الحماية.
+  const newer = release(tagAt('2026-12-20T02:00:00Z'), '2026-01-01T00:00:00Z');
+  const older = release(tagAt('2026-12-19T02:00:00Z'), '2026-12-25T00:00:00Z');
+  const plan = planPrune([older, newer]);
+  assert.ok(plan.keep.includes(newer.tag));
+  assert.equal(plan.remove.length, 0);
+});
+
+test('10. حد المانيفست 200 بايت بالظبط بيتقبل (نفس الرقم في التقليم والـdeadman)', () => {
+  const tag = tagAt('2026-09-02T02:00:00Z');
+  const exact = release(tag, '2026-09-02T02:00:00Z');
+  exact.assets = exact.assets.map((a) => (a.name.endsWith('.manifest.json') ? { ...a, size: 200 } : a));
+  const plan = planPrune([exact]);
+  assert.ok(!plan.quarantine.includes(tag), 'مانيفست 200 بايت = مانيفست حقيقي');
+});
+
 test('monthKey بيحسب UTC', () => {
   assert.equal(monthKey('2026-12-31T23:59:59Z'), '2026-12');
   assert.equal(monthKey('2026-01-01T00:00:00Z'), '2026-01');
@@ -115,7 +135,6 @@ test('8. مانيفست أصغر من 200 بايت مش دليل تحقق', () =
     tag,
     createdAt: '2026-09-02T02:00:00Z',
     draft: false,
-    verified: true,
     assets: [
       { name: `${tag}.dump.age`, size: 1024 },
       { name: `${tag}.manifest.json`, size: 12 },

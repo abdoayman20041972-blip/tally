@@ -1,3 +1,5 @@
+import { MIN_MANIFEST_BYTES, TAG_RE } from './naming.mjs';
+
 // قواعد التقليم: دوال صافية (بلا شبكة وبلا قرص) عشان تتختبر بفيكستشرز،
 // والسكربت هو اللي بينفذها على GitHub.
 //
@@ -12,12 +14,14 @@
 // بتخلي العدد ٦١ مكان ٦٠ (وده اللي كان بيطلّع ٧٢ مكان ٧٠ في فيكستشر السنة —
 // الملحق، بند ٦).
 
-export const DEFAULTS = { keepDaily: 60, protectNewest: 3, keepMonthly: true };
+export const DEFAULTS = { keepDaily: 60, keepMonthly: true };
 
 // المانيفست الحقيقي مش أصل فاضي: المانيفست بيوصف كل جدول، فحجمه الفعلي
 // بالكيلوبايتات. أصل صغير باسم المانيفست مش دليل تحقق.
 export function hasManifest(release) {
-  return (release.assets ?? []).some((a) => a.name === `${release.tag}.manifest.json` && a.size > 200);
+  return (release.assets ?? []).some(
+    (a) => a.name === `${release.tag}.manifest.json` && a.size >= MIN_MANIFEST_BYTES,
+  );
 }
 
 // أصل البصمات: النسخة بتطلع من backup.mjs بثلاث أصول (dump + manifest +
@@ -31,19 +35,22 @@ export function hasDump(release) {
   return (release.assets ?? []).some((a) => a.name === `${release.tag}.dump.age` && a.size > 0);
 }
 
-export const TAG_RE = /^tally-\d{8}T\d{6}Z-[0-9a-f]{7}-[0-9a-f]{12}$/;
-
 // «متحققة» = تاج بالنمط + أصل النسخة + أصل المانيفست (المانيفست بيتكتب بعد
 // التحقق فقط)، و`verified` مش false. أي نقص = مش متحققة: إما حجر (بلا
 // مانيفست) أو مرشحة للحذف (مانيفست موجود والـverify فشل).
 export function isVerified(release) {
-  return (
-    TAG_RE.test(release.tag ?? '') &&
-    hasDump(release) &&
-    hasManifest(release) &&
-    hasChecksums(release) &&
-    release.verified !== false
-  );
+  // `release.verified !== false` كان شرطًا ميتًا (المراجعة الموحّدة، ل-6): GitHub
+  // Releases API مافيهاش الحقل ده، وgh.mjs ما بيعملش له mapping، فالشرط دايمًا
+  // صح. «التحقق فشل» بيتقرا من الأصول الناقصة، مش من حقل مش موجود.
+  return TAG_RE.test(release.tag ?? '') && hasDump(release) && hasManifest(release) && hasChecksums(release);
+}
+
+// وقت النسخة من التاج نفسه (UTC) مش من published_at: إعادة نشر أو تدوير مفتاح
+// age بيغيّر published_at وبيخلط الترتيب (نفس قاعدة deadman.mjs).
+export function releaseStamp(release) {
+  const m = /^tally-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(release.tag ?? '');
+  if (!m) return new Date(release.createdAt ?? 0).getTime();
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
 }
 
 export function monthKey(iso) {
@@ -52,11 +59,11 @@ export function monthKey(iso) {
 }
 
 function byCreatedAsc(a, b) {
-  return new Date(a.createdAt) - new Date(b.createdAt);
+  return releaseStamp(a) - releaseStamp(b);
 }
 
 function byCreatedDesc(a, b) {
-  return new Date(b.createdAt) - new Date(a.createdAt);
+  return releaseStamp(b) - releaseStamp(a);
 }
 
 export function planPrune(releases, options = {}) {
@@ -68,10 +75,11 @@ export function planPrune(releases, options = {}) {
   const quarantine = sorted.filter((r) => !hasManifest(r)).map((r) => r.tag);
   const candidates = sorted.filter(isVerified);
 
+  // نافذة الـ60 اليومية بتحمي أحدث النسخ أصلاً، ف`protectNewest` كان شرطًا
+  // زايدًا منطقيًا (المراجعة الموحّدة، ل-10) واتشال.
   const keep = new Set();
   const window = candidates.slice(0, opts.keepDaily);
   for (const r of window) keep.add(r.tag);
-  for (const r of candidates.slice(0, opts.protectNewest)) keep.add(r.tag);
 
   if (opts.keepMonthly) {
     const windowMonths = new Set(window.map((r) => monthKey(r.createdAt)));
@@ -110,7 +118,7 @@ export function planPrune(releases, options = {}) {
 export function quarantineDue(releases, { now = new Date(), days = 90 } = {}) {
   const cutoff = new Date(now).getTime() - days * 24 * 60 * 60 * 1000;
   return releases
-    .filter((r) => !r.draft && !isVerified(r))
+    .filter((r) => !r.draft && !hasManifest(r))
     .filter((r) => new Date(r.createdAt).getTime() < cutoff)
     .map((r) => ({ tag: r.tag, createdAt: r.createdAt, reason: 'quarantined > 90 days' }));
 }
