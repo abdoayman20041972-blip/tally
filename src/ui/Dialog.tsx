@@ -16,7 +16,7 @@ export interface DialogProps {
  * عنوان مربوط بالطبقة، وEscape بيقفل. القرار الخطر بيتاخد من هنا.
  */
 export function Dialog({ open, title, onClose, children, actions }: DialogProps) {
-  useOverlay(open, onClose);
+  const overlayRef = useOverlay(open, onClose);
   const titleId = useId();
   if (!open) return null;
   return (
@@ -27,7 +27,14 @@ export function Dialog({ open, title, onClose, children, actions }: DialogProps)
         aria-label={t('dialogClose')}
         onClick={onClose}
       />
-      <section className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <section
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        ref={overlayRef}
+        tabIndex={-1}
+      >
         <header className="dialog__header">
           <h2 className="dialog__title" id={titleId}>
             {title}
