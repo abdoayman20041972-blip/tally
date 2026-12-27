@@ -3,6 +3,7 @@
  * قراءة من السيرفر. الصفحة (`ClientErrorsPage`) هي اللي بتحضر الحالة، والمعرض
  * البصري بيرسم نفس المكوّن ده ببيانات وهمية.
  */
+import { useState } from 'react';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { Loading } from '../../ui/Loading';
@@ -32,6 +33,8 @@ export function ClientErrorsScreen({
   onMarkRead,
   onDeleteRead,
 }: ClientErrorsScreenProps) {
+  // «امسح المقروء» بيمسح كل المقروء مش المعروض بس، فبيتأكد الأول (مراجعة ميوز).
+  const [confirmDelete, setConfirmDelete] = useState(false);
   return (
     <div className="page">
       <section className="card">
@@ -54,9 +57,27 @@ export function ClientErrorsScreen({
               <Button onClick={onMarkRead} loading={busy}>
                 {t('ceMarkRead')}
               </Button>
-              <Button variant="danger" onClick={onDeleteRead} loading={busy}>
-                {t('ceDeleteRead')}
-              </Button>
+              {confirmDelete ? (
+                <>
+                  <Button
+                    variant="danger"
+                    loading={busy}
+                    onClick={() => {
+                      setConfirmDelete(false);
+                      onDeleteRead();
+                    }}
+                  >
+                    {t('ceDeleteConfirm')}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+                    {t('ceDeleteCancel')}
+                  </Button>
+                </>
+              ) : (
+                <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                  {t('ceDeleteRead')}
+                </Button>
+              )}
             </>
           ) : null}
         </div>
@@ -104,6 +125,12 @@ export function ClientErrorsScreen({
                     {new Date(row.created_at).toLocaleString('en-GB')}
                     {row.device_code ? ` · ${row.device_code}` : ''}
                   </span>
+                  {row.stack ? (
+                    <details className="list__details">
+                      <summary>{t('ceStack')}</summary>
+                      <pre className="list__stack">{row.stack}</pre>
+                    </details>
+                  ) : null}
                 </div>
                 {row.read_at ? (
                   <span className="chip">{t('ceRead')}</span>

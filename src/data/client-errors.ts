@@ -173,7 +173,7 @@ async function submitToServer(batch: QueuedClientError[]): Promise<SubmitResult>
  */
 /**
  * بيلف الدفعات لحد ما الطابور يفضى أو السيرفر يرد `rate_limited`.
- * بلا اللف ده، ٢٥ خطأ كانوا بياخدوا ٢٠ في أول رفعة والباقي يستنى النداء الجاي
+ * بلا اللف ده، 25 خطأ كانوا بياخدوا 20 في أول رفعة والباقي يستنى النداء الجاي
  * (دقيقة كاملة) — والخطأ اللي بعدها كان بيتحوّل لصف وحش لأن الطابور بيمسح الأقدم.
  */
 export async function flushAllClientErrors(

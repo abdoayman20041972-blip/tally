@@ -31,7 +31,7 @@ window.addEventListener('error', (event) => {
 window.addEventListener('unhandledrejection', (event) => {
   logError('promise', event.reason);
 });
-// ٧ب: ربط الـlogger بطابور الرفع — من غير السطر ده مفيش خطأ بيوصل للمالك.
+// 7ب: ربط الـlogger بطابور الرفع — من غير السطر ده مفيش خطأ بيوصل للمالك.
 startClientErrorUpload();
 
 const container = document.getElementById('root');

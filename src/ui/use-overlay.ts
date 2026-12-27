@@ -23,7 +23,7 @@ const FOCUSABLE = [
 
 export function useOverlay(open: boolean, onClose: () => void): RefObject<HTMLElement | null> {
   const layerRef = useRef<HTMLElement | null>(null);
-  // `onClose` بيتحفظ في ref: في الريبو ٣٧ موضع بيمرّر دالة inline، فلو الأثر
+  // `onClose` بيتحفظ في ref: في الريبو 37 موضع بيمرّر دالة inline، فلو الأثر
   // اتعلّق بالدالة كان أي إعادة رندر والطبقة مفتوحة بيعيد تشغيله — الفوكس
   // بيرجع لزرار الإغلاق و`openerRef` بيتكتب فوقه (مراجعة ميوز، مانع-4).
   const closeRef = useRef(onClose);
