@@ -44,8 +44,10 @@ export function CountHistory({
       ) : (
         <div className="product-list">
           {sorted.map((count, index) => {
-            const newer = sorted[index - 1];
-            const diff = newer ? count.totalValue - newer.totalValue : null;
+            // القايمة أحدث أول، فالجرد الأقدم هو اللي بعده: الفرق = ده ناقص اللي
+            // قبله زمنيًا، فالزيادة بتتعرض موجبة (مراجعة ميوز جولة 5).
+            const older = sorted[index + 1];
+            const diff = older ? count.totalValue - older.totalValue : null;
             return (
               <div className="product-row" key={count.id}>
                 <span>

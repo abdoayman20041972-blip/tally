@@ -77,8 +77,10 @@ export async function recordStockCount(
   if (total > STOCK_LIVE_VALUE_MAX) throw new Error('stock_total_overflow');
   // وقت العد بصيغة واحدة: نفس اللحظة بـ`Z` وبـ`+02:00` كانت بتدي بصمتين
   // مختلفتين، والسيرفر بيقارن النص زي ما وصل (مراجعة موحّدة، منخفضة-9).
-  const countedAt = new Date(input.countedAt).toISOString();
-  if (Number.isNaN(Date.parse(countedAt))) throw new Error('bad_counted_at');
+  // الفحص قبل `toISOString`: التاريخ الغلط بيرمي RangeError قبل ما نوصل لفحص NaN.
+  const countedMs = Date.parse(input.countedAt);
+  if (Number.isNaN(countedMs)) throw new Error('bad_counted_at');
+  const countedAt = new Date(countedMs).toISOString();
   const countId = (deps.newId ?? (() => crypto.randomUUID()))();
   const values = {
     stock_count_id: countId,

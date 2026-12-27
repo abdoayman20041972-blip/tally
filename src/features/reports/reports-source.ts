@@ -101,7 +101,9 @@ export const reportsSource: ReportsSource = {
         pendingCounts: 0,
         // «مفتوح» لليوم الجاري بس: يوم ماضي في نفس الشهر خلص ومش بيتغير.
         monthOpen: date === today,
-        staleSync: staleSyncFor(queue.lastSyncAt, date),
+        // «مزامنة قديمة» معناها آخر مزامنة قبل نهاية اليوم المطلوب؛ النهاردة
+        // نهايتها لسه ما جاتش، فالسبب هو month_open مش stale_sync (مانع 3).
+        staleSync: date < today && staleSyncFor(queue.lastSyncAt, date),
       }),
     });
   },

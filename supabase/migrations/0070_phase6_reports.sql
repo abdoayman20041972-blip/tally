@@ -1217,15 +1217,19 @@ begin
     select count(*) into v_active_products
       from public.products pr
      where pr.shop_id = p_shop and pr.active and pr.created_at <= v_counted_at;
-    -- السطور المحسوبة للـpartial هي سطور الأصناف النشطة بس: سطر صنف غير نشط
-    -- كان بيخلّي الجرد يبان كامل وهو ناقص (مراجعة موحّدة، عالية-5).
-    select count(*), coalesce(sum((l->>'value')::int), 0)
-      into v_lines_count, v_total_value
+    -- عدّاد الـpartial = سطور الأصناف النشطة بس (سطر صنف غير نشط كان بيخلّي
+    -- الجرد يبان كامل وهو ناقص — مراجعة موحّدة، عالية-5). والإجمالي بيجمع **كل**
+    -- السطور: صنف غير نشط اتعدّ بقيمة قيمته بتدخل الختامي، وإلا المكسب بيزيد
+    -- بقيمته (مراجعة ميوز جولة 5، مانع 2).
+    select count(*) into v_lines_count
       from jsonb_array_elements(p_payload->'lines') l
      where exists (
        select 1 from public.products pr
         where pr.id = (l->>'product_id')::uuid and pr.shop_id = p_shop and pr.active
      );
+    select coalesce(sum((l->>'value')::int), 0)
+      into v_total_value
+      from jsonb_array_elements(p_payload->'lines') l;
     v_total_value := v_total_value + (p_payload->>'live_value')::int;
     insert into public.stock_counts
       (id, shop_id, target_month, counted_at, live_heads, live_grams, live_value,

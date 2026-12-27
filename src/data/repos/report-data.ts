@@ -36,28 +36,29 @@ function readDb(db?: ReportReadDb): ReportReadDb {
  */
 export const CASH_FLOW_SQL = `
 SELECT business_date, kind, direction, amount FROM (
-  SELECT shop_id, business_date, 'sale_payment' AS kind, 'in' AS direction, abs(amount) AS amount
+  SELECT shop_id, business_date, created_at, 'sale_payment' AS kind, 'in' AS direction,
+         abs(amount) AS amount
     FROM sale_payments WHERE kind IN ('sale_cash', 'edit_extra')
   UNION ALL
-  SELECT shop_id, business_date, 'refund', 'out', abs(amount)
+  SELECT shop_id, business_date, created_at, 'refund', 'out', abs(amount)
     FROM sale_payments WHERE kind IN ('edit_refund', 'void_refund')
   UNION ALL
-  SELECT shop_id, business_date, 'collection', 'in', abs(amount)
+  SELECT shop_id, business_date, created_at, 'collection', 'in', abs(amount)
     FROM customer_ledger WHERE reason = 'collection'
   UNION ALL
-  SELECT shop_id, business_date, 'collection_void', 'out', abs(amount)
+  SELECT shop_id, business_date, created_at, 'collection_void', 'out', abs(amount)
     FROM customer_ledger WHERE reason = 'collection_void'
   UNION ALL
-  SELECT shop_id, business_date, 'supplier_payment', 'out', abs(amount)
+  SELECT shop_id, business_date, created_at, 'supplier_payment', 'out', abs(amount)
     FROM supplier_ledger WHERE reason = 'payment'
   UNION ALL
-  SELECT shop_id, business_date, 'supplier_payment_void', 'in', abs(amount)
+  SELECT shop_id, business_date, created_at, 'supplier_payment_void', 'in', abs(amount)
     FROM supplier_ledger WHERE reason = 'payment_void'
   UNION ALL
-  SELECT shop_id, business_date, 'expense', 'out', amount
+  SELECT shop_id, business_date, created_at, 'expense', 'out', amount
     FROM expenses
   UNION ALL
-  SELECT shop_id, date(voided_at, ?), 'expense_void', 'in', refund_amount
+  SELECT shop_id, date(voided_at, ?), created_at, 'expense_void', 'in', refund_amount
     FROM expenses WHERE voided_at IS NOT NULL AND refund_amount > 0
 )
 WHERE shop_id = ? AND business_date BETWEEN ? AND ? AND NOT ${BAD_ROW_SQL}
