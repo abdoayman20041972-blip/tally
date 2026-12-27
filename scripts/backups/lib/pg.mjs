@@ -143,6 +143,32 @@ export async function assertDumpClientMajor(session) {
   return { serverMajor, clientMajor };
 }
 
+// الفحص اللي بيحوّل «نسخة بتقرا صفر صفوف من غير ما حد ياخد باله» لفشل صريح
+// (مراجعة ميوز، 27 ديسمبر): لو backup_role مش عنده BYPASSRLS، كل جدول عليه RLS
+// لازم يكون عليه سياسة قراءة ليه. القايمة بتتطبع بالاسم.
+export async function assertBackupRoleCanReadRls(session) {
+  const bypass = (await session.query("select rolbypassrls from pg_roles where rolname = 'backup_role'"))[0]?.[0];
+  if (bypass === 't') return { bypassrls: true, tables: [] };
+  const rows = await session.query(
+    `select n.nspname, c.relname
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname in ('public', 'auth') and c.relkind in ('r', 'p')
+        and (c.relrowsecurity or c.relforcerowsecurity)
+        and not exists (
+          select 1 from pg_policies p
+           where p.schemaname = n.nspname and p.tablename = c.relname
+             and ('backup_role' = any(p.roles) or 'public' = any(p.roles)))
+      order by 1, 2`,
+  );
+  const tables = rows.map(([schema, table]) => `${schema}.${table}`);
+  if (tables.length) {
+    throw new Error(
+      `backup_role has no BYPASSRLS and no SELECT policy on ${tables.length} table(s): ${tables.join(', ')} — the backup would dump them empty. Create the role with BYPASSRLS (scripts/backups/docs/launch.md) or add a backup_role_read policy in that table's migration`,
+    );
+  }
+  return { bypassrls: false, tables };
+}
+
 export function quoteIdent(name) {
   return `"${String(name).replace(/"/g, '""')}"`;
 }

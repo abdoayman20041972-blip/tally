@@ -12,7 +12,7 @@ import { mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { loadConfig } from './lib/config.mjs';
 import { assertNoSecretInLog, log, redact, run } from './lib/exec.mjs';
-import { assertDumpClientMajor, openSnapshot } from './lib/pg.mjs';
+import { assertBackupRoleCanReadRls, assertDumpClientMajor, openSnapshot } from './lib/pg.mjs';
 import { assetName, sha256Hex } from './lib/naming.mjs';
 import {
   MANIFEST_FORMAT,
@@ -166,6 +166,10 @@ async function main() {
     // relkind: جدول عادي أو مقسّم أو matview — أي حاجة ليها بيانات في auth
     // ومش users/identities بتخرج من الأرشيف. جدول مقسّم بيطلع بـ'p'، ولو
     // القايمة اتقصرت على 'r' كان هيدخل بياناته.
+    // القراءة قبل الـdump: أي جدول عليه RLS ومش مقروء للدور = نسخة ناقصة بصمت.
+    const rls = await assertBackupRoleCanReadRls(session);
+    log(`backup: rls read check ok (bypassrls=${rls.bypassrls})`);
+
     const exclusions = await authDataExclusions(session);
     log(`backup: auth data scope: users + identities (${exclusions.length} other auth tables carry no data)`);
 
