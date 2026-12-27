@@ -349,7 +349,11 @@ begin
     if v_row.reason in ('late_arrival', 'owner_changed') or v_row.supersedes_op_id is not null then
       perform set_config('app.review_approval', 'on', true);
     end if;
-    v_reason := public.validate_operation(v_shop, v_role_for_check, v_row.kind, v_exec_payload);
+    -- `p_approved = true` زي 0071: دي مسار الموافقة، والفحص اللي بيعتمد على
+    -- `p_approved` (0048) لازم يعرف كده. من غيرها الموافقة على استلام فاتورة
+    -- كانت بترجع `device_not_sale` وتبقى rejected.
+    v_reason := public.validate_operation(
+      v_shop, v_role_for_check, v_row.kind, v_exec_payload, true);
     perform set_config('app.review_approval', '', true);
     perform set_config('app.acting_user', '', true);
 

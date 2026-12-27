@@ -68,14 +68,15 @@ export async function adjustBalance(input: {
 
 /** إلغاء تحصيل: قيد عكسي مربوط بـ`reversed_ref_id` (بند 10). */
 export async function voidCollection(input: { entryId: string; reason: string }): Promise<void> {
-  const { shopId, userId, deviceCode } = await context();
+  const { deviceCode } = await context();
+  // عقد 0076 (المرحلة 4) هو اللي بيحكم النوع ده بعد الدمج: `entry_id` مش
+  // `collection_entry_id`، ومعاه `device_code` و`depends_on`. الـspec بيبني
+  // الحمولة، فالمفاتيح هنا بأسماء القيم مش أسماء الأعمدة.
   await submitOp('void_collection', {
-    collection_entry_id: input.entryId,
+    entryId: input.entryId,
+    deviceCode,
     reason: input.reason.trim(),
-    business_date: businessDate(new Date()),
-    device_code: deviceCode,
-    shop_id: shopId,
-    user_id: userId,
+    dependsOn: [],
   });
 }
 
