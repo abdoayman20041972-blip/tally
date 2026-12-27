@@ -106,19 +106,19 @@ export function PermissionsPage() {
           {rows
             .filter((row) => !isOwnerOnlyPermission(row.action))
             .map((row) => (
-            <li className="list__row" key={row.action}>
-              <span>{t(permissionLabelKey(row.action))}</span>
-              <button
-                type="button"
-                className={`btn btn--sm ${row.allowed ? 'btn--secondary' : 'btn--ghost'}`}
-                aria-pressed={row.allowed}
-                disabled={busy === row.action}
-                onClick={() => void toggle(row)}
-              >
-                {row.allowed ? t('permissionAllowed') : t('permissionDenied')}
-              </button>
-            </li>
-          ))}
+              <li className="list__row" key={row.action}>
+                <span>{t(permissionLabelKey(row.action))}</span>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${row.allowed ? 'btn--secondary' : 'btn--ghost'}`}
+                  aria-pressed={row.allowed}
+                  disabled={busy === row.action}
+                  onClick={() => void toggle(row)}
+                >
+                  {row.allowed ? t('permissionAllowed') : t('permissionDenied')}
+                </button>
+              </li>
+            ))}
         </ul>
       </section>
 

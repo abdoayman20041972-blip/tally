@@ -131,10 +131,13 @@ drop policy if exists review_queue_select on public.review_queue;
 create policy review_queue_select on public.review_queue
   for select to authenticated
   using (
-    public.is_active_member(shop_id)
-    and (
-      "by" = auth.uid()
-      or public.is_shop_owner(shop_id)
+    -- صفوفه هو بأي حالة — بما فيها العضو المشال: قراره هو اللي بيعرفه (0029،
+    -- و`phase1_review_queue_visibility` بيثبت الحالة دي).
+    "by" = auth.uid()
+    -- وتوسيع الرؤية لعضو نشط مالك بس، بشرط العضوية صريحًا (ع-٢).
+    or (
+      public.is_active_member(shop_id)
+      and public.is_shop_owner(shop_id)
     )
   );
 

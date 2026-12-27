@@ -31,13 +31,7 @@ export interface VoidSaleDialogProps {
   canRefund: boolean;
 }
 
-export function VoidSaleDialog({
-  saleId,
-  open,
-  onClose,
-  onDone,
-  canRefund,
-}: VoidSaleDialogProps) {
+export function VoidSaleDialog({ saleId, open, onClose, onDone, canRefund }: VoidSaleDialogProps) {
   const [paid, setPaid] = useState(0);
   const [credit, setCredit] = useState(0);
   const [balance, setBalance] = useState(0);
