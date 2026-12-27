@@ -41,13 +41,22 @@ exception
     raise notice 'backup_role: BYPASSRLS needs a superuser; relying on the per-table select policy';
 end $$;
 
--- القراءة المضمونة لكل جداول public: سياسة select صريحة لـbackup_role. سياسات
--- RLS بتتحكم في أي دور غير مالك الجدول، وpg_read_all_data لوحدها مش بتتخطاها.
--- الجداول اللي بتتعمل بعد الترحيل ده محتاجة سياستها في ترحيلها (نفس النمط).
+-- القراءة المضمونة لكل جداول public **لو** BYPASSRLS ما اتظبطتش: سياسة select
+-- صريحة لـbackup_role. سياسات RLS بتتحكم في أي دور غير مالك الجدول، و
+-- pg_read_all_data لوحدها مش بتتخطاها.
+--
+-- الشرط مقصود: الدور اللي اتعمل من الداشبورد بـBYPASSRLS (الطريق الموصى به في
+-- launch.md) مش محتاج سياسات، ووجودها بيغيّر شكل سياسات الجداول اللي اختبارات
+-- pgTAP بتقيسها بالعد. فبنسيب الجداول زي ما هي في الحالة الموصى بها، وبنغطيها
+-- بالسياسات في الحالة التانية بس (دور مش سوبر يوزر ومش قادر يظبط BYPASSRLS).
 do $$
 declare
   t record;
 begin
+  if (select rolbypassrls from pg_roles where rolname = 'backup_role') then
+    raise notice 'backup_role has BYPASSRLS: no per-table policy needed';
+    return;
+  end if;
   for t in
     select c.relname
       from pg_class c
