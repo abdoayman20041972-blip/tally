@@ -29,7 +29,9 @@ async function open(query, width, height, { offline = false, fullPage = false } 
     });
   }
   const page = await context.newPage();
-  await page.goto(`${BASE}${query}`, { waitUntil: 'networkidle' });
+  // `networkidle` ما بيجييش على سيرفر التطوير: قناة HMR بتفضل مفتوحة، فالانتظار
+  // بيفضل معلّق لحد المهلة. `load` + مهلة صغيرة بيكفي إن الشاشة ترسم.
+  await page.goto(`${BASE}${query}`, { waitUntil: 'load' });
   await page.waitForTimeout(500);
   return { context, page, fullPage };
 }
@@ -57,6 +59,16 @@ for (const size of SIZES) {
     });
     await shot(`prices-${size.tag}-${theme}`, {
       query: `?screen=prices&theme=${theme}`,
+      ...size,
+    });
+    // المرحلة 5: كشف حساب المورد والمصروفات (بند 4 من مصفوفة الاختبارات).
+    await shot(`suppliers-${size.tag}-${theme}`, {
+      query: `?screen=suppliers&theme=${theme}`,
+      ...size,
+      fullPage: size.tag === '390',
+    });
+    await shot(`expenses-${size.tag}-${theme}`, {
+      query: `?screen=expenses&theme=${theme}`,
       ...size,
     });
   }

@@ -5,10 +5,20 @@ export interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   error?: string;
   onChange?: (value: string) => void;
   numeric?: boolean;
+  /** أرقام بكسور (كيلو/وزن): كيبورد بعلامة عشرية بدل الأرقام الصحيحة. */
+  decimal?: boolean;
 }
 
 /** مدخل نص/رقم (خطة 10.3): الأرقام LTR دايماً. */
-export function Field({ label, error, onChange, numeric = false, id, ...rest }: FieldProps) {
+export function Field({
+  label,
+  error,
+  onChange,
+  numeric = false,
+  decimal = false,
+  id,
+  ...rest
+}: FieldProps) {
   // useId بيدي معرّف فريد لكل حقل، فمش بيتكرر مع ليبل عربي متكرر.
   const generatedId = useId();
   const fieldId = id ?? `field-${generatedId}`;
@@ -19,7 +29,7 @@ export function Field({ label, error, onChange, numeric = false, id, ...rest }: 
         id={fieldId}
         className={`field__input ${numeric ? 'field__input--numeric' : ''}`.trim()}
         dir={numeric ? 'ltr' : undefined}
-        inputMode={numeric ? 'numeric' : undefined}
+        inputMode={decimal ? 'decimal' : numeric ? 'numeric' : undefined}
         onChange={(event: ChangeEvent<HTMLInputElement>) => onChange?.(event.target.value)}
         {...rest}
       />

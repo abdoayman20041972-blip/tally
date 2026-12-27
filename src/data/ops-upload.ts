@@ -24,7 +24,7 @@ import {
   releaseAfterDone,
 } from './op-gate';
 import { pruneOps } from './repos/op-queries';
-import { resequenceInQueue } from './ops/resequence';
+import { rejectOp } from './ops/reject';
 import { readReply, type ApplyReply } from './ops/types';
 import { recordOpFailure, settle } from './ops/settle';
 import {
@@ -61,6 +61,8 @@ export interface DrainResult {
   failed: number;
   /** عمليات اتاخدلها رقم جديد بدل الرفض. */
   resequenced: number;
+  /** عمليات مستنية الأب (شراء/مورد) ترفع الأول — مش فشل. */
+  pendingParent: number;
   remaining: number;
 }
 
@@ -105,6 +107,7 @@ export function requestDrain(deps: DrainDeps): Promise<DrainResult> {
         review: result.review + pass.review,
         failed: result.failed + pass.failed,
         resequenced: result.resequenced + pass.resequenced,
+        pendingParent: result.pendingParent + pass.pendingParent,
         remaining: pass.remaining,
       };
       passes += 1;
@@ -128,6 +131,7 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
     review: 0,
     failed: 0,
     resequenced: 0,
+    pendingParent: 0,
     remaining: 0,
   };
   // (1) قرارات المراجعة اللي نزلت من السيرفر بتتستهلك الأول: الموافقة بترجّع
@@ -221,27 +225,20 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       continue;
     }
     if (outcome === 'rejected') {
-      // تعارض رقم الفاتورة: رقم جديد ونفس العملية، بدل ما الفاتورة تتمسح محليًا.
-      if (deps.resequence && (await resequenceInQueue(deps.db, op, reason, deps.resequence))) {
-        // اللي بعدها بيستنى: الفتح لسه ما اتبعتش برقمها الجديد (جولة 11).
-        await blockAfter(saleId, op.opId);
+      const handled = await rejectOp(deps, op, reply, reason);
+      if (handled.outcome === 'pending_parent') {
+        result.pendingParent += 1;
+        continue;
+      }
+      // اللي بعدها بيستنى: الفتح لسه ما اتبعتش برقمها الجديد (جولة 11).
+      await blockAfter(saleId, op.opId);
+      if (handled.outcome === 'resequenced') {
         result.resequenced += 1;
         continue;
       }
-      // رفض `lines_diverged` بيرجّع لقطة أسطر السيرفر — بتتطبق على الجهاز.
-      const rejectedReply = (reply.data ?? {}) as ApplyReply;
-      await settle(
-        deps.db,
-        op,
-        'rejected',
-        reason,
-        rejectedReply.current ?? null,
-        rejectedReply.lines ?? null,
-      );
-      await blockAfter(saleId, op.opId);
       // عميل مرفوض: اللي بيشاور عليه بيترفض معاه، مش يترفع ويترفض نهائيًا.
       await cascadeCustomer(op);
-      recordOpFailure(op, reason || 'rejected', op.attempts);
+      recordOpFailure(op, handled.reason || 'rejected', op.attempts);
       result.rejected += 1;
       continue;
     }

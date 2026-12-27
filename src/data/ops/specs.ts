@@ -15,12 +15,14 @@ import { ADMIN_SPECS } from './specs-admin';
 import { CREATE_SPECS } from './specs-create';
 import { PHASE2_SPECS } from './specs-phase2';
 import { SALES_SPECS } from './specs-sales';
+import { PHASE5_SPECS } from './specs-phase5';
 
 export const OP_SPECS: OpSpec[] = [
   ...ADMIN_SPECS,
   ...PHASE2_SPECS,
   ...CREATE_SPECS,
   ...SALES_SPECS,
+  ...PHASE5_SPECS,
 ];
 
 const BY_KIND = new Map(OP_SPECS.map((spec) => [spec.kind, spec]));
@@ -38,6 +40,12 @@ export const GATE_TABLES = new Set(
     'sales',
     'sale_lines',
     'sale_payments',
+    // المرحلة 5: الصفوف اللي بتتكتب محليًا من البوابة، والباقي (مشتريات ودفعات
+    // ودفتر) السيرفر بيكتبه — عشان قاعدة الإشارة تفضل في مكان واحد (0062).
+    'suppliers',
+    'expense_categories',
+    'expenses',
+    'waste_logs',
     // الأجهزة بتتحول لعملية عند الترقية، ومفيش نوع في البوابة بيولّدها محليًا.
     'devices',
   ]),

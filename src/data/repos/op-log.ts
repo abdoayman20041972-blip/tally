@@ -33,6 +33,13 @@ export async function currentShopId(): Promise<string | null> {
   return row?.shop_id ?? null;
 }
 
+/** معرّف المستخدم الحالي من الجلسة — للشاشات اللي بتقارن `created_by`. */
+export async function currentUserId(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
 /** اللي بيعرض السجل: مين فاتح الشاشة، وبيشوف سجلات مين. */
 export interface LogViewer {
   userId: string;

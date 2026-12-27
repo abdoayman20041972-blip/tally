@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
 import { logError } from '../../infra/logger';
@@ -12,7 +13,13 @@ import { forceClearDevice } from '../../data/sync';
 import { LocalResetCard } from '../sync-status/LocalResetCard';
 import { rejectionText } from '../../ui/rejection-text';
 import { clearWarning } from './clear-scope';
-import { ignoreFailed, listFailed, retryFailed } from '../../data/repos/failed-uploads';
+import {
+  ignoreFailed,
+  listFailed,
+  refileUnlinkedPayment,
+  retryFailed,
+} from '../../data/repos/failed-uploads';
+import { PENDING_PARENT_REASON } from '../../data/ops/pending-parent';
 import { POC_TABLE } from '../../data/upload-errors';
 import type { FailedUpload } from '../../data/failed-uploads';
 
@@ -26,6 +33,7 @@ interface Details {
 
 /** تفاصيل حالة المزامنة — بتخلي نجاح/فشل الـPoC ظاهر مش مخمّن (خطة 7.5). */
 export function SyncDetails() {
+  const navigate = useNavigate();
   const [details, setDetails] = useState<Details>({
     connected: false,
     hasSynced: false,
@@ -39,6 +47,7 @@ export function SyncDetails() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [confirmForce, setConfirmForce] = useState(false);
+  const [refiling, setRefiling] = useState<string | null>(null);
   const [forceError, setForceError] = useState<string | null>(null);
 
   const read = useCallback(() => {
@@ -84,6 +93,28 @@ export function SyncDetails() {
       // فشل الإعادة لازم يبان للمستخدم، مش يتسجل في اللوج بس.
       logError('poc.retryUpload', error);
       setRetryError(t('failedRetryError'));
+    }
+    read();
+  }
+
+  /**
+   * دفعة مستنية شراءها أكتر من 24 ساعة (بند 2): الخطة بتطلب قرار بإيد
+   * المستخدم — دفعة غير مربوطة، أو ربط بشراء من كشف المورد.
+   */
+  async function refile(entry: FailedUpload) {
+    // ضغطة تانية أثناء التنفيذ كانت بتكتب دفعة مكررة (جولة موس، عالي-3).
+    if (refiling !== null) return;
+    setRefiling(entry.key);
+    setRetryError(null);
+    try {
+      const done = await refileUnlinkedPayment(entry.rowId);
+      if (done) ignore(entry);
+      else setRetryError(t('suppliersSaveFailed'));
+    } catch (error) {
+      logError('poc.refilePayment', error);
+      setRetryError(t('failedRetryError'));
+    } finally {
+      setRefiling(null);
     }
     read();
   }
@@ -143,8 +174,26 @@ export function SyncDetails() {
                 <span>
                   <strong>{entry.op}</strong> {entry.rowId.slice(0, 8)} —{' '}
                   {rejectionText(entry.message)}
+                  {entry.message === PENDING_PARENT_REASON ? (
+                    <span className="muted">{t('pendingParentBody')}</span>
+                  ) : null}
                 </span>
                 <span className="row">
+                  {entry.message === PENDING_PARENT_REASON ? (
+                    <>
+                      <Button
+                        variant="secondary"
+                        loading={refiling === entry.key}
+                        disabled={refiling !== null}
+                        onClick={() => void refile(entry)}
+                      >
+                        {t('pendingParentRefile')}
+                      </Button>
+                      <Button variant="ghost" onClick={() => navigate('/suppliers')}>
+                        {t('pendingParentLink')}
+                      </Button>
+                    </>
+                  ) : null}
                   {confirmIgnore === entry.key ? (
                     <>
                       <Button variant="danger" onClick={() => ignore(entry)}>

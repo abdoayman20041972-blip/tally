@@ -7,6 +7,7 @@ import { listFailedUploads, removeFailedUpload, type FailedUpload } from '../fai
 import { POC_TABLE } from '../upload-errors';
 import { markQueueDirty, type QueueDb, type QueueTx } from './pending-ops';
 import { nudgeUpload } from '../ops-nudge';
+import { submitOp } from '../write-gate';
 
 /** أسماء الأعمدة والجداول لازم تكون معرّفات بسيطة قبل ما تدخل في SQL. */
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
@@ -163,4 +164,37 @@ export async function retryFailed(
   });
 
   removeFailedUpload(entry.key);
+}
+
+/**
+ * دفعة اتعلّقت أكتر من 24 ساعة على شراء ما وصلش (بند 2): القرار الأول اللي
+ * الخطة بتطلبه — تتسجل دفعة غير مربوطة (`purchase_id = null`) بسبب في
+ * `op_log`. العملية القديمة بتفضل في `pending_ops` بحالة `rejected` كسجل،
+ * والجديدة بتاخد معرّف جديد (البوابة بتعتبر `op_id` القديم منتهي).
+ */
+export async function refileUnlinkedPayment(opId: string): Promise<boolean> {
+  const row = await getDb().getOptional<{ payload: string | null; status: string }>(
+    'SELECT payload, status FROM pending_ops WHERE op_id = ?',
+    [opId],
+  );
+  const payload = payloadOf(row?.payload ?? null);
+  // النوع والحالة بيتفحصوا هنا: أي عملية ليها أب (تعديل دين، شراء، إلغاء) كانت
+  // هتتحول لدفعة نقدية جديدة لو اتسابت من غير فحص (جولة موس، عالي-3).
+  if (payload.kind !== 'record_supplier_payment') return false;
+  if (row?.status !== 'rejected') return false;
+  const supplierId = typeof payload.supplier_id === 'string' ? payload.supplier_id : null;
+  const amount = typeof payload.amount === 'number' ? payload.amount : null;
+  const businessDate = typeof payload.business_date === 'string' ? payload.business_date : null;
+  if (!supplierId || amount === null || !businessDate) return false;
+  const note = typeof payload.note === 'string' ? payload.note : null;
+  await submitOp('record_supplier_payment', {
+    payment_id: crypto.randomUUID(),
+    supplier_id: supplierId,
+    purchase_id: null,
+    amount,
+    business_date: businessDate,
+    note,
+  });
+  nudgeUpload();
+  return true;
 }

@@ -81,7 +81,11 @@ describe('قراءة سجل العمليات', () => {
   });
 
   it('محل تاني ما بيرجّعش صفوف مش بتاعته', async () => {
-    const rows = await listOperations({ userId: 'user-a', shopId: 'shop-b', seeAll: true });
+    const rows = await listOperations({
+      userId: 'user-a',
+      shopId: 'shop-b',
+      seeAll: true,
+    });
     expect(rows).toEqual([]);
   });
 });

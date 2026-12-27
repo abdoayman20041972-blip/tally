@@ -3,6 +3,15 @@
  * كل جدول متزامن له id نصي؛ الجداول المحلية بس معلمة localOnly.
  */
 import { column, Schema, Table } from '@powersync/web';
+import {
+  expenseCategories,
+  expenses,
+  purchases,
+  supplierLedger,
+  supplierPayments,
+  suppliers,
+  wasteLogs,
+} from './schema-phase5';
 
 const shops = new Table({
   name: column.text,
@@ -31,10 +40,7 @@ const products = new Table({
   created_by: column.text,
 });
 
-/**
- * العملاء (خطة 5.2) — قراءة للعضوية النشطة (0030). `credit_limit` بالقروش،
- * و`null` معناها «بلا حد» و`0` معناها «تنبيه من أول جنيه».
- */
+/** العملاء (خطة 5.2) — `credit_limit`: null = بلا حد، 0 = تنبيه من أول جنيه. */
 const customers = new Table({
   shop_id: column.text,
   name: column.text,
@@ -46,10 +52,7 @@ const customers = new Table({
   created_by: column.text,
 });
 
-/**
- * دفتر العميل (خطة 5.2) — رصيد العميل = مجموع `amount`. قراءة للعضوية النشطة (0030)،
- * والكتابة من `record_opening_balance` وغيره في 0031.
- */
+/** دفتر العميل (خطة 5.2) — الرصيد = مجموع `amount`. */
 const customerLedger = new Table({
   shop_id: column.text,
   customer_id: column.text,
@@ -65,12 +68,8 @@ const customerLedger = new Table({
 });
 
 /**
- * سجل المراجعات (خطة 5.2) — السيرفر بس بيكتبه، والمالك بس بينزّله (0030 + قرار
- * الخطة 5). جهاز الكاشير ما بيشوفش منه صف واحد، لا في الجدول ولا في ps_untyped.
- *
- * `op_id` (nullable) بيربط المراجعة بالعملية اللي عملتها (0031). اتضاف هنا بعد
- * ما 0031 دخل، لأن `tests/unit/schema-parity.test.ts` بيرفض أي عمود محلي مش
- * موجود على السيرفر — وشاشة السجل بتقرا العمود ده.
+ * سجل المراجعات (خطة 5.2) — السيرفر بس بيكتبه، والمالك وصاحب الكيان بس بيشوفوه
+ * (0030 + 0064). `op_id` بيربط المراجعة بالعملية (0031).
  */
 const entityRevisions = new Table({
   shop_id: column.text,
@@ -88,7 +87,6 @@ const entityRevisions = new Table({
   created_at: column.text,
 });
 
-/** جدول تجربة المرحلة 0 بس (PoC) — بيتشال في المرحلة 1. */
 const pocNotes = new Table({
   shop_id: column.text,
   body: column.text,
@@ -239,12 +237,7 @@ const reviewDecisions = new Table({
   decided_by: column.text,
 });
 
-/**
- * طابور العمليات (المرحلة 2، بند 2) — **محلي بس**.
- * العملية الواحدة صف واحد هنا، وبتتبعت `apply_operation` مرة واحدة، والصفوف
- * المتزامنة اللي اتكتبت معاها هي القيمة المتفائلة بس (الـconnector بيسيبها).
- * `before_json` لقطة الصفوف قبل الكتابة، و`targets` الجداول/الصفوف اللي اتلمست.
- */
+/** طابور العمليات (المرحلة 2) — محلي بس: عملية واحدة = صف واحد. */
 const pendingOps = new Table(
   {
     op_id: column.text,
@@ -292,6 +285,13 @@ export const AppSchema = new Schema({
   cashier_permissions: cashierPermissions,
   op_log: opLog,
   review_queue: reviewQueue,
+  suppliers,
+  purchases,
+  supplier_payments: supplierPayments,
+  supplier_ledger: supplierLedger,
+  expenses,
+  expense_categories: expenseCategories,
+  waste_logs: wasteLogs,
   poc_notes: pocNotes,
   local_receipt_counter: localReceiptCounter,
   pending_ops: pendingOps,

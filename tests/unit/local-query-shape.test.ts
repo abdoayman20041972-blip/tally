@@ -30,7 +30,9 @@ import { insertOp, listQueued, type QueueDb, type QueueTx } from '../../src/data
 const SHOP = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const OTHER_SHOP = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
-const schemaSource = fs.readFileSync(path.resolve('src/data/schema.ts'), 'utf8');
+const schemaSource = ['schema.ts', 'schema-phase5.ts']
+  .map((file) => fs.readFileSync(path.resolve('src/data', file), 'utf8'))
+  .join('\n');
 
 /** جسم الأقواس المتوازية اللي بيبدأ عند `openIndex`. */
 function balanced(source: string, openIndex: number): string {

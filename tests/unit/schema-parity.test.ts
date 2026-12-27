@@ -10,7 +10,9 @@ import path from 'node:path';
  * القراءة هنا مش معتمدة على تنسيق الملفات: بنقرا الأقواس المتوازنة، وبنرتّب
  * ملفات الـmigrations، فإعادة التنسيق أو إضافة migration جديد مش بتكسر الاختبار.
  */
-const schemaSource = fs.readFileSync(path.resolve('src/data/schema.ts'), 'utf8');
+const schemaSource = ['schema.ts', 'schema-phase5.ts']
+  .map((file) => fs.readFileSync(path.resolve('src/data', file), 'utf8'))
+  .join('\n');
 const migrationsDir = path.resolve('supabase/migrations');
 const streamsPath = path.resolve('powersync/sync-streams.yaml');
 
@@ -194,8 +196,8 @@ const sql = readSqlTables();
 const streams = fs.readFileSync(streamsPath, 'utf8');
 
 describe('مطابقة المخطط المحلي للـmigrations', () => {
-  it('migrations فيها 25 جدول الخطة + poc_notes', () => {
-    expect(sql.size).toBe(29);
+  it('migrations فيها 25 جدول الخطة + poc_notes + جداول المراحل 3 و5 و7أ', () => {
+    expect(sql.size).toBe(31);
     expect(sql.has('poc_notes')).toBe(true);
     // تأكيد إن القارئ شاف الأعمدة فعلاً مش رجّع جداول فاضية.
     // 5 في 0002 + `written_while_inactive` اللي اتضاف في 0026.
