@@ -37,9 +37,10 @@
    الترحيل نفسه). لازم ده يحصل **قبل** خطوة ٤، لأن provision بيمنح صلاحيات على
    دوال 0082.
 4. **الأدوار**: `provision-backup-role.sql` بيتنفذ بدور إداري على المشروع الحي،
-   بأربع قيم من `openssl rand -hex 32` (`pw`, `ping_pw`, `ping_token`,
-   `ping_token_ps`). بيعمل باسورد الدورين وبيدخل التوكنين هاش. الأمر كامل في أول
-   الملف.
+   بخمس قيم من `openssl rand -hex 32` (`pw`, `ping_pw`, `cleanup_pw`,
+   `ping_token`, `ping_token_ps`). بيعمل باسورد التلات أدوار وبيدخل التوكنين
+   هاش. الأمر كامل في أول الملف. `cleanup_role` (٧ب، 0090) دور المسح اليومي
+   لـ`client_errors`: execute على `purge_client_errors(int)` بس.
 5. **الأسرار على ريبو `tally` العام** (Settings → Secrets and variables → Actions):
 
 | السر | إيه ده | مين بيستخدمه |
@@ -52,6 +53,7 @@
 | `ALERT_REPO` | **مش سر**، متغير في الـworkflow: `${{ github.repository }}` — الـissue بتتفتح وتتقفل على ريبو التطبيق العام، والنسخ بتتقرا من `tally-backups`. الـlabel `backup-alert` بيتعمل تلقائيًا لو مش موجود | alert + deadman |
 | `HEALTHCHECK_URL` | رابط بينج healthchecks.io (إعداد الـcheck تحت) | ping |
 | `PING_DB_URL` | اتصال `ping_role` | keepalive + deadman |
+| `CLEANUP_DB_URL` | اتصال `cleanup_role` (Session mode + sslmode=require) | cleanup |
 | `PING_TOKEN` | التوكن الخام لمصدر supabase (بيتقارن بالهاش) | keepalive |
 | `PING_TOKEN_PS` | التوكن الخام لمصدر powersync | keepalive |
 | `SUPABASE_URL` + `SUPABASE_ANON_KEY` | نداء `keepalive_ping()` | keepalive |
