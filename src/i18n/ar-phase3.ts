@@ -56,7 +56,8 @@ export const arPhase3 = {
   saleReceiptPaid: 'المدفوع',
   saleReceiptDue: 'الباقي',
   saleReceiptDone: 'تمام',
-  saleReceiptHint: 'الفاتورة اتقفلت. الإيصال ده للعميل.',
+  saleReceiptHint:
+    'الإيصال ده للعميل. الفاتورة بترفع للسيرفر في الخلفية، ولو ما اترفعتش هتلاقيها في «فشل رفعه».',
   saleReceiptNew: 'فاتورة جديدة',
   operationsPricesOpen: 'التفاصيل',
   operationsPricesTitle: 'تفاصيل دفعة الأسعار',
