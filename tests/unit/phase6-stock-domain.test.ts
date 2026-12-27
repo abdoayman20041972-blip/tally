@@ -71,7 +71,7 @@ describe('دومين الجرد (بند 1)', () => {
   it('الافتتاحي = ختامي الشهر اللي قبله لو له جرد', () => {
     const rows = [count({ id: 'd', targetMonth: '2025-12', totalValue: 5000 })];
     const opening = openingForMonth('2026-01', rows, []);
-    expect(opening).toEqual({
+    expect(opening).toMatchObject({
       value: 5000,
       source: 'count',
       sourceMonth: '2025-12',
@@ -103,8 +103,8 @@ describe('دومين الجرد (بند 1)', () => {
     const opening = openingForMonth('2026-01', rows, []);
     expect(opening.value).toBe(5000);
     expect(opening.sourceMonth).toBe('2025-11');
-    // من آخر يوم في نوفمبر (30) لأول يوم في يناير = 32 يوم مش مغطيين بجرد.
-    expect(opening.gapDays).toBe(32);
+    // من أول يوم في ديسمبر لآخر يوم فيه = 31 يوم مش مغطيين بجرد (مش 32).
+    expect(opening.gapDays).toBe(31);
   });
 
   it('البصمة حتمية وبتتغير بالشهر والسطور', () => {

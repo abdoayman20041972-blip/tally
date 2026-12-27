@@ -20,12 +20,11 @@ function readDb(db?: TotalReadDb): TotalReadDb {
   return db ?? (getDb() as unknown as TotalReadDb);
 }
 
-async function amountRows(
-  sql: string,
-  params: unknown[],
-  db?: TotalReadDb,
-): Promise<AmountRow[]> {
-  const rows = await readDb(db).getAll<{ businessDate: string; amount: number | null }>(sql, params);
+async function amountRows(sql: string, params: unknown[], db?: TotalReadDb): Promise<AmountRow[]> {
+  const rows = await readDb(db).getAll<{ businessDate: string; amount: number | null }>(
+    sql,
+    params,
+  );
   return rows.map((row) => ({
     businessDate: row.businessDate,
     amount: Number(row.amount ?? 0),

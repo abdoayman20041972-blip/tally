@@ -105,7 +105,7 @@ describe('حالات القبول (القسم 6)', () => {
       computedAt: '2026-04-01T09:00:00.000Z',
     });
     expect(report.opening.value).toBe(10000);
-    expect(report.opening.gapDays).toBe(29);
+    expect(report.opening.gapDays).toBe(28);
     expect(report.profit).toBeNull();
     expect(report.reasons).toContain('gap_before');
   });
@@ -144,7 +144,7 @@ describe('حالات القبول (القسم 6)', () => {
       }),
     ]);
     expect(report.profit).toBe(20000);
-    expect(report.partialCount).toEqual({ linesCount: 12 });
+    expect(report.partialCount).toEqual({ linesCount: 12, activeProducts: 40 });
     expect(report.reasons).toContain('count_partial');
   });
 

@@ -194,7 +194,7 @@ const sql = readSqlTables();
 const streams = fs.readFileSync(streamsPath, 'utf8');
 
 describe('مطابقة المخطط المحلي للـmigrations', () => {
-  it('migrations فيها 26 جدول الخطة + poc_notes', () => {
+  it('migrations فيها 25 جدول الخطة + poc_notes + opening_zero_acks', () => {
     expect(sql.size).toBe(27);
     expect(sql.has('poc_notes')).toBe(true);
     // تأكيد إن القارئ شاف الأعمدة فعلاً مش رجّع جداول فاضية.

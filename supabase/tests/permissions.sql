@@ -35,7 +35,8 @@ select ok(
   'RLS forced on every public table'
 );
 
--- 3. الـ25 جدول بتاعة الخطة + poc_notes + 3 جداول المرحلة 6 (0070).
+-- 3. الـ25 جدول بتاعة الخطة + poc_notes + جدول واحد جديد في 0070
+--    (`opening_zero_acks`؛ `stock_counts` و`stock_count_lines` من 0001).
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r'),

@@ -76,13 +76,7 @@ export async function readCashFlow(
     kind: string;
     direction: string;
     amount: number;
-  }>(CASH_FLOW_SQL, [
-    cairoOffsetModifier(from),
-    shopId,
-    from,
-    to,
-    ...badRowParams(shopId, today),
-  ]);
+  }>(CASH_FLOW_SQL, [cairoOffsetModifier(from), shopId, from, to, ...badRowParams(shopId, today)]);
   return rows.map((row) => ({
     businessDate: row.business_date,
     kind: row.kind as CashKind,
