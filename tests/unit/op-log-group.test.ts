@@ -59,7 +59,7 @@ describe('قراءة سجل العمليات', () => {
   });
 
   it('بيجيب الاسم من shop_members عن طريق op_log.by', async () => {
-    await listOperations({ userId: 'user-a', shopId: 'shop-a', seeAll: true, isOwner: true });
+    await listOperations({ userId: 'user-a', shopId: 'shop-a', seeAll: true });
     expect(calls).toHaveLength(1);
     const sql = calls[0]?.sql ?? '';
     expect(sql).toMatch(/from\s+op_log/i);
@@ -71,19 +71,13 @@ describe('قراءة سجل العمليات', () => {
   });
 
   it('بيفلتر بالمحل ويمرّره كأول بارامتر', async () => {
-    await listOperations({ userId: 'user-a', shopId: 'shop-a', seeAll: true, isOwner: true });
-    expect(calls[0]?.params).toEqual(['shop-a', 'user-a', 1, 1]);
+    await listOperations({ userId: 'user-a', shopId: 'shop-a', seeAll: true });
+    expect(calls[0]?.params).toEqual(['shop-a', 1, 'user-a']);
   });
 
   it('الكاشير من غير منح بيتفلتر على عملياته هو', async () => {
-    await listOperations({ userId: 'user-b', shopId: 'shop-a', seeAll: false, isOwner: false });
-    expect(calls[0]?.params).toEqual(['shop-a', 'user-b', 0, 0]);
-  });
-
-  it('الكاشير الممنوح بياخد الصفوف المشتركة بس مش صفوف المالك', async () => {
-    await listOperations({ userId: 'user-b', shopId: 'shop-a', seeAll: true, isOwner: false });
-    expect(calls[0]?.params).toEqual(['shop-a', 'user-b', 1, 0]);
-    expect(calls[0]?.sql ?? '').toMatch(/o\.scope\s*=\s*'shared'/);
+    await listOperations({ userId: 'user-b', shopId: 'shop-a', seeAll: false });
+    expect(calls[0]?.params).toEqual(['shop-a', 0, 'user-b']);
   });
 
   it('محل تاني ما بيرجّعش صفوف مش بتاعته', async () => {

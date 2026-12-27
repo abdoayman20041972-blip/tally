@@ -307,20 +307,3 @@ begin
     end loop;
   end loop;
 end $$;
-
--- ---------- (5) سجل العمليات: `scope` بيحكم مين يشوف إيه ----------
--- الخطة (بند 4، صف `op_log`): «shared بس لو can_view_all_logs، وإلا صفوفه هو».
--- سياسة 0028 كانت بتدي الكاشير الممنوح كل صفوف المحل، والمرحلة 5 بتكتب عمليات
--- الفلوس بـ`scope = 'owner'` وفيها المبالغ والأرصدة — فالمنح كان بيسرّب مبالغ
--- الموردين والمصروفات لجهاز الكاشير (جولة الفحص الخارجي، عالي-3).
-drop policy if exists op_log_select on public.op_log;
-create policy op_log_select on public.op_log
-  for select to authenticated
-  using (
-    public.is_active_member(shop_id)
-    and (
-      public.is_shop_owner(shop_id)
-      or "by" = auth.uid()
-      or (public.member_can_view_all_logs(shop_id) and scope = 'shared')
-    )
-  );

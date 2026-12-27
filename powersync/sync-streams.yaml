@@ -49,10 +49,7 @@ streams:
   op_log:
     auto_subscribe: true
     queries:
-      # `scope` بيحكم الممنوح: صفوف `shared` بس (البيع والتحصيل والهالك). عمليات
-      # الفلوس في المرحلة 5 مكتوبة `owner` وفيها المبالغ والأرصدة، فما بتنزلش
-      # جهاز كاشير حتى لو ممنوح — نفس شرط سياسة 0064 بالحرف.
-      - SELECT * FROM op_log WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ("by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL) OR (scope = 'shared' AND shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND can_view_all_logs = true AND active = true AND removed_at IS NULL)))
+      - SELECT * FROM op_log WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ("by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND can_view_all_logs = true AND active = true AND removed_at IS NULL))
 
   # المراجعة: عمليات المستخدم نفسه، أو كل عمليات المحل لو مالك.
   review_queue:
