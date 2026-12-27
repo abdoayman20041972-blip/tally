@@ -18,6 +18,14 @@ on:
   schedule:
     - cron: '30 1 * * *'
   workflow_dispatch:
+  # أي تعديل على الملف نفسه بيشغّله مرة: الـdispatch اليدوي مش متاح من فرع مش
+  # على main (GitHub بيدوّر الـworkflow في الفرع الافتراضي)، فده اللي بيثبت إنه
+  # بيشتغل فعلًا قبل الدمج بدل ما نضيف كرون وندعي.
+  push:
+    branches: ['phase7b/**', main]
+    paths:
+      - '.github/workflows/cleanup.yml'
+      - 'supabase/migrations/0090_phase7b_client_errors.sql'
 
 permissions:
   contents: read

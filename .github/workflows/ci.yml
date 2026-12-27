@@ -10,7 +10,7 @@ on:
     # فروع المراحل بالتوازي (25 ديسمبر): كل فرع مرحلة لازم يعدّي نفس البوابة
     # على دفعة عادية، مش بس لما يتفتح PR — عشان شجرة الـPR بتضم main ومعاها
     # ملفات مش بتاعت الفرع.
-    branches: [main, 'phase1/**', 'phase2/**', 'phase3/**', 'feat/**', 'phase7a/**']
+    branches: [main, 'phase1/**', 'phase2/**', 'phase3/**', 'feat/**', 'phase7a/**', 'phase7b/**']
   pull_request:
 
 jobs:
