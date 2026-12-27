@@ -88,7 +88,11 @@ select public.seed_cashier_permissions(s.id) from public.shops s;
 
 -- ملخّص سطور الفاتورة: أساس `lines_digest` في base_snapshot. بيشمل الحذف
 -- (`removed_at`) عشان شيل سطر وإرجاعه ما يبانش «مفيش تغيير».
-create or replace function public.sale_lines_digest(p_sale uuid)
+--
+-- الاسم `sale_edit_lines_digest` مش `sale_lines_digest`: المرحلة 3 عندها دالة
+-- بنفس الاسم (0047) بصيغة تانية (sha256 و`|`)، والتحقق بتاعها بيقارن بيها.
+-- الكتابة فوقها كانت بتخلي كل عملية بيع ترجع `lines_diverged` بعد الدمج.
+create or replace function public.sale_edit_lines_digest(p_sale uuid)
 returns text
 language sql
 stable
@@ -107,8 +111,8 @@ as $$
   where l.sale_id = p_sale;
 $$;
 
-revoke all on function public.sale_lines_digest(uuid) from public;
-revoke all on function public.sale_lines_digest(uuid) from anon, authenticated;
+revoke all on function public.sale_edit_lines_digest(uuid) from public;
+revoke all on function public.sale_edit_lines_digest(uuid) from anon, authenticated;
 
 -- نفس الملخّص للسطور الحيّة بس (من غير المشالة): أساس كشف «مفيش تغيير» (بند 5).
 create or replace function public.sale_open_lines_digest(p_sale uuid)
@@ -178,7 +182,7 @@ as $$
     'paid_cash', s.paid_cash,
     'on_credit', s.on_credit,
     'customer_id', s.customer_id,
-    'lines_digest', public.sale_lines_digest(s.id)
+    'lines_digest', public.sale_edit_lines_digest(s.id)
   )
   from public.sales s
   where s.id = p_sale and s.shop_id = p_shop;
@@ -953,7 +957,7 @@ begin
   ) then
     return 'bad_payload';
   end if;
-  v_digest := public.sale_lines_digest(v_sale_id);
+  v_digest := public.sale_edit_lines_digest(v_sale_id);
   if coalesce((v_base->>'rev')::int, -1) <> v_sale.rev
      or coalesce((v_base->>'total')::int, -1) <> v_sale.total
      or coalesce((v_base->>'paid_cash')::int, -1) <> v_sale.paid_cash
