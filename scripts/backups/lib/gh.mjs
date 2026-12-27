@@ -3,6 +3,9 @@
 
 const API = 'https://api.github.com';
 const UPLOADS = 'https://uploads.github.com';
+// كل نداء له سقف زمني: من غير `AbortSignal` الـjob ممكن يعلّق لحد timeout الـjob
+// (المراجعة الموحّدة، ل-10).
+const TIMEOUT_MS = 30_000;
 
 export function gh({ token, repo }) {
   if (!token) throw new Error('GITHUB_TOKEN is required');
@@ -20,6 +23,7 @@ export function gh({ token, repo }) {
         ...headers,
       },
       body: body ? (raw ? body : JSON.stringify(body)) : undefined,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const text = await res.text();
     if (!res.ok) {

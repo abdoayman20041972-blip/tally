@@ -3,7 +3,7 @@
 // لو التوكن مش متاح، بنقولها في اللوج وبنسيب الفشل الأصلي زي ما هو (مش بنخفي
 // فشل بـexit 0).
 
-import { log, redact } from './lib/exec.mjs';
+import { log, redact, registerSecret } from './lib/exec.mjs';
 import { gh } from './lib/gh.mjs';
 
 const LABEL = 'backup-alert';
@@ -22,6 +22,7 @@ async function main() {
     log('alert: no GITHUB_TOKEN/BACKUP_REPO — cannot open an issue');
     return;
   }
+  registerSecret(token);
   const client = gh({ token, repo });
   const open = (await client.listIssues({ labels: LABEL, state: 'open' })).filter((i) => !i.pull_request);
   const body = [

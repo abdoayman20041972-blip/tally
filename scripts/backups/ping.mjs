@@ -17,7 +17,7 @@ async function main() {
     return;
   }
   registerSecret(url);
-  const res = await fetch(url, { method: 'GET' });
+  const res = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(20_000) });
   const text = await res.text();
   if (!res.ok) throw new Error(`healthchecks.io responded ${res.status}: ${text.slice(0, 200)}`);
   log(`ping: healthchecks.io ok (${res.status})`);

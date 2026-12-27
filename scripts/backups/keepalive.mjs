@@ -22,6 +22,7 @@ async function pingSupabase() {
         method: 'POST',
         headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' },
         body: '{}',
+        signal: AbortSignal.timeout(20_000),
       });
       const text = await res.text();
       results.push({ ok: res.ok, status: res.status, detail: text.slice(0, 120) });
@@ -38,7 +39,7 @@ async function pingPowerSync() {
   // ما اتقفلش لعدم نشاط عميل — البند ده مسجل في DEBT.md في التطبيق.
   const url = requireEnv('POWERSYNC_URL');
   try {
-    const res = await fetch(url, { method: 'GET' });
+    const res = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(20_000) });
     // أي رد مش 2xx مش نبض: 404/500 معناها الخدمة مش شغالة، وتسجيلها ok=true
     // بيخلي النبض يعدّي على خدمة واقفة.
     return { ok: res.ok, detail: `HTTP ${res.status}` };
@@ -62,7 +63,14 @@ async function record(ok, detail) {
   log(`keepalive: recorded ${source} ok=${ok} (${detail})`);
 }
 
+const SOURCES = ['supabase', 'powersync'];
+
 async function main() {
+  // المصدر بيتفحص قبل أي شبكة: `--source غلط` كان بينفّذ نبض PowerSync الأول
+  // وبعدين يرفض (المراجعة الموحّدة، ل-10).
+  if (!SOURCES.includes(source)) {
+    throw new Error(`unknown ping source "${source}" (expected one of ${SOURCES.join(', ')})`);
+  }
   const result = source === 'supabase' ? await pingSupabase() : await pingPowerSync();
   await record(result.ok, result.detail);
   if (!result.ok) {
