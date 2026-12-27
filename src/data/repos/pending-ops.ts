@@ -207,6 +207,15 @@ export async function countPending(db: QueueTx, userId: string | null = null): P
 }
 
 /**
+ * الصفوف اللي اتكتبت قبل ما الجلسة توجد (أول تشغيل على جهاز) بتتبنّى لصاحب
+ * الجلسة الحالي. من غير كده بتفضل بلا صاحب: ما بتترفعش أبدًا، وبتعدّ في عدّاد
+ * الخروج للأبد (مراجعة ميوز جولة 12).
+ */
+export async function adoptOrphanOps(db: QueueTx, userId: string): Promise<void> {
+  await db.execute(`UPDATE pending_ops SET user_id = ? WHERE user_id IS NULL`, [userId]);
+}
+
+/**
  * تحديث حمولة العملية وهي لسه في الطابور (إعادة ترقيم الفاتورة): الحمولة
  * الجديدة بتتحفظ قبل إعادة الإرسال، فإعادة التشغيل بتكمّل بالرقم الجديد.
  */

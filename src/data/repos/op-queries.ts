@@ -5,6 +5,7 @@
  * والقراءة الأساسية هناك، والاستعلامات اللي بتجاوب أسئلة الشاشات هنا.
  */
 import { getDb } from '../db';
+import { currentUserId } from './identity';
 import {
   countQueued,
   listReviewOps,
@@ -67,10 +68,14 @@ export async function pendingOpCountOrMissing(): Promise<number> {
     // مالهاش مخرج لوحدها — بتستنى قرار، والقرار بيتحسم في `settleReviewDecisions`
     // اللي بينادي عليها التفريغ. من غير ما يتعدّ، الخروج والتصفير وملخص اليوم
     // بيشوفوا الطابور فاضي وهم مش فاضيين.
+    // عزل بالمستخدم: طابور حد تاني على نفس الجهاز ما بيحبسش خروج الحالي
+    // (مراجعة ميوز جولة 12). صفوف بلا صاحب بتتحسب لصاحب الجلسة لحد ما تتبنّى.
+    const userId = await currentUserId();
     const row = await defaultDb().getOptional<{ n: number }>(
       `SELECT count(*) AS n FROM pending_ops ` +
-        `WHERE status IN ('queued', 'review', 'failed', 'blocked')`,
-      [],
+        `WHERE status IN ('queued', 'review', 'failed', 'blocked') ` +
+        `AND (user_id = ? OR (? IS NULL AND user_id IS NULL) OR user_id IS NULL)`,
+      [userId, userId],
     );
     return row?.n ?? 0;
   } catch (error) {
