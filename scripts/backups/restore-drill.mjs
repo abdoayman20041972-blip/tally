@@ -22,7 +22,7 @@ import { query } from './lib/pg.mjs';
 import { redactDbUrl } from './lib/config.mjs';
 import { compareTarget, printComparison } from './compare.mjs';
 import { assertTargetSafe } from './lib/restore-guard.mjs';
-import { applyMigrations, emptyTables, restoreData } from './lib/restore-load.mjs';
+import { applyMigrations, emptyTables, restoreData, restoreRls, suspendRls } from './lib/restore-load.mjs';
 
 const argv = process.argv.slice(2);
 const get = (flag, fallback = null) => {
@@ -86,9 +86,24 @@ async function main() {
   });
   await applyMigrations({ targetUrl: TARGET, appRepo: APP_REPO, manifest });
   await emptyTables({ targetUrl: TARGET });
-  await restoreData({ targetUrl: TARGET, dumpPath: path.resolve(DUMP), role: RESTORE_ROLE, useReplica });
 
-  const result = await compareTarget({ manifest, targetUrl: TARGET });
+  // RLS بتتفك قبل التحميل وترجع بعد المقارنة: التحميل بيرفض على الجداول
+  // المفروض عليها RLS، والمقارنة بتقرا نفس الجداول فمحتاجة تشوف الصفوف.
+  let rls = [];
+  if (!useReplica) rls = await suspendRls(TARGET);
+  let result;
+  try {
+    await restoreData({ targetUrl: TARGET, dumpPath: path.resolve(DUMP), role: RESTORE_ROLE, useReplica });
+    result = await compareTarget({ manifest, targetUrl: TARGET });
+  } finally {
+    if (rls.length) {
+      try {
+        await restoreRls(TARGET, rls);
+      } catch (e) {
+        log(`drill: could not restore RLS (${e.message})`);
+      }
+    }
+  }
   printComparison({ manifest, ...result });
   const seconds = Math.round((Date.now() - started) / 1000);
   log(`drill: finished in ${seconds}s`);

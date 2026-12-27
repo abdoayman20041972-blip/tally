@@ -167,6 +167,40 @@ async function setUserTriggers(targetUrl, enable) {
   return done;
 }
 
+// RLS أثناء التحميل: الأرشيف فيه `SET row_security = off`، وأي جدول عليه RLS
+// مفروض بيرفض التحميل بـ`query would be affected by row-level security policy`
+// حتى لو الدور هو المالك. على مشروع Supabase الدور الإداري مش سوبر يوزر فمش
+// بيتخطاها. الـdrill بيفكّها قبل التحميل ويرجّعها بعد المقارنة (المقارنة نفسها
+// بتقرا الجداول، فلو RLS رجعت قبلها الجداول المفروض عليها بتقرا صفر صفوف).
+export async function suspendRls(targetUrl) {
+  const rows = await query(
+    targetUrl,
+    `select c.relname, c.relrowsecurity, c.relforcerowsecurity
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p') and (c.relrowsecurity or c.relforcerowsecurity)
+      order by 1`,
+    NO_SETTINGS,
+  );
+  const tables = rows.map(([name, enabled, forced]) => ({ name, enabled: enabled === 't', forced: forced === 't' }));
+  for (const t of tables) {
+    await query(targetUrl, `alter table public.${quoteIdent(t.name)} disable row level security`, NO_SETTINGS);
+  }
+  if (tables.length) log(`drill: suspended RLS on ${tables.length} public table(s) for the load`);
+  return tables;
+}
+
+export async function restoreRls(targetUrl, tables) {
+  for (const t of tables) {
+    await query(targetUrl, `alter table public.${quoteIdent(t.name)} enable row level security`, NO_SETTINGS);
+    if (t.forced) {
+      await query(targetUrl, `alter table public.${quoteIdent(t.name)} force row level security`, NO_SETTINGS);
+    }
+  }
+  if (tables.length) {
+    log(`drill: restored RLS on ${tables.length} public table(s) after the load`);
+  }
+}
+
 async function restoreWithReplica(targetUrl, dumpPath, role) {
   await pgRestore(targetUrl, dumpPath, role, ['--schema=auth'], REPLICA);
   log('drill: auth data restored (users + identities)');
