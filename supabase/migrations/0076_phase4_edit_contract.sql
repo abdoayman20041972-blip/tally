@@ -2134,6 +2134,10 @@ begin
   if p_kind = 'update_setting' and (p_payload->>'key') = 'cashier_undo_minutes' then
     return public.validate_undo_setting(p_shop, p_role, p_payload);
   end if;
+  -- أنواع المرحلة 6 (0070) لسه في نسختها، والموزّع هنا هو اللي بيوصلها.
+  if p_kind in ('record_stock_count', 'set_opening_zero_ack') then
+    return public.validate_operation_0070(p_shop, p_role, p_kind, p_payload);
+  end if;
   return public.validate_operation_0031(p_shop, p_role, p_kind, p_payload, p_approved);
 end;
 $$;
@@ -2158,6 +2162,9 @@ begin
   if p_kind = 'update_setting' and (p_payload->>'key') = 'cashier_undo_minutes' then
     return public.execute_undo_setting(p_shop, p_user, p_payload, p_op_id);
   end if;
+  if p_kind in ('record_stock_count', 'set_opening_zero_ack') then
+    return public.execute_operation_0070(p_shop, p_user, p_role, p_kind, p_payload, p_op_id);
+  end if;
   return public.execute_operation_0031(p_shop, p_user, p_role, p_kind, p_payload, p_op_id);
 end;
 $$;
@@ -2180,6 +2187,9 @@ begin
   if coalesce(payload->>'kind', '') = 'update_setting'
      and coalesce(payload->>'key', '') = 'cashier_undo_minutes' then
     return public.apply_undo_setting(payload);
+  end if;
+  if coalesce(payload->>'kind', '') in ('record_stock_count', 'set_opening_zero_ack') then
+    return public.apply_operation_0070(payload);
   end if;
   return public.apply_operation_phase4_base(payload);
 end;

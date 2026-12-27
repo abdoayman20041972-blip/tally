@@ -83,6 +83,7 @@ select is(
     'expense_categories:SELECT',
     'expenses:SELECT',
     'op_log:SELECT',
+    'opening_zero_acks:SELECT',
     'poc_notes:SELECT',
     'products:SELECT',
     'purchases:SELECT',
@@ -94,13 +95,12 @@ select is(
     'service_pings:SELECT',
     'settings:SELECT',
     'shop_members:SELECT',
+    'stock_count_lines:SELECT',
+    'stock_counts:SELECT',
     'supplier_ledger:SELECT',
     'supplier_payments:SELECT',
     'suppliers:SELECT',
-    'waste_logs:SELECT',
-    'opening_zero_acks:SELECT',
-    'stock_count_lines:SELECT',
-    'stock_counts:SELECT'
+    'waste_logs:SELECT'
   ]::text[],
   'authenticated: exactly these 29 table privileges (cash_flow view included), nothing else'
 );
@@ -204,12 +204,10 @@ select ok(
 
 -- 16. جداول التشغيل لسه مقفولة: الصلاحيات بتتفتح جدول جدول مع المرحلة.
 --     (customers خرجت في 0030 مع المرحلة ٢، وجداول البيع في 0053 مع المرحلة ٣،
---      والموردين والمشتريات والدفتر والمصروفات والهالك والفئات في 0064 مع المرحلة ٥؛
---      الباقي لسه مقفول.)
+--      والموردين والمشتريات والدفتر والمصروفات والهالك والفئات في 0064 مع المرحلة ٥،
+--      والجرد وإقرار الافتتاح في 0070 مع المرحلة ٦؛ الباقي لسه مقفول.)
 select ok(
-  not has_table_privilege('authenticated', 'public.stock_counts', 'select')
-  and not has_table_privilege('authenticated', 'public.stock_count_lines', 'select')
-  and not has_table_privilege('authenticated', 'public.applied_ops', 'select')
+  not has_table_privilege('authenticated', 'public.applied_ops', 'select')
   and not has_table_privilege('authenticated', 'public.private_tokens', 'select')
   and not has_table_privilege('authenticated', 'public.shops', 'select')
   and not has_table_privilege('authenticated', 'public.keepalive', 'select'),
@@ -269,6 +267,7 @@ select is(
     'expense_categories.expense_categories_select:SELECT:authenticated',
     'expenses.expenses_select:SELECT:authenticated',
     'op_log.op_log_select:SELECT:authenticated',
+    'opening_zero_acks.opening_zero_acks_select:SELECT:authenticated',
     'poc_notes.poc_notes_read:SELECT:authenticated',
     'poc_notes.poc_notes_update:UPDATE:authenticated',
     'poc_notes.poc_notes_write:INSERT:authenticated',
@@ -282,13 +281,12 @@ select is(
     'service_pings.service_pings_select_owner:SELECT:authenticated',
     'settings.settings_select:SELECT:authenticated',
     'shop_members.shop_members_select:SELECT:authenticated',
+    'stock_count_lines.stock_count_lines_select:SELECT:authenticated',
+    'stock_counts.stock_counts_select:SELECT:authenticated',
     'supplier_ledger.supplier_ledger_select:SELECT:authenticated',
     'supplier_payments.supplier_payments_select:SELECT:authenticated',
     'suppliers.suppliers_select:SELECT:authenticated',
-    'waste_logs.waste_logs_select:SELECT:authenticated',
-    'opening_zero_acks.opening_zero_acks_select:SELECT:authenticated',
-    'stock_count_lines.stock_count_lines_select:SELECT:authenticated',
-    'stock_counts.stock_counts_select:SELECT:authenticated'
+    'waste_logs.waste_logs_select:SELECT:authenticated'
   ]::text[],
   'public holds exactly these 30 policies, nothing else'
 );

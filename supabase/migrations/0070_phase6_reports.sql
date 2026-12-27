@@ -203,8 +203,13 @@ revoke all on function public.apply_operation_0033(jsonb) from anon, authenticat
 
 -- التحقق مصدر واحد (`validate_operation`) زي 0029/0031، والتنفيذ كذلك،
 -- و`apply_operation` نسخة 0031 + النوعين. مفيش شرط تحقق في مكان تاني.
+--
+-- أسماء النسخ هنا `_0070` عشان الدمج: 0048 خد `validate_operation` بخمس
+-- وسايب، و0076 عمل موزّع بنفس الاسم. لو 0070 ساب نسخة بأربع وسايط كان بقى
+-- فيه overload غامض وكل نداء بأربع وسايط بيرمي "is not unique". الموزّع في
+-- 0076 هو اللي بينادي النسخ دي لأنواع المرحلة 6.
 
-create or replace function public.validate_operation(
+create or replace function public.validate_operation_0070(
   p_shop uuid, p_role text, p_kind text, p_payload jsonb
 )
 returns text
@@ -842,10 +847,11 @@ begin
 end;
 $$;
 
-revoke all on function public.validate_operation(uuid, text, text, jsonb) from public;
-revoke all on function public.validate_operation(uuid, text, text, jsonb) from anon, authenticated;
+revoke all on function public.validate_operation_0070(uuid, text, text, jsonb) from public;
+revoke all on function public.validate_operation_0070(uuid, text, text, jsonb)
+  from anon, authenticated;
 
-create or replace function public.execute_operation(
+create or replace function public.execute_operation_0070(
   p_shop uuid, p_user uuid, p_role text, p_kind text, p_payload jsonb, p_op_id uuid
 )
 returns int
@@ -1327,10 +1333,12 @@ begin
 end;
 $$;
 
-revoke all on function public.execute_operation(uuid, uuid, text, text, jsonb, uuid) from public;
-revoke all on function public.execute_operation(uuid, uuid, text, text, jsonb, uuid) from anon, authenticated;
+revoke all on function public.execute_operation_0070(uuid, uuid, text, text, jsonb, uuid)
+  from public;
+revoke all on function public.execute_operation_0070(uuid, uuid, text, text, jsonb, uuid)
+  from anon, authenticated;
 
-create or replace function public.apply_operation(payload jsonb)
+create or replace function public.apply_operation_0070(payload jsonb)
 returns jsonb
 language plpgsql
 security definer
@@ -1471,7 +1479,7 @@ begin
   end if;
 
   -- نفس التحقق اللي decide_review بيستخدمه عند الموافقة (0029): مصدر واحد.
-  v_reason := public.validate_operation(v_shop, v_role, v_kind, payload);
+  v_reason := public.validate_operation_0070(v_shop, v_role, v_kind, payload);
   if v_reason is not null then
     -- صلاحية اتقفلت والكاشير أوفلاين: دي حالة محتاجة قرار المالك مش رفض نهائي
     -- (خطة 7.4 وبند 9). العملية بتروح المراجعة، والموافقة بتتنفّذ بصلاحية
@@ -1568,6 +1576,5 @@ begin
 end;
 $$;
 
-revoke all on function public.apply_operation(jsonb) from public;
-revoke all on function public.apply_operation(jsonb) from anon;
-grant execute on function public.apply_operation(jsonb) to authenticated;
+revoke all on function public.apply_operation_0070(jsonb) from public;
+revoke all on function public.apply_operation_0070(jsonb) from anon, authenticated;
