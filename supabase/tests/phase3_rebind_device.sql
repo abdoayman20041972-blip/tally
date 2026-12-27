@@ -6,7 +6,7 @@
 -- المربوط إنه يشتغل باسم عضو تاني.
 begin;
 set search_path = public, extensions;
-select plan(7);
+select plan(9);
 
 insert into public.shops (id, name) values
   ('a5555555-5555-4555-8555-555555555555', 'shop-rebind');
@@ -87,6 +87,33 @@ select is(
     where shop_id = 'a5555555-5555-4555-8555-555555555555'
       and kind = 'rebind_device' and ref_type = 'device'),
   1, 'الربط اتكتب في سجل العمليات'
+);
+
+-- 8-9. قرار المراجعة بيوصل الأجهزة لكل الأنواع (تريجر جولة 12): صف
+-- `create_customer` في المراجعة، لما المالك يوافق، لازم يطلع صف قرار للجهاز
+-- حتى لو العملية مش على فاتورة.
+insert into public.review_queue (id, shop_id, op_id, kind, payload, status)
+values (
+  'f5555555-0000-4000-8000-000000000008',
+  'a5555555-5555-4555-8555-555555555555',
+  'f5555555-0000-4000-8000-000000000009', 'create_customer',
+  '{"name":"عميل مراجعة"}'::jsonb, 'pending'
+);
+
+update public.review_queue
+set status = 'approved', decided_by = 'b5555555-0000-4000-8000-000000000031'
+where op_id = 'f5555555-0000-4000-8000-000000000009';
+
+select is(
+  (select count(*)::int from public.review_decisions
+    where op_id = 'f5555555-0000-4000-8000-000000000009'),
+  1, 'قرار الموافقة اتحفظ في review_decisions'
+);
+
+select is(
+  (select decision from public.review_decisions
+    where op_id = 'f5555555-0000-4000-8000-000000000009'),
+  'approved', 'القرار صح والمحجوز بيتفك على الأجهزة'
 );
 
 select * from finish();
