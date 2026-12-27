@@ -71,7 +71,11 @@ export function useSaleActions(input: SaleActionsInput) {
         await refreshLines(saleId);
         showUndo(line.id, line.name_snapshot);
       } catch (error) {
+        // الرفض بيرجّع الصفوف من `before_json`، والـrev المحلي بيتقدّم قبل
+        // العملية — فبنعيد القراءة عشان rev يرجع من القاعدة مش يفضل متقدّم
+        // ويعمل تعارض متكرر (مراجعة ميوز جولة 11).
         setMessage(t(errorCodeKey(error)));
+        await refreshLines(saleId);
       }
     },
     [bumpRev, nextRev, refreshLines, sale, saleId, setMessage, showUndo, source],
@@ -86,6 +90,7 @@ export function useSaleActions(input: SaleActionsInput) {
       await refreshLines(saleId);
     } catch (error) {
       setMessage(t(errorCodeKey(error)));
+      await refreshLines(saleId);
     }
   }, [bumpRev, clearUndo, nextRev, refreshLines, sale, saleId, setMessage, source, undo]);
 
@@ -99,6 +104,7 @@ export function useSaleActions(input: SaleActionsInput) {
       await refreshLines(saleId);
     } catch (error) {
       setMessage(t(errorCodeKey(error)));
+      await refreshLines(saleId);
     }
   }, [bumpRev, nextRev, noteDraft, refreshLines, sale, saleId, setMessage, source]);
 
@@ -113,6 +119,7 @@ export function useSaleActions(input: SaleActionsInput) {
         await refreshLines(saleId);
       } catch (error) {
         setMessage(t(errorCodeKey(error)));
+        await refreshLines(saleId);
       }
     },
     [bumpRev, nextRev, refreshLines, sale, saleId, setMessage, source],

@@ -76,7 +76,10 @@ export function PaymentSheet({
   // الفكة للعرض بس: اللي بيتحاسب هو المبلغ بالظبط، والمدفوع في الحمولة هو
   // `split.paid` مش الورقة اللي في إيد العميل (بند 8).
   const tendered = parseMoneyInput(tenderedText);
-  const changeDue = tendered.ok ? change(tendered.piastres, total) : 0;
+  // الفكة على المدفوع مش على الإجمالي: في الدفع الجزئي الباقي آجل، فلو
+  // حسبناها على الإجمالي الكاشير بيرجّع للعميل فلوس مش دخلت الدرج
+  // (مراجعة ميوز جولة 11).
+  const changeDue = tendered.ok ? change(tendered.piastres, split?.paid ?? total) : 0;
   const over =
     customer && split ? overLimit(customer.balance, split.onCredit, customer.creditLimit) : false;
 
