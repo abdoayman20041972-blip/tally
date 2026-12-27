@@ -34,26 +34,13 @@ import {
   resolveAppCommitForLedger,
 } from './lib/git.mjs';
 import { gh } from './lib/gh.mjs';
+import { recordRun } from './lib/run-record.mjs';
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
 const skipUpload = args.has('--skip-upload') || dryRun;
 // --skip-upload معناه مفيش نسخة اترفعت: صف success وقتها بيدّعي نسخة مش موجودة.
 const skipRecord = args.has('--no-record') || skipUpload;
-
-async function recordRun(cfg, status, tag, error, { required = true } = {}) {
-  if (skipRecord) return;
-  const err = error ? `'${String(error).replace(/'/g, "''").slice(0, 500)}'` : 'null';
-  try {
-    await query(cfg.dbUrl, `select public.record_backup_run('${status}', '${tag}', ${err})`);
-    log(`backup_runs: recorded ${status}`);
-  } catch (e) {
-    // التسجيل جزء من النسخة: لو وقع، الـjob بيفشل. صف فشل ما بيفشلش الـjob
-    // نفسه (ده اللي بيفشل أصلاً)، والاستثناء الوحيد إن القاعدة مش متاحة.
-    log(`backup_runs: could not record ${status} (${redact(e.message)})`);
-    if (required && status === 'success') throw e;
-  }
-}
 
 async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
   const dump = await readFile(dumpPath);
@@ -302,7 +289,7 @@ async function main() {
   if (dryRun) {
     log('backup: dry run — no backup_runs row written');
   } else {
-    await recordRun(cfg, 'success', name, null);
+    await recordRun(cfg, 'success', name, null, { skip: skipRecord });
   }
   assertNoSecretInLog();
   log(`backup: done ${name}`);
@@ -319,7 +306,7 @@ main().catch(async (error) => {
     const cfg = loadConfig({ needGithub: false, needAge: false });
     // اسم فشل مطابق للنمط (الدالة بترفض غيره) — مفيش ادعاء تاريخ نسخة هنا.
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-    await recordRun(cfg, 'failed', `tally-${stamp}-0000000-000000000000`, message);
+    await recordRun(cfg, 'failed', `tally-${stamp}-0000000-000000000000`, message, { skip: skipRecord });
   } catch {
     log('backup: could not record the failure row (database unreachable?)');
   }
