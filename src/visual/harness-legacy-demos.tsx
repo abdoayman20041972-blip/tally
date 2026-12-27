@@ -7,7 +7,6 @@ import { MoneyText } from '../ui/MoneyText';
 import { SupplierStatementLists } from '../features/suppliers/SupplierStatementLists';
 import { supplierBalance } from '../domain/suppliers';
 import { demoExpenses, demoLedger, demoPayments, demoPurchases } from './fake-phase5';
-import type { DayData } from '../features/sale/day-data';
 
 const noop = () => undefined;
 
@@ -74,19 +73,3 @@ export function ExpensesDemo() {
     </div>
   );
 }
-
-/** ملخص يوم للمعرض: أرقام عرض، مش نصوص واجهة. */
-export const demoDay = async (): Promise<DayData> => ({
-  date: '2026-12-25',
-  summary: {
-    salesTotal: 184500,
-    salesCount: 12,
-    cashTotal: 120000,
-    creditTotal: 64500,
-    cashReturns: 5000,
-    collections: 30000,
-    openCount: 2,
-    voidCount: 1,
-  },
-  pending: 1,
-});

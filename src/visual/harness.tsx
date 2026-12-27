@@ -37,7 +37,8 @@ import { CategoriesDemo, PaymentDemo } from './harness-sheets';
 import { LoginPage } from '../features/auth/LoginPage';
 import { HomePage } from '../features/home/HomePage';
 import { WasteDemo } from './harness-waste';
-import { demoDay, ExpensesDemo, SuppliersDemo } from './harness-legacy-demos';
+import { ExpensesDemo, SuppliersDemo } from './harness-legacy-demos';
+import { demoDay } from './harness-day-data';
 
 type Screen =
   | 'products'
