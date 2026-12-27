@@ -57,7 +57,9 @@ describe('قراءات التقارير بتستبعد الشاذ (بند 0 وق
   }
 
   it('readCashFlow: تحويل تاريخ الإلغاء بإزاحة القاهرة مش localtime', async () => {
-    const sql = await capture((db) => readCashFlow('s', '2026-01-01', '2026-01-31', '2026-02-01', db));
+    const sql = await capture((db) =>
+      readCashFlow('s', '2026-01-01', '2026-01-31', '2026-02-01', db),
+    );
     expect(sql).toContain('date(voided_at, ?)');
     // `localtime` فضل على `created_at` (يوم التسجيل على جهاز في القاهرة)، لكن
     // مش على `voided_at` — ده بيتحوّل بإزاحة القاهرة صريحة.
@@ -66,9 +68,12 @@ describe('قراءات التقارير بتستبعد الشاذ (بند 0 وق
 
   it('readRetroAdjustments: مبلغ الرد بإشارة موجبة والمبيعات بسالب', async () => {
     captured.length = 0;
-    const retro = await readRetroAdjustments('s', '2026-02-01', '2026-02-28', fakeDb([
-      { cnt: 2, sales_total: 2000, refund_total: 5000 },
-    ]));
+    const retro = await readRetroAdjustments(
+      's',
+      '2026-02-01',
+      '2026-02-28',
+      fakeDb([{ cnt: 2, sales_total: 2000, refund_total: 5000 }]),
+    );
     const sql = captured[0]?.sql ?? '';
     expect(sql).toContain('refund_amount');
     expect(sql).toContain("status = 'void'");
