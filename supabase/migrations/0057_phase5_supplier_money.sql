@@ -65,3 +65,21 @@ create unique index if not exists supplier_ledger_opening_uidx
 
 create index if not exists supplier_ledger_supplier_idx
   on public.supplier_ledger (shop_id, supplier_id);
+
+-- حارس الإلغاء المزدوج للشراء كان منطقي في الكود بس (جولة الفحص الخارجي، منخفض-1):
+-- قيد `purchase_void` واحد لكل شراء، والفهرس الجزئي ده بيخليه قاعدة في القاعدة
+-- نفسها، مش اتفاق بين دالتين.
+create unique index if not exists supplier_ledger_purchase_void_uidx
+  on public.supplier_ledger (shop_id, ref_id)
+  where reason = 'purchase_void';
+
+-- الاتجاه والإشارة ما يتناقضوش (نفس البند): الدفعة خارجة دايمًا، وأي صف رجوع
+-- (`refund` / `purchase_refund` / `supplier_refund`) داخل دايمًا. القاعدة كانت
+-- في الكود بس، فأي كتابة مستقبلية كانت تقدر تخالفها.
+alter table public.supplier_payments
+  drop constraint if exists supplier_payments_kind_direction_check;
+alter table public.supplier_payments
+  add constraint supplier_payments_kind_direction_check check (
+    (kind = 'payment' and direction = 'out')
+    or (kind <> 'payment' and direction = 'in')
+  );
