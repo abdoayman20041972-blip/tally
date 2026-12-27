@@ -114,9 +114,12 @@ begin
     v_balance_after := public.customer_balance(p_shop, v_customer);
     v_balance_after := v_balance_after + (v_credit - v_old_credit);
   else
-    v_balance_after := public.customer_balance(p_shop, v_old_customer);
-    if v_old_customer is not null then
-      v_balance_after := v_balance_after - v_old_credit;
+    -- (ل-7) العميل الغايب بياخد صفر صراحةً، مش اعتمادًا على إن
+    -- `customer_balance(shop, null)` بترجع صفر بحكم `sum` الفاضي.
+    if v_old_customer is null then
+      v_balance_after := 0;
+    else
+      v_balance_after := public.customer_balance(p_shop, v_old_customer) - v_old_credit;
     end if;
   end if;
 

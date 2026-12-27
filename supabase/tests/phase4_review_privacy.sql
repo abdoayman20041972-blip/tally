@@ -202,7 +202,8 @@ select is(
 );
 
 -- ---------- حالة البطاقة والقرار ----------
--- المالك بيوافق على صف الكاشير 1 (rename_device بحمولة سليمة).
+-- المالك بيوافق على صف الكاشير 1 (create_customer بحمولة سليمة) — ل-18: التعليق
+-- كان بيقول rename_device والاختبار على create_customer.
 select is(
   (public.decide_review('a5000000-0000-4000-8000-000000000011', 'approve', null))->>'status',
   'decided',
