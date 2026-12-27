@@ -65,8 +65,6 @@ type Screen =
   | 'home'
   | 'waste';
 
-const noop = () => undefined;
-
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine !== false);
   useEffect(() => {
