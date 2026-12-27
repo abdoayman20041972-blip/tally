@@ -3,7 +3,8 @@
  * ويمرّرها للبوابة. اتفرز من `useEditSale` عشان الملف يفضل تحت حد الـ300 سطر.
  */
 import { parseMoneyInput } from '../../domain/amount-input';
-import { settleWire, type EditLine, type Settle } from '../../domain/edit';
+import type { EditLine, Settle } from '../../domain/edit';
+import { settleWire } from '../../domain/settle';
 import { readDeviceCode } from '../../data/repos/device';
 import { submitOp } from '../../data/write-gate';
 import type { SaleBaseSnapshotWire } from '../../domain/edit';
@@ -67,8 +68,8 @@ export async function submitEdit(input: SubmitEditInput): Promise<void> {
     paidCash: input.paidCash,
     onCredit: input.onCredit,
     customerId: input.customerId,
-    settle: input.settle,
-    refundAmount,
+    settle: wire.settle,
+    refundAmount: wire.refund,
     reason: null,
     dependsOn: [],
   });

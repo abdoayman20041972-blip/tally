@@ -39,7 +39,7 @@ export function AuditFlagsPage() {
   const navigate = useNavigate();
   const permissions = usePermissions();
   // تاب «معدلة» بيقرا `entity_revisions`، والاستريم بيشحن الصفوف للمالك بس
-  // (قرار المرحلة ٢). تاب بيفضل فاضي على جهاز الكاشير أسوأ من تاب مش موجود —
+  // (قرار المرحلة 2). تاب بيفضل فاضي على جهاز الكاشير أسوأ من تاب مش موجود —
   // التفاصيل والخطوات في DEBT.md.
   const tabs = permissions.role === 'owner' ? TABS : TABS.filter((tab) => tab.id !== 'edited');
 

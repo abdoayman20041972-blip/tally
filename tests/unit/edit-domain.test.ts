@@ -8,12 +8,12 @@ import {
   lineTotal,
   linesDigest,
   settleFor,
-  settleWire,
   surplusFor,
   unionPermissions,
   type EditLine,
   type SaleState,
 } from '../../src/domain/edit';
+import { settleWire } from '../../src/domain/settle';
 
 /** حالات القسم 2 في خطة المرحلة 4 — نفس أرقام البند 1 والقسم 2 بالحرف. */
 function sale(input: {

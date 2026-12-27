@@ -11,7 +11,8 @@ import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { parseMoneyInput } from '../../domain/amount-input';
 import { rejectionText } from '../../ui/rejection-text';
-import { settleWire, surplusFor, type Settle } from '../../domain/edit';
+import { surplusFor, type Settle } from '../../domain/edit';
+import { settleWire } from '../../domain/settle';
 import { readDeviceCode } from '../../data/repos/device';
 import {
   baseSnapshotOf,
