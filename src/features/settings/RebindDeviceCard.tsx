@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Button } from '../../ui/Button';
+import { Select } from '../../ui/Select';
 import { t } from '../../i18n/ar';
 import { currentShopId } from '../../data/repos/op-log';
 import { listDevices, rebindDevice, type DeviceRow } from '../../data/repos/devices';
@@ -64,34 +65,24 @@ export function RebindDeviceCard() {
         <p className="muted">{t('deviceRebindEmpty')}</p>
       ) : (
         <div className="row">
-          <label className="field">
-            <span className="field__label">{t('deviceRebindDevice')}</span>
-            <select
-              className="field__input"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-            >
-              {devices.map((device) => (
-                <option key={device.id} value={device.code}>
-                  {device.code} — {device.name ?? ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span className="field__label">{t('deviceRebindMember')}</span>
-            <select
-              className="field__input"
-              value={memberId}
-              onChange={(event) => setMemberId(event.target.value)}
-            >
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.displayName}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label={t('deviceRebindDevice')}
+            value={code}
+            options={devices.map((device) => ({
+              value: device.code,
+              label: `${device.code} — ${device.name ?? ''}`.trim(),
+            }))}
+            onChange={setCode}
+          />
+          <Select
+            label={t('deviceRebindMember')}
+            value={memberId}
+            options={members.map((member) => ({
+              value: member.id,
+              label: member.displayName,
+            }))}
+            onChange={setMemberId}
+          />
           <Button variant="secondary" loading={busy} onClick={() => void save()}>
             {t('deviceRebindSave')}
           </Button>
