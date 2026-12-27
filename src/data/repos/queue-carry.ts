@@ -70,3 +70,53 @@ export async function restoreQueueRows(rows: QueueCarryRow[]): Promise<void> {
     }
   });
 }
+
+/**
+ * مجلة الطابور: نسخة على `localStorage` بين المسح والرجوع.
+ *
+ * الرجوع من الذاكرة وحده كان بيضيع الطابور كله لو التطبيق اتقفل في النص (مسح
+ * تم، رجوع ما تمّش). `localStorage` مش بتتمسح مع القاعدة المحلية، فبنتكتب قبل
+ * المسح ونقرا عند أول تشغيل بعده (مراجعة ميوز جولة 12).
+ *
+ * سقف الحجم: التخزين المحلي محدود (حوالي 5 ميجا)، والحمولة الواحدة 32KB. لو
+ * الطابور أكبر من السقف بنكتبش المجلة، وساعتها الرجوع من الذاكرة هو المسار
+ * الوحيد — بنقولها صريحة بدل ما نكتب نصف طابور.
+ */
+const JOURNAL_KEY = 'tally.queue_carry.v1';
+const JOURNAL_MAX_BYTES = 2_000_000;
+
+export function journalQueue(rows: QueueCarryRow[]): void {
+  try {
+    if (rows.length === 0) {
+      localStorage.removeItem(JOURNAL_KEY);
+      return;
+    }
+    const payload = JSON.stringify(rows);
+    if (payload.length > JOURNAL_MAX_BYTES) {
+      localStorage.removeItem(JOURNAL_KEY);
+      return;
+    }
+    localStorage.setItem(JOURNAL_KEY, payload);
+  } catch {
+    /* التخزين ممنوع أو اتملى: الرجوع من الذاكرة بس */
+  }
+}
+
+export function readQueueJournal(): QueueCarryRow[] {
+  try {
+    const raw = localStorage.getItem(JOURNAL_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as QueueCarryRow[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function clearQueueJournal(): void {
+  try {
+    localStorage.removeItem(JOURNAL_KEY);
+  } catch {
+    /* التخزين ممنوع */
+  }
+}
