@@ -41,8 +41,9 @@ begin
       using errcode = '22023';
   end if;
 
+  -- الحد في السيرفر مش في العميل بس: نفس left(p_detail, 500) اللي في 0081 (ل-2).
   insert into public.backup_runs (id, ran_at, status, release_tag, error)
-  values (v_id, now(), p_status, p_release_tag, p_error);
+  values (v_id, now(), p_status, p_release_tag, left(p_error, 500));
 
   return v_id;
 end $$;

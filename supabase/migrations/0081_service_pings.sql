@@ -35,8 +35,10 @@ alter table public.service_pings force row level security;
 
 -- لا صلاحية لأي دور عميل. مفيش سياسة على `private_tokens` خالص: الجدول
 -- بيتقرا من الدوال الـsecurity definer بس.
-revoke all on public.private_tokens from anon, authenticated;
-revoke all on public.service_pings from anon, authenticated;
+-- public كمان صريح: الاعتماد على إن PUBLIC مالوش صلاحية افتراضيًا مش ضمان،
+-- و0001 مش في اللقطة اللي المراجعين قروا منها (ل-2).
+revoke all on public.private_tokens from public, anon, authenticated;
+revoke all on public.service_pings from public, anon, authenticated;
 
 -- ---------- دالة مساعدة: مالك أي محل ----------
 -- مكانها هنا مش في 0082 زي ما الخطة قالت، عشان سياسة `service_pings` في نفس
@@ -88,8 +90,14 @@ begin
       using errcode = '22023';
   end if;
 
+  -- توكن فاضي بيترفض صريح: من غير الشرط ده كان بيفشل «آمنًا» بمقارنة الهاش،
+  -- لكن الرسالة كانت بتقول «توكن غلط» بدل «توكن ناقص» (ل-2).
+  if p_token is null or p_token = '' then
+    raise exception 'ping token is required' using errcode = '22023';
+  end if;
+
   -- sha256 المدمج (PG11+) — من غير ما نعتمد على مكان pgcrypto في search_path.
-  v_hash := encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  v_hash := encode(sha256(convert_to(p_token, 'UTF8')), 'hex');
 
   if not exists (
     select 1 from public.private_tokens t

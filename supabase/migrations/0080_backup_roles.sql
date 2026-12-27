@@ -66,11 +66,14 @@ grant pg_read_all_data to backup_role;
 
 -- الجداول اللي هتتعمل بعد كده: pg_read_all_data بتغطيها، والسطر ده شبكة أمان
 -- صريحة (بند ١، خطوة ٣) لو الإعداد ده اتغيّر يوم أو الجدول اتعمل بدور تاني.
-alter default privileges in schema public grant select on tables to backup_role;
+-- FOR ROLE current_user: من غيرها الأمر بيتطبق على الجداول اللي الدور المنفِّذ
+-- بيعملها بس، وأي دور تاني بينشئ جدول في public بيطلع برّه المنحة (ل-1).
+alter default privileges for role current_user in schema public grant select on tables to backup_role;
 
 -- ping_role: مفيش وصول لسكيما public غير الدوال الممنوحة له في 0081.
 revoke all on schema public from ping_role;
 -- USAGE صريح: من غيره التنفيذ شغال بـUSAGE الافتراضي بتاعة PUBLIC، وده مش
 -- ضمان. المنح هنا هو اللي بيفضل لو PUBLIC اتقفلت يوم.
 grant usage on schema public to ping_role;
+revoke all on schema public from backup_role;
 grant usage on schema public to backup_role;
