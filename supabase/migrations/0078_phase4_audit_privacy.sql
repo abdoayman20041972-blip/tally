@@ -349,11 +349,17 @@ begin
     if v_row.reason in ('late_arrival', 'owner_changed') or v_row.supersedes_op_id is not null then
       perform set_config('app.review_approval', 'on', true);
     end if;
-    -- `p_approved = true` زي 0071: دي مسار الموافقة، والفحص اللي بيعتمد على
-    -- `p_approved` (0048) لازم يعرف كده. من غيرها الموافقة على استلام فاتورة
-    -- كانت بترجع `device_not_sale` وتبقى rejected.
-    v_reason := public.validate_operation(
-      v_shop, v_role_for_check, v_row.kind, v_exec_payload, true);
+    -- الإعدادات: فحص الدور بيسبق فحص المفتاح (قاعدة 0031/0034)، و`p_approved`
+    -- بيتخطى فحوص الحالة مش فحص الصلاحية — فبنفحص الدور هنا صريح قبل النداء.
+    if v_row.kind = 'update_setting' and v_performer_role is distinct from 'owner' then
+      v_reason := 'owner_only';
+    else
+      -- `p_approved = true` زي 0071: دي مسار الموافقة، والفحص اللي بيعتمد على
+      -- `p_approved` (0048) لازم يعرف كده. من غيرها الموافقة على استلام فاتورة
+      -- كانت بترجع `device_not_sale` وتبقى rejected.
+      v_reason := public.validate_operation(
+        v_shop, v_role_for_check, v_row.kind, v_exec_payload, true);
+    end if;
     perform set_config('app.review_approval', '', true);
     perform set_config('app.acting_user', '', true);
 
