@@ -26,3 +26,4 @@
 - `0072_phase3_review_highs_apply`: سقف وقفل العضو الموقوف، وقفل تصحيح الرصيد لكل (محل، عميل).
 - `0073_phase3_review_highs_execute`: تعديل السطر ما يرجّعش المشال، و`price_overridden` بيتحدّث.
 - `0074_phase3_customer_client_id`: `create_customer` بيدرج العميل بمعرّف العملية بدل `gen_random_uuid()`، فالجهاز بيكتب الصف المتفائل بنفس المعرّف ويقدر يربط عميل جديد بفاتورة آجلة أوفلاين.
+- `0075_phase3_rebind_device`: نوع `rebind_device` للمالك (عضو نشط في نفس المحل، وسطر في `op_log`)، وموزّع `validate_operation`/`execute_operation` بيفوّض للأصل في كل نوع تاني.

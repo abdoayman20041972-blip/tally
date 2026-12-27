@@ -76,4 +76,37 @@ const updateSetting: OpSpec = {
   },
 };
 
-export const ADMIN_SPECS: OpSpec[] = [setCashierPermission, setMemberLogAccess, updateSetting];
+/**
+ * إعادة ربط جهاز بعضو (0075): الكتابة المحلية على `devices.member_id` زي
+ * السيرفر، والصف بيتحدد بكود الجهاز لأن الشاشة بتعرف الكود مش المعرّف.
+ */
+const rebindDevice: OpSpec = {
+  kind: 'rebind_device',
+  tables: ['devices'],
+  touched: () => ['member_id'],
+  payload: (values) => {
+    const code = text(values.device_code);
+    const memberId = text(values.member_id);
+    if (!code || !memberId) return null;
+    return { device_code: code, member_id: memberId };
+  },
+  targets: async (tx, values) => {
+    const row = await tx.getOptional<{ id: string }>(
+      'SELECT id FROM devices WHERE code = ? LIMIT 1',
+      [text(values.device_code)],
+    );
+    return row ? [{ table: 'devices', id: row.id }] : [];
+  },
+  apply: async (tx, values, targets) => {
+    for (const target of targets) {
+      await updateRow(tx, target.table, target.id, { member_id: text(values.member_id) });
+    }
+  },
+};
+
+export const ADMIN_SPECS: OpSpec[] = [
+  setCashierPermission,
+  setMemberLogAccess,
+  updateSetting,
+  rebindDevice,
+];

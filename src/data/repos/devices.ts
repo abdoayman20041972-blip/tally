@@ -5,6 +5,7 @@
  */
 import { getDb } from '../db';
 import { currentUserId } from './identity';
+import { submitOp } from '../write-gate';
 
 export interface DeviceRow {
   id: string;
@@ -76,4 +77,12 @@ async function deviceOpStatus(deviceId: string): Promise<string | null> {
     }
   }
   return null;
+}
+
+/**
+ * إعادة ربط جهاز بعضو تاني (0075): المالك بس، والعضو الجديد لازم يكون نشط في
+ * نفس المحل. بتشتغل حتى لو العضو القديم اتشال — دي الحالة اللي بتصلح جهازًا ميت.
+ */
+export async function rebindDevice(code: string, memberId: string): Promise<void> {
+  await submitOp('rebind_device', { device_code: code, member_id: memberId });
 }

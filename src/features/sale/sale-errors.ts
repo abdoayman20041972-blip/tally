@@ -43,6 +43,10 @@ export function errorCodeKey(error: unknown): Parameters<typeof t>[0] {
     adjust_without_opening_balance: 'saleErrAdjustNoOpening',
     adjust_requires_reason: 'saleErrAdjustReason',
     row_changed_review_again: 'saleErrRowChanged',
+    // 0075: إعادة ربط الجهاز (مالك بس).
+    device_not_found: 'deviceRebindMissing',
+    bad_device_code: 'deviceRebindBadCode',
+    owner_only: 'saleErrPermission',
   };
   return table[code] ?? 'saleErrPermission';
 }

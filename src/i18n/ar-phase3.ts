@@ -59,6 +59,17 @@ export const arPhase3 = {
   saleReceiptHint:
     'الإيصال ده للعميل. الفاتورة بترفع للسيرفر في الخلفية، ولو ما اترفعتش هتلاقيها في «فشل رفعه».',
   saleReceiptNew: 'فاتورة جديدة',
+  deviceRebindTitle: 'ربط جهاز بعضو',
+  deviceRebindHint:
+    'نقل جهاز من عضو لعضو تاني. الوردية المشتركة مش مدعومة: جهاز لكل كاشير، وده اللي بينقل الجهاز بينهم.',
+  deviceRebindDevice: 'الجهاز',
+  deviceRebindMember: 'العضو',
+  deviceRebindSave: 'اربط',
+  deviceRebindSaved: 'الربط اتحفظ، وهيترفع مع أول مزامنة.',
+  deviceRebindEmpty: 'محتاج جهاز مسجّل وكاشير نشط الأول.',
+  deviceRebindMissing: 'الجهاز مش موجود في المحل.',
+  deviceRebindBadCode: 'كود الجهاز شكله غلط (مثال: A1).',
+  deviceLockedShared: 'الجهاز ده مربوط بعضو تاني. المالك يقدر ينقله من الإعدادات ← ربط جهاز بعضو.',
   operationsPricesOpen: 'التفاصيل',
   operationsPricesTitle: 'تفاصيل دفعة الأسعار',
   operationsPricesCount: '{changed} سعر اتغير من {count} صنف',
