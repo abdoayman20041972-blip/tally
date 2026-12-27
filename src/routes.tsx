@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import { HomePage } from './features/home/HomePage';
 import { PocPage } from './features/poc/PocPage';
 import { LogsPage } from './features/logs/LogsPage';
+import { ClientErrorsPage } from './features/logs/ClientErrorsPage';
 import { NotFoundPage } from './features/home/NotFoundPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireSession } from './features/auth/RequireSession';
@@ -112,6 +113,18 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <LogsPage />
+          </RequireSession>
+        }
+      />
+      {/* أخطاء الأجهزة (المرحلة ٧ب، بند ٦): المالك بس — المسار والسياسة على
+          السيرفر (0090) الاتنين بيحرسوا القراءة. */}
+      <Route
+        path="/client-errors"
+        element={
+          <RequireSession>
+            <RequireOwner>
+              <ClientErrorsPage />
+            </RequireOwner>
           </RequireSession>
         }
       />
