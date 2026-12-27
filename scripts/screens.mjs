@@ -34,7 +34,7 @@ export const SCREENS = [
   { name: 'المراجعة', harness: 'review' },
   { name: 'سجل الأخطاء', harness: 'client-errors' },
   { name: 'الإعدادات', harness: 'backup-card' },
-  { name: 'المستخدمين والصلاحيات', harness: null },
+  { name: 'المستخدمين والصلاحيات', harness: 'permissions' },
   { name: 'الأجهزة', harness: null },
   { name: 'النسخ الاحتياطي', harness: 'backup-card' },
 ];
