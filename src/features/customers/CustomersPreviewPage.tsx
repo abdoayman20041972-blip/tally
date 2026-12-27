@@ -86,7 +86,8 @@ export function CustomersPreviewPage() {
         query=""
         sort="owed"
         status="ready"
-        canManage
+        canAdd
+        canEdit={owner}
         canSetLimit={owner}
         busyId={null}
         onQueryChange={() => undefined}

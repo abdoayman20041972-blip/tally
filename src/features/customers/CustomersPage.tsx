@@ -1,7 +1,7 @@
 /**
  * شاشة العملاء (المرحلة 2، بند 8). القراءة من القاعدة المحلية، والكتابة كلها
- * من بوابة الكتابة: إضافة/تعديل/إيقاف بـ`add_customer`، وحد الدين والرصيد
- * الافتتاحي للمالك بس — والسيرفر بيفرض نفس القاعدة (0031).
+ * من بوابة الكتابة: الإضافة بـ`add_customer`، والتعديل والإيقاف وحد الدين
+ * والرصيد الافتتاحي للمالك بس. السيرفر بيفرض نفس القاعدة (0031 و0034).
  */
 import { useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
@@ -51,7 +51,9 @@ export function CustomersPage() {
   if (permissions.status === 'loading') return <Loading rows={2} />;
   if (permissions.status === 'error') return <Navigate to="/" replace />;
 
-  const canManage = permissions.can('add_customer');
+  // الإضافة لوحدها بمفتاح الكاشير؛ التعديل والإيقاف مالك-بس على السيرفر في
+  // 0034، فالشاشة ما بتدّيش الكاشير زرار بيرجع مرفوض.
+  const canAdd = permissions.can('add_customer');
   const isOwner = permissions.role === 'owner';
 
   async function run(key: string, work: () => Promise<unknown>, done: string) {
@@ -80,7 +82,8 @@ export function CustomersPage() {
         query={query}
         sort={sort}
         status={data.status}
-        canManage={canManage}
+        canAdd={canAdd}
+        canEdit={isOwner}
         canSetLimit={isOwner}
         busyId={busyId}
         onQueryChange={setQuery}

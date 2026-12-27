@@ -1,7 +1,7 @@
 /**
  * صفوف قايمة العملاء (بند 8): الاسم والملاحظة، والرصيد «عليه/له»، وحد الدين
- * بتلات حالاته. الزراير محكومة بالصلاحية: التعديل والإيقاف بـ`add_customer`،
- * وحد الدين للمالك بس (الكاشير بيشوفه في الصف ومش بيغيّره).
+ * بتلات حالاته. التعديل والإيقاف وحد الدين للمالك بس (0034)، والكاشير بيضيف
+ * عميل جديد من زرار الإضافة فوق ومش بيعدّل صفوف.
  */
 import { Button } from '../../ui/Button';
 import { MoneyText } from '../../ui/MoneyText';
@@ -20,8 +20,8 @@ export interface CustomerListProps {
   rows: CustomerRow[];
   pending: PendingCustomer[];
   lockedIds: string[];
-  /** فيه صلاحية `add_customer`؟ (الإضافة والتعديل والإيقاف). */
-  canManage: boolean;
+  /** المالك بس: تعديل العميل وإيقافه (0034). */
+  canEdit: boolean;
   /** المالك بس بيشوف زر حد الدين. */
   canSetLimit: boolean;
   busyId: string | null;
@@ -44,7 +44,7 @@ export function CustomerList({
   rows,
   pending,
   lockedIds,
-  canManage,
+  canEdit,
   canSetLimit,
   busyId,
   onEdit,
@@ -100,7 +100,7 @@ export function CustomerList({
               </span>
             </div>
             <div className="row">
-              {canManage ? (
+              {canEdit ? (
                 <>
                   <Button
                     variant="secondary"

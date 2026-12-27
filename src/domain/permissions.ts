@@ -32,6 +32,17 @@ export const PERMISSION_KEYS = [
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 
+/**
+ * مفاتيح فضلت في الجدول لكنها مالك-بس على السيرفر (0034): شاشة الأصناف وزر حد
+ * الدين مالك-بس، و`validate_operation` بقت بترفض الأنواع دي بـ`owner_only` قبل
+ * ما تبص على المفتاح. الشاشة بتعرضهم «مالك بس» بدل ما تدّي وهم إنهم بيفتحوا.
+ */
+export const OWNER_ONLY_PERMISSIONS = ['manage_products', 'set_credit_limit'] as const;
+
+export function isOwnerOnlyPermission(action: string): boolean {
+  return (OWNER_ONLY_PERMISSIONS as readonly string[]).includes(action);
+}
+
 /** خريطة المفتاح لقيمته من القاعدة المحلية (القراءة بتحوّل 0/1 لـboolean). */
 export type PermissionMap = Record<string, boolean>;
 

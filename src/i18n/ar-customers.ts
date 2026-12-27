@@ -16,6 +16,7 @@ export const arCustomers = {
   customersLoadFailed: 'قايمة العملاء ما وصلتش.',
   customersRetry: 'حاول تاني',
   customersCashierLimitHint: 'حد الدين بيتحدد من المالك. اللي ظاهر هنا هو الحد الحالي.',
+  customersCashierEditHint: 'تعديل العميل وإيقافه للمالك. الكاشير بيضيف عميل جديد بس.',
   customersLimitLabel: 'حد الدين',
 
   customerOwes: 'عليه',
