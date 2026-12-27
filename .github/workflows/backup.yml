@@ -9,6 +9,9 @@ on:
   schedule:
     - cron: '0 2 * * *' # كل يوم ٠٢:٠٠ UTC = ٠٤:٠٠ القاهرة
     - cron: '30 5 * * 1,4' # الاثنين والخميس: نبض PowerSync
+    # المراقب كل 6 ساعات (المراجعة الموحّدة، ع-4): بكرون يومي واحد كان أقصى كشف
+    # للسكون ~48 ساعة، وهو فوق حد 36 ساعة اللي الخطة كتبته.
+    - cron: '0 */6 * * *'
   push:
     branches: [main, 'feat/**', 'phase7a/**']
     paths:
@@ -28,19 +31,28 @@ on:
         description: 'نسخة وتحقق بدون رفع وبدون صف في backup_runs'
         type: boolean
         default: false
+      ping_powersync:
+        # نبض PowerSync كان مربوط بكرون الاثنين/الخميس، فـworkflow_dispatch كان
+        # بيتخطاه دايمًا وما كانش ممكن يتجرب يدويًا (ع-4).
+        description: 'شغّل نبض PowerSync بدل نبض Supabase'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   issues: write
 
-concurrency:
-  group: backups
-  cancel-in-progress: false
-
+# القفل على مستوى الـjob مش الـworkflow (المراجعة الموحّدة، ع-4): مجموعة واحدة
+# للـworkflow كله كانت بتخلي وظيفة الـdrill تشارك النسخة اليومية نفس المجموعة،
+# فدفعة push تانية بتلغي النسخة اليومية المعلّقة. كل وظيفة ليها مجموعتها.
 jobs:
   drill:
     name: Restore drill (real dump, scratch database, zero diffs)
     if: github.event_name == 'push' || github.event_name == 'pull_request'
+    # الـdrill بيخص الفرع: دفعة جديدة بتلغي drill قديم مش مهم.
+    concurrency:
+      group: drill-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -94,6 +106,10 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'schedule' && github.event.schedule == '0 2 * * *')
+    # نسخة واحدة في اليوم: الدفعات على الريبو ما بتلغي ولا بتستنى النسخة.
+    concurrency:
+      group: backup-daily
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -131,7 +147,6 @@ jobs:
         if: failure() && !inputs.dry_run
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BACKUP_REPO: ${{ github.repository }}
           # التنبيه على الريبو اللي بيتقرا (العام)، مش على ريبو النسخ.
           ALERT_REPO: ${{ github.repository }}
         run: node scripts/backups/alert.mjs
@@ -141,6 +156,9 @@ jobs:
     # مش في التشغيل التجريبي: أول dry run مالوش نسخة سابقة، فالفحص بيفتح issue
     # على غياب حاجة لسه ما اتعملتش.
     if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !inputs.dry_run
+    concurrency:
+      group: deadman
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -164,7 +182,16 @@ jobs:
     name: Keepalive
     # النبض بيكتب صف في service_pings: في dry run مفيش أي كتابة على مستوى
     # الـworkflow، مش بس في backup.mjs.
-    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !inputs.dry_run
+    # النبض ليه كروناته هو (اليومي والاثنين/الخميس) + التشغيل اليدوي. كرون
+    # المراقبة كل 6 ساعات ما بيشغّلش النبض (كان بيبعت 6 نبضات في اليوم).
+    if: >-
+      !inputs.dry_run &&
+      ((github.event_name == 'schedule' &&
+        (github.event.schedule == '0 2 * * *' || github.event.schedule == '30 5 * * 1,4')) ||
+       github.event_name == 'workflow_dispatch')
+    concurrency:
+      group: keepalive
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -175,7 +202,9 @@ jobs:
       - name: Install psql
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Supabase ping (daily)
-        if: github.event.schedule != '30 5 * * 1,4'
+        if: >-
+          (github.event_name == 'schedule' && github.event.schedule != '30 5 * * 1,4') ||
+          (github.event_name == 'workflow_dispatch' && !inputs.ping_powersync)
         env:
           PING_DB_URL: ${{ secrets.PING_DB_URL }}
           PING_TOKEN: ${{ secrets.PING_TOKEN }}
@@ -183,7 +212,9 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: node scripts/backups/keepalive.mjs --source supabase
       - name: PowerSync ping (twice weekly)
-        if: github.event.schedule == '30 5 * * 1,4'
+        if: >-
+          (github.event_name == 'schedule' && github.event.schedule == '30 5 * * 1,4') ||
+          (github.event_name == 'workflow_dispatch' && inputs.ping_powersync)
         env:
           PING_DB_URL: ${{ secrets.PING_DB_URL }}
           # توكن مصدر powersync، مش توكن supabase: provision بيزرع لكل مصدر

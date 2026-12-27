@@ -55,8 +55,10 @@ test('deadman والـkeepalive وissue التنبيه متقفلين في ال�
   for (const name of ['deadman', 'keepalive']) {
     const block = j[name];
     assert.ok(block, `${name} مش موجود`);
-    const ifLine = block.split('\n').find((l) => /^\s{4}if:/.test(l)) ?? '';
-    assert.match(ifLine, /!inputs\.dry_run/, `${name} بيفتح على dry run`);
+    // الشرط ممكن يمتد على أكتر من سطر (`if: >-`)، فالفحص على رأس الوظيفة
+    // لحد `steps:` مش على سطر `if:` لوحده.
+    const header = block.slice(0, block.indexOf('steps:'));
+    assert.match(header, /!inputs\.dry_run/, `${name} بيفتح على dry run`);
   }
   const backup = j.backup;
   const alertIndex = backup.indexOf('Open a backup-alert issue on failure');
@@ -111,4 +113,45 @@ test('التنبيه بياخد توكن الريبو العام مش توكن �
   const alertEnv = alertStep.split('run:')[0];
   assert.match(alertEnv, /GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
   assert.doesNotMatch(alertEnv, /BACKUP_TOKEN/);
+});
+
+test('القفل على مستوى الوظيفة: الـdrill مش في نفس مجموعة النسخة اليومية', async () => {
+  const yaml = await read(workflowPath);
+  // مجموعة على مستوى الـworkflow كانت بتخلي دفعة push تلغي النسخة المعلّقة.
+  assert.doesNotMatch(yaml.split('jobs:')[0], /^concurrency:/m, 'لسه فيه قفل على مستوى الـworkflow');
+  const j = jobs(yaml);
+  assert.match(j.drill, /group: drill-\$\{\{ github\.ref \}\}/);
+  assert.match(j.backup, /group: backup-daily/);
+  assert.match(j.backup, /cancel-in-progress: false/);
+});
+
+test('المراقب كل 6 ساعات، والنسخة اليومية مربوطة بكرونها', async () => {
+  const yaml = await read(workflowPath);
+  assert.match(yaml, /cron: '0 \*\/6 \* \* \*'/, 'مفيش كرون كل 6 ساعات للمراقب');
+  assert.match(jobs(yaml).backup, /github\.event\.schedule == '0 2 \* \* \*'/);
+});
+
+test('كرون المراقبة ما بيشغّلش النبض', async () => {
+  const job = jobs(await read(workflowPath)).keepalive;
+  const cond = job.slice(0, job.indexOf('steps:'));
+  assert.match(cond, /github\.event\.schedule == '0 2 \* \* \*'/);
+  assert.match(cond, /github\.event\.schedule == '30 5 \* \* 1,4'/);
+  assert.doesNotMatch(cond, /github\.event_name == 'schedule' \|\|/);
+});
+
+test('نبض PowerSync ممكن يتجرب يدويًا من workflow_dispatch', async () => {
+  const yaml = await read(workflowPath);
+  assert.match(yaml, /ping_powersync:/, 'مفيش مدخل يدوي لنبض PowerSync');
+  const job = jobs(yaml).keepalive;
+  const step = job.slice(job.indexOf('PowerSync ping'));
+  assert.match(step.split('run:')[0], /workflow_dispatch' && inputs\.ping_powersync/);
+});
+
+test('تنبيه فشل التشغيل والـdeadman بتسميتين مختلفتين', async () => {
+  const alert = await read(path.join(root, 'scripts/backups/alert.mjs'));
+  const deadman = await read(path.join(root, 'scripts/backups/deadman.mjs'));
+  const labelOf = (src) => /const LABEL = '([^']+)'/.exec(src)?.[1];
+  assert.ok(labelOf(alert), 'مفيش LABEL في alert.mjs');
+  assert.ok(labelOf(deadman), 'مفيش LABEL في deadman.mjs');
+  assert.notEqual(labelOf(alert), labelOf(deadman), 'نفس التسمية = الـdeadman يقفل تذكرة الفشل');
 });

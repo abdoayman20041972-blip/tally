@@ -8,15 +8,20 @@ import { log, redact, registerSecret } from './lib/exec.mjs';
 import { requireEnv, optionalEnv } from './lib/config.mjs';
 import { gh } from './lib/gh.mjs';
 import { query, quoteLiteral } from './lib/pg.mjs';
+import { MIN_MANIFEST_BYTES, TAG_RE } from './lib/naming.mjs';
 
-const LABEL = 'backup-alert';
+// التسمية منفصلة عن تسمية `alert.mjs` (المراجعة الموحّدة، ع-4): الاثنان كانوا
+// بيستخدموا `backup-alert`، والـdeadman بيشتغل بالتوازي مع النسخة في نفس
+// التشغيل — فلو نسخة اليوم فشلت وفتح alert تذكرة، الـdeadman بيقرا نسخة الأمس
+// (24 ساعة < 36) ويحكم healthy ويقفل تذكرة الفشل تلقائيًا.
+const LABEL = 'backup-deadman';
 const MAX_AGE_HOURS = Number(optionalEnv('MAX_AGE_HOURS', '36'));
 const MAX_PING_AGE_HOURS = Number(optionalEnv('MAX_PING_AGE_HOURS', '50'));
 const SOURCES = ['supabase', 'powersync'];
 // PowerSync بينبض مرتين في الأسبوع (الاثنين والخميس) = فجوة ٩٦ ساعة، فحدّه
 // لازم يبقى فوقها. Supabase يومي، فحدّه ٥٠ ساعة.
 const MAX_PING_AGE = { supabase: 50, powersync: 120 };
-const TAG_RE = /^tally-\d{8}T\d{6}Z-[0-9a-f]{7}-[0-9a-f]{12}$/;
+
 
 function hasAsset(release, name, minSize = 1) {
   return release.assets.some((a) => a.name === name && a.size >= minSize);
@@ -35,7 +40,7 @@ async function latestBackupAge(client) {
       !r.draft &&
       TAG_RE.test(r.tag ?? '') &&
       hasAsset(r, `${r.tag}.dump.age`) &&
-      hasAsset(r, `${r.tag}.manifest.json`, 200) &&
+      hasAsset(r, `${r.tag}.manifest.json`, MIN_MANIFEST_BYTES) &&
       hasAsset(r, `${r.tag}.sha256`),
   );
   if (!live.length) return { ageHours: Infinity, tag: null };
@@ -44,7 +49,13 @@ async function latestBackupAge(client) {
     const m = /^tally-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(tag);
     return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
   };
-  live.sort((a, b) => stampOf(b.tag) - stampOf(a.tag));
+  // ترتيب على وقت التاج، والفاصل بين نسختين في نفس الثانية على published_at
+  // (المراجعة الموحّدة، ل-12).
+  live.sort(
+    (a, b) =>
+      stampOf(b.tag) - stampOf(a.tag) ||
+      new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime(),
+  );
   const newest = live[0];
   return { ageHours: (Date.now() - stampOf(newest.tag)) / 3_600_000, tag: newest.tag };
 }
