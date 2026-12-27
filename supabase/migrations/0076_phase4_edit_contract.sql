@@ -160,7 +160,12 @@ revoke all on function public.edit_lines_digest(uuid, jsonb) from anon, authenti
 
 -- لقطة أساس الفاتورة (بند 1): بترجع مع أي قراءة للفاتورة، والعميل بيرجّعها زي
 -- ما هي، والسيرفر بيقارنها بحالته. كل رقم فيها محسوب من صفوف السيرفر.
-create or replace function public.sale_base_snapshot(p_sale uuid)
+-- (ع-٣) المحل جزء من التوقيع. الدالة كانت بتقرا أي فاتورة بالمعرّف من غير فلتر
+-- محل، فبطاقة `stale` في محل (أ) شايلة `sale_id` بتاع محل (ب) كانت بتخلّي
+-- `reset_review_base` تقرا أرقام فاتورة المحل التاني وتخزنها في `review_queue`
+-- و`op_log` بتاع المحل الأول.
+drop function if exists public.sale_base_snapshot(uuid);
+create or replace function public.sale_base_snapshot(p_shop uuid, p_sale uuid)
 returns jsonb
 language sql
 stable
@@ -176,11 +181,11 @@ as $$
     'lines_digest', public.sale_lines_digest(s.id)
   )
   from public.sales s
-  where s.id = p_sale;
+  where s.id = p_sale and s.shop_id = p_shop;
 $$;
 
-revoke all on function public.sale_base_snapshot(uuid) from public;
-revoke all on function public.sale_base_snapshot(uuid) from anon, authenticated;
+revoke all on function public.sale_base_snapshot(uuid, uuid) from public;
+revoke all on function public.sale_base_snapshot(uuid, uuid) from anon, authenticated;
 
 -- رصيد العميل = Σ الدفتر (القسم 2): موجب = عليه، سالب = له.
 create or replace function public.customer_balance(p_shop uuid, p_customer uuid)
@@ -551,7 +556,18 @@ begin
   if v_reason_text is not null and char_length(v_reason_text) > 200 then
     return 'bad_payload';
   end if;
+  -- (ع-١) `performed_at` إلزامي وبحدود: غيابه كان بيرجّع `in_window` من
+  -- `edit_window_state`، فأي كاشير يشيل الحقل يعدّل أو يلغي فاتورة قديمة من غير
+  -- مهلة ولا مراجعة. والحدود بتمنع ساعة جهاز مقدّمة أو مرجّعة توسّع النافذة
+  -- (GLM منخفض-9، والمتكيف).
   v_performed := public.safe_timestamptz(p_payload->>'performed_at');
+  if v_performed is null then
+    return 'bad_payload';
+  end if;
+  if v_performed < now() - interval '30 days'
+     or v_performed > now() + interval '1 day' then
+    return 'bad_payload';
+  end if;
 
   -- ---------- المسامحة (بند 11): نوع مستقل، مالك بس ----------
   if p_kind = 'forgive_customer_debt' then
@@ -661,6 +677,10 @@ begin
   v_old_credit := v_sale.on_credit;
   v_old_paid := v_sale.paid_cash;
   v_anchor := coalesce(v_sale.finalized_at, v_sale.opened_at);
+  -- (ع-١) عملية حصلت قبل الفاتورة نفسها مش عملية.
+  if v_performed < v_anchor then
+    return 'bad_payload';
+  end if;
   v_device := nullif(btrim(coalesce(p_payload->>'device_code', '')), '');
 
   -- ---------- تعديل الفاتورة: الشكل والأرقام ----------
@@ -971,7 +991,11 @@ begin
     return 'settle_required';
   end if;
   if v_settle = 'refund' then
-    if not public.has_cashier_permission(p_shop, p_role, 'refund_customer_credit') then
+    -- (ع-٤) الرد النقدي للمالك بس، مش «مفتاح يقدر المالك يفتحه»: المفتاح
+    -- `refund_customer_credit` كان معرّفًا كقابل للمنح وبلا استثناء في شاشة
+    -- الصلاحيات، ففتحه خطأً كان بيمنح الكاشير رد نقدي — خلافًا لقرار «الرد للمالك
+    -- فقط» وخلافًا لـ`forgive_customer_debt` المحروسة بالدور.
+    if p_role is distinct from 'owner' then
       return 'permission_denied';
     end if;
     if v_refund <= 0 then
@@ -1049,6 +1073,7 @@ declare
   v_summary text;
   v_ledger_id uuid;
   v_new_rev int;
+  v_lock_customer uuid;
 begin
   v_today := coalesce((public.safe_timestamptz(p_payload->>'performed_at'))::date, current_date);
 
@@ -1056,8 +1081,10 @@ begin
   if p_kind = 'forgive_customer_debt' then
     v_customer := (p_payload->>'customer_id')::uuid;
     v_amount := (p_payload->>'amount')::int;
-    -- القفل على صف العميل: بيمنع مسامحة وتحصيل متزامنين (بند 11).
-    perform 1 from public.customers c where c.id = v_customer for update;
+    -- (ع-٧) نفس قفل العميل الاستشاري اللي عمليات الفاتورة بتاخده. قفل الصف
+    -- (`for update`) كان ما بيحجبش القفل الاستشاري، فمسامحة ورد نقدي متزامنين
+    -- على نفس العميل كانوا يقراوا الرصيد قبل التزام التاني.
+    perform pg_advisory_xact_lock(hashtext('customer:' || v_customer::text));
     -- إعادة الفحص بعد القفل: الرصيد اللي التحقق شافه ممكن يكون اتغير قبل القفل،
     -- ومسامحتان بنفس الرصيد كانت بتنزّل الرصيد سالب.
     if public.customer_balance(p_shop, v_customer) < v_amount then
@@ -1097,7 +1124,21 @@ begin
     v_entry_id := (p_payload->>'entry_id')::uuid;
     select * into v_entry
     from public.customer_ledger l where l.id = v_entry_id and l.shop_id = p_shop;
-    perform 1 from public.customers c where c.id = v_entry.customer_id for update;
+    perform pg_advisory_xact_lock(hashtext('customer:' || v_entry.customer_id::text));
+    -- (م-٥) إعادة الفحص بعد القفل: التحقق شاف الحالة قبل القفل، فالسباق كان
+    -- بيرمي `23505` (قيد عكس مكرر) ويتحول لمراجعة `server_error` بدل رفض نظيف
+    -- `collection_already_void`، وإلغاء تحصيل على فاتورة اتلغت بعد التحقق كان
+    -- بيكتب قيد عكس على فاتورة ملغية.
+    if exists (
+      select 1 from public.customer_ledger l where l.reversed_ref_id = v_entry.id
+    ) then
+      raise exception 'collection_already_void';
+    end if;
+    if v_entry.ref_id is not null and exists (
+      select 1 from public.sales s where s.id = v_entry.ref_id and s.status = 'void'
+    ) then
+      raise exception 'void_after_collection_conflict';
+    end if;
     v_ledger_id := gen_random_uuid();
     insert into public.customer_ledger
       (id, shop_id, customer_id, amount, reason, ref_id, reversed_ref_id, business_date, at, note,
@@ -1151,9 +1192,6 @@ begin
   v_old_paid := v_sale.paid_cash;
   v_old_credit := v_sale.on_credit;
   v_old_customer := v_sale.customer_id;
-  if v_old_customer is not null then
-    perform pg_advisory_xact_lock(hashtext('customer:' || v_old_customer::text));
-  end if;
 
   v_customer := v_sale.customer_id;
   if p_payload ? 'customer_id' then
@@ -1162,9 +1200,17 @@ begin
       else (p_payload->>'customer_id')::uuid
     end;
   end if;
-  if v_customer is not null and v_customer is distinct from v_old_customer then
-    perform pg_advisory_xact_lock(hashtext('customer:' || v_customer::text));
-  end if;
+  -- (ع-٧) قفل العميل واحد في كل المسارات (الفاتورة، التحصيل، المسامحة)، وبترتيب
+  -- المعرّف. قبل كده كان `change_customer` يقفل القديم وبعده الجديد من غير ترتيب،
+  -- فعمليتان متزامنتان بيتقفلوا بالعكس ويحصل deadlock.
+  for v_lock_customer in
+    select c from unnest(array[v_old_customer, v_customer]) as c
+    where c is not null
+    group by c
+    order by c
+  loop
+    perform pg_advisory_xact_lock(hashtext('customer:' || v_lock_customer::text));
+  end loop;
 
   v_before := jsonb_build_object(
     'sale', to_jsonb(v_sale),
@@ -1536,7 +1582,13 @@ revoke all on function public.execute_undo_setting(uuid, uuid, jsonb, uuid)
 -- أساس بطاقات الدفتر (تحصيل/مسامحة): مالهاش sale_id فـ`current` كان null
 -- والبطاقة بتتعرض بلا عميل ولا مبلغ. الأساس هنا صف الدفتر نفسه، وللمالك بس
 -- (نفس سياسة قراءة الفواتير في apply_edit_operation).
-create or replace function public.ledger_card_state(p_shop uuid, p_kind text, p_payload jsonb)
+-- (ع-٥) التحويل الرقمي محروس هنا: `apply_edit_operation` بتنادي الدالة دي خارج
+-- أي كتلة `exception`، فمعرّف مش UUID في حمولة `void_collection` أو
+-- `forgive_customer_debt` كان بيرمي `22P02` ويلغي المعاملة كلها ويخرج العملية من
+-- عقد الرفض النظيف.
+-- (ل-٣) الجسم كان مكررًا حرفيًا في `ledger_card_state` و`ledger_card_base`؛
+-- التنفيذ بقى هنا مرة واحدة والاتنين أغلفة.
+create or replace function public.ledger_card_snapshot(p_shop uuid, p_kind text, p_payload jsonb)
 returns jsonb
 language plpgsql
 stable
@@ -1546,13 +1598,19 @@ as $$
 declare
   v_row public.customer_ledger%rowtype;
   v_customer public.customers%rowtype;
+  v_id uuid;
 begin
   if p_kind = 'void_collection' then
     if (p_payload->>'entry_id') is null then
       return null;
     end if;
+    begin
+      v_id := (p_payload->>'entry_id')::uuid;
+    exception when others then
+      return null;
+    end;
     select * into v_row from public.customer_ledger l
-    where l.id = (p_payload->>'entry_id')::uuid and l.shop_id = p_shop;
+    where l.id = v_id and l.shop_id = p_shop;
     if not found then
       return null;
     end if;
@@ -1564,8 +1622,13 @@ begin
     if (p_payload->>'customer_id') is null then
       return null;
     end if;
+    begin
+      v_id := (p_payload->>'customer_id')::uuid;
+    exception when others then
+      return null;
+    end;
     select * into v_customer from public.customers c
-    where c.id = (p_payload->>'customer_id')::uuid and c.shop_id = p_shop;
+    where c.id = v_id and c.shop_id = p_shop;
     if not found then
       return null;
     end if;
@@ -1579,6 +1642,16 @@ begin
   return null;
 end;
 $$;
+revoke all on function public.ledger_card_snapshot(uuid, text, jsonb) from public;
+revoke all on function public.ledger_card_snapshot(uuid, text, jsonb) from anon, authenticated;
+
+create or replace function public.ledger_card_state(p_shop uuid, p_kind text, p_payload jsonb)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$ select public.ledger_card_snapshot(p_shop, p_kind, p_payload) $$;
 revoke all on function public.ledger_card_state(uuid, text, jsonb) from public;
 revoke all on function public.ledger_card_state(uuid, text, jsonb) from anon, authenticated;
 
@@ -1589,47 +1662,11 @@ revoke all on function public.ledger_card_state(uuid, text, jsonb) from anon, au
 -- `ledger_card_state`، والدالة دي ممنوعة على anon/authenticated.
 create or replace function public.ledger_card_base(p_shop uuid, p_kind text, p_payload jsonb)
 returns jsonb
-language plpgsql
+language sql
 stable
 security definer
 set search_path = public, pg_temp
-as $$
-declare
-  v_row public.customer_ledger%rowtype;
-  v_customer public.customers%rowtype;
-begin
-  if p_kind = 'void_collection' then
-    if (p_payload->>'entry_id') is null then
-      return null;
-    end if;
-    select * into v_row from public.customer_ledger l
-    where l.id = (p_payload->>'entry_id')::uuid and l.shop_id = p_shop;
-    if not found then
-      return null;
-    end if;
-    return jsonb_build_object(
-      'tables', jsonb_build_object('customer_ledger', jsonb_build_array(to_jsonb(v_row)))
-    );
-  end if;
-  if p_kind = 'forgive_customer_debt' then
-    if (p_payload->>'customer_id') is null then
-      return null;
-    end if;
-    select * into v_customer from public.customers c
-    where c.id = (p_payload->>'customer_id')::uuid and c.shop_id = p_shop;
-    if not found then
-      return null;
-    end if;
-    return jsonb_build_object(
-      'tables', jsonb_build_object(
-        'customers',
-        jsonb_build_array(jsonb_build_object('id', v_customer.id, 'name', v_customer.name))
-      )
-    );
-  end if;
-  return null;
-end;
-$$;
+as $$ select public.ledger_card_snapshot(p_shop, p_kind, p_payload) $$;
 revoke all on function public.ledger_card_base(uuid, text, jsonb) from public;
 revoke all on function public.ledger_card_base(uuid, text, jsonb) from anon, authenticated;
 
@@ -1870,7 +1907,8 @@ begin
         'status', 'review', 'reason', sqlerrm, 'op_id', v_op_id, 'current', v_current
       );
     end if;
-    if sqlerrm in ('forgive_exceeds_balance', 'refund_exceeds_surplus') then
+    if sqlerrm in ('forgive_exceeds_balance', 'refund_exceeds_surplus',
+                   'collection_already_void', 'void_after_collection_conflict') then
       perform public.mark_rejected(v_shop, v_user, v_op_id, v_kind, sqlerrm,
                                   public.operation_reason_scope(sqlerrm));
       return jsonb_build_object(
@@ -1878,7 +1916,11 @@ begin
       );
     end if;
     perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, v_current, sqlerrm);
-    return jsonb_build_object('status', 'review', 'reason', 'server_error', 'op_id', v_op_id);
+    -- (ل-٤) `current` كان بيسقط من رد الخطأ، فالجهاز ما كانش يعرف يرجع الصفوف
+    -- لقيمتها الحقيقية بعد ما العملية راحت المراجعة.
+    return jsonb_build_object(
+      'status', 'review', 'reason', 'server_error', 'op_id', v_op_id, 'current', v_current
+    );
   end;
 
   return jsonb_build_object(
@@ -1888,7 +1930,7 @@ begin
     'rev', case when v_sale_id is null then null
                 else (select s.rev from public.sales s where s.id = v_sale_id) end,
     'base_snapshot', case when v_sale_id is null then null
-                          else public.sale_base_snapshot(v_sale_id) end
+                          else public.sale_base_snapshot(v_shop, v_sale_id) end
   );
 end;
 $$;

@@ -15,7 +15,11 @@ returns jsonb
 language sql
 security definer
 set search_path = public, pg_temp
-as $$ select public.sale_base_snapshot(p_sale) $$;
+as $$
+  select public.sale_base_snapshot(
+    (select s.shop_id from public.sales s where s.id = p_sale), p_sale
+  )
+$$;
 grant execute on function public.test_sale_base(uuid) to authenticated;
 
 insert into public.shops (id, name) values

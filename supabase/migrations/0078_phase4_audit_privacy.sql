@@ -118,13 +118,24 @@ create policy op_log_select on public.op_log
   );
 
 -- طابور المراجعة: صفوفه هو (بأي حالة، عشان العضو المشال يعرف القرار — 0029)،
--- أو من عنده رؤية سجلات الكاشيرين.
+-- أو المالك.
+--
+-- (ع-٢) شرط `is_active_member` صريح زي `op_log_select` و`entity_revisions_select`:
+-- السياسة كانت بتتحقق من `"by" = auth.uid()` أو الدالة المساعدة من غير شرط
+-- العضوية، فالدفاع المتعمّق كان معتمد على الدالة لوحدها.
+-- (م-٦) و`can_view_all_logs` ما بقتش توسّع الرؤية هنا: مصفوفة بند ٩ بتنص إن
+-- الكاشير الممنوح يرى «صفوفه» في `review_queue`، والسياسة كانت بتسمح له يقرا
+-- بطاقات كل الكاشيرين وحمولاتها. رؤية السجلات (`op_log`) حاجة، وقراءة حمولات
+-- عمليات الزمايل حاجة تانية.
 drop policy if exists review_queue_select on public.review_queue;
 create policy review_queue_select on public.review_queue
   for select to authenticated
   using (
-    "by" = auth.uid()
-    or public.member_can_view_all_logs(shop_id)
+    public.is_active_member(shop_id)
+    and (
+      "by" = auth.uid()
+      or public.is_shop_owner(shop_id)
+    )
   );
 
 -- ---------- (5) كتابة المراجعة بتحمل العمودين ----------
@@ -283,7 +294,7 @@ begin
       end;
       if v_sale_id is not null then
         v_base := v_row.payload->'base_snapshot';
-        v_now_base := public.sale_base_snapshot(v_sale_id);
+        v_now_base := public.sale_base_snapshot(v_shop, v_sale_id);
         -- اللقطة جاية من العميل، فالتحويل الرقمي بيتفحص قبل أي مقارنة: لقطة
         -- rev:"abc" كانت بترمي استثناء خام وتسيب البطاقة مفتوحة (مراجعة ميوز،
         -- جولة 3 عالي-7).
@@ -515,7 +526,7 @@ begin
       return jsonb_build_object('status', 'rejected', 'reason', 'bad_payload');
     end if;
 
-    v_base := public.sale_base_snapshot(v_sale_id);
+    v_base := public.sale_base_snapshot(v_shop, v_sale_id);
     if v_base is null then
       return jsonb_build_object('status', 'rejected', 'reason', 'sale_not_found');
     end if;
