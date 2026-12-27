@@ -86,7 +86,10 @@ const updateSupplier: OpSpec = {
   apply: async (tx, values, targets) => {
     const columns: Record<string, unknown> = {};
     for (const key of ['name', 'phone', 'note']) {
-      if (values[key] !== undefined && values[key] !== null) columns[key] = values[key];
+      // `null` = سيب القيمة زي ما هي، و`''` = امسحها (عقد 0058/0059). القيمة
+      // الفاضية كانت بتتخطى هنا، فالمسح ما كانش بيبان محليًا قبل المزامنة.
+      if (values[key] === undefined || values[key] === null) continue;
+      columns[key] = values[key] === '' ? null : values[key];
     }
     for (const target of targets) await updateRow(tx, target.table, target.id, columns);
   },

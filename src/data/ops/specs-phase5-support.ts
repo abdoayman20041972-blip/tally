@@ -18,11 +18,15 @@ export function optionalNote(value: unknown): boolean {
   return value === null || value === undefined || noteOk(value);
 }
 
-/** هاتف: `null` مسموحة، وغير كده 3..32 بالشكل المسموح. */
+/**
+ * هاتف: `null` = سيب القيمة زي ما هي، `''` = امسحها، وغير كده 3..32 بالشكل
+ * المسموح. نفس تلات الحالات في `is_valid_phone_text` على السيرفر (0059).
+ */
 export function optionalPhone(value: unknown): boolean {
   if (value === null || value === undefined) return true;
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
+  if (trimmed === '') return true;
   return trimmed.length >= PHONE_MIN && trimmed.length <= PHONE_MAX && PHONE_SHAPE.test(trimmed);
 }
 

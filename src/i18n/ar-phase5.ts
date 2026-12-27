@@ -202,4 +202,23 @@ export const arPhase5 = {
   rejectSupplierInactive: 'المورد موقوف — ما ينفعش يتسجل عليه شراء جديد.',
   rejectNotReversible: 'ده صف رجوع مش دفعة — ما ينفعش يتعدل أو يتلغى.',
   rejectOverCorrection: 'مجموع التصحيحات أكبر من كمية الهالك الأصلية.',
+  rejectProductInactive: 'الصنف موقوف — ما ينفعش يتسجل عليه هالك جديد.',
+
+  // جولة الفحص الخارجي (ديسمبر 2026)
+  ledgerReasonPurchaseRefund: 'رجوع نقدي من شراء',
+  ledgerReasonPaymentVoid: 'قيد مقابل لإلغاء دفعة',
+  suppliersSaveFailed: 'التغيير ما اتحفظش. جرّب تاني.',
+  suppliersPendingUploadLabel: 'عمليات مستنية الرفع',
+  purchaseRefundAmount: 'المبلغ الراجع نقدًا (اختياري)',
+  purchaseRefundAmountHint: 'سيبه فاضي والرجوع بيتحسب بالكامل من صافي المدفوع.',
+  purchasePaidTooBigHint: 'المدفوع أكبر من الإجمالي — الفرق هيتسجل رصيد لينا عند المورد.',
+  voidPurchaseNoCash: 'الشراء ده ما اتدفعش عليه نقد، فمفيش رجوع كاش.',
+  expenseVoidReasonRequired: 'السبب مطلوب — كشف الشهر بيعتمد عليه.',
+  pendingParentTitle: 'دفعة مستنية شراءها',
+  pendingParentBody:
+    'الدفعة دي اترفعت قبل الشراء اللي بتربطه بأكتر من ٢٤ ساعة. اختار: سجّلها دفعة غير مربوطة، أو اربطها بشراء من كشف المورد.',
+  pendingParentRefile: 'سجّلها دفعة غير مربوطة',
+  pendingParentLink: 'افتح كشف المورد',
+  wastePendingLabel: 'عمليات هالك مستنية الرفع',
+  wasteQtyKgHint: 'الكمية بالكيلو — بتتخزن بالجرام.',
 } as const;

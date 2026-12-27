@@ -35,3 +35,22 @@ export function isBusinessDate(value: string): boolean {
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return day <= daysInMonth;
 }
+
+/**
+ * تاريخ اليوم بتوقيت الجهاز (`YYYY-MM-DD`).
+ *
+ * `new Date().toISOString().slice(0, 10)` بيحسب بـUTC، فبين منتصف الليل و02:00
+ * بتوقيت القاهرة بيرجّع يوم أمس — والفلوس كانت بتتسجل في اليوم الغلط
+ * (جولة الفحص الخارجي، متوسط-12).
+ */
+export function todayLocal(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/** الشهر الحالي بتوقيت الجهاز (`YYYY-MM`) — نفس سبب `todayLocal`. */
+export function currentMonthLocal(now: Date = new Date()): string {
+  return todayLocal(now).slice(0, 7);
+}
