@@ -55,21 +55,58 @@ export function gh({ token, repo }) {
           name: a.name,
           size: a.size,
           url: a.url,
+          label: a.label ?? null,
           digest: a.digest ?? null,
         })),
       }));
     },
 
-    async createRelease({ tag, name, body, targetCommitish }) {
+    async createRelease({ tag, name, body, draft = false, targetCommitish }) {
       return call(`${API}/repos/${repo}/releases`, {
         method: 'POST',
         body: {
           tag_name: tag,
           name: name ?? tag,
           body: body ?? '',
-          draft: false,
+          draft,
           prerelease: false,
           ...(targetCommitish ? { target_commitish: targetCommitish } : {}),
+        },
+      });
+    },
+
+    // النشر بعد رفع الأصول التلاتة (م-2): المسودة ما بتظهرش في القائمة العادية
+    // ولا بتاخد خانة في التقليم.
+    async publishRelease(id) {
+      return call(`${API}/repos/${repo}/releases/${id}`, { method: 'PATCH', body: { draft: false } });
+    },
+
+    // وسم أصل بحالة الحجر: GitHub بيدعم label على الأصل نفسه.
+    async labelAsset(assetId, label) {
+      return call(`${API}/repos/${repo}/releases/assets/${assetId}`, { method: 'PATCH', body: { label } });
+    },
+
+    // كتابة ملف على فرع `reports` في ريبو النسخ (تقرير الحجر الأسبوعي).
+    async putFileOnBranch({ branch, filePath, content, message }) {
+      // الفرع بيتعمل من main أول مرة، وبعدها الكتابة بتحدّث الملف اللي عليه.
+      await call(`${API}/repos/${repo}/git/ref/heads/${branch}`).catch(async (e) => {
+        if (e.status !== 404) throw e;
+        const head = await call(`${API}/repos/${repo}/git/ref/heads/main`);
+        await call(`${API}/repos/${repo}/git/refs`, {
+          method: 'POST',
+          body: { ref: `refs/heads/${branch}`, sha: head.object.sha },
+        });
+      });
+      const existing = await call(
+        `${API}/repos/${repo}/contents/${encodeURIComponent(filePath)}?ref=${encodeURIComponent(branch)}`,
+      ).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+      return call(`${API}/repos/${repo}/contents/${encodeURIComponent(filePath)}`, {
+        method: 'PUT',
+        body: {
+          message,
+          content: Buffer.from(content, 'utf8').toString('base64'),
+          branch,
+          ...(existing?.sha ? { sha: existing.sha } : {}),
         },
       });
     },

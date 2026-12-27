@@ -5,18 +5,45 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SCOPE, compareFacts, compareLedgers, hashSql, ledgerHead, migrationFileFor } from '../lib/manifest.mjs';
+import {
+  HASH_FORMAT_V1,
+  HASH_FORMAT_V2,
+  SCOPE,
+  compareFacts,
+  compareLedgers,
+  compareSequences,
+  hashSql,
+  ledgerHead,
+  migrationFileFor,
+} from '../lib/manifest.mjs';
 
 test('hashSql بيرتب بالمفتاح الأساسي لما يكون موجود', () => {
   const sql = hashSql({ schema: 'public', table: 'sales', pk: ['id'] });
   assert.match(sql, /order by t\."id"/);
   assert.match(sql, /from "public"\."sales" t/);
-  assert.match(sql, /sha256\(convert_to\(string_agg\(row_to_json\(t\)::text/);
+  assert.match(sql, /sha256\(convert_to\(string_agg\(/);
 });
 
 test('hashSql بيرتب بكل الصف لما مفيش مفتاح أساسي', () => {
   const sql = hashSql({ schema: 'public', table: 'x', pk: [] });
   assert.match(sql, /order by to_jsonb\(t\)::text/);
+});
+
+test('hashSql v2 بيهش كل صف لوحده (ذاكرة محدودة) وv1 بالنص الكامل', () => {
+  const spec = { schema: 'public', table: 'sales', pk: ['id'] };
+  const v2 = hashSql(spec, HASH_FORMAT_V2);
+  assert.match(v2, /string_agg\(encode\(sha256\(convert_to\(row_to_json\(t\)::text, 'UTF8'\)\), 'hex'\)/);
+  const v1 = hashSql(spec, HASH_FORMAT_V1);
+  assert.match(v1, /string_agg\(row_to_json\(t\)::text/);
+  assert.notEqual(v1, v2);
+});
+
+test('مقارنة السيكونسات: قيمة أقل فرق حقيقي، والأعلى مش فرق', () => {
+  const want = [{ schema: 'public', name: 's1', last_value: '10', is_called: true }];
+  assert.deepEqual(compareSequences(want, [{ ...want[0], last_value: '12' }]), []);
+  assert.equal(compareSequences(want, [{ ...want[0], last_value: '9' }])[0].kind, 'value');
+  assert.equal(compareSequences(want, [])[0].kind, 'missing');
+  assert.equal(compareSequences(want, [{ ...want[0], is_called: false }])[0].kind, 'is_called');
 });
 
 test('hashSql بمفتاح مركّب بيستخدم العمودين', () => {

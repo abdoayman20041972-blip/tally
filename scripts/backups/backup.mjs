@@ -12,7 +12,7 @@ import { mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { loadConfig } from './lib/config.mjs';
 import { assertNoSecretInLog, log, redact, run } from './lib/exec.mjs';
-import { openSnapshot, query } from './lib/pg.mjs';
+import { assertDumpClientMajor, openSnapshot } from './lib/pg.mjs';
 import { assetName, sha256Hex } from './lib/naming.mjs';
 import {
   MANIFEST_FORMAT,
@@ -34,7 +34,10 @@ import {
   resolveAppCommitForLedger,
 } from './lib/git.mjs';
 import { gh } from './lib/gh.mjs';
+import { HASH_FORMAT } from './lib/hash.mjs';
 import { recordRun } from './lib/run-record.mjs';
+import { uploadRelease } from './lib/upload.mjs';
+import { authDataExclusions, dumpArgs, dumpCommand } from './lib/dump.mjs';
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
@@ -42,7 +45,7 @@ const skipUpload = args.has('--skip-upload') || dryRun;
 // --skip-upload معناه مفيش نسخة اترفعت: صف success وقتها بيدّعي نسخة مش موجودة.
 const skipRecord = args.has('--no-record') || skipUpload;
 
-async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
+async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand, sequences) {
   const dump = await readFile(dumpPath);
   const dumpSha256 = sha256Hex(dump);
   log(`backup: dump ${dump.length} bytes sha256=${dumpSha256}`);
@@ -51,7 +54,6 @@ async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
   const tables = await listScope(session);
   const facts = [];
   for (const t of tables) facts.push(await tableFacts(session, t));
-  const sequences = await sequenceFacts(session);
 
   const ledger = await appliedMigrations(session);
   const inv = await inventory(session);
@@ -106,7 +108,7 @@ async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
         age_recipient: cfg.ageRecipient,
       },
       source: {
-        project_ref: cfg.projectRef || null,
+        project_ref: cfg.projectRef,
         postgres_version: postgresVersion,
         snapshot: session.snapshotId,
         url: cfg.dbUrlRedacted,
@@ -134,7 +136,7 @@ async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
         ref: app.commit,
         migrations: migrationHead,
         procedure: 'scripts/backups/docs/restore.md',
-        hash_format: "sha256(string_agg(row_to_json(t)::text, '|' order by <pk>))",
+        hash_format: HASH_FORMAT,
         session_settings: "TimeZone='UTC', extra_float_digits=0",
       },
     },
@@ -164,39 +166,19 @@ async function main() {
     // relkind: جدول عادي أو مقسّم أو matview — أي حاجة ليها بيانات في auth
     // ومش users/identities بتخرج من الأرشيف. جدول مقسّم بيطلع بـ'p'، ولو
     // القايمة اتقصرت على 'r' كان هيدخل بياناته.
-    const authTables = (await session.query(
-      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-        where n.nspname = 'auth' and c.relkind in ('r', 'p', 'm') order by 1`,
-    )).map(([name]) => name);
-    const authDataExclusions = authTables
-      .filter((name) => !['users', 'identities'].includes(name))
-      .map((name) => `--exclude-table-data=auth.${name}`);
-    log(`backup: auth data scope: users + identities (${authDataExclusions.length} other auth tables carry no data)`);
+    const exclusions = await authDataExclusions(session);
+    log(`backup: auth data scope: users + identities (${exclusions.length} other auth tables carry no data)`);
+
+    // السيكونسات بتتقرا **قبل** الـdump: قيمها مش MVCC، فالقراءة بعد الـdump
+    // كانت بتسجل قيمة أعلى من اللي في الأرشيف وتطلع فرقًا وهميًا (م-5).
+    const sequences = await sequenceFacts(session);
 
     dumpPath = path.join(work, 'dump.pgcustom');
     await rm(dumpPath, { force: true });
-    const dumpArgs = [
-        cfg.dbUrl,
-        '--format=custom',
-        '--no-owner',
-        '--no-privileges',
-        `--snapshot=${session.snapshotId}`,
-        '--schema=public',
-        '--schema=auth',
-        '--schema=supabase_migrations',
-        // بيانات auth: users وidentities بس. القايمة بتتولّد من الكتالوج وقت
-        // الـdump، فأي جدول auth جديد بيدخل الاستثناء لوحده بدل ما يتنسى.
-        ...authDataExclusions,
-        '-f',
-        dumpPath,
-    ];
-    await run('pg_dump', dumpArgs, { quiet: true });
-    // الأمر اللي بيتسجل في المانيفست هو اللي اتنفّذ فعلاً، بالاستثناءات بتاعته،
-    // من غير رابط الداتابيز (فيه باسورد) ومن غير مسار الملف.
-    const dumpCommand = ['pg_dump', ...dumpArgs]
-      .map((a) => (a === cfg.dbUrl ? '<db-url>' : a === dumpPath ? '<out>' : a))
-      .join(' ');
-    built = await buildManifest(cfg, session, startedAt, dumpPath, dumpCommand);
+    const args = dumpArgs({ dbUrl: cfg.dbUrl, dumpPath, snapshotId: session.snapshotId, exclusions });
+    await run('pg_dump', args, { quiet: true });
+    const command = dumpCommand(args, { dbUrl: cfg.dbUrl, dumpPath });
+    built = await buildManifest(cfg, session, startedAt, dumpPath, command, sequences);
   } finally {
     await session.finish().catch(() => {});
   }
@@ -245,43 +227,19 @@ async function main() {
     log('backup: AGE_IDENTITY not set — decrypt check skipped (archive covered by its sha256)');
   }
 
-  // 5) الرفع: Release + assets.
+  // 5) الرفع: Release مسودة + تلات أصول + نشر بعد التحقق.
   if (!skipUpload) {
     const client = gh({ token: cfg.githubToken, repo: cfg.repo });
-    const release = await client.createRelease({
-      tag: name,
+    await uploadRelease({
+      client,
       name,
-      body: [
-        `نسخة ${name}`,
-        `migration head: ${manifest.schema.migration_head}`,
-        `app commit: ${manifest.app.commit}`,
-        `tables: ${manifest.tables.length}`,
-      ].join('\n'),
+      manifest,
+      files: [
+        [encryptedPath, 'application/octet-stream'],
+        [manifestPath, 'application/json'],
+        [path.join(work, `${name}.sha256`), 'text/plain'],
+      ],
     });
-    log(`backup: release ${release.id} (${name})`);
-    for (const [file, type] of [
-      [encryptedPath, 'application/octet-stream'],
-      [manifestPath, 'application/json'],
-      [path.join(work, `${name}.sha256`), 'text/plain'],
-    ]) {
-      const bytes = await readFile(file);
-      const asset = await client.uploadAsset({
-        releaseId: release.id,
-        name: path.basename(file),
-        bytes,
-        contentType: type,
-      });
-      // رد الرفع نفسه هو الإثبات: الحجم والبصمة اللي GitHub خزّنهم لازم يطابقوا
-      // اللي بعتناه، وإلا النسخة مش اللي في إيدينا.
-      const localSha = sha256Hex(bytes);
-      if (Number(asset?.size) !== bytes.length) {
-        throw new Error(`upload of ${path.basename(file)} reports ${asset?.size} bytes, sent ${bytes.length}`);
-      }
-      if (asset?.digest && asset.digest !== `sha256:${localSha}`) {
-        throw new Error(`upload of ${path.basename(file)} reports digest ${asset.digest}, local ${localSha}`);
-      }
-      log(`backup: uploaded ${path.basename(file)} (${bytes.length} bytes, sha256 ${localSha.slice(0, 12)})`);
-    }
   } else {
     log('backup: upload skipped (dry run or --skip-upload)');
   }
@@ -298,6 +256,13 @@ async function main() {
 main().catch(async (error) => {
   const message = redact(error?.message ?? String(error));
   log(`backup: FAILED${dryRun ? ' (dry run: nothing was written)' : ''} ${message}`);
+  // فحص «صفر أسرار في اللوج» كان بيحصل في مسار النجاح بس (ل-7): مسار الفشل هو
+  // اللي بيطبع نص الخطأ، وهو اللي محتاج الفحص أكتر.
+  try {
+    assertNoSecretInLog();
+  } catch (leak) {
+    log(`backup: ${leak.message}`);
+  }
   if (dryRun || skipRecord) {
     process.exitCode = 1;
     return;

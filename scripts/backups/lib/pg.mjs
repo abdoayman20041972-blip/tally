@@ -8,6 +8,7 @@
 // snapshot واحدة يشاركها الـdump والاستعلامات (DECISIONS.md).
 
 import { spawn } from 'node:child_process';
+import { run } from './exec.mjs';
 
 const F = '\u001f';
 const BASE = ['-X', '-q', '-A', '-t', '-F', F, '-v', 'ON_ERROR_STOP=1'];
@@ -76,7 +77,8 @@ export function openSession(dbUrl, { env = {} } = {}) {
       return new Promise((resolve) => {
         if (closed) return resolve();
         child.on('close', () => resolve());
-        setTimeout(resolve, 2000);
+        // من غير unref() التايمر بيمنع العملية تخرج لو الـpsql علّق (ل-10).
+        setTimeout(resolve, 2000).unref?.();
       });
     },
   };
@@ -88,6 +90,10 @@ export async function openSnapshot(dbUrl, opts = {}) {
   await session.query("SET LOCAL TimeZone = 'UTC'");
   await session.query('SET LOCAL extra_float_digits = 0');
   await session.query('SET LOCAL statement_timeout = 0');
+  // الجلسة بتفضل خاملة طول الـpg_dump (المانيفست بيتحسب على نفس الـsnapshot)،
+  // و`statement_timeout = 0` لوحده ما بيمنعش قطع الاتصال بـ
+  // idle_in_transaction_session_timeout على القاعدة الحية (المراجعة الموحّدة، م-4).
+  await session.query('SET LOCAL idle_in_transaction_session_timeout = 0');
   const rows = await session.query('SELECT pg_export_snapshot()');
   const snapshotId = rows[0]?.[0];
   if (!snapshotId) throw new Error('could not export a snapshot');
@@ -111,6 +117,30 @@ export async function query(dbUrl, sql, opts = {}) {
   } finally {
     await session.close();
   }
+}
+
+// نسخة pg_dump لازم تكون نفس الـmajor بتاع السيرفر: أرشيف 17 فيه
+// `SET transaction_timeout` وسيرفر 16 بيرفضه. الـdrill بيختار الصورة من العميل،
+// ووظيفة النسخة الإنتاجية ما كانتش بتتحقق من النسخة خالص (المراجعة الموحّدة، م-3).
+export function clientMajorFromVersion(text) {
+  const m = /(\d+)\.\d+/.exec(String(text));
+  return m ? Number(m[1]) : null;
+}
+
+export async function assertDumpClientMajor(session) {
+  const serverVersion = (await session.query('show server_version'))[0]?.[0] ?? '';
+  const serverMajor = clientMajorFromVersion(serverVersion);
+  const { stdout } = await run('pg_dump', ['--version'], { quiet: true });
+  const clientMajor = clientMajorFromVersion(stdout);
+  if (!serverMajor || !clientMajor) {
+    throw new Error(`cannot read the Postgres majors (server ${serverVersion}, client ${stdout.trim()})`);
+  }
+  if (serverMajor !== clientMajor) {
+    throw new Error(
+      `pg_dump is ${clientMajor}.x but the server is ${serverMajor}.x: install the matching client (a newer archive is rejected by an older server)`,
+    );
+  }
+  return { serverMajor, clientMajor };
 }
 
 export function quoteIdent(name) {

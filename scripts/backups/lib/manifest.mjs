@@ -9,8 +9,12 @@
 // حقيقية، فالصيغة هنا في مكان واحد بس.
 
 import { quoteIdent, quoteLiteral } from './pg.mjs';
+import { HASH_FORMAT, HASH_FORMAT_V1, HASH_FORMAT_V2, hashSql } from './hash.mjs';
 
-export const HASH_FORMAT = "sha256(string_agg(row_to_json(t)::text, '|' order by <pk>))";
+// الصيغة بتتقرا من المانيفست وقت المقارنة، فبنعيد التصدير عشان الاختبارات
+// والمقارنة يستخدموا نفس التعريف الواحد.
+export { HASH_FORMAT, HASH_FORMAT_V1, HASH_FORMAT_V2, hashSql };
+
 export const SESSION_SETTINGS = "TimeZone='UTC', extra_float_digits=0";
 export const MANIFEST_FORMAT = 1;
 
@@ -58,17 +62,8 @@ export async function listTables(session, schema = 'public', only = null) {
   return tables;
 }
 
-export function hashSql({ schema, table, pk = [] }) {
-  const order = pk.length
-    ? pk.map((c) => `t.${quoteIdent(c)}`).join(', ')
-    : 'to_jsonb(t)::text';
-  return `select count(*)::bigint,
-       coalesce(encode(sha256(convert_to(string_agg(row_to_json(t)::text, '|' order by ${order}), 'UTF8')), 'hex'), '')
-  from ${quoteIdent(schema)}.${quoteIdent(table)} t`;
-}
-
-export async function tableFacts(session, spec) {
-  const rows = await session.query(hashSql(spec));
+export async function tableFacts(session, spec, format = HASH_FORMAT) {
+  const rows = await session.query(hashSql(spec, format));
   const [count, hash] = rows[0] ?? ['0', ''];
   return { schema: spec.schema, table: spec.table, rows: Number(count), sha256: hash };
 }
@@ -95,27 +90,33 @@ export async function sequenceFacts(session, schema = 'public') {
   );
   const out = [];
   for (const [name] of rows) {
-    const value = (await session.query(`select last_value from ${quoteIdent(schema)}.${quoteIdent(name)}`))[0]?.[0];
-    out.push({ schema, name, last_value: String(value ?? '') });
+    const row =
+      (await session.query(`select last_value, is_called from ${quoteIdent(schema)}.${quoteIdent(name)}`))[0] ??
+      [];
+    out.push({ schema, name, last_value: String(row[0] ?? ''), is_called: row[1] === 't' });
   }
   return out;
 }
 
 export function compareSequences(expected, actual) {
   const diffs = [];
-  const got = new Map(actual.map((s) => [`${s.schema}.${s.name}`, s.last_value]));
+  const got = new Map(actual.map((s) => [`${s.schema}.${s.name}`, s]));
   for (const want of expected ?? []) {
     const key = `${want.schema}.${want.name}`;
-    // قيم السيكونسات مش MVCC: القراءة بعد الـdump ممكن تشوف nextval متزامن،
-    // فالمقارنة «الهدف >= المتوقع» مش «يساوي». الفرق الحقيقي هو قيمة أقل
-    // (استعادة ناقصة) أو سيكونس ناقص.
-    if (!got.has(key)) diffs.push({ sequence: key, kind: 'missing', expected: want.last_value });
-    else if (BigInt(got.get(key) || '0') < BigInt(want.last_value || '0')) {
-      diffs.push({ sequence: key, kind: 'value', expected: want.last_value, actual: got.get(key) });
+    const mine = got.get(key);
+    // قيم السيكونسات مش MVCC: القيمة بتتقرا من المانيفست **قبل** الـdump،
+    // والأرشيف بياخد قيمة وقت الـdump، فأي nextval متزامن بيخلي اللي في الأرشيف
+    // أعلى — وده مش فرق. الفرق الحقيقي هو قيمة أقل في الهدف (استعادة ناقصة)،
+    // أو سيكونس كان مستخدم ورجع غير مستخدم.
+    if (!mine) diffs.push({ sequence: key, kind: 'missing', expected: want.last_value });
+    else if (BigInt(mine.last_value || '0') < BigInt(want.last_value || '0')) {
+      diffs.push({ sequence: key, kind: 'value', expected: want.last_value, actual: mine.last_value });
+    } else if (want.is_called === true && mine.is_called === false) {
+      diffs.push({ sequence: key, kind: 'is_called', expected: true, actual: false });
     }
     got.delete(key);
   }
-  for (const [key, value] of got) diffs.push({ sequence: key, kind: 'extra', actual: value });
+  for (const [key, value] of got) diffs.push({ sequence: key, kind: 'extra', actual: value.last_value });
   return diffs;
 }
 
@@ -135,7 +136,7 @@ export async function inventory(session, schema = 'public') {
   return {
     tables: await one(
       `select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
-        where n.nspname=${s} and c.relkind='r'`,
+        where n.nspname=${s} and c.relkind in ('r', 'p')`,
     ),
     columns: await one(
       `select count(*) from information_schema.columns where table_schema=${s}`,

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // المقارنة: اللي في القاعدة المستعادة ضد المانيفست.
 //
-// بتقارن تلات حاجات: عدد صفوف كل جدول، هاش كل جدول، وسجل الترحيلات. أي فرق
-// بيرجع بكود خروج غير صفر — يعني «صفر فروق» شرط للنجاح، مش تقرير للقراءة.
+// بتقارن خمس حاجات: عدد صفوف كل جدول، هاش كل جدول، سجل الترحيلات، جرد السكيما،
+// وقيم السيكونسات. أي فرق بيرجع بكود خروج غير صفر — يعني «صفر فروق» شرط
+// للنجاح، مش تقرير للقراءة.
 
 import { readFile } from 'node:fs/promises';
 import { log } from './lib/exec.mjs';
 import { openSession } from './lib/pg.mjs';
+import { HASH_FORMAT, isKnownFormat } from './lib/hash.mjs';
 import {
   appliedMigrations,
   compareFacts,
@@ -20,6 +22,9 @@ import {
 } from './lib/manifest.mjs';
 
 export async function compareTarget({ manifest, targetUrl, env = {} }) {
+  // صيغة الهاش بتتقرا من المانيفست نفسه: أرشيف قديم (v1) بيتقارن بصيغته.
+  const declared = manifest.restore?.hash_format;
+  const format = isKnownFormat(declared) ? declared : HASH_FORMAT;
   const session = openSession(targetUrl, { env });
   try {
     await session.query("SET TimeZone = 'UTC'");
@@ -27,7 +32,7 @@ export async function compareTarget({ manifest, targetUrl, env = {} }) {
 
     const specs = await listScope(session);
     const facts = [];
-    for (const spec of specs) facts.push(await tableFacts(session, spec));
+    for (const spec of specs) facts.push(await tableFacts(session, spec, format));
     const ledger = await appliedMigrations(session);
     const sequences = await sequenceFacts(session);
     const inv = await inventory(session);
