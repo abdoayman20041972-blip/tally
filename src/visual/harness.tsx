@@ -29,6 +29,7 @@ import { demoSaleSource } from './fake-sale-source';
 import { demoPricesSource, demoProductsSource } from './fake-source';
 import { BackupCardDemo, ClientErrorsDemo } from './harness-phase7';
 import { CustomersDemo, ReceiptDemo, ReviewDemo } from './harness-screens-b';
+import { MonthlyReportDemo, StatementDemo, StockCountDemo } from './harness-reports';
 
 type Screen =
   | 'products'
@@ -41,7 +42,10 @@ type Screen =
   | 'backup-card'
   | 'customers'
   | 'review'
-  | 'receipt';
+  | 'receipt'
+  | 'monthly'
+  | 'stock-count'
+  | 'statement';
 
 const noop = () => undefined;
 
@@ -153,7 +157,10 @@ export function Harness() {
     requested === 'backup-card' ||
     requested === 'customers' ||
     requested === 'review' ||
-    requested === 'receipt'
+    requested === 'receipt' ||
+    requested === 'monthly' ||
+    requested === 'stock-count' ||
+    requested === 'statement'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -226,6 +233,9 @@ export function Harness() {
           {screen === 'customers' ? <CustomersDemo /> : null}
           {screen === 'review' ? <ReviewDemo /> : null}
           {screen === 'receipt' ? <ReceiptDemo /> : null}
+          {screen === 'monthly' ? <MonthlyReportDemo /> : null}
+          {screen === 'stock-count' ? <StockCountDemo /> : null}
+          {screen === 'statement' ? <StatementDemo /> : null}
         </main>
 
         <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />
