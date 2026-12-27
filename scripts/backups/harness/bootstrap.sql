@@ -7,7 +7,13 @@
 -- ده مش بديل عن drill على مشروع Supabase حقيقي (شوف DEBT.md في التطبيق)، ده
 -- بيخلي السكربتات نفسها تتحقق في CI على كل تعديل.
 
-create extension if not exists pgcrypto;
+-- Supabase بيثبّت pgcrypto في schema `extensions` مش في `public`، وترحيلات
+-- التطبيق بتستدعي الدوال بالاسم الكامل (`extensions.digest` في 0047). السكيما
+-- دي كانت ناقصة هنا، فالـdrill كان بيفشل عند أول ترحيل بيستخدمها رغم إنها
+-- موجودة على الحي.
+create schema if not exists extensions;
+
+create extension if not exists pgcrypto with schema extensions;
 
 do $$
 begin
@@ -71,6 +77,7 @@ as $$
 $$;
 
 grant usage on schema auth to anon, authenticated, service_role, supabase_auth_admin;
+grant usage on schema extensions to anon, authenticated, service_role, supabase_auth_admin;
 
 create schema if not exists supabase_migrations;
 
