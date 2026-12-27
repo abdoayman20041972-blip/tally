@@ -211,7 +211,8 @@ export const arPhase5 = {
   suppliersPendingUploadLabel: 'عمليات مستنية الرفع',
   purchaseRefundAmount: 'المبلغ الراجع نقدًا (اختياري)',
   purchaseRefundAmountHint: 'سيبه فاضي والرجوع بيتحسب بالكامل من صافي المدفوع.',
-  purchasePaidTooBigHint: 'المدفوع أكبر من الإجمالي — الفرق هيتسجل رصيد لينا عند المورد.',
+  purchasePaidTooBigHint:
+    'المدفوع أكبر من الإجمالي — قلّل المدفوع هنا، وسجّل الفرق دفعة على المورد بعد حفظ الشراء.',
   voidPurchaseNoCash: 'الشراء ده ما اتدفعش عليه نقد، فمفيش رجوع كاش.',
   expenseVoidReasonRequired: 'السبب مطلوب — كشف الشهر بيعتمد عليه.',
   pendingParentTitle: 'دفعة مستنية شراءها',

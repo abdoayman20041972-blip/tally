@@ -262,7 +262,10 @@ create policy entity_revisions_select on public.entity_revisions for select to a
             then public.can_access_shop_area(shop_id, 'manage_products')
           when entity_type in ('supplier', 'purchase', 'supplier_payment', 'supplier_ledger')
             then public.can_access_shop_area(shop_id, 'manage_suppliers_purchases')
-          else true
+          -- أنواع المراحل السابقة (عميل/صنف/فاتورة): المالك بس. لقطة العميل فيها
+          -- هاتف وحد ائتمان، ففتحها لكاتب الصف توسيع مالوش سند في الخطة
+          -- (جولة موس، عالي-1). الفرع ده كان `true`.
+          else false
         end
         and (
           "by" = auth.uid()

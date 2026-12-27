@@ -112,6 +112,9 @@ export function PermissionsPage() {
                 <span>
                   {t(permissionLabelKey(row.action))}
                   {ownerOnly ? <span className="muted">{t('permissionOwnerOnlyHint')}</span> : null}
+                  {row.action === 'manage_products' ? (
+                    <span className="muted">{t('permManageProductsHint')}</span>
+                  ) : null}
                 </span>
                 <button
                   type="button"
@@ -136,6 +139,9 @@ export function PermissionsPage() {
       <section className="card">
         <h2 className="card__title">{t('permissionsLogAccessTitle')}</h2>
         <p className="muted">{t('permissionsLogAccessHint')}</p>
+        {/* النص اللي بيقول إن المنح بيفتح مبالغ المشتريات والمصروفات كمان — قرار
+            عبده إن المنح شامل، ولازم يبان قبل ما يدوس (جولة موس، متوسط مانع-4). */}
+        <p className="muted">{t('permissionLogAccessMoneyHint')}</p>
         {members.length === 0 ? (
           <p className="muted">{t('permissionsLogAccessEmpty')}</p>
         ) : (

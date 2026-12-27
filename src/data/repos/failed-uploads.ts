@@ -173,11 +173,15 @@ export async function retryFailed(
  * والجديدة بتاخد معرّف جديد (البوابة بتعتبر `op_id` القديم منتهي).
  */
 export async function refileUnlinkedPayment(opId: string): Promise<boolean> {
-  const row = await getDb().getOptional<{ payload: string | null }>(
-    'SELECT payload FROM pending_ops WHERE op_id = ?',
+  const row = await getDb().getOptional<{ payload: string | null; status: string }>(
+    'SELECT payload, status FROM pending_ops WHERE op_id = ?',
     [opId],
   );
   const payload = payloadOf(row?.payload ?? null);
+  // النوع والحالة بيتفحصوا هنا: أي عملية ليها أب (تعديل دين، شراء، إلغاء) كانت
+  // هتتحول لدفعة نقدية جديدة لو اتسابت من غير فحص (جولة موس، عالي-3).
+  if (payload.kind !== 'record_supplier_payment') return false;
+  if (row?.status !== 'rejected') return false;
   const supplierId = typeof payload.supplier_id === 'string' ? payload.supplier_id : null;
   const amount = typeof payload.amount === 'number' ? payload.amount : null;
   const businessDate = typeof payload.business_date === 'string' ? payload.business_date : null;

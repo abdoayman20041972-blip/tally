@@ -91,7 +91,9 @@ function WastePageInner() {
     // أصناف الكيلو: المستخدم بيكتب كيلو، والتخزين بالجرام (3 كجم = 3000).
     // الشاشة كانت بتبعت الرقم زي ما هو فـ«3» بتتخزن 3 جرام (جولة الفحص
     // الخارجي، عالي-4).
-    const typed = Number(qty.replace(/,/g, ''));
+    // في الكيلو الفاصلة العشرية هي «,» في الاستخدام المصري: «1,5» = كيلو ونص،
+    // مش 15 كيلو (جولة موس). في القطعة/الراس الفاصلة ألفية وبتتشال.
+    const typed = Number(unit === 'kg' ? qty.replace(/,/g, '.') : qty.replace(/,/g, ''));
     const quantity = unit === 'kg' ? Math.round(typed * 1000) : Math.round(typed);
     if (!productId) {
       setProblem(t('wasteProductRequired'));
@@ -250,7 +252,7 @@ function WastePageInner() {
           label={`${t('wasteQty')} — ${unitLabel(correcting ? correcting.unit : (selected?.unit ?? 'kg'))}`}
           value={qty}
           onChange={setQty}
-          numeric
+          decimal
         />
         {(correcting ? correcting.unit : selected?.unit) === 'kg' ? (
           <p className="muted">{t('wasteQtyKgHint')}</p>

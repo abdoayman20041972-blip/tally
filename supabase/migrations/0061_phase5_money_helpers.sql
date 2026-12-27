@@ -142,8 +142,11 @@ immutable
 as $$
   select case
     when p_piastres is null then ''
+    -- الإشارة من القيمة نفسها: -50 قرش كانت بتطلع «0.50» بلا سالب لأن القسمة
+    -- الصحيحة بترجّع صفر (جولة موس، منخفضات).
+    when p_piastres < 0 then '-' || public.p5_money_text((-p_piastres)::int)
     when p_piastres % 100 = 0 then (p_piastres / 100)::text
-    else (p_piastres / 100)::text || '.' || lpad((abs(p_piastres) % 100)::text, 2, '0')
+    else (p_piastres / 100)::text || '.' || lpad((p_piastres % 100)::text, 2, '0')
   end;
 $$;
 

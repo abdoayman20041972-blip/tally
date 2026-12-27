@@ -9,7 +9,7 @@
 --   منخفض-9 set_supplier_active وcreate/set_expense_category بقوا مغطّيين
 begin;
 set search_path = public, extensions;
-select plan(17);
+select plan(20);
 
 -- ---------- التجهيز ----------
 insert into public.shops (id, name) values
@@ -220,36 +220,67 @@ select is(
 );
 
 -- ---------- 14. الخطأ في التنفيذ ما بيسيبش applied_ops = 'applied' (عالي-1) ----------
--- البوابة بتسجّل الصف `applied` قبل التنفيذ (idempotency)، فلازم مسار الخطأ
--- يرجّعه `review` — وده اللي بيعمله `enqueue_review` (0031) في نفس الاستدعاء.
+-- القيد المؤقت بيرفض الصف جوه التنفيذ، فالاختبار بيمرّن مسار الاستثناء في
+-- **البوابة** نفسها مش الدالة المساعدة بس (جولة موس).
 reset role;
-insert into public.applied_ops (id, status) values
-  ('f7777777-0000-4000-8000-0000000000e1', 'applied');
-select public.enqueue_review(
-  'a7777777-7777-4777-8777-777777777777',
-  'd7777777-0000-4000-8000-000000000001',
-  'f7777777-0000-4000-8000-0000000000e1',
-  'record_expense',
-  jsonb_build_object('kind', 'record_expense'),
-  null,
-  'server_error'
-);
-select is(
-  (select status from public.applied_ops where id = 'f7777777-0000-4000-8000-0000000000e1'),
-  'review',
-  'مسار الخطأ بيحوّل العملية لمراجعة مش مطبّقة'
-);
-
+alter table public.suppliers add constraint tmp_phase5_boom check (name <> 'BOOM');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"d7777777-0000-4000-8000-000000000001"}';
 select is(
   (public.apply_operation(jsonb_build_object(
-     'kind', 'record_expense',
-     'op_id', 'f7777777-0000-4000-8000-0000000000e1'))->>'reason'),
+     'kind', 'update_supplier', 'op_id', 'f7777777-0000-4000-8000-0000000000e2',
+     'supplier_id', 'a7777777-0000-4000-8000-00000000000a', 'base_rev', 1,
+     'name', 'BOOM', 'phone', null, 'note', null))->>'reason'),
+  'server_error',
+  'خطأ تنفيذ حقيقي → server_error'
+);
+
+select is(
+  (select status from public.applied_ops where id = 'f7777777-0000-4000-8000-0000000000e2'),
+  'review',
+  'العملية الفاشلة بقت review مش applied'
+);
+
+select is(
+  (public.apply_operation(jsonb_build_object(
+     'kind', 'update_supplier', 'op_id', 'f7777777-0000-4000-8000-0000000000e2',
+     'supplier_id', 'a7777777-0000-4000-8000-00000000000a', 'base_rev', 1,
+     'name', 'BOOM', 'phone', null, 'note', null))->>'reason'),
   'already_review',
-  'إعادة إرسال عملية في المراجعة → already_review مش already_applied'
+  'إعادة إرسالها → already_review مش already_applied'
 );
 
 reset role;
+alter table public.suppliers drop constraint tmp_phase5_boom;
+
+-- ---------- 15. حارسا القاعدة (منخفض-1): اتجاه الدفعة وإلغاء الشراء مرة واحدة ----------
+select throws_ok(
+  $$insert into public.supplier_payments
+      (id, shop_id, supplier_id, kind, direction, amount, business_date)
+    values (gen_random_uuid(), 'a7777777-7777-4777-8777-777777777777',
+            'a7777777-0000-4000-8000-00000000000a', 'payment', 'in', 100, current_date)$$,
+  '23514',
+  null,
+  'دفعة باتجاه in مرفوضة بقيد الاتجاه'
+);
+
+insert into public.supplier_ledger
+  (id, shop_id, supplier_id, amount, reason, ref_id, business_date, at)
+values
+  (gen_random_uuid(), 'a7777777-7777-4777-8777-777777777777',
+   'a7777777-0000-4000-8000-00000000000a', -1000, 'purchase_void',
+   'a7777777-0000-4000-8000-0000000000f1', current_date, now());
+
+select throws_ok(
+  $$insert into public.supplier_ledger
+      (id, shop_id, supplier_id, amount, reason, ref_id, business_date, at)
+    values (gen_random_uuid(), 'a7777777-7777-4777-8777-777777777777',
+            'a7777777-0000-4000-8000-00000000000a', -1000, 'purchase_void',
+            'a7777777-0000-4000-8000-0000000000f1', current_date, now())$$,
+  '23505',
+  null,
+  'إلغاء تاني لنفس الشراء مرفوض بالفهرس الفريد'
+);
+
 select * from finish();
 rollback;

@@ -55,8 +55,9 @@ const createSupplier: OpSpec = {
         String(values.supplier_id),
         String(values.shop_id),
         String(values.name).trim(),
-        (values.phone as string | null) ?? null,
-        (values.note as string | null) ?? null,
+        // '' = «مفيش» زي null بالحرف (جولة موس، متوسط-5).
+        values.phone === '' || values.phone == null ? null : String(values.phone),
+        values.note === '' || values.note == null ? null : String(values.note),
       ],
     );
   },

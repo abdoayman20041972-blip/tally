@@ -47,6 +47,7 @@ export function SyncDetails() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [confirmForce, setConfirmForce] = useState(false);
+  const [refiling, setRefiling] = useState<string | null>(null);
   const [forceError, setForceError] = useState<string | null>(null);
 
   const read = useCallback(() => {
@@ -101,6 +102,9 @@ export function SyncDetails() {
    * المستخدم — دفعة غير مربوطة، أو ربط بشراء من كشف المورد.
    */
   async function refile(entry: FailedUpload) {
+    // ضغطة تانية أثناء التنفيذ كانت بتكتب دفعة مكررة (جولة موس، عالي-3).
+    if (refiling !== null) return;
+    setRefiling(entry.key);
     setRetryError(null);
     try {
       const done = await refileUnlinkedPayment(entry.rowId);
@@ -109,6 +113,8 @@ export function SyncDetails() {
     } catch (error) {
       logError('poc.refilePayment', error);
       setRetryError(t('failedRetryError'));
+    } finally {
+      setRefiling(null);
     }
     read();
   }
@@ -175,7 +181,12 @@ export function SyncDetails() {
                 <span className="row">
                   {entry.message === PENDING_PARENT_REASON ? (
                     <>
-                      <Button variant="secondary" onClick={() => void refile(entry)}>
+                      <Button
+                        variant="secondary"
+                        loading={refiling === entry.key}
+                        disabled={refiling !== null}
+                        onClick={() => void refile(entry)}
+                      >
                         {t('pendingParentRefile')}
                       </Button>
                       <Button variant="ghost" onClick={() => navigate('/suppliers')}>

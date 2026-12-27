@@ -47,12 +47,20 @@ describe('استريمات المرحلة 5', () => {
     });
   }
 
-  it('سجل المراجعات: المالك أو صفوف الكيان اللي هو عمله', () => {
+  it('سجل المراجعات: مرآة سياسة 0064 — صلاحية منطقة نوع الكيان مع صف الكاتب', () => {
     const block = streamBlock('entity_revisions');
     expect(block).toContain("role = 'owner'");
-    expect(block).toContain('"by" = auth.user_id()');
+    // كل نوع مرحلة 5 ليه فرعه: نوع الكيان + صلاحية منطقته + صفوف اللي كتبها.
     expect(block).toContain(
-      'entity_id IN (SELECT id FROM purchases WHERE created_by = auth.user_id())',
+      "entity_type = 'purchase' AND shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_suppliers_purchases'",
     );
+    expect(block).toContain(
+      "entity_type = 'expense' AND shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_expenses'",
+    );
+    expect(block).toContain(
+      "entity_type = 'waste' AND shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_products'",
+    );
+    // أنواع المراحل السابقة مالك-بس: مفيش فرع ليها في الاستريم.
+    expect(block).not.toContain("entity_type = 'customer'");
   });
 });

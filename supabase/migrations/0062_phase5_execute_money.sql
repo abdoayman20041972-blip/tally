@@ -169,8 +169,12 @@ begin
     end if;
     -- `purchases.paid` كاش مشتق من الدفتر، مش مصدر تاني: بيتحدّث هنا من
     -- `purchase_paid_net` وبس، ومفيش مسار بيكتبه من الحمولة بعد كده.
+    -- **ومقيّد بالإجمالي**: 0008 بيحط `paid <= total`، والدفعة الأكبر من
+    -- الإجمالي مسموحة (بتبقى رصيد عند المورد في الدفتر) — فالكاش بيتقصّ على
+    -- الإجمالي بدل ما الكتابة ترمي انتهاك القيد وتتحول لمراجعة server_error
+    -- وتضيع الدفعة (جولة موس، عالي-2).
     update public.purchases p
-    set paid = public.purchase_paid_net(p_shop, v_entity)
+    set paid = least(greatest(public.purchase_paid_net(p_shop, v_entity), 0), p.total)
     where p.id = v_entity and p.shop_id = p_shop;
     v_after := public.purchase_snapshot(v_entity);
     perform public.write_entity_revision(p_shop, 'purchase', v_entity, null, v_after, p_kind, p_user, p_op_id);
@@ -259,7 +263,7 @@ begin
     where p.id = v_entity and p.shop_id = p_shop;
     get diagnostics v_rows = row_count;
     update public.purchases p
-    set paid = public.purchase_paid_net(p_shop, v_entity)
+    set paid = least(greatest(public.purchase_paid_net(p_shop, v_entity), 0), p.total)
     where p.id = v_entity and p.shop_id = p_shop;
     v_after := public.purchase_snapshot(v_entity);
     perform public.write_entity_revision(p_shop, 'purchase', v_entity, v_before, v_after, p_kind, p_user, p_op_id);
@@ -307,7 +311,7 @@ begin
       end if;
     end if;
     update public.purchases p
-    set paid = public.purchase_paid_net(p_shop, v_entity)
+    set paid = least(greatest(public.purchase_paid_net(p_shop, v_entity), 0), p.total)
     where p.id = v_entity and p.shop_id = p_shop;
     v_after := public.purchase_snapshot(v_entity);
     perform public.write_entity_revision(p_shop, 'purchase', v_entity, v_before, v_after, p_kind, p_user, p_op_id);
@@ -334,7 +338,7 @@ begin
     -- الشاشة بتعرض مدفوع قديم بعد دفعة تانية على نفس الشراء.
     if (p_payload->>'purchase_id') is not null then
       update public.purchases p
-      set paid = public.purchase_paid_net(p_shop, (p_payload->>'purchase_id')::uuid)
+      set paid = least(greatest(public.purchase_paid_net(p_shop, (p_payload->>'purchase_id')::uuid), 0), p.total)
       where p.id = (p_payload->>'purchase_id')::uuid and p.shop_id = p_shop;
     end if;
     v_after := jsonb_build_object('supplier_id', v_supplier, 'amount', v_amount,
@@ -401,7 +405,7 @@ begin
     -- بيغيّر صافي المدفوع على الشراء.
     if v_payment.purchase_id is not null then
       update public.purchases p
-      set paid = public.purchase_paid_net(p_shop, v_payment.purchase_id)
+      set paid = least(greatest(public.purchase_paid_net(p_shop, v_payment.purchase_id), 0), p.total)
       where p.id = v_payment.purchase_id and p.shop_id = p_shop;
     end if;
     v_before := jsonb_build_object('payment_id', v_entity, 'amount', v_payment.amount);
