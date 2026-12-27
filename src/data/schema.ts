@@ -207,6 +207,7 @@ const stockCounts = new Table({
   count_digest: column.text,
   lines_count: column.integer,
   partial: column.integer,
+  active_products: column.integer,
   supersedes_id: column.text,
   at: column.text,
   by: column.text,

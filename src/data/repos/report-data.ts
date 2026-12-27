@@ -2,15 +2,21 @@
  * قراءة بيانات التقارير من القاعدة المحلية (المرحلة 6، بند 0).
  *
  * القاعدة الملزمة: كل دالة بتاخد (shopId, from, to) صريحة، وبتفلتر `shop_id`
- * و`business_date BETWEEN` والحالة المسموحة، وبترجع **صفوف** — المجاميع كلها في
- * الدومين. والكاش كله من استعلام واحد بشكل `cash_flow` (نفس الـview اللي على
- * السيرفر في 0070)، فمفيش تقرير بيجمع من الجداول بنفسه.
+ * والمدى والحالة المسموحة، **وبترجع صفوف** — المجاميع في الدومين. والكاش كله من
+ * استعلام واحد بشكل `cash_flow` (نفس الـview اللي على السيرفر في 0070)، فمفيش
+ * تقرير بيجمع من الجداول بنفسه.
+ *
+ * كل قراءة بتدخل الحساب بتستبعد الصفوف اللي تاريخها شاذ (`report-dates.ts`)،
+ * لأن قرار 7: الشاذ بيتستبعد ويتعدّ، ما بيدخلش الحساب.
  *
  * فرق واحد بين الجهاز والسيرفر: السيرفر بيحوّل `voided_at` لتاريخ القاهرة
- * بـ`at time zone`، وSQLite هنا بيستخدم `localtime` (الجهاز في القاهرة).
+ * بـ`at time zone`، وSQLite مفيهاش قاعدة مناطق زمنية — فبندبعت إزاحة القاهرة
+ * للفترة كبارامتر (`date(voided_at, '+120 minutes')`).
  */
 import { getDb } from '../db';
 import type { CashKind, CashRow, RetroAdjustment, WasteInfo } from '../../domain/report';
+import { cairoOffsetModifier } from '../../domain/dates';
+import { BAD_ROW_SQL, badRowParams, cleanRangeParams, cleanRangeSql } from './report-dates';
 
 /** أقل واجهة قراءة محتاجينها — بتخلي الشاشة والدومين يتختبروا من غير قاعدة. */
 export interface ReportReadDb {
@@ -23,8 +29,10 @@ function readDb(db?: ReportReadDb): ReportReadDb {
 
 /**
  * نفس خريطة `cash_flow` في 0070 بالحرف: النوع والإشارة لكل مصدر.
- * `tests/unit/cash-flow-map.test.ts` بيقارن الاتنين، فأي خريطة بتتغير في ناحية
- * لوحدها بترجع حمرا.
+ * `tests/unit/phase6-cash-flow-map.test.ts` بيقارن الاتنين، فأي خريطة بتتغير في
+ * ناحية لوحدها بترجع حمرا.
+ *
+ * بارامترات: إزاحة القاهرة، ثم المحل والمدى، ثم بارامترات الصف الشاذ.
  */
 export const CASH_FLOW_SQL = `
 SELECT business_date, kind, direction, amount FROM (
@@ -49,10 +57,10 @@ SELECT business_date, kind, direction, amount FROM (
   SELECT shop_id, business_date, 'expense', 'out', amount
     FROM expenses
   UNION ALL
-  SELECT shop_id, date(voided_at, 'localtime'), 'expense_void', 'in', refund_amount
+  SELECT shop_id, date(voided_at, ?), 'expense_void', 'in', refund_amount
     FROM expenses WHERE voided_at IS NOT NULL AND refund_amount > 0
 )
-WHERE shop_id = ? AND business_date BETWEEN ? AND ?
+WHERE shop_id = ? AND business_date BETWEEN ? AND ? AND NOT ${BAD_ROW_SQL}
 `;
 
 /** صفوف حركة الكاش للفترة. */
@@ -60,6 +68,7 @@ export async function readCashFlow(
   shopId: string,
   from: string,
   to: string,
+  today: string,
   db?: ReportReadDb,
 ): Promise<CashRow[]> {
   const rows = await readDb(db).getAll<{
@@ -67,7 +76,13 @@ export async function readCashFlow(
     kind: string;
     direction: string;
     amount: number;
-  }>(CASH_FLOW_SQL, [shopId, from, to]);
+  }>(CASH_FLOW_SQL, [
+    cairoOffsetModifier(from),
+    shopId,
+    from,
+    to,
+    ...badRowParams(shopId, today),
+  ]);
   return rows.map((row) => ({
     businessDate: row.business_date,
     kind: row.kind as CashKind,
@@ -76,66 +91,12 @@ export async function readCashFlow(
   }));
 }
 
-async function total(sql: string, params: unknown[], db?: ReportReadDb): Promise<number> {
-  const rows = await readDb(db).getAll<{ total: number | null }>(sql, params);
-  return Number(rows[0]?.total ?? 0);
-}
-
-/** Σ مبيعات الشهر (النهائي بس). */
-export function readSalesTotal(shopId: string, from: string, to: string, db?: ReportReadDb) {
-  return total(
-    `SELECT COALESCE(SUM(total), 0) AS total FROM sales
-      WHERE shop_id = ? AND status = 'final' AND business_date BETWEEN ? AND ?`,
-    [shopId, from, to],
-    db,
-  );
-}
-
-/** Σ الآجل في مبيعات الشهر. */
-export function readCreditTotal(shopId: string, from: string, to: string, db?: ReportReadDb) {
-  return total(
-    `SELECT COALESCE(SUM(on_credit), 0) AS total FROM sales
-      WHERE shop_id = ? AND status = 'final' AND business_date BETWEEN ? AND ?`,
-    [shopId, from, to],
-    db,
-  );
-}
-
-/** Σ المشتريات غير الملغية. */
-export function readPurchasesTotal(shopId: string, from: string, to: string, db?: ReportReadDb) {
-  return total(
-    `SELECT COALESCE(SUM(total), 0) AS total FROM purchases
-      WHERE shop_id = ? AND status <> 'void' AND business_date BETWEEN ? AND ?`,
-    [shopId, from, to],
-    db,
-  );
-}
-
-/**
- * Σ المصروفات = مصروفات الفترة (كلها، ملغية أو لأ) ناقص الردود اللي حصلت في
- * الفترة. الاستحقاق بيفضل في شهر المصروف (قرار 10)، والرد بيقلّل الشهر اللي
- * اترد فيه — فنفس اللي بيتحرك في الكاش بالظبط، والجزء غير المردود ما بيختفيش.
- */
-export async function readExpensesTotal(
-  shopId: string,
-  from: string,
-  to: string,
-  db?: ReportReadDb,
-): Promise<number> {
-  const rows = await readDb(db).getAll<{ total: number | null }>(
-    `SELECT
-       COALESCE((SELECT SUM(amount) FROM expenses
-                  WHERE shop_id = ? AND business_date BETWEEN ? AND ?), 0)
-       - COALESCE((SELECT SUM(refund_amount) FROM expenses
-                    WHERE shop_id = ? AND voided_at IS NOT NULL
-                      AND business_date BETWEEN ? AND ?), 0) AS total`,
-    [shopId, from, to, shopId, from, to],
-  );
-  return Number(rows[0]?.total ?? 0);
-}
-
 /**
  * «تعديلات واردة» (قرار 10): إلغاءات حصلت في الشهر ده لصفوف شهر أقدم.
+ *
+ * القيمة = أثر الإلغاء على مكسب الشهر الأصلي: فاتورة قديمة اتلغت بتنقّص
+ * مبيعاتها، ومصروف قديم اتلغى بيرجّع **مبلغ الرد** (`refund_amount`) مش المبلغ
+ * الكامل — الجزء اللي ما اتردش بيفضل مصروف، والرد هو اللي رجع.
  *
  * المصدر: `sales.voided_at` و`expenses.voided_at` — الجدولين الوحيدين اللي
  * فيهم وقت إلغاء في المخطط الأساسي. المشتريات مفيهاش عمود وقت إلغاء، فإلغاء
@@ -148,40 +109,52 @@ export async function readRetroAdjustments(
   to: string,
   db?: ReportReadDb,
 ): Promise<RetroAdjustment> {
-  const rows = await readDb(db).getAll<{ cnt: number; total: number | null }>(
-    `SELECT COUNT(*) AS cnt, COALESCE(SUM(total), 0) AS total FROM (
-       SELECT total, voided_at, business_date FROM sales
-        WHERE shop_id = ? AND status = 'void' AND voided_at IS NOT NULL
-       UNION ALL
-       SELECT amount AS total, voided_at, business_date FROM expenses
-        WHERE shop_id = ? AND voided_at IS NOT NULL
-     )
-     WHERE date(voided_at, 'localtime') BETWEEN ? AND ? AND business_date < ?`,
-    [shopId, shopId, from, to, from],
+  const rows = await readDb(db).getAll<{
+    cnt: number;
+    sales_total: number | null;
+    refund_total: number | null;
+  }>(
+    `SELECT COUNT(*) AS cnt,
+            COALESCE(SUM(sales_part), 0) AS sales_total,
+            COALESCE(SUM(refund_part), 0) AS refund_total
+       FROM (
+         SELECT total AS sales_part, 0 AS refund_part, voided_at, business_date FROM sales
+          WHERE shop_id = ? AND status = 'void' AND voided_at IS NOT NULL
+         UNION ALL
+         SELECT 0, refund_amount, voided_at, business_date FROM expenses
+          WHERE shop_id = ? AND voided_at IS NOT NULL AND refund_amount > 0
+       )
+      WHERE date(voided_at, ?) BETWEEN ? AND ? AND business_date < ?`,
+    [shopId, shopId, cairoOffsetModifier(from), from, to, from],
   );
-  return {
-    count: Number(rows[0]?.cnt ?? 0),
-    amount: -Number(rows[0]?.total ?? 0),
-  };
+  const sales = Number(rows[0]?.sales_total ?? 0);
+  const refunds = Number(rows[0]?.refund_total ?? 0);
+  return { count: Number(rows[0]?.cnt ?? 0), amount: refunds - sales };
 }
 
-/** الهالك: كمية وقيمة (كمية × سعر الصنف الحالي — مفيش سعر مخزّن في `waste_logs`). */
+/**
+ * الهالك: كمية وقيمة. مفيش سعر مخزّن في `waste_logs`، فالقيمة = الكمية × سعر
+ * الصنف الحالي، وبس للسطور اللي وحدتها هي وحدة الصنف — عشان كمية بالجرام على
+ * سعر الكيلو ما تتضاعفش 1000 مرة (مراجعة موحّدة، متوسط-8).
+ */
 export async function readWaste(
   shopId: string,
   from: string,
   to: string,
+  today: string,
   db?: ReportReadDb,
 ): Promise<WasteInfo> {
   const rows = await readDb(db).getAll<{ qty: number | null; value: number | null }>(
-    `SELECT COALESCE(SUM(w.qty), 0) AS qty, COALESCE(SUM(w.qty * COALESCE(p.price, 0)), 0) AS value
+    `SELECT COALESCE(SUM(w.qty), 0) AS qty,
+            COALESCE(SUM(CASE WHEN p.unit = w.unit THEN w.qty * p.price ELSE 0 END), 0) AS value
        FROM waste_logs w LEFT JOIN products p ON p.id = w.product_id
-      WHERE w.shop_id = ? AND w.business_date BETWEEN ? AND ?`,
-    [shopId, from, to],
+      WHERE w.shop_id = ? AND ${cleanRangeSql('w.')}`,
+    [shopId, ...cleanRangeParams(shopId, from, to, today)],
   );
   return { qty: Number(rows[0]?.qty ?? 0), value: Number(rows[0]?.value ?? 0) };
 }
 
-/** ديون العملاء ومستحق الموردين لحظة الحساب. */
+/** ديون العملاء ومستحق الموردين **لحظة الحساب** — القيود المستقبلية مش داخلة. */
 export async function readDebts(
   shopId: string,
   asOf: string,
@@ -189,9 +162,11 @@ export async function readDebts(
 ): Promise<{ customers: number; suppliers: number; asOf: string }> {
   const rows = await readDb(db).getAll<{ customers: number | null; suppliers: number | null }>(
     `SELECT
-       (SELECT COALESCE(SUM(amount), 0) FROM customer_ledger WHERE shop_id = ?) AS customers,
-       (SELECT COALESCE(SUM(amount), 0) FROM supplier_ledger WHERE shop_id = ?) AS suppliers`,
-    [shopId, shopId],
+       (SELECT COALESCE(SUM(amount), 0) FROM customer_ledger
+         WHERE shop_id = ? AND business_date <= ?) AS customers,
+       (SELECT COALESCE(SUM(amount), 0) FROM supplier_ledger
+         WHERE shop_id = ? AND business_date <= ?) AS suppliers`,
+    [shopId, asOf, shopId, asOf],
   );
   return {
     customers: Number(rows[0]?.customers ?? 0),

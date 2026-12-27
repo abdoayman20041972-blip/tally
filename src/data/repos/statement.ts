@@ -23,6 +23,8 @@ interface LedgerRow {
   amount: number;
   ref_id: string | null;
   reversed_ref_id: string | null;
+  /** صف تاني بيعكس الصف ده (القيد العكسي بيشاور عليه بـ`reversed_ref_id`). */
+  reversed_by: number;
 }
 
 /** الرصيد قبل `from` — أساس «رصيد مرحّل» في الكشف. */
@@ -49,9 +51,13 @@ export async function readStatementEntries(
   db?: StatementReadDb,
 ): Promise<StatementEntry[]> {
   const rows = await readDb(db).getAll<LedgerRow>(
-    `SELECT id, business_date, at, reason, amount, ref_id, reversed_ref_id
-       FROM customer_ledger
-      WHERE shop_id = ? AND customer_id = ? AND business_date BETWEEN ? AND ?`,
+    `SELECT l.id, l.business_date, l.at, l.reason, l.amount, l.ref_id, l.reversed_ref_id,
+            EXISTS (
+              SELECT 1 FROM customer_ledger r WHERE r.reversed_ref_id = l.id
+            ) AS reversed_by
+       FROM customer_ledger l
+      WHERE l.shop_id = ? AND l.customer_id = ? AND l.business_date BETWEEN ? AND ?
+      ORDER BY l.business_date, l.at, l.id`,
     [shopId, customerId, from, to],
   );
   return rows.map((row) => ({
@@ -61,7 +67,9 @@ export async function readStatementEntries(
     kind: statementKindFor(row.reason),
     amount: Number(row.amount ?? 0),
     refId: row.ref_id ?? null,
-    voided: row.reason === 'void' || row.reason === 'collection_void',
+    // «ملغي» للقيد الأصلي اللي اتعمله عكس، و«عكسي» للقيد العكسي نفسه — مش
+    // الاتنين على صف واحد (مراجعة موحّدة، متوسطة-5).
+    voided: Number(row.reversed_by ?? 0) === 1,
     reversed: row.reversed_ref_id !== null,
   }));
 }

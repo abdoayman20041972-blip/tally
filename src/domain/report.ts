@@ -9,6 +9,7 @@
  */
 import type { AckRow, CountRow, OpeningResult } from './stock';
 import { closingForMonth, openingForMonth, pickCountForMonth } from './stock';
+import { cairoDayStart } from './dates';
 
 /** أنواع صفوف `cash_flow` (نفس الـview في 0070). */
 export type CashKind =
@@ -53,7 +54,11 @@ export function sumKind(rows: CashRow[], kind: CashKind): number {
   return rows.filter((row) => row.kind === kind).reduce((total, row) => total + row.amount, 0);
 }
 
-/** أسباب «غير مكتمل» — كل سبب بكود، والنص العربي في i18n. */
+/**
+ * أسباب «غير مكتمل» — كل سبب بكود، والنص العربي في i18n. المعلّق والمرفوض
+ * واللي في المراجعة أكواد منفصلة: التمييز السببي هو اللي بيقول للمستخدم
+ * يعمل إيه (مراجعة موحّدة، منخفضة-1).
+ */
 export type IncompleteReason =
   | 'opening_missing'
   | 'closing_missing'
@@ -62,6 +67,8 @@ export type IncompleteReason =
   | 'count_pending'
   | 'counts_in_review'
   | 'pending_ops'
+  | 'review_ops'
+  | 'rejected_ops'
   | 'bad_dates'
   | 'month_open'
   | 'no_sync'
@@ -102,8 +109,8 @@ export interface Completeness {
 export function completeness(input: CompletenessInput): Completeness {
   const reasons: IncompleteReason[] = [];
   if (input.pendingOps > 0) reasons.push('pending_ops');
-  if (input.reviewOps > 0) reasons.push('pending_ops');
-  if (input.rejectedOps > 0) reasons.push('pending_ops');
+  if (input.reviewOps > 0) reasons.push('review_ops');
+  if (input.rejectedOps > 0) reasons.push('rejected_ops');
   if (input.badDates > 0) reasons.push('bad_dates');
   if (input.countsInReview > 0) reasons.push('counts_in_review');
   if (input.pendingCounts > 0) reasons.push('count_pending');
@@ -175,6 +182,12 @@ export interface RetroAdjustment {
   amount: number;
 }
 
+/** مثال على صف مستبعد: الجدول وتاريخه كما هو مخزّن. */
+export interface BadDateSample {
+  table: string;
+  businessDate: string | null;
+}
+
 export interface WasteInfo {
   qty: number;
   value: number;
@@ -205,11 +218,37 @@ export interface MonthlyInput {
   retro: RetroAdjustment;
   waste: WasteInfo;
   topProducts: TopProduct[];
-  badDates: { count: number; samples: string[] };
+  badDates: { count: number; samples: BadDateSample[] };
   completeness: Completeness;
   debts: DebtsSnapshot;
   /** «محسوب في …» — وقت الحساب. */
   computedAt: string;
+}
+
+/** الجرد الناقص: الختامي الأول، وبعده الافتتاحي لو هو اللي ناقص (مراجعة موحّدة، عالية-5). */
+function partialCountOf(
+  closingRow: CountRow | null,
+  opening: OpeningResult,
+): MonthlyReport['partialCount'] {
+  if (closingRow?.partial) {
+    return { linesCount: closingRow.linesCount, activeProducts: closingRow.activeProducts };
+  }
+  if (opening.partial) {
+    return { linesCount: opening.linesCount, activeProducts: opening.activeProducts };
+  }
+  return null;
+}
+
+/** آخر مزامنة أقدم من نهاية الشهر المطلوب (بتوقيت القاهرة) = التقرير ناقص. */
+export function staleSyncFor(lastSyncAt: string | null, monthEndDate: string): boolean {
+  if (lastSyncAt === null) return false;
+  const synced = Date.parse(lastSyncAt);
+  if (Number.isNaN(synced)) return false;
+  // بداية اليوم اللي بعد آخر يوم في الشهر: أي مزامنة قبله ما شافتش آخر يوم.
+  const nextDay = new Date(Date.parse(`${monthEndDate}T00:00:00Z`) + 86400000)
+    .toISOString()
+    .slice(0, 10);
+  return synced < cairoDayStart(nextDay);
 }
 
 export interface MonthlyReport {
@@ -224,12 +263,13 @@ export interface MonthlyReport {
   incomplete: boolean;
   reasons: IncompleteReason[];
   completeness: Completeness;
-  partialCount: { linesCount: number } | null;
+  /** الجرد الناقص: كام سطر من كام صنف نشط (بند 2: «١٢ من ٤٠ صنف»). */
+  partialCount: { linesCount: number; activeProducts: number } | null;
   movement: CashMovement;
   retro: RetroAdjustment;
   waste: WasteInfo;
   topProducts: TopProduct[];
-  badDates: { count: number; samples: string[] };
+  badDates: { count: number; samples: BadDateSample[] };
   debts: DebtsSnapshot;
   computedAt: string;
 }
@@ -267,7 +307,7 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
     incomplete: reasons.length > 0,
     reasons,
     completeness: input.completeness,
-    partialCount: closingRow?.partial ? { linesCount: closingRow.linesCount } : null,
+    partialCount: partialCountOf(closingRow, opening),
     movement: cashMovement(input.cash),
     retro: input.retro,
     waste: input.waste,

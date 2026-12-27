@@ -23,6 +23,7 @@ interface CountDbRow {
   status: string;
   lines_count: number;
   partial: number;
+  active_products: number | null;
   supersedes_id: string | null;
 }
 
@@ -36,6 +37,7 @@ function toCount(row: CountDbRow): CountRow {
     status: (row.status as CountRow['status']) ?? 'accepted',
     linesCount: Number(row.lines_count ?? 0),
     partial: Boolean(row.partial),
+    activeProducts: Number(row.active_products ?? 0),
     supersedesId: row.supersedes_id ?? null,
   };
 }
@@ -44,8 +46,9 @@ function toCount(row: CountDbRow): CountRow {
 export async function readCounts(shopId: string, db?: StockReadDb): Promise<CountRow[]> {
   const rows = await readDb(db).getAll<CountDbRow>(
     `SELECT id, target_month, counted_at, created_at, total_value, status, lines_count, partial,
-            supersedes_id
-       FROM stock_counts WHERE shop_id = ?`,
+            active_products, supersedes_id
+       FROM stock_counts WHERE shop_id = ?
+      ORDER BY counted_at DESC, created_at DESC, id DESC`,
     [shopId],
   );
   return rows.map(toCount);
@@ -82,16 +85,24 @@ export async function readAcks(shopId: string, db?: StockReadDb): Promise<AckRow
   }));
 }
 
-/** حالة الطابور: معلقة على الجهاز، وفي المراجعة، ومرفوضة. */
+/**
+ * حالة الطابور: معلقة على الجهاز، وفي المراجعة، ومرفوضة.
+ *
+ * `review_queue` متزامنة وبتشيل صفوف المحلات كلها، فبتتفلتر بالمحل — وإلا
+ * عدّاد محل تاني كان بيظهر بعد تبديل الحساب (مراجعة موحّدة، متوسطة-7).
+ * `pending_ops` محلية على الجهاز ومفيهاش عمود محل؛ الخطر مسجّل في `DEBT.md`.
+ */
 export async function readQueueState(
+  shopId: string | null,
   db?: StockReadDb,
 ): Promise<{ pendingOps: number; reviewOps: number; rejectedOps: number }> {
   const rows = await readDb(db).getAll<{ pending: number; review: number; rejected: number }>(
     `SELECT
        (SELECT COUNT(*) FROM pending_ops WHERE status IN ('queued', 'uploading')) AS pending,
-       (SELECT COUNT(*) FROM review_queue WHERE status = 'pending') AS review,
+       (SELECT COUNT(*) FROM review_queue WHERE status = 'pending'
+          ${shopId ? 'AND shop_id = ?' : ''}) AS review,
        (SELECT COUNT(*) FROM pending_ops WHERE status = 'failed') AS rejected`,
-    [],
+    shopId ? [shopId] : [],
   );
   return {
     pendingOps: Number(rows[0]?.pending ?? 0),

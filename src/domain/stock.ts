@@ -19,6 +19,8 @@ export interface CountRow {
   partial: boolean;
   /** الجرد اللي ده بيستبدله، لو المستخدم أكد الاستبدال. */
   supersedesId?: string | null;
+  /** عدد الأصناف النشطة وقت العد — بيخلي «١٢ من ٤٠» ممكنة (بند 2). */
+  activeProducts: number;
 }
 
 /** صف إقرار — `supersededBy` بيفضل null طول ما الإقرار هو الساري. */
@@ -40,6 +42,9 @@ export interface OpeningResult {
   gapDays: number;
   /** الافتتاحي صفر بإقرار صريح من المالك. */
   assumedZero: boolean;
+  /** سطور الجرد اللي جه منه الافتتاحي، وعدد الأصناف النشطة وقتها. */
+  linesCount: number;
+  activeProducts: number;
 }
 
 const SHAPE = /^(\d{4})-(\d{2})$/;
@@ -82,19 +87,24 @@ export function monthStart(month: string): string {
  * `counted_at` ثم `created_at` ثم `id`، والكل تنازلي.
  */
 export function pickCountForMonth(counts: CountRow[], month: string): CountRow | null {
-  const candidates = counts.filter(
-    (count) => count.status === 'accepted' && count.targetMonth === month,
-  );
-  if (candidates.length === 0) return null;
-  let current = [...candidates].sort(compareNewest)[0] ?? null;
-  // الاستبدال بيغلب الترتيب: بنمشي لآخر سلسلة الاستبدال (مش خطوة واحدة)، لأن
-  // جرد جديد ممكن يستبدل اللي استبدل الأول، وتاريخ عدّه أقدم من الترتيب.
+  const inMonth = counts.filter((count) => count.targetMonth === month);
+  const accepted = inMonth.filter((count) => count.status === 'accepted');
+  if (accepted.length === 0) return null;
+  let current = [...accepted].sort(compareNewest)[0] as CountRow;
+  // الاستبدال بيغلب الترتيب: بنمشي لآخر سلسلة الاستبدال (مش خطوة واحدة)، وبنجمع
+  // **كل** الجردات في السلسلة مش المعتمدة بس — حلقة وسطى في المراجعة أو مرفوضة
+  // ما بتقطعش السلسلة (مراجعة موحّدة، عالية-6). والاختيار حتمي: أحدث استبدال
+  // معتمد بيكسب، ولو مفيش ولا استبدال معتمد بيفضل المعتمد اللي بدأنا منه.
+  let best = current;
   const seen = new Set<string>();
   for (;;) {
-    if (!current || seen.has(current.id)) return current;
+    if (seen.has(current.id)) return best;
     seen.add(current.id);
-    const next = candidates.find((count) => count.supersedesId === current?.id);
-    if (!next) return current;
+    const next = inMonth
+      .filter((count) => count.supersedesId === current.id)
+      .sort(compareNewest)[0];
+    if (!next) return best;
+    if (next.status === 'accepted') best = next;
     current = next;
   }
 }
@@ -151,17 +161,29 @@ export function openingForMonth(month: string, counts: CountRow[], acks: AckRow[
       gapDays: 0,
       assumedZero: false,
       partial: prevCount.partial,
+      linesCount: prevCount.linesCount,
+      activeProducts: prevCount.activeProducts,
     };
   }
   const ack = liveAckForMonth(acks, month);
   if (ack) {
-    return { value: 0, source: 'ack', sourceMonth: prev, gapDays: 0, assumedZero: true };
+    return {
+      value: 0,
+      source: 'ack',
+      sourceMonth: prev,
+      gapDays: 0,
+      assumedZero: true,
+      linesCount: 0,
+      activeProducts: 0,
+    };
   }
   const older = latestCountBefore(counts, month);
   if (older) {
+    // الفجوة = الأيام اللي بعد آخر جرد لحد آخر يوم في الشهر اللي قبله: من
+    // «آخر جرد + يوم» لـ«أول الشهر − يوم». الطرح المباشر كان بيزوّد يوم.
     const start = new Date(`${monthStart(month)}T00:00:00Z`).getTime();
-    const end = new Date(`${monthEnd(older.targetMonth)}T00:00:00Z`).getTime();
-    const gapDays = Math.max(0, Math.round((start - end) / 86400000));
+    const afterEnd = new Date(`${monthEnd(older.targetMonth)}T00:00:00Z`).getTime() + 86400000;
+    const gapDays = Math.max(0, Math.round((start - afterEnd) / 86400000));
     return {
       value: older.totalValue,
       source: 'count',
@@ -169,9 +191,19 @@ export function openingForMonth(month: string, counts: CountRow[], acks: AckRow[
       gapDays,
       assumedZero: false,
       partial: older.partial,
+      linesCount: older.linesCount,
+      activeProducts: older.activeProducts,
     };
   }
-  return { value: null, source: 'missing', sourceMonth: null, gapDays: 0, assumedZero: false };
+  return {
+    value: null,
+    source: 'missing',
+    sourceMonth: null,
+    gapDays: 0,
+    assumedZero: false,
+    linesCount: 0,
+    activeProducts: 0,
+  };
 }
 
 /** سطر جرد في الحمولة. */
@@ -205,7 +237,11 @@ export function countDigest(input: DigestInput): string {
     String(input.liveGrams),
     String(input.liveValue),
   ].join('|');
+  // معرّف الصنف بيتوحّد لحروف صغيرة قبل الترتيب والبناء: نفس الصنف بحروف
+  // كبيرة وصغيرة كان بيعدّي كسطرين، والترتيب لازم يبقى بايت-ببايت زي
+  // `COLLATE "C"` على السيرفر (مراجعة موحّدة، عالية-4).
   const tail = [...input.lines]
+    .map((line) => ({ ...line, productId: line.productId.toLowerCase() }))
     .sort((left, right) =>
       left.productId < right.productId ? -1 : left.productId > right.productId ? 1 : 0,
     )
@@ -217,6 +253,13 @@ export function countDigest(input: DigestInput): string {
 /** الجرد ناقص لو عدد سطوره أقل من الأصناف النشطة وقت العد (السيرفر بيحسبها كمان). */
 export function isPartialCount(linesCount: number, activeProducts: number): boolean {
   return linesCount < activeProducts;
+}
+
+/** عدد الأيام من `from` لـ`to` باتجاه واحد (سالب لو `to` أقدم) — للتحذير. */
+export function daysAfter(from: string, to: string): number {
+  const start = new Date(`${from}T00:00:00Z`).getTime();
+  const end = new Date(`${to}T00:00:00Z`).getTime();
+  return Math.round((end - start) / 86400000);
 }
 
 /** عدد الأيام بين تاريخين `YYYY-MM-DD` (بالقيمة المطلقة). */

@@ -10,7 +10,14 @@ import { Field } from '../../ui/Field';
 import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
-import { amountOrDash, monthCopyText, monthLabel } from '../../domain/report-copy';
+import {
+  amountOrDash,
+  cairoDateTime,
+  monthCopyText,
+  monthLabel,
+  tableLabel,
+  unitLabel,
+} from '../../domain/report-copy';
 import type { MonthlyReport } from '../../domain/report';
 import { currentMonthInCairo, type ReportsSource } from './reports-source';
 import { CompletenessBanner } from './CompletenessBanner';
@@ -91,7 +98,12 @@ export function MonthlyReportScreen({ source }: { source: ReportsSource }) {
           <Line label={t('monthlyProfit')} value={report.profit} strong />
         </div>
         {report.partialCount ? (
-          <p className="muted">{t('monthlyPartial', { count: report.partialCount.linesCount })}</p>
+          <p className="muted">
+            {t('monthlyPartial', {
+              count: report.partialCount.linesCount,
+              active: report.partialCount.activeProducts,
+            })}
+          </p>
         ) : null}
       </div>
       <div className="card">
@@ -104,7 +116,7 @@ export function MonthlyReportScreen({ source }: { source: ReportsSource }) {
               <div className="product-row" key={`${item.name}-${item.unit}`}>
                 <span>{item.name}</span>
                 <span className="muted">
-                  {item.qty} {item.unit}
+                  {item.qty} {unitLabel(item.unit)}
                 </span>
                 <MoneyText piastres={item.value} />
               </div>
@@ -120,8 +132,16 @@ export function MonthlyReportScreen({ source }: { source: ReportsSource }) {
             value={report.retro.amount}
             hint={t('monthlyRetroHint', { count: report.retro.count })}
           />
-          <Line label={t('monthlyWaste')} value={report.waste.value} hint={t('monthlyWasteHint')} />
-          <Line label={t('monthlyDebts')} value={report.debts.customers} hint={report.debts.asOf} />
+          <Line
+            label={t('monthlyWaste')}
+            value={report.waste.value}
+            hint={t('monthlyWasteQty', { qty: report.waste.qty })}
+          />
+          <Line
+            label={t('monthlyDebts')}
+            value={report.debts.customers}
+            hint={t('monthlyAsOf', { date: report.debts.asOf })}
+          />
           <Line label={t('monthlySupplierDue')} value={report.debts.suppliers} />
         </div>
         {report.opening.gapDays > 0 ? (
@@ -131,17 +151,21 @@ export function MonthlyReportScreen({ source }: { source: ReportsSource }) {
           <p className="banner banner--warning">
             {t('monthlyBadDates', {
               count: report.badDates.count,
-              samples: report.badDates.samples.join('، '),
+              samples: report.badDates.samples
+                .map((sample) => `${tableLabel(sample.table)}: ${sample.businessDate ?? '—'}`)
+                .join('، '),
             })}
           </p>
         ) : null}
         {report.completeness.lastSyncAt ? (
-          <p className="muted">{t('monthlyLastSync', { at: report.completeness.lastSyncAt })}</p>
+          <p className="muted">
+            {t('monthlyLastSync', { at: cairoDateTime(report.completeness.lastSyncAt) })}
+          </p>
         ) : null}
       </div>
       <div className="save-bar">
         <Button onClick={() => void copy()}>{copied ? t('copyDone') : t('copyMonth')}</Button>
-        <span className="muted">{t('computedAt', { at: report.computedAt })}</span>
+        <span className="muted">{t('computedAt', { at: cairoDateTime(report.computedAt) })}</span>
       </div>
     </section>
   );

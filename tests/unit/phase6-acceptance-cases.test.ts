@@ -28,6 +28,7 @@ function count(over: Partial<CountRow> & { id: string; targetMonth: string }): C
     status: 'accepted',
     linesCount: 40,
     partial: false,
+    activeProducts: 40,
     ...over,
   };
 }

@@ -165,7 +165,15 @@ export const REJECTION_KEYS: Record<string, string> = {
   ack_not_past: 'rejectAckNotPast',
   ack_conflicts_count: 'rejectAckConflictsCount',
   ack_exists: 'rejectAckExists',
-  counted_at_out_of_month: 'rejectCountedAtOutOfMonth',
+  // فحص الجرد على الجهاز قبل الطابور (0070 + stock-count.ts).
+  bad_live_heads: 'rejectBadLiveHeads',
+  bad_live_grams: 'rejectBadLiveGrams',
+  bad_live_value: 'rejectBadLiveValue',
+  live_mismatch: 'rejectLiveMismatch',
+  bad_line: 'rejectBadLine',
+  too_many_lines: 'rejectTooManyLines',
+  stock_total_overflow: 'rejectStockTotalOverflow',
+  bad_counted_at: 'rejectBadCountedAt',
 };
 
 export function rejectionKey(reason: string): string {

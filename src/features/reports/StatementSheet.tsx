@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
+import { ErrorState } from '../../ui/ErrorState';
 import { Field } from '../../ui/Field';
 import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
@@ -34,16 +35,26 @@ export function StatementSheet({ source }: { source: ReportsSource }) {
   const [statement, setStatement] = useState<Statement | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const badRange = from > to;
 
   useEffect(() => {
-    void source.customers().then(setCustomers);
+    // فشل قراءة العملاء ما بيكسرش الشاشة، والكشف بيقول إن القايمة ناقصة.
+    source.customers().then(setCustomers, () => setCustomers([]));
   }, [source]);
 
   const load = useCallback(async () => {
-    if (!customerId) return;
+    if (!customerId || from > to) {
+      setStatement(null);
+      return;
+    }
     setLoading(true);
+    setFailed(false);
     try {
       setStatement(await source.statement(customerId, from, to));
+    } catch {
+      setFailed(true);
+      setStatement(null);
     } finally {
       setLoading(false);
     }
@@ -92,6 +103,8 @@ export function StatementSheet({ source }: { source: ReportsSource }) {
           <Field label={t('reportsTo')} type="date" value={to} onChange={setTo} />
         </div>
       </div>
+      {badRange ? <p className="banner banner--warning">{t('stmtBadRange')}</p> : null}
+      {failed ? <ErrorState title={t('reportsFailed')} onRetry={() => void load()} /> : null}
       {loading ? <Loading rows={3} /> : null}
       {statement && !loading ? (
         <>

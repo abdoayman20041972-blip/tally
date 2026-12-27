@@ -13,6 +13,8 @@ const REASON_KEYS: Record<IncompleteReason, Parameters<typeof t>[0]> = {
   count_pending: 'reasonCountPending',
   counts_in_review: 'reasonCountsInReview',
   pending_ops: 'reasonPendingOps',
+  review_ops: 'reasonReviewOps',
+  rejected_ops: 'reasonRejectedOps',
   bad_dates: 'reasonBadDates',
   month_open: 'reasonMonthOpen',
   no_sync: 'reasonNoSync',

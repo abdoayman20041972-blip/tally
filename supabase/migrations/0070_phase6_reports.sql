@@ -31,6 +31,9 @@ alter table public.stock_counts add column if not exists status text not null de
 alter table public.stock_counts add column if not exists lines_count integer not null default 0;
 alter table public.stock_counts add column if not exists partial boolean not null default false;
 alter table public.stock_counts add column if not exists supersedes_id uuid;
+-- عدد الأصناف النشطة وقت العد: بيخلي «جرد ناقص: ١٢ من ٤٠ صنف» ممكنة على الشاشة
+-- (مراجعة موحّدة، عالية-5).
+alter table public.stock_counts add column if not exists active_products integer not null default 0;
 
 -- صفوف قديمة (لو فيه): تاريخ العد = وقت التسجيل، عشان العمود يبقى not null.
 update public.stock_counts set counted_at = at where counted_at is null;
@@ -187,7 +190,14 @@ grant select on public.cash_flow to authenticated;
 -- `apply_operation` الحالية هي نسخة 0033 (اللي بتتعامل مع `cancel_opening_balance`).
 -- بنحتفظ بيها باسم `apply_operation_0033` وبنسخة 0031 المعدّلة بتاعتنا بتحوّل
 -- النوع ده عليها — فمسار إلغاء الرصيد الافتتاحي ما بيتكسرش.
-alter function public.apply_operation(jsonb) rename to apply_operation_0033;
+-- إعادة التسمية idempotent: إعادة تطبيق الترحيل على قاعدة فيها النسخة
+-- الاحتياطية كانت بتفشل بـ`duplicate_function` (مراجعة موحّدة، عالية-1).
+do $$
+begin
+  if to_regprocedure('public.apply_operation_0033(jsonb)') is null then
+    alter function public.apply_operation(jsonb) rename to apply_operation_0033;
+  end if;
+end $$;
 revoke all on function public.apply_operation_0033(jsonb) from public;
 revoke all on function public.apply_operation_0033(jsonb) from anon, authenticated;
 
@@ -688,8 +698,16 @@ begin
        <> ((p_payload->>'live_value')::bigint = 0) then
       return 'bad_payload';
     end if;
-    if jsonb_typeof(p_payload->'lines') <> 'array'
+    -- المفتاح الغايب مش «قيمة غلط»: `jsonb_typeof(NULL)` بـNULL، والمقارنة
+    -- `NULL <> 'array'` بـNULL، فالفحص كان بيعدّي والجرد بيتسجل بسطور صفرية
+    -- (مراجعة موحّدة، حرجة-4).
+    if not (p_payload ? 'lines')
+       or jsonb_typeof(p_payload->'lines') <> 'array'
        or jsonb_array_length(p_payload->'lines') > 200 then
+      return 'bad_payload';
+    end if;
+    if not (p_payload ? 'live_heads') or not (p_payload ? 'live_grams')
+       or not (p_payload ? 'live_value') then
       return 'bad_payload';
     end if;
     -- كل سطر: مفاتيح مغلقة (product_id, qty, value) بس.
@@ -726,7 +744,8 @@ begin
       return 'product_not_in_shop';
     end if;
     select count(*) into v_lines_count from jsonb_array_elements(p_payload->'lines') l;
-    if (select count(distinct (l->>'product_id'))
+    -- نفس الصنف بحروف كبيرة وصغيرة كان بيعدّي كسطرين (regex بيقبل A-F).
+    if (select count(distinct lower(l->>'product_id'))
           from jsonb_array_elements(p_payload->'lines') l) <> v_lines_count then
       return 'bad_payload';
     end if;
@@ -735,8 +754,10 @@ begin
        or (p_payload->>'count_digest') !~ '^[0-9a-f]{64}$' then
       return 'bad_payload';
     end if;
-    select coalesce(string_agg((l->>'product_id') || '|' || (l->>'qty') || '|' || (l->>'value'),
-                               E'\n' order by (l->>'product_id')), '')
+    -- الترتيب `COLLATE "C"` بايت-ببايت: ترتيب `en_US.UTF-8` بيختلف عن ترتيب
+    -- JS فيطلع `digest_mismatch` من غير سبب (مراجعة موحّدة، عالية-4).
+    select coalesce(string_agg(lower(l->>'product_id') || '|' || (l->>'qty') || '|' || (l->>'value'),
+                               E'\n' order by lower(l->>'product_id') collate "C"), '')
       into v_lines_txt
       from jsonb_array_elements(p_payload->'lines') l;
     v_digest_calc := encode(sha256(convert_to(
@@ -758,16 +779,9 @@ begin
         return 'bad_payload';
       end if;
     end if;
-    -- تاريخ العد لازم يقع في الشهر المستهدف أو في أول 5 أيام اللي بعده (بتوقيت
-    -- القاهرة): الحالة الطبيعية إن المالك يعدّ الشهر اللي فات في أول أيام الشهر
-    -- الجديد، فعدّ الشهر ده بتاريخ النهاردة لازم يعدّي.
-    if (v_counted_at at time zone 'Africa/Cairo')::date
-         < ((p_payload->>'target_month') || '-01')::date
-       or (v_counted_at at time zone 'Africa/Cairo')::date
-         > (((p_payload->>'target_month') || '-01')::date + interval '1 month'
-            + interval '4 days')::date then
-      return 'counted_at_out_of_month';
-    end if;
+    -- تاريخ العد: ≤ النهاردة وفي آخر 24 شهر بس (بند 2). ربطه بالشهر المستهدف
+    -- كان منعًا صارمًا ما نصّش عليه القرار، والخطة اختارت تحذير قبل الحفظ بدل
+    -- المنع (بند 3 وقرار 9) — فالمدى هنا هو مدى الخطة، والتحذير على الشاشة.
     -- سقف الإجمالي: كل سطر جوه حدوده والمجموع ممكن يعدّي سقف العمود `integer`.
     if (p_payload->>'live_value')::bigint
        + (select coalesce(sum((l->>'value')::bigint), 0)
@@ -788,6 +802,14 @@ begin
     if v_month >= date_trunc('month', (now() at time zone 'Africa/Cairo')::date) then
       return 'ack_not_past';
     end if;
+    -- ولا لشهر أقدم من بداية المحل: إقرار لـ1999-01 كان بيعدّي (عالية-2).
+    select to_char(s.created_at at time zone 'Africa/Cairo', 'YYYY-MM')
+      into v_shop_month
+      from public.shops s
+     where s.id = p_shop;
+    if to_char(v_month, 'YYYY-MM') < v_shop_month then
+      return 'month_out_of_range';
+    end if;
     v_sup := null;
     if p_payload ? 'supersedes_id' and jsonb_typeof(p_payload->'supersedes_id') <> 'null' then
       begin
@@ -795,8 +817,10 @@ begin
       exception when others then
         return 'bad_payload';
       end;
+      -- اللي بيتستبدل لازم يكون رأس السلسلة الحية، مش إقرار اتستبدل قبل كده.
       if not exists (select 1 from public.opening_zero_acks a
-                      where a.id = v_sup and a.shop_id = p_shop and a.month = v_month) then
+                      where a.id = v_sup and a.shop_id = p_shop and a.month = v_month
+                        and a.superseded_by is null) then
         return 'bad_payload';
       end if;
     end if;
@@ -1193,19 +1217,26 @@ begin
     select count(*) into v_active_products
       from public.products pr
      where pr.shop_id = p_shop and pr.active and pr.created_at <= v_counted_at;
+    -- السطور المحسوبة للـpartial هي سطور الأصناف النشطة بس: سطر صنف غير نشط
+    -- كان بيخلّي الجرد يبان كامل وهو ناقص (مراجعة موحّدة، عالية-5).
     select count(*), coalesce(sum((l->>'value')::int), 0)
       into v_lines_count, v_total_value
-      from jsonb_array_elements(p_payload->'lines') l;
+      from jsonb_array_elements(p_payload->'lines') l
+     where exists (
+       select 1 from public.products pr
+        where pr.id = (l->>'product_id')::uuid and pr.shop_id = p_shop and pr.active
+     );
     v_total_value := v_total_value + (p_payload->>'live_value')::int;
     insert into public.stock_counts
       (id, shop_id, target_month, counted_at, live_heads, live_grams, live_value,
-       total_value, status, count_digest, lines_count, partial, supersedes_id, at, note,
-       "by", created_by)
+       total_value, status, count_digest, lines_count, partial, active_products,
+       supersedes_id, at, note, "by", created_by)
     values (
       v_count_id, p_shop, p_payload->>'target_month', v_counted_at,
       (p_payload->>'live_heads')::int, (p_payload->>'live_grams')::int,
       (p_payload->>'live_value')::int, v_total_value, 'accepted',
       p_payload->>'count_digest', v_lines_count, (v_lines_count < v_active_products),
+      v_active_products,
       nullif(p_payload->>'supersedes_id', '')::uuid,
       public.safe_timestamptz(p_payload->>'performed_at'),
       nullif(btrim(coalesce(p_payload->>'note', '')), ''), p_user, p_user
@@ -1226,8 +1257,10 @@ begin
         p_shop, 'stock_count', v_count_id, null, v_after, p_kind, p_user, p_op_id
       );
     else
-      -- إعادة إرسال ناجحة: الصف موجود بنفس البصمة (التحقق منع غير كده).
+      -- إعادة إرسال ناجحة: الصف موجود بنفس البصمة (التحقق منع غير كده)، ومفيش
+      -- أثر جديد يتسجل — فمفيش صف `op_log` تاني (مراجعة موحّدة، منخفضة-5).
       v_rows := 1;
+      return 1;
     end if;
     v_flags := jsonb_build_object(
       'stock_count_id', v_count_id, 'target_month', p_payload->>'target_month',
@@ -1239,6 +1272,19 @@ begin
     v_scope := 'owner';
   elsif p_kind = 'set_opening_zero_ack' then
     v_month := ((p_payload->>'month') || '-01')::date;
+    -- إعادة التحقق هنا كمان: التنفيذ ممكن يتنادى من مسار تاني (موافقة مراجعة)
+    -- والتحقق لوحده مش ضمان (مراجعة موحّدة، متوسطة-11).
+    if exists (select 1 from public.stock_counts c
+                where c.shop_id = p_shop and c.status = 'accepted'
+                  and c.target_month = to_char(v_month - interval '1 month', 'YYYY-MM')) then
+      return 0;
+    end if;
+    if exists (select 1 from public.opening_zero_acks a
+                where a.shop_id = p_shop and a.month = v_month
+                  and a.superseded_by is null
+                  and a.id is distinct from nullif(p_payload->>'supersedes_id', '')::uuid) then
+      return 0;
+    end if;
     v_ack_id := gen_random_uuid();
     -- التصحيح: الإقرار الجديد بيقفل القديم قبل الإدخال (الفهرس الجزئي).
     if p_payload ? 'supersedes_id' and jsonb_typeof(p_payload->'supersedes_id') <> 'null' then
@@ -1355,7 +1401,8 @@ begin
          'set_member_log_access',
          'create_product', 'update_product', 'set_product_active', 'reorder_products', 'set_prices',
          'create_customer', 'update_customer', 'set_customer_active', 'set_credit_limit',
-         'record_opening_balance'
+         'record_opening_balance',
+         'record_stock_count', 'set_opening_zero_ack'
        )
        or octet_length(payload::text) > 32768 then
       perform public.mark_rejected(v_shop, v_user, v_op_id, coalesce(payload->>'kind', 'unknown'),
@@ -1420,11 +1467,6 @@ begin
   end if;
 
   -- نفس التحقق اللي decide_review بيستخدمه عند الموافقة (0029): مصدر واحد.
-  -- قفل الجرد قبل التحقق مش بعده (زي قفل الكتالوج في 0031): التحقق بيقرا
-  -- وجود الجرد السابق وبصمته، والقراءة برّه القفل بتدي نجاح كاذب على بصمة
-  -- متعارضة أو مراجعة معلّقة عند تكرار الإقرار.
-  perform pg_advisory_xact_lock(hashtext('stock:' || v_shop::text));
-
   v_reason := public.validate_operation(v_shop, v_role, v_kind, payload);
   if v_reason is not null then
     -- صلاحية اتقفلت والكاشير أوفلاين: دي حالة محتاجة قرار المالك مش رفض نهائي

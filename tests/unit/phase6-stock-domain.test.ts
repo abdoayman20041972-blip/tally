@@ -21,6 +21,7 @@ function count(over: Partial<CountRow> & { id: string; targetMonth: string }): C
     status: 'accepted',
     linesCount: 40,
     partial: false,
+    activeProducts: 40,
     ...over,
   };
 }
@@ -133,5 +134,53 @@ describe('دومين الجرد (بند 1)', () => {
     expect(isPartialCount(12, 40)).toBe(true);
     expect(isPartialCount(40, 40)).toBe(false);
     expect(stockValue(30000, [{ value: 700 }, { value: 500 }])).toBe(31200);
+  });
+
+  it('السلسلة بتعدّي حلقة وسطى مرفوضة أو في المراجعة', () => {
+    const rows = [
+      count({ id: 'a', targetMonth: '2026-01', countedAt: '2026-01-31T18:00:00Z' }),
+      count({ id: 'b', targetMonth: '2026-01', status: 'rejected', supersedesId: 'a' }),
+      count({
+        id: 'c',
+        targetMonth: '2026-01',
+        countedAt: '2026-01-20T18:00:00Z',
+        supersedesId: 'b',
+      }),
+    ];
+    expect(pickCountForMonth(rows, '2026-01')?.id).toBe('c');
+  });
+
+  it('استبدال مرفوض ما بيشيلش المعتمد', () => {
+    const rows = [
+      count({ id: 'a', targetMonth: '2026-01' }),
+      count({ id: 'b', targetMonth: '2026-01', status: 'rejected', supersedesId: 'a' }),
+    ];
+    expect(pickCountForMonth(rows, '2026-01')?.id).toBe('a');
+  });
+
+  it('أيام الفجوة بتتحسب من غير اليوم الزيادة', () => {
+    const rows = [count({ id: 'nov', targetMonth: '2025-11', totalValue: 5000 })];
+    expect(openingForMonth('2026-01', rows, []).gapDays).toBe(31);
+    expect(openingForMonth('2026-03', rows, []).gapDays).toBe(90);
+  });
+
+  it('البصمة بتوحّد حالة حروف معرّف الصنف', () => {
+    const upper = countDigest({
+      targetMonth: '2026-01',
+      countedAt: '2026-01-31T18:00:00.000Z',
+      liveHeads: 1,
+      liveGrams: 2,
+      liveValue: 3,
+      lines: [{ productId: 'AAAAAAAA-0000-4000-8000-000000000001', qty: 1, value: 5 }],
+    });
+    const lower = countDigest({
+      targetMonth: '2026-01',
+      countedAt: '2026-01-31T18:00:00.000Z',
+      liveHeads: 1,
+      liveGrams: 2,
+      liveValue: 3,
+      lines: [{ productId: 'aaaaaaaa-0000-4000-8000-000000000001', qty: 1, value: 5 }],
+    });
+    expect(upper).toBe(lower);
   });
 });

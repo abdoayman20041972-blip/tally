@@ -8,9 +8,14 @@ set search_path = public, extensions;
 select plan(19);
 
 -- محل حديث (اختبارات الشهر الحالي) ومحل بتاريخ قديم (اختبارات الإقرار).
+-- `shop-p6` بيتعمل قبل شهرين: الجرد بيتسجل للشهر اللي فات، فالشهر المستهدف
+-- لازم يبقى جوه مدى المحل. الأرقام نسبية للنهاردة عشان الاختبار ما يبقاش قنبلة
+-- زمنية أول كل شهر ولا بعد سنتين (مراجعة موحّدة، حرجة-3).
 insert into public.shops (id, name) values
   ('aaaa1111-1111-4111-8111-111111111111', 'shop-p6'),
   ('bbbb2222-2222-4222-8222-222222222222', 'shop-p6-old');
+update public.shops set created_at = (now() at time zone 'Africa/Cairo') - interval '2 months'
+ where id = 'aaaa1111-1111-4111-8111-111111111111';
 update public.shops set created_at = '2025-01-01T00:00:00Z'
  where id = 'bbbb2222-2222-4222-8222-222222222222';
 
@@ -33,12 +38,13 @@ insert into public.products (id, shop_id, name, unit, price, sort) values
   ('e6e6e6e6-0000-4000-8000-000000000002', 'bbbb2222-2222-4222-8222-222222222222',
    'لحمة', 'kg', 12000, 1);
 
--- حمولة الجرد الحالية: الشهر الحالي (بتوقيت القاهرة) وعد أمس.
+-- حمولة الجرد: الشهر اللي فات (بتوقيت القاهرة) وعدّ يوم 15 فيه — تاريخ ماضي
+-- دايمًا وجوه آخر 24 شهر، فمفيش انفجار أول الشهر.
 -- جدول عادي (مش temp) عشان الدور `authenticated` يقراه جوه الاختبار.
 create table public.p6_inputs as
-select to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM') as m,
-       to_char((now() at time zone 'Africa/Cairo') - interval '1 day', 'YYYY-MM-DD')
-         || 'T12:00:00.000Z' as c,
+select to_char((now() at time zone 'Africa/Cairo') - interval '1 month', 'YYYY-MM') as m,
+       to_char((now() at time zone 'Africa/Cairo') - interval '1 month', 'YYYY-MM')
+         || '-15T12:00:00.000Z' as c,
        'e6e6e6e6-0000-4000-8000-000000000001'::text as product;
 
 grant select on public.p6_inputs to authenticated;
@@ -232,20 +238,22 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_stock_count', 'op_id', 'f6000000-0000-4000-8000-000000000010',
      'stock_count_id', 'a6000000-0000-4000-8000-000000000007',
-     'target_month', '2025-11', 'counted_at', '2025-11-30T12:00:00.000Z',
+     'target_month', (select m from public.p6_inputs),
+     'counted_at', (select c from public.p6_inputs),
      'live_heads', 0, 'live_grams', 0, 'live_value', 0,
-     'count_digest', public.p6_digest('2025-11', '2025-11-30T12:00:00.000Z', '0', '0', '0',
+     'count_digest', public.p6_digest((select m from public.p6_inputs), (select c from public.p6_inputs),
+                                      '0', '0', '0',
                                       'e6e6e6e6-0000-4000-8000-000000000002|2|7000'),
      'lines', jsonb_build_array(jsonb_build_object(
        'product_id', 'e6e6e6e6-0000-4000-8000-000000000002', 'qty', 2, 'value', 7000))
   )))->>'status',
   'applied',
-  'المالك التاني يسجل جرد نوفمبر'
+  'المالك التاني يسجل جرد الشهر اللي فات'
 );
 select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'set_opening_zero_ack', 'op_id', 'f6000000-0000-4000-8000-000000000011',
-     'month', '2025-12'
+     'month', to_char((now() at time zone 'Africa/Cairo'), 'YYYY-MM')
   )))->>'reason',
   'ack_conflicts_count',
   'إقرار لشهر ختامي اللي قبله معروف → ack_conflicts_count'

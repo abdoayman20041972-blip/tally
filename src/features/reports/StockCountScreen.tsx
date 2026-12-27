@@ -1,6 +1,10 @@
 /**
  * شاشة الجرد (المرحلة 6، بند 3) — للمالك بس: شهر ووقت عد صريح، سطر فراخ حية،
  * سطر لكل صنف («ما اتعدّش» افتراضي)، إجمالي ثابت، تحذير قبل الحفظ، وتاريخ جرد.
+ *
+ * التحذيرات قبل الحفظ (بند 3 وقرار 9): قيمة صفر مع كمية، أو قيمة أكبر من 3×
+ * متوسط الشهر السابق، أو تاريخ عد بعيد عن آخر الشهر بأكتر من 3 أيام — في اتجاه
+ * واحد بس، فعدّ الشهر اللي فات في أول الشهر الجديد ما بياخدش تحذير كاذب.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../ui/Button';
@@ -15,10 +19,11 @@ import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
 import { monthLabel } from '../../domain/report-copy';
 import {
-  daysBetweenDates,
+  daysAfter,
   defaultCountMonth,
   monthEnd,
   pickCountForMonth,
+  previousMonth,
   stockValue,
   type AckRow,
   type CountRow,
@@ -34,6 +39,12 @@ interface DraftLine {
   qty: string;
   value: string;
   counted: boolean;
+}
+
+/** رقم صحيح من نص فارغ = 0؛ الكسور بتترفض قبل ما توصل للسيرفر. */
+function wholeNumber(value: string): number {
+  const parsed = Number(value.trim() === '' ? '0' : value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
 export function StockCountScreen({ source }: { source: ReportsSource }) {
@@ -53,6 +64,7 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
   );
   const [warning, setWarning] = useState<string[] | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,14 +97,20 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
         .filter((product) => draft[product.id]?.counted)
         .map((product) => ({
           productId: product.id,
-          qty: Number(draft[product.id]?.qty ?? '0'),
-          value: Number(draft[product.id]?.value ?? '0'),
+          qty: wholeNumber(draft[product.id]?.qty ?? '0'),
+          value: wholeNumber(draft[product.id]?.value ?? '0'),
         })),
     [products, draft],
   );
 
-  const total = stockValue(Number(liveValue || '0'), lines);
+  const total = stockValue(wholeNumber(liveValue), lines);
   const accepted = pickCountForMonth(counts, month);
+  const previous = pickCountForMonth(counts, previousMonth(month));
+  // متوسط قيمة سطر الشهر السابق: إجمالي جرده المعتمد على عدد سطوره.
+  const previousAverage =
+    previous && previous.linesCount > 0
+      ? Math.round(previous.totalValue / previous.linesCount)
+      : null;
 
   const update = (productId: string, patch: Partial<DraftLine>) =>
     setDraft((current) => ({
@@ -104,8 +122,12 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
     const out: string[] = [];
     for (const line of lines) {
       if (line.value === 0 && line.qty > 0) out.push(t('countWarnZeroValue'));
+      if (previousAverage !== null && line.value > previousAverage * 3) {
+        out.push(t('countWarnAverage', { value: previousAverage }));
+      }
     }
-    if (daysBetweenDates(countedAt, monthEnd(month)) > 3) out.push(t('countWarnFarDate'));
+    // اتجاه واحد: التحذير لما العد يبقى بعد آخر الشهر بأكتر من 3 أيام، مش قبله.
+    if (daysAfter(monthEnd(month), countedAt) > 3) out.push(t('countWarnFarDate'));
     return [...new Set(out)];
   }
 
@@ -118,16 +140,18 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
         // لو العد النهاردة، بنبعت الوقت الحالي — وقت ثابت في النهار ممكن يبقى
         // في المستقبل بتوقيت القاهرة الصبح فيترفض.
         countedAt: countedAt === today ? new Date().toISOString() : `${countedAt}T12:00:00.000Z`,
-        liveHeads: Number(heads || '0'),
-        liveGrams: Number(grams || '0'),
-        liveValue: Number(liveValue || '0'),
+        liveHeads: wholeNumber(heads),
+        liveGrams: wholeNumber(grams),
+        liveValue: wholeNumber(liveValue),
         lines,
         supersedesId: accepted?.id ?? null,
+        note: note.trim() === '' ? null : note.trim(),
       });
       showToast(t('countSaved'));
       setDraft({});
       setWarning(null);
       setConfirmReplace(false);
+      setNote('');
       await load();
     } catch (failure) {
       setError(rejectionText(failure instanceof Error ? failure.message : 'unknown'));
@@ -275,6 +299,8 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
         }
       >
         <p>{t('countReplaceBody', { month: monthLabel(month) })}</p>
+        <Field label={t('countReplaceNote')} value={note} onChange={setNote} />
+        <p className="muted">{t('countReplaceNoteHint')}</p>
       </Dialog>
     </section>
   );

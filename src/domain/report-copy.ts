@@ -44,7 +44,45 @@ export function monthCopyText(report: MonthlyReport): string {
     `الختامي: ${amountOrDash(report.closing)}`,
     `المكسب: ${amountOrDash(report.profit)}`,
     report.incomplete ? 'الأرقام مؤقتة' : 'الأرقام مكتملة',
-    `محسوب في: ${report.computedAt}`,
+    `محسوب في: ${cairoDateTime(report.computedAt)}`,
   ];
   return lines.join('\n');
+}
+
+/** وحدة الصنف بالعربي — الشاشة ما بتعرضش `kg`/`piece`/`head` خام (متوسطة-8). */
+export function unitLabel(unit: string): string {
+  const labels: Record<string, string> = { kg: 'كجم', piece: 'قطعة', head: 'رأس' };
+  return labels[unit] ?? unit;
+}
+
+/** اسم الجدول بالعربي في أمثلة التواريخ الشاذة. */
+export function tableLabel(table: string): string {
+  const labels: Record<string, string> = {
+    sales: 'مبيعات',
+    sale_payments: 'دفعات بيع',
+    purchases: 'مشتريات',
+    expenses: 'مصروفات',
+    customer_ledger: 'دفتر عملاء',
+    supplier_ledger: 'دفتر موردين',
+    waste_logs: 'هالك',
+  };
+  return labels[table] ?? table;
+}
+
+/** وقت بتوقيت القاهرة بصيغة مقروءة `YYYY-MM-DD HH:mm` بدل ISO خام. */
+export function cairoDateTime(iso: string | null): string {
+  if (!iso) return '';
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(at);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
 }

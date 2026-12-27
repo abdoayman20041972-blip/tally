@@ -3,8 +3,11 @@
  *
  * للمالك بس، ولسه شهر سابق، ومرفوضة لو الشهر اللي قبله له جرد معتمد — لأن
  * ختاميه الحقيقي معروف. الشاشة بتخفي الزرار في الحالة دي، والسيرفر بيرفض برضه.
+ *
+ * شهر الإقرار بيتبع شهر شاشة الجرد: تغيير شهر الشاشة بيعيد ضبطه على الشهر اللي
+ * قبله، وحقل فاضي (المستخدم مسح الشهر) ما بيكسرش الشاشة.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { showToast } from '../../ui/toast-store';
@@ -17,6 +20,7 @@ import {
   type AckRow,
   type CountRow,
 } from '../../domain/stock';
+import { MONTH_SHAPE } from '../../data/ops/limits';
 import type { ReportsSource } from './reports-source';
 
 export function AckPanel({
@@ -34,14 +38,22 @@ export function AckPanel({
   today: string;
   onDone: () => void;
 }) {
-  const [ackMonth, setAckMonth] = useState(previousMonth(month));
+  const [ackMonth, setAckMonth] = useState(() => safePrevious(month));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const blockedByCount = pickCountForMonth(counts, previousMonth(ackMonth)) !== null;
-  const notPast = ackMonth >= today.slice(0, 7);
-  const existing = liveAckForMonth(acks, ackMonth);
+
+  // شهر الشاشة بيتغيّر (أو بيرجع لشهر صالح) → شهر الإقرار يتبعه.
+  useEffect(() => {
+    setAckMonth(safePrevious(month));
+  }, [month]);
+
+  const valid = MONTH_SHAPE.test(ackMonth);
+  const blockedByCount = valid && pickCountForMonth(counts, previousMonth(ackMonth)) !== null;
+  const notPast = !valid || ackMonth >= today.slice(0, 7);
+  const existing = valid ? liveAckForMonth(acks, ackMonth) : null;
 
   const submit = async () => {
+    if (!valid) return;
     setBusy(true);
     setError(null);
     try {
@@ -60,6 +72,7 @@ export function AckPanel({
       <h2 className="card__title">{t('ackTitle')}</h2>
       <p className="muted">{t('ackHint')}</p>
       <Field label={t('ackMonth')} type="month" value={ackMonth} onChange={setAckMonth} />
+      {!valid ? <p className="banner banner--warning">{t('ackMonthMissing')}</p> : null}
       {blockedByCount ? <p className="banner banner--warning">{t('ackBlocked')}</p> : null}
       {existing ? <p className="muted">{t('ackExisting')}</p> : null}
       <Button onClick={() => void submit()} loading={busy} disabled={blockedByCount || notPast}>
@@ -72,4 +85,9 @@ export function AckPanel({
       ) : null}
     </div>
   );
+}
+
+/** الشهر اللي قبل شهر الشاشة، أو سلسلة فاضية لو الشهر نفسه مش صالح. */
+function safePrevious(month: string): string {
+  return MONTH_SHAPE.test(month) ? previousMonth(month) : '';
 }
