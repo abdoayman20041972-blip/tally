@@ -40,9 +40,18 @@ export async function resolveAppCommit(dir, migrationFile, atCommit = null) {
   return { commit, committedAt, subject };
 }
 
-// الكوميت اللي الاستعادة هتـcheckout عليه: لازم يحتوي **كل** الترحيلات المطبقة،
-// مش بس آخر ملف لمسه. مع فروع ترحيلات متوازية، آخر كوميت لمس ملف الرأس ممكن
-// تنقصه ملفات مطبقة اتدمجت بعده.
+// الكوميت اللي الاستعادة هتـcheckout عليه: شجرته لازم تحتوي **كل** الترحيلات
+// المطبقة **وبس** — مش بس آخر ملف لمسه، ومش «فيه كل المطبقة وزود».
+//
+// السبب (المراجعة الموحّدة، ع-2): `resolveAppCommitForLedger` كان بيتأكد إن كل
+// ترحيل مطبّق موجود وإن آخر ملف أبجديًا هو الرأس، وما كانش بيتحقق من غياب ملفات
+// ترحيل إضافية غير مطبقة في الوسط. الفروع غير المدموجة بتاخد أرقامًا أقل من
+// 0080 (0055-0079)، فبمجرد ما فرع منها يتدمج في الشجرة، الكوميت بيبقى فيه ترحيل
+// غير مطبّق رقمه أقل من الرأس، والفحص القديم بيعدّيه. بعدين إجراء الاستعادة
+// الحرفي (`git checkout <app.commit> && supabase db push`) بيطبّق ترحيلة زيادة
+// وتفشل مقارنة سجل الترحيلات أو تتغير السكيما قبل تحميل البيانات.
+//
+// الشرط بقى تساوي المجموعتين: نفس العدد، ونفس الأسماء، وبنفس الترتيب.
 export async function resolveAppCommitForLedger(dir, appliedNames, { limit = 200, head = null } = {}) {
   const { stdout } = await run(
     'git',
@@ -50,12 +59,13 @@ export async function resolveAppCommitForLedger(dir, appliedNames, { limit = 200
     { quiet: true },
   );
   const commits = stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+  const applied = [...appliedNames].sort();
   for (const commit of commits) {
     const files = await migrationFilesAt(dir, commit);
-    if (!appliedNames.every((n) => files.includes(n))) continue;
-    // الشجرة لازم تنتهي عند رأس النسخة بالظبط. كوميت فيه ترحيل أحدث (نافذة
-    // الـdeploy) معناه إن السكيما اللي هتتبني من الشجرة مش سكيما النسخة،
-    // فبننزل لكوميت أقدم شجرته بتنتهي عند الرأس.
+    if (files.length !== applied.length) continue;
+    if (!applied.every((n, i) => files[i] === n)) continue;
+    // الرأس شرط زايد للتأكيد: تساوي المجموعتين بيفرضه، لكن الشرط الصريح بيمنع
+    // أي التباس لو الأسماء اتغيرت في المستقبل.
     if (head && files[files.length - 1] !== head) continue;
     return commit;
   }

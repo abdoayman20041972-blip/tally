@@ -70,7 +70,7 @@ async function buildManifest(cfg, session, startedAt, dumpPath, dumpCommand) {
   const commitSha = await resolveAppCommitForLedger(cfg.appRepoDir, appliedNames, { head: migrationHead });
   if (!commitSha) {
     throw new Error(
-      `no app commit contains every applied migration (${appliedNames.length}): the schema has no restorable app commit`,
+      `no app commit carries exactly the ${appliedNames.length} applied migrations: the schema has no restorable app commit`,
     );
   }
   const app = await resolveAppCommit(cfg.appRepoDir, migrationHead, commitSha);
