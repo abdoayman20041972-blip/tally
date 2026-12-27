@@ -235,11 +235,16 @@ select is(
   'خطأ تنفيذ حقيقي → server_error'
 );
 
+-- applied_ops مش مقروء لـ authenticated (الجدول للـ service role)، فالقراءة
+-- بترجع لدور postgres وبعدها بنرجع لدور المستخدم.
+reset role;
 select is(
   (select status from public.applied_ops where id = 'f7777777-0000-4000-8000-0000000000e2'),
   'review',
   'العملية الفاشلة بقت review مش applied'
 );
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d7777777-0000-4000-8000-000000000001"}';
 
 select is(
   (public.apply_operation(jsonb_build_object(
