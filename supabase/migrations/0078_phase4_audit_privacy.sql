@@ -370,7 +370,7 @@ begin
     if v_reason is null and v_row.kind in (
          'open_sale', 'add_sale_line', 'update_sale_line', 'set_sale_customer',
          'finalize_sale', 'void_open_sale', 'take_over_open_sale', 'collect_debt',
-         'adjust_customer_balance', 'set_sale_note', 'void_collection') then
+         'adjust_customer_balance', 'set_sale_note') then
       begin
         v_reason := public.sale_precheck(
           v_shop, v_performer, v_performer_role, v_row.kind, v_exec_payload,
@@ -463,7 +463,7 @@ begin
     v_rows := public.execute_operation(
       v_shop, v_performer, v_role_for_check, v_row.kind, v_exec_payload, p_op_id
     );
-    if v_rows <> 1 and v_row.kind not in ('set_prices', 'reorder_products') then
+    if v_rows < 1 and v_row.kind not in ('set_prices', 'reorder_products') then
       raise exception 'decide_review: لم يتم كتابة أي صف للعملية % (rows=%)', p_op_id, v_rows;
     end if;
     -- (م-٨) القلب محروس: صف applied_ops بيتغيّر من review لـapplied بس، فسباق

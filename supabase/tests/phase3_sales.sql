@@ -282,8 +282,8 @@ select is(
     'reason', 'تحصيل بالغلط',
     'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD'),
     'device_code', 'A1'
-  )))->>'reason',
-  'PROBE',
+  )))->>'status',
+  'applied',
   'void_collection → applied'
 );
 
@@ -304,8 +304,8 @@ select is(
     'business_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD'),
     'device_code', 'A1'
   )))->>'reason',
-  'PROBE2',
-  'إلغاء تاني → already_reversed'
+  'collection_already_void',
+  'إلغاء تاني → collection_already_void (اسم المرحلة ٤)'
 );
 
 -- 12. تصحيح بدون قيد افتتاحي → adjust_without_opening_balance.

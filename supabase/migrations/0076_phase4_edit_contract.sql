@@ -518,7 +518,10 @@ begin
                                 'refund_amount', 'reason', 'depends_on']
     when 'void_sale' then array['sale_id', 'device_code', 'base_rev', 'base_snapshot', 'settle',
                                 'refund_amount', 'reason', 'depends_on']
-    when 'void_collection' then array['entry_id', 'device_code', 'reason', 'depends_on']
+    -- المرحلة ٣ بتبعت `collection_entry_id` و`business_date`، والمرحلة ٤
+    -- `entry_id` و`depends_on`: الشكلين مقبولين، والتنفيذ بيقرا الاتنين.
+    when 'void_collection' then array['entry_id', 'collection_entry_id', 'device_code',
+                                      'reason', 'business_date', 'depends_on']
     when 'change_customer' then array['sale_id', 'device_code', 'base_rev', 'base_snapshot',
                                       'customer_id', 'settle', 'refund_amount', 'reason',
                                       'depends_on']
@@ -618,7 +621,7 @@ begin
   -- ---------- إلغاء التحصيل (بند 6) ----------
   if p_kind = 'void_collection' then
     begin
-      v_entry_id := (p_payload->>'entry_id')::uuid;
+      v_entry_id := coalesce(p_payload->>'entry_id', p_payload->>'collection_entry_id')::uuid;
     exception when others then
       v_entry_id := null;
     end;
@@ -1152,7 +1155,7 @@ begin
 
   -- ---------- إلغاء التحصيل (بند 6) ----------
   if p_kind = 'void_collection' then
-    v_entry_id := (p_payload->>'entry_id')::uuid;
+    v_entry_id := coalesce(p_payload->>'entry_id', p_payload->>'collection_entry_id')::uuid;
     select * into v_entry
     from public.customer_ledger l where l.id = v_entry_id and l.shop_id = p_shop;
     perform pg_advisory_xact_lock(hashtext('customer:' || v_entry.customer_id::text));
@@ -1650,11 +1653,11 @@ declare
   v_id uuid;
 begin
   if p_kind = 'void_collection' then
-    if (p_payload->>'entry_id') is null then
+    if coalesce(p_payload->>'entry_id', p_payload->>'collection_entry_id') is null then
       return null;
     end if;
     begin
-      v_id := (p_payload->>'entry_id')::uuid;
+      v_id := coalesce(p_payload->>'entry_id', p_payload->>'collection_entry_id')::uuid;
     exception when others then
       return null;
     end;
