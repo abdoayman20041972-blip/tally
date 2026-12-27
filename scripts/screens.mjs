@@ -12,7 +12,7 @@ export const SCREENS = [
   { name: 'البيع', harness: 'sale' },
   { name: 'اختيار الصنف', harness: null },
   { name: 'السلة والدفع', harness: null },
-  { name: 'قايمة الفواتير', harness: null },
+  { name: 'قايمة الفواتير', harness: 'invoices' },
   { name: 'تفاصيل فاتورة', harness: 'receipt' },
   { name: 'العملاء', harness: 'customers' },
   { name: 'كشف حساب', harness: 'statement' },

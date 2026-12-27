@@ -4,6 +4,7 @@
  * `ReviewList`، `ReceiptView`) ببيانات وهمية.
  */
 import { CustomersView } from '../features/customers/CustomersView';
+import { InvoicesList } from '../features/invoices/InvoicesList';
 import { ReviewList } from '../features/review/ReviewList';
 import { ReceiptView } from '../features/invoices/ReceiptView';
 import type { CustomerRow } from '../domain/customers';
@@ -50,6 +51,64 @@ const demoCustomers: CustomerRow[] = [
     balance: -5000,
   },
 ];
+
+const demoSale: SaleRow = {
+  id: 's1',
+  receipt_no: '1042',
+  day_seq: 12,
+  opened_date: '2026-12-27',
+  business_date: '2026-12-27',
+  status: 'final',
+  customer_id: 'c1',
+  owner_device_code: 'POC-4A1B',
+  opened_at: '2026-12-27T09:02:00Z',
+  finalized_at: '2026-12-27T09:04:00Z',
+  total: 48500,
+  paid_cash: 20000,
+  on_credit: 28500,
+  over_limit: 0,
+  rev: 2,
+  note: null,
+  taken_over_by: null,
+  taken_over_at: null,
+  created_by: 'u1',
+};
+
+const demoInvoices: SaleRow[] = [
+  {
+    ...demoSale,
+    id: 's2',
+    receipt_no: '1041',
+    status: 'open',
+    total: 22000,
+    paid_cash: 0,
+    on_credit: 22000,
+  },
+  {
+    ...demoSale,
+    id: 's3',
+    receipt_no: '1040',
+    status: 'void',
+    total: 9000,
+    paid_cash: 0,
+    on_credit: 0,
+  },
+  demoSale,
+];
+
+/** قايمة الفواتير (المرحلة 3، بند 9) — نفس مكوّن الشاشة. */
+export function InvoicesDemo() {
+  return (
+    <InvoicesList
+      rows={demoInvoices}
+      search=""
+      filter="all"
+      onSearch={noop}
+      onFilter={noop}
+      onOpen={noop}
+    />
+  );
+}
 
 export function CustomersDemo() {
   return (
@@ -120,28 +179,6 @@ export function ReviewDemo() {
     </div>
   );
 }
-
-const demoSale: SaleRow = {
-  id: 's1',
-  receipt_no: '1042',
-  day_seq: 12,
-  opened_date: '2026-12-27',
-  business_date: '2026-12-27',
-  status: 'final',
-  customer_id: 'c1',
-  owner_device_code: 'POC-4A1B',
-  opened_at: '2026-12-27T09:02:00Z',
-  finalized_at: '2026-12-27T09:04:00Z',
-  total: 48500,
-  paid_cash: 20000,
-  on_credit: 28500,
-  over_limit: 0,
-  rev: 2,
-  note: null,
-  taken_over_by: null,
-  taken_over_at: null,
-  created_by: 'u1',
-};
 
 const demoLines: SaleLineRow[] = [
   {

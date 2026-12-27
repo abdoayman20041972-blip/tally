@@ -3,9 +3,7 @@
  * الحالة، وفتح التفاصيل. زر الاستلام للمالك بس.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { EmptyState } from '../../ui/EmptyState';
 import { Loading } from '../../ui/Loading';
-import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { currentShopId } from '../../data/repos/op-log';
 import { listInvoices, listLines, type SaleLineRow, type SaleRow } from '../../data/repos/sales';
@@ -14,15 +12,9 @@ import { takeOverSale } from '../../app/sale-ops';
 import { useNavigate } from 'react-router-dom';
 import { usePermissions } from '../permissions/usePermissions';
 import { ReceiptView } from './ReceiptView';
+import { InvoicesList, type InvoiceFilter } from './InvoicesList';
 
-type Filter = 'all' | 'open' | 'final' | 'void';
-
-const FILTERS: [Filter, Parameters<typeof t>[0]][] = [
-  ['all', 'invoicesAll'],
-  ['open', 'invoicesOpen'],
-  ['final', 'invoicesFinal'],
-  ['void', 'invoicesVoid'],
-];
+type Filter = InvoiceFilter;
 
 export function InvoicesPage() {
   const permissions = usePermissions();
@@ -95,59 +87,13 @@ export function InvoicesPage() {
   }
 
   return (
-    <div className="invoices">
-      <header className="invoices__head">
-        <h1 className="invoices__title">{t('invoicesTitle')}</h1>
-        <p className="invoices__intro">{t('invoicesIntro')}</p>
-      </header>
-
-      <input
-        className="invoices__search"
-        type="search"
-        value={search}
-        placeholder={t('invoicesSearch')}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-
-      <div className="invoices__filters" role="group">
-        {FILTERS.map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className={filter === value ? 'is-active' : ''}
-            onClick={() => setFilter(value)}
-          >
-            {t(label)}
-          </button>
-        ))}
-      </div>
-
-      {rows.length === 0 ? (
-        <EmptyState title={t('invoicesEmpty')} />
-      ) : (
-        <ul className="invoices__list">
-          {rows.map((sale) => (
-            <li key={sale.id}>
-              <button type="button" className="invoices__row" onClick={() => void open(sale)}>
-                <span className="invoices__row-number">
-                  <bdi dir="ltr">{sale.receipt_no}</bdi>
-                </span>
-                <span className="invoices__row-date">
-                  <bdi dir="ltr">{sale.business_date ?? sale.opened_date ?? '—'}</bdi>
-                </span>
-                <span className={`invoices__row-status invoices__row-status--${sale.status}`}>
-                  {sale.status === 'final'
-                    ? t('invoicesFinal')
-                    : sale.status === 'void'
-                      ? t('invoicesVoid')
-                      : t('invoicesOpen')}
-                </span>
-                <MoneyText piastres={sale.total} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <InvoicesList
+      rows={rows}
+      search={search}
+      filter={filter}
+      onSearch={setSearch}
+      onFilter={setFilter}
+      onOpen={(sale) => void open(sale)}
+    />
   );
 }
