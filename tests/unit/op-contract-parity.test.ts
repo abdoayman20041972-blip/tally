@@ -318,6 +318,14 @@ describe('مرآة عقد 0031 + 0033', () => {
       'duplicate_name',
       'category_inactive',
       'over_correction',
+      // أكواد اتضافت بعد أول كتابة للقايمة (جولة الفحص الخارجي، منخفض-14).
+      'refund_over_cap',
+      'supplier_mismatch',
+      'not_reversible',
+      'supplier_inactive',
+      'purchase_voided',
+      'reason_required',
+      'product_inactive',
     ];
     const problems: string[] = [];
     for (const code of codes) {
