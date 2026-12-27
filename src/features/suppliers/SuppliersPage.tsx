@@ -3,33 +3,19 @@
  * الرصيد من دفتر المورد (Σ amount)، وصافي المدفوع من صفوف النقد.
  */
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Button } from '../../ui/Button';
-import { Confirm } from '../../ui/Confirm';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
-import { MoneyText } from '../../ui/MoneyText';
-import { t, type Messages } from '../../i18n/ar';
+import { t } from '../../i18n/ar';
 import { usePermissions } from '../permissions/usePermissions';
 import { ScreenGate } from '../permissions/ScreenGate';
 import { rejectionText } from '../../ui/rejection-text';
-import {
-  balanceState,
-  sortSuppliers,
-  type SupplierRow,
-  type SupplierSort,
-} from '../../domain/suppliers';
+import { sortSuppliers, type SupplierRow, type SupplierSort } from '../../domain/suppliers';
 import { createSupplier, setSupplierActive, updateSupplier } from '../../data/repos/suppliers';
 import { useSuppliers } from './useSuppliers';
 import { SupplierForm, type SupplierFormValues } from './SupplierForm';
-
-/** مفتاح نص حالة الرصيد — الشاشة بتعرض «علينا» أو «لينا عنده» أو «مسدد». */
-function balanceLabelKey(state: 'due' | 'credit' | 'settled'): keyof Messages {
-  if (state === 'due') return 'suppliersBalanceDue';
-  if (state === 'credit') return 'suppliersBalanceCredit';
-  return 'suppliersBalanceSettled';
-}
+import { SuppliersList } from './SuppliersList';
 
 function SuppliersPageInner() {
   const { status, rows, pending, shopId, reload } = useSuppliers();
@@ -124,63 +110,19 @@ function SuppliersPageInner() {
       ) : null}
 
       {sorted.length > 0 ? (
-        <section className="card">
-          <ul className="list">
-            {sorted.map((row) => {
-              const state = balanceState(row.balance);
-              return (
-                <li className="list__row list__row--wrap" key={row.id}>
-                  <div className="list__body">
-                    <Link className="link" to={`/suppliers/${row.id}`}>
-                      {row.name}
-                    </Link>
-                    {row.active ? null : <span className="chip">{t('suppliersInactive')}</span>}
-                    <div className="customers__tags">
-                      <MoneyText piastres={row.balance} suffix={t(balanceLabelKey(state))} />
-                      <span className="muted">
-                        {t('suppliersPaidNet')}: <MoneyText piastres={row.paidNet} />
-                      </span>
-                    </div>
-                  </div>
-                  <div className="row">
-                    <Link className="link" to={`/suppliers/${row.id}`}>
-                      {t('suppliersStatement')}
-                    </Link>
-                    {canManage ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          onClick={() => {
-                            setEditing(row);
-                            setFormOpen(true);
-                          }}
-                        >
-                          {t('suppliersEdit')}
-                        </Button>
-                        <Button variant="ghost" onClick={() => setConfirming(row)}>
-                          {row.active ? t('suppliersDeactivate') : t('suppliersActivate')}
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                  {confirming?.id === row.id ? (
-                    <Confirm
-                      confirmLabel={
-                        row.active ? t('supplierDeactivateConfirm') : t('suppliersActivate')
-                      }
-                      cancelLabel={t('suppliersCancel')}
-                      busy={busy}
-                      onConfirm={() => void toggle(row)}
-                      onCancel={() => setConfirming(null)}
-                    >
-                      {row.active ? t('supplierDeactivateBody') : t('supplierResumeBody')}
-                    </Confirm>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <SuppliersList
+          rows={sorted}
+          canManage={canManage}
+          busy={busy}
+          confirmingId={confirming?.id ?? null}
+          onEdit={(row) => {
+            setEditing(row);
+            setFormOpen(true);
+          }}
+          onConfirm={setConfirming}
+          onCancel={() => setConfirming(null)}
+          onToggle={(row) => void toggle(row)}
+        />
       ) : null}
 
       <SupplierForm
