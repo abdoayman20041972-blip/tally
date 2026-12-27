@@ -166,6 +166,11 @@ async function main() {
     // relkind: جدول عادي أو مقسّم أو matview — أي حاجة ليها بيانات في auth
     // ومش users/identities بتخرج من الأرشيف. جدول مقسّم بيطلع بـ'p'، ولو
     // القايمة اتقصرت على 'r' كان هيدخل بياناته.
+    // م-3: pg_dump لازم يكون من نفس major السيرفر، وإلا الأرشيف بيترفض عند
+    // الاستعادة. الفحص بيتنادى هنا، مش مجرد import (مراجعة ميوز).
+    const majors = await assertDumpClientMajor(session);
+    log(`backup: pg_dump ${majors.clientMajor}.x matches server ${majors.serverMajor}.x`);
+
     // القراءة قبل الـdump: أي جدول عليه RLS ومش مقروء للدور = نسخة ناقصة بصمت.
     const rls = await assertBackupRoleCanReadRls(session);
     log(`backup: rls read check ok (bypassrls=${rls.bypassrls})`);
