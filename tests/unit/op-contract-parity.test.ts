@@ -21,6 +21,7 @@ const CONTRACT_FILES = [
   '0059_phase5_validate_money_operation.sql',
   '0060_phase5_validate_expenses_operation.sql',
   '0076_phase4_edit_contract.sql',
+  '0070_phase6_reports.sql',
 ];
 const sql = CONTRACT_FILES.map((file) =>
   fs.readFileSync(path.resolve('supabase/migrations', file), 'utf8'),
@@ -28,7 +29,11 @@ const sql = CONTRACT_FILES.map((file) =>
 
 /** أنواع `apply_operation` من `p_kind not in (...)` في `validate_operation`. */
 function serverKinds(): string[] {
-  const block = sql.match(/p_kind not in \(([\s\S]*?)\)\s*then/);
+  // كل ترحيل بيعيد تعريف `validate_operation` كاملة، فالنسخة السارية هي
+  // الأخيرة (0070 بيعيد تعريفها كمان)، فبناخد آخر بلوك فيه `record_opening_balance`.
+  const blocks = [...sql.matchAll(/p_kind not in \(([\s\S]*?)\)\s*then/g)];
+  const candidates = blocks.filter((match) => (match[1] ?? '').includes('record_opening_balance'));
+  const block = candidates[candidates.length - 1];
   return [...(block?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map((match) => match[1] as string);
 }
 
@@ -146,6 +151,20 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
     deviceCode: 'A1',
     dependsOn: [],
   },
+  // المرحلة 6 (0070): الجرد وإقرار الافتتاح.
+  record_stock_count: {
+    stock_count_id: '11111111-1111-4111-8111-111111111111',
+    target_month: '2026-01',
+    counted_at: '2026-01-31T18:00:00.000Z',
+    live_heads: 12,
+    live_grams: 24000,
+    live_value: 30000,
+    count_digest: 'a'.repeat(64),
+    lines: [{ product_id: 'p1', qty: 3, value: 500 }],
+    note: null,
+    supersedes_id: null,
+  },
+  set_opening_zero_ack: { month: '2026-01', supersedes_id: null },
   set_cashier_permission: { action: 'daily_prices', allowed: true },
   set_member_log_access: { member_id: 'm1', allowed: false },
   update_setting: { key: 'shop_name', value: { text: 'المحل' } },
@@ -310,6 +329,7 @@ const i18nSource = [
   'ar-phase3.ts',
   'ar-phase4.ts',
   'ar-phase5.ts',
+  'ar-phase6.ts',
 ]
   .map((file) => fs.readFileSync(path.resolve('src/i18n', file), 'utf8'))
   .join('\n');
@@ -326,11 +346,11 @@ describe('مرآة عقد 0031 + 0033', () => {
   const whitelist = [...new Set(serverKinds())];
   const phase5 = phase5Kinds();
 
-  it('0031 بتقبل 15 نوع، والمرحلة 5 بتضيف 18، والعقد كله مع المرحلة 4', () => {
-    expect(whitelist).toHaveLength(15);
+  it('0031 بتقبل 17 نوع (15 + نوعين المرحلة 6)، والمرحلة 5 بتضيف 18، والعقد كله مع المرحلة 4', () => {
+    expect(whitelist).toHaveLength(17);
     expect(phase5).toHaveLength(18);
-    expect(kinds).toHaveLength(39);
-    expect(keys.size).toBe(39);
+    expect(kinds).toHaveLength(41);
+    expect(keys.size).toBe(41);
     // النوع الجديد مالوش مسار في `validate_operation` (بيتحقق في 0033)، فقايمة
     // 0031 لازم تفضل 15 ومتكونش فيه لخبطة بين الملفين.
     expect(whitelist).not.toContain('cancel_opening_balance');

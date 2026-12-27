@@ -24,7 +24,7 @@ import {
   businessDateSkew,
   daySummary,
   isSameBusinessDay,
-} from '../../src/domain/report';
+} from '../../src/domain/day-report';
 import { EMPTY_NUMPAD, press } from '../../src/ui/numpad-state';
 
 describe('حساب السطر (خطة 6.1)', () => {

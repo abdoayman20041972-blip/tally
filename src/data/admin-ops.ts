@@ -237,6 +237,23 @@ export const REJECTION_KEYS: Record<string, string> = {
   amount_exceeds_balance: 'rejectAmountExceedsBalance',
   superseded: 'rejectSuperseded',
   not_stale: 'rejectNotStale',
+  // المرحلة 6 (0070): الجرد والإقرار.
+  stock_count_conflict: 'rejectStockCountConflict',
+  digest_mismatch: 'rejectDigestMismatch',
+  product_not_in_shop: 'rejectProductNotInShop',
+  month_out_of_range: 'rejectMonthOutOfRange',
+  month_in_future: 'rejectMonthInFuture',
+  ack_not_past: 'rejectAckNotPast',
+  ack_conflicts_count: 'rejectAckConflictsCount',
+  ack_exists: 'rejectAckExists',
+  // فحص الجرد على الجهاز قبل الطابور (0070 + stock-count.ts).
+  bad_live_heads: 'rejectBadLiveHeads',
+  bad_live_grams: 'rejectBadLiveGrams',
+  bad_live_value: 'rejectBadLiveValue',
+  live_mismatch: 'rejectLiveMismatch',
+  bad_line: 'rejectBadLine',
+  stock_total_overflow: 'rejectStockTotalOverflow',
+  bad_counted_at: 'rejectBadCountedAt',
 };
 
 export function rejectionKey(reason: string): string {

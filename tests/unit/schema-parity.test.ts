@@ -198,8 +198,8 @@ const sql = readSqlTables();
 const streams = fs.readFileSync(streamsPath, 'utf8');
 
 describe('مطابقة المخطط المحلي للـmigrations', () => {
-  it('migrations فيها 25 جدول الخطة + poc_notes + جداول المراحل 3 و5 و7أ', () => {
-    expect(sql.size).toBe(31);
+  it('migrations فيها 25 جدول الخطة + poc_notes + جداول المراحل 3 و5 و6 و7أ', () => {
+    expect(sql.size).toBe(32);
     expect(sql.has('poc_notes')).toBe(true);
     // تأكيد إن القارئ شاف الأعمدة فعلاً مش رجّع جداول فاضية.
     // 5 في 0002 + `written_while_inactive` اللي اتضاف في 0026.

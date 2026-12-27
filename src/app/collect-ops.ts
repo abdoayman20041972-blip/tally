@@ -9,7 +9,7 @@ import { currentUserId } from '../data/repos/identity';
 import { currentShopId } from '../data/repos/op-log';
 import { peekSeq } from '../data/repos/receipt-counter';
 import { adjustedTotal, openingBalance } from '../data/repos/customer-ledger';
-import { businessDate } from '../domain/report';
+import { businessDate } from '../domain/day-report';
 import { nextSeq } from '../domain/receipt';
 import { SaleError, type Context } from './sale-ops';
 

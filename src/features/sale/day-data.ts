@@ -8,7 +8,7 @@ import { currentShopId } from '../../data/repos/op-log';
 import { listLedgerForDay } from '../../data/repos/customer-ledger';
 import { listPaymentsForDay, listSalesForDay } from '../../data/repos/sales';
 import { pendingOpCountOrMissing } from '../../data/repos/op-queries';
-import { businessDate, daySummary, type DaySummary } from '../../domain/report';
+import { businessDate, daySummary, type DaySummary } from '../../domain/day-report';
 
 export interface DayData {
   date: string;

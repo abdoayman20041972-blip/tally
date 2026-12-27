@@ -15,7 +15,7 @@ import { currentShopId } from '../data/repos/op-log';
 import { nextSeqFor, peekSeq, setCounter } from '../data/repos/receipt-counter';
 import { balance as ledgerBalance } from '../data/repos/customer-ledger';
 import { getSale, listLines } from '../data/repos/sales';
-import { businessDate } from '../domain/report';
+import { businessDate } from '../domain/day-report';
 import { nextSeq, receiptNo } from '../domain/receipt';
 import { linesCount, linesDigest, saleTotals, type SaleLineInput } from '../domain/sale';
 import { overLimit, paymentSplit } from '../domain/payment';

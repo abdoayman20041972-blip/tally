@@ -37,14 +37,15 @@ select ok(
 
 -- 3. جداول الخطة + poc_notes + جداول المراحل المدموجة: review_decisions (0046،
 -- المرحلة ٣)، وجداول المرحلة ٥ (الموردين والمشتريات والدفتر والدفعات والمصروفات
--- والفئات والهالك)، وجداول 7أ (service_pings وprivate_tokens).
+-- والفئات والهالك)، وجداول 7أ (service_pings وprivate_tokens)، و`opening_zero_acks`
+-- و`cash_flow` (view، مش جدول) من 0070.
 -- جداول البيع (sales/sale_lines/sale_payments) من ضمن الـ25 أصلاً؛ 0045 بيزوّد
 -- أعمدة وفهارس عليها، مش جداول جديدة.
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r'),
-  31,
-  '31 tables in public (plan tables + poc_notes + review_decisions + phase-5 tables + service_pings + private_tokens)'
+  32,
+  '32 tables in public (plan tables + poc_notes + phase-3/5/6/7a tables)'
 );
 
 -- ---------- الصلاحيات: anon ممنوع تمامًا ----------
@@ -72,6 +73,7 @@ select is(
    where table_schema = 'public' and grantee = 'authenticated'),
   array[
     'backup_runs:SELECT',
+    'cash_flow:SELECT',
     'cashier_permissions:SELECT',
     'client_errors:INSERT',
     'customer_ledger:SELECT',
@@ -95,9 +97,12 @@ select is(
     'supplier_ledger:SELECT',
     'supplier_payments:SELECT',
     'suppliers:SELECT',
-    'waste_logs:SELECT'
+    'waste_logs:SELECT',
+    'opening_zero_acks:SELECT',
+    'stock_count_lines:SELECT',
+    'stock_counts:SELECT'
   ]::text[],
-  'authenticated: exactly these 25 table privileges, nothing else'
+  'authenticated: exactly these 29 table privileges (cash_flow view included), nothing else'
 );
 
 -- 6-11. جداول المرحلة 1: قراءة بس، ومفيش كتابة مباشرة (الكتابة من apply_operation).
@@ -280,9 +285,12 @@ select is(
     'supplier_ledger.supplier_ledger_select:SELECT:authenticated',
     'supplier_payments.supplier_payments_select:SELECT:authenticated',
     'suppliers.suppliers_select:SELECT:authenticated',
-    'waste_logs.waste_logs_select:SELECT:authenticated'
+    'waste_logs.waste_logs_select:SELECT:authenticated',
+    'opening_zero_acks.opening_zero_acks_select:SELECT:authenticated',
+    'stock_count_lines.stock_count_lines_select:SELECT:authenticated',
+    'stock_counts.stock_counts_select:SELECT:authenticated'
   ]::text[],
-  'public holds exactly these 27 policies, nothing else'
+  'public holds exactly these 30 policies, nothing else'
 );
 
 -- 22-31. كل سياسة باسمها: موجودة، على الأمر الصح، وللدور الصح.

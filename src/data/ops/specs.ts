@@ -17,6 +17,7 @@ import { PHASE2_SPECS } from './specs-phase2';
 import { EDITS_SPECS } from './specs-edits';
 import { SALES_SPECS } from './specs-sales';
 import { PHASE5_SPECS } from './specs-phase5';
+import { PHASE6_SPECS } from './specs-phase6';
 
 export const OP_SPECS: OpSpec[] = [
   ...ADMIN_SPECS,
@@ -25,6 +26,7 @@ export const OP_SPECS: OpSpec[] = [
   ...SALES_SPECS,
   ...EDITS_SPECS,
   ...PHASE5_SPECS,
+  ...PHASE6_SPECS,
 ];
 
 const BY_KIND = new Map(OP_SPECS.map((spec) => [spec.kind, spec]));
