@@ -195,7 +195,7 @@ select is(
   'حمولة مشوّهة: البطاقة اتخزنت والمعاينة اتحسبت من غير رمي'
 );
 
--- (٨) و(٩) الدالة مش متاحة للعميل.
+-- (٩) و(١٠) الدالة مش متاحة للعميل.
 select is(
   has_function_privilege('anon', 'public.settlement_preview(uuid, text, jsonb)', 'execute'),
   false,
@@ -209,7 +209,7 @@ select is(
   'authenticated ما بينفذش settlement_preview'
 );
 
--- (١٣) فائض صفر: المستلم بيفضل والمطلوب بيتسجل زي ما هو.
+-- (١٢) فائض صفر مع رد مطلوب: البطاقة ممنوعة (ل-19: الترقيم كان قافز).
 select is(
   public.settlement_preview(
     'a9a9a9a9-0000-4000-8000-000000000001', 'void_sale',
@@ -224,7 +224,7 @@ select is(
   'فائض صفر مع رد مطلوب: البطاقة ممنوعة مش ناجحة'
 );
 
--- (١٤) و(١٥) نوع مش تسوية ما بيتختمش أصلًا.
+-- (١٣) و(١٤) نوع مش تسوية ما بيتختمش أصلًا.
 insert into public.applied_ops (id, status) values
   ('09999999-0000-4000-8000-000000000004', 'review');
 

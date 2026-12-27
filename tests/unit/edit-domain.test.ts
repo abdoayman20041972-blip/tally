@@ -146,7 +146,9 @@ describe('نموذج الفلوس (القسم 2)', () => {
     expect(balanceAfter(8000, ledgerForEdit(before, after))).toBe(0);
   });
 
-  it('الحالة 10: تحصيل أكبر من الدين ثم إلغاء — حق العميل 120', () => {
+  // (ل-20) الرصيد الافتتاحي هنا -2000 (دفع 20 جنيه على فاتورة 100)، وبعد شيل
+  // آجل الفاتورة (80) الرصيد -100، فالفائض 100 جنيه مش 120.
+  it('الحالة 10: تحصيل أكبر من الدين ثم إلغاء — الفائض 100 جنيه', () => {
     const before = sale({ total: 10000, paid: 2000, credit: 8000 });
     const moves = ledgerForVoid(before);
     const balance = balanceAfter(-2000, moves);

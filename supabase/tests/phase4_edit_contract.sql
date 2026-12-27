@@ -149,7 +149,8 @@ select is(
      and r.op_id = 'a4000000-0000-4000-8000-000000000001'
      and r.action = 'edit'
      and r.before_json ? 'lines' and r.after_json ? 'lines'),
-  '1',
+  -- (ل-17) `is()` على عدد بنص بيفشل حسب نسخة الإضافة؛ النص بيتحوّل صراحةً.
+  '1'::int,
   'التعديل كتب entity_revisions بالسطور قبل وبعد'
 );
 
