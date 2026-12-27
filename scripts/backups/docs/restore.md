@@ -10,9 +10,15 @@ privileges بتاعة Supabase بدل نموذج الأمان بتاعنا.
 ```bash
 gh release view <tag> --repo abdoayman20041972-blip/tally-backups
 gh release download <tag> --repo abdoayman20041972-blip/tally-backups
+# 1) فحص ملف البصمات قبل فك التشفير: سطر للأرشيف وسطر للمانيفست.
+sha256sum -c <tag>.sha256
+# 2) وبعدها بس: فك التشفير.
 age --decrypt --identity ~/tally-age.key -o dump.pgcustom <tag>.dump.age
 sha256sum dump.pgcustom   # لازم يساوي manifest.backup.sha256_dump
 ```
+
+الفحص بالترتيب ده مقصود: `<tag>.sha256` فيه بصمة الأرشيف وبصمة المانيفست، وفك
+التشفير قبل التأكد معناه إننا بنثق في أرشيف ممكن يكون ناقص أو متغير.
 
 من المانيفست هتحتاج تلات حاجات: `app.commit` (السكيما بقت عليه)،
 `schema.migration_head` (آخر ترحيل مطبق)، و`tables[]` (اللي هتقارن بيه).
@@ -25,6 +31,9 @@ cd tally-at-release && git checkout <app.commit>
 supabase link --project-ref <ref>
 supabase db push
 ```
+
+كل الأوامر بعد كده بتتنفذ من جوه `tally-at-release` (مفيش `cd ../tally`؛
+النسخة اللي معانا هي شجرة كوميت النسخة، مش `main`).
 
 التحقق: عدد صفوف `supabase_migrations.schema_migrations` = عدد ملفات
 `supabase/migrations` في الشجرة المستخرجة، وآخر اسم فيها = `migration_head`.
@@ -42,8 +51,12 @@ truncate table auth.identities, auth.users cascade;
 ```bash
 PGOPTIONS="-c session_replication_role=replica" pg_restore -d "$TARGET" \
   --no-owner --no-privileges --role=postgres --exit-on-error \
-  --data-only --table=auth.users --table=auth.identities dump.pgcustom
+  --data-only --schema=auth --table=users --table=identities dump.pgcustom
 ```
+
+اسم الجدول **من غير اسم السكيما**: `--table=auth.users` بيطابق صفر عناصر في
+`pg_restore` وبيرجع بنجاح من غير ما يحمّل صف واحد (اتأكد على 16.16). السكيما
+بتتقال بـ`--schema=auth`.
 
 ## 3) بيانات public (نطاق السكيما كامل، بالسيكونسات)
 
@@ -51,7 +64,20 @@ PGOPTIONS="-c session_replication_role=replica" pg_restore -d "$TARGET" \
 في 0001)، وصفوفها هتصطدم بصفوف النسخة على نفس المفتاح.
 
 ```sql
-truncate table <كل جداول public> restart identity cascade;
+-- القايمة جاهزة من الكتالوج (مش مكتوبة بالإيد): كل جداول public العادية
+-- والمقسّمة. شغّلها كـDO block بدل ما تنسخ أسماء.
+do $$
+declare
+  names text;
+begin
+  select string_agg(format('public.%I', c.relname), ', ')
+    into names
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r', 'p');
+  if names is not null then
+    execute 'truncate table ' || names || ' restart identity cascade';
+  end if;
+end $$;
 ```
 
 ```bash
@@ -64,16 +90,25 @@ PGOPTIONS="-c session_replication_role=replica" pg_restore -d "$TARGET" \
 فالإعداد لازم يبقى في الأمر نفسه). من غير كده ترايجر بذرة الصلاحيات على `shops`
 هيزرع صفوف وهتصطدم ببيانات النسخة.
 
-لو الدور ما قدرش يضبط `session_replication_role`: البديل المسمّى هو تعطيل
-تريجرز **كل جداول `public` و`auth`** مؤقتًا (المفاتيح الخارجية بتتنفّذ كتريجرز
-داخلية، فتعطيل تريجرز البذر لوحدها مش كفاية، و`auth.users` في مشروع حقيقي عليه
-تريجرز شغالة أثناء تحميل `auth`). القايمة بتتقرا من الكتالوج (`pg_class`،
-`relkind` في `r`/`p`) وقت الـdrill، فجدول جديد بيتغطى لوحده، وبتتسجل في
-`docs/restore-log.md`.
+لو الدور ما قدرش يضبط `session_replication_role` (وده حال مشروع Supabase:
+البارامتر SUSET والدور مش سوبر يوزر)، البديل المسمّى في `restore-drill.mjs`
+بيعمل أربع حاجات، وكلها لازم تتعمل بنفس الترتيب لو الاستعادة بالإيد:
 
-التعطيل جوه `try` واحد: لو `alter table` فشل في نص القايمة، اللي اتعطّل قبله
-بيرجع في `finally`. والإرجاع بيكمّل لباقي الجداول لو واحد فشل، وبيبلّغ عن كل
-اللي فشل — ومش بيغطي على خطأ التحميل الأصلي.
+1. **auth**: أمرين منفصلين — `users` الأول وبعدها `identities` (المفاتيح
+   الخارجية شغالة، والترتيب هو اللي بيحميها).
+2. **المفاتيح الخارجية في `public`**: بتتسقط قبل التحميل وترجع بعده
+   (`pg_get_constraintdef` بيحفظ التعريف). تعطيل تريجرز المفاتيح نفسها محتاج
+   سوبر يوزر، مش الملكية.
+3. **تريجرز المستخدم**: `alter table … disable trigger user` على كل جداول
+   `public` (مسموح للمالك)، وبترجع بعده.
+4. **RLS**: بيتفك وقت التحميل **والمقارنة** ويرجع بعدهما. الأرشيف فيه
+   `SET row_security = off`، وأي جدول عليه RLS مفروض بيرفض التحميل، والمقارنة
+   نفسها بتقرا صفر صفوف لو RLS رجع قبلها.
+
+كله جوه `try` واحد: لو خطوة فشلت، الباقي بيرجع في `finally`، والـdrill بيبلّغ
+عن كل اللي فشل — ومش بيغطي على خطأ التحميل الأصلي. النتيجة على مشروع بشكل
+Supabase (دور غير سوبر يوزر و`auth` مملوك لـ`supabase_auth_admin`) متغطية في
+CI، وبتتسجل في `docs/restore-log.md`.
 
 ## 4) المقارنة — قبل أي ترحيل لقدام
 
@@ -105,9 +140,9 @@ node scripts/backups/compare.mjs --manifest <tag>.manifest.json --target-url "$T
 - مش قادرين نقرا الـref من الاتصال ولا من الفلاج: مرفوض (مش «نتخطى الفحص»).
   ومانيفست بلا `source.project_ref` مرفوض كمان.
 
-مفيش فحص لـproject ref: الاستعادة بتحصل على مشروع جديد، فمقارنة ref الهدف
-بالمصدر بلا معنى. الهوية اللي بتتطبع (قاعدة@سيرفر) هي اللي بيتبني عليها
-التأكيد.
+فحص الـref: الهدف اللي refـه هو ref المصدر نفسه مرفوض دايمًا (الاستعادة على
+المصدر بتمسحه). والـ`--allow-nonempty` لازم يطابق هوية الهدف بالحرف
+(`<ref>@<قاعدة>@<سيرفر>`)، ويتحقق منه حتى لو الهدف فاضي.
 
 **بعد** صفر فروق بس: ترحيلات لقدام.
 
@@ -128,6 +163,9 @@ cd ../tally && supabase db push   # بيسجل في الـledger؛ لو التر
 (`op_id`, `kind`, `payload`, `performed_at`, `state`) وبتتحفظ مع سجل الـdrill.
 **تصدير ثم مسح**، والمراجعة بالإيد. مفيش اعتماد على idempotency هنا: الرفع بعد
 الاستعادة مش مضمون على قاعدة مستعادة.
+
+زر «تصدير العمليات المعلقة» **مؤجل لمرحلة 7ب** — لسه مش موجود في التطبيق. لحد
+ما يتعمل، التصدير بيتعمل يدويًا من `pending_ops` على كل جهاز قبل المسح.
 
 ## المفاتيح
 

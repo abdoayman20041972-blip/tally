@@ -14,10 +14,19 @@
      وقت الإطلاق، والقيمة دي هي اللي تتطابق معاه.
    - لو المفتاح اتولد تاني (تدوير)، القيمة اللي فوق تتغير والقيمة الجديدة
      تتسجل هنا؛ إجراء التدوير في `docs/secrets-rotation.md`.
-2. **تأكيد نسخة Postgres على الحي** — قبل `db push`: `0080` بيعمل دور
-   `bypassrls`، وده محتاج صلاحية إنشاء أدوار بخصائصها. لو المشروع على نسخة
-   أقدم، الترحيل بيفشل بصوت عالي — وقتها الدور بيتعمل من الداشبورد والسكربت
-   بيتخطى خطوة الإنشاء.
+2. **دور `backup_role` مع `BYPASSRLS` من الداشبورد — الطريق الموصى به.**
+   `BYPASSRLS` خاصية بيتحكم فيها السوبر يوزر بس، ودور الترحيل على Supabase مش
+   سوبر يوزر، فـ`alter role … bypassrls` في 0080 بيفشل. 0080 بقى بيحاولها
+   ويكمّل بسياسة `select` صريحة على كل جداول `public`، لكن السياسة دي بتتكتب
+   مرة واحدة: أي جدول جديد في مرحلة جاية مش هيبقى عليه سياسة، والنسخة هتقراه
+   صفر صفوف من غير ما حد ياخد باله. فالطريق المضمون:
+   1. من الداشبورد (SQL editor بدور إداري سوبر): `create role backup_role login
+      inherit bypassrls password '<64 حرف>'` — أو `alter role backup_role
+      bypassrls` لو الدور موجود.
+   2. بعد كده `db push` (0080 بيلاقي الدور موجود فيعدّي)، و`provision` بيحط
+      الباسورد والمنح.
+   التأكيد: `select rolname, rolbypassrls from pg_roles where rolname='backup_role';`
+   لازم `rolbypassrls = true`.
 3. **الترحيلات**: `supabase db push` بيطبّق 0080–0082 (الدورين بيتعملوا في
    الترحيل نفسه). لازم ده يحصل **قبل** خطوة ٤، لأن provision بيمنح صلاحيات على
    دوال 0082.
@@ -32,10 +41,10 @@
 | `SUPABASE_DB_URL` | اتصال `backup_role` (Session mode + sslmode=require) | backup |
 | `SUPABASE_PROJECT_REF` | مرجع المشروع | backup (بيتسجل في المانيفست) |
 | `AGE_PUBLIC_KEY` | المفتاح العام | backup (التشفير) |
-| `BACKUP_TOKEN` | توكن صاحب المشروع بصلاحيتين على `tally-backups` بس: **Contents: Read and write** (Releases والوسوم) و**Issues: Read and write**. مفيش صلاحية على أي ريبو تاني | backup + prune + deadman (قراءة النسخ) |
+| `BACKUP_TOKEN` | توكن صاحب المشروع بصلاحية واحدة على `tally-backups` بس: **Contents: Read and write** (Releases والوسوم). التنبيهات ما بقتش بتمر بيه (بقت بـ`GITHUB_TOKEN` على ريبو التطبيق)، فمش محتاج Issues. مفيش صلاحية على أي ريبو تاني | backup + prune + deadman (قراءة النسخ) |
 | `ALERT_TOKEN` | تلقائي (`${{ secrets.GITHUB_TOKEN }}`) — بيتفتح بيه الـissue على ريبو التطبيق، لأن توكن النسخ مقصور على الريبو الخاص. الـworkflow بيعلن `issues: write` | alert + deadman |
 | `ALERT_REPO` | **مش سر**، متغير في الـworkflow: `${{ github.repository }}` — الـissue بتتفتح وتتقفل على ريبو التطبيق العام، والنسخ بتتقرا من `tally-backups`. الـlabel `backup-alert` بيتعمل تلقائيًا لو مش موجود | alert + deadman |
-| `HEALTHCHECK_URL` | رابط البينج | ping |
+| `HEALTHCHECK_URL` | رابط بينج healthchecks.io (إعداد الـcheck تحت) | ping |
 | `PING_DB_URL` | اتصال `ping_role` | keepalive + deadman |
 | `PING_TOKEN` | التوكن الخام لمصدر supabase (بيتقارن بالهاش) | keepalive |
 | `PING_TOKEN_PS` | التوكن الخام لمصدر powersync | keepalive |
@@ -43,7 +52,23 @@
 | `POWERSYNC_URL` | عنوان الـinstance | keepalive |
 
 6. **ريبو `tally-backups`**: خاص، وفيه كوميت أولي على `main` (الـRelease بيتعمل
-   عليه)، وفاضي من الملفات (النسخ في Releases بس).
+   عليه)، وفاضي من الملفات (النسخ في Releases بس). فرع `reports` بيتعمل لوحده
+   أول مرة التقليم يكتب تقرير الحجر.
+
+7. **healthchecks.io**: check واحد، **Period = 36 ساعة** و**Grace = ساعة**،
+   وإشعار بالبريد على بريد صاحب المشروع. الرابط بيتحفظ في `HEALTHCHECK_URL`.
+   من غيره الـjob بيفشل في التشغيل المجدول (`HEALTHCHECK_REQUIRED=1`) لأن
+   نجاحه معناه «النسخة والسجل والتقليم تمام».
+
+8. **تطابق `SUPABASE_PROJECT_REF` مع الرابط**: الـref لازم يطابق اللي في
+   `SUPABASE_DB_URL` (`<role>.<ref>` أو `db.<ref>.supabase.co`). الكود بيرفض
+   تشغيل النسخة لو الاتنين مختلفين، لأن المانيفست بيسجل المصدر وحارس «الهدف هو
+   المصدر» بيبني عليه.
+
+9. **تحقق يدوي من النبض بعد أول تشغيل**: `select source, at, ok from
+   public.service_pings order by at desc limit 4;` — لازم صف `supabase` جديد،
+   وصف `powersync` بعد أول كرون اثنين/خميس (أو من `workflow_dispatch` بـ
+   `ping_powersync = true`).
 
 ## 1ب) قبل أول تنبيه
 
@@ -53,8 +78,10 @@
 
 ## 2) الدمج
 
-الدمج في `main` بيشغّل الجدولة **فورًا** (٠٢:٠٠ UTC). فإما الأسرار تكون متظبطة
-قبل الدمج، أو أول تشغيل بيفشل وبيفتح issue `backup-alert` — وده مقصود.
+الدمج في `main` بيشغّل الجدولة على **أول ٠٢:٠٠ UTC** بعد الدمج (مش فورًا).
+فإما الأسرار تكون متظبطة قبل الدمج، أو أول تشغيل بيفشل وبيفتح issue
+`backup-alert` — وده مقصود. المراقب (`deadman`) ليه كرون كل ٦ ساعات، فالتنبيه
+على نسخة ناقصة بيوصل في نفس اليوم مش اليوم اللي بعده.
 
 ## 3) أول تشغيل
 
@@ -66,7 +93,10 @@
 2. `workflow_dispatch` عادي: Release في الريبو الخاص + صف `backup_runs` + تقليم
    (مش هيحذف حاجة في أول تشغيل) + بينج healthchecks.
 3. فحص: `select status, ran_at, release_tag, error from public.backup_runs order by ran_at desc limit 3;`
-   وشكل Release في الريبو الخاص (تلات أصول).
+   وشكل Release في الريبو الخاص (تلات أصول، والـRelease منشور مش مسودة).
+4. النبض: `select source, at, ok, detail from public.service_pings order by at desc limit 5;`
+   — صف `supabase` جديد. `powersync` بيتأكد بعد أول كرون اثنين/خميس أو يدويًا
+   (`workflow_dispatch` مع `ping_powersync = true`).
 
 ## 4) drill على مشروع Supabase حقيقي
 
