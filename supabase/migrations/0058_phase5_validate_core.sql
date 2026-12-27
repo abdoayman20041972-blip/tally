@@ -2,7 +2,7 @@
 --
 -- القاعدة اللي بتحكم الملف كله: **مصدر تحقق واحد**. `validate_operation` في 0031
 -- فضلت هي البوابة، والملف ده بيعمل حاجتين:
---   1) بيحوّل اسمها لـ`validate_operation_core` (الأنواع الخمسة عشر القديمة زي
+--   1) بيحوّل اسمها لـ`validate_operation_core` (الأنواع اللي قبل المرحلة 5 زي
 --      ما هي بالحرف)، وبيعيد بناء `validate_operation` كموزّع: نوع من المرحلة 5
 --      بيروح للتحقق الجديد، وأي نوع تاني بيروح للنسخة القديمة.
 --   2) بيكتب الموزّع: الصلاحية، سقف الحمولة، والمفاتيح المغلقة لكل نوع (أي مفتاح
@@ -12,11 +12,17 @@
 -- ليه rename مش إعادة كتابة: نسخة 0031 من `validate_operation` 440 سطر، ونسخها
 -- في ملف جديد معناه نسختين من نفس الشرط — وده اللي بيمنعه قرار 0029 (مصدر واحد).
 
-alter function public.validate_operation(uuid, text, text, jsonb)
+-- التوقيع اللي بنعيد تسميته هو توقيع 0048 (خمسة معاملات، `p_approved` افتراضي
+-- false)، مش توقيع 0031 القديم: 0048 شالت الأربعة صراحةً وخلّت الخمسة. لو
+-- الفرعين اتدمجوا، النداء على الأربعة هنا بيفشل (`does not exist`) — عشان كده
+-- إعادة التسمية والموزّع الاتنين بخمسة معاملات، والموزّع بيمرّر `p_approved`
+-- للأصل عشان فحص الحالة في `sale_precheck` (0049) يفضل شغال.
+alter function public.validate_operation(uuid, text, text, jsonb, boolean)
   rename to validate_operation_core;
 
-revoke all on function public.validate_operation_core(uuid, text, text, jsonb) from public;
-revoke all on function public.validate_operation_core(uuid, text, text, jsonb) from anon, authenticated;
+revoke all on function public.validate_operation_core(uuid, text, text, jsonb, boolean) from public;
+revoke all on function public.validate_operation_core(uuid, text, text, jsonb, boolean)
+  from anon, authenticated;
 
 -- قايمة أنواع المرحلة 5 في مكان واحد: التحقق والتنفيذ والموزّع بيقروا منها كلهم.
 create or replace function public.phase5_kinds()
@@ -210,7 +216,7 @@ revoke all on function public.validate_phase5_operation(uuid, text, text, jsonb)
 
 -- الموزّع اللي 0031 بيعرف: نوع المرحلة 5 للتحقق الجديد، والباقي للنسخة القديمة.
 create or replace function public.validate_operation(
-  p_shop uuid, p_role text, p_kind text, p_payload jsonb
+  p_shop uuid, p_role text, p_kind text, p_payload jsonb, p_approved boolean default false
 )
 returns text
 language plpgsql
@@ -221,9 +227,10 @@ begin
   if p_kind = any (public.phase5_kinds()) then
     return public.validate_phase5_operation(p_shop, p_role, p_kind, p_payload);
   end if;
-  return public.validate_operation_core(p_shop, p_role, p_kind, p_payload);
+  return public.validate_operation_core(p_shop, p_role, p_kind, p_payload, p_approved);
 end;
 $$;
 
-revoke all on function public.validate_operation(uuid, text, text, jsonb) from public;
-revoke all on function public.validate_operation(uuid, text, text, jsonb) from anon, authenticated;
+revoke all on function public.validate_operation(uuid, text, text, jsonb, boolean) from public;
+revoke all on function public.validate_operation(uuid, text, text, jsonb, boolean)
+  from anon, authenticated;
