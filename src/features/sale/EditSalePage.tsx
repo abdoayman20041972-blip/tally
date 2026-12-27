@@ -220,10 +220,14 @@ export function EditSalePage() {
         ) : null}
       </section>
 
-      <section className="card">
-        <h2 className="card__title">{t('saleHistoryTitle')}</h2>
-        <SaleHistory saleId={edit.sale.sale.id} />
-      </section>
+      {/* تاريخ الفاتورة بيقرا `entity_revisions`، وده مش بينزل على جهاز
+          الكاشير (DEBT.md) — القسم بيظهر للمالك بس. */}
+      {permissions.role === 'owner' ? (
+        <section className="card">
+          <h2 className="card__title">{t('saleHistoryTitle')}</h2>
+          <SaleHistory saleId={edit.sale.sale.id} />
+        </section>
+      ) : null}
 
       <VoidSaleDialog
         saleId={edit.sale.sale.id}

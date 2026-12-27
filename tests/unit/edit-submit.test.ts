@@ -93,7 +93,13 @@ describe('حمولة التعديل والتسوية', () => {
 
   it('change_customer بيمشي بنفس الحارس', async () => {
     await submitEdit(
-      base({ customerOnly: true, customerId: 'c2', settle: 'refund', refundText: '40', surplus: 0 }),
+      base({
+        customerOnly: true,
+        customerId: 'c2',
+        settle: 'refund',
+        refundText: '40',
+        surplus: 0,
+      }),
     );
     expect(submitOp).toHaveBeenCalledTimes(1);
     const call = submitOp.mock.calls[0] as unknown as [string, Record<string, unknown>];

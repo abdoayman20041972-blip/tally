@@ -203,64 +203,69 @@ export function useEditSale(input: {
     }));
   }, []);
 
-  const save = useCallback(async (surplus: number): Promise<{ ok: boolean; problem?: string }> => {
-    if (!saleState || !nextState || !state.sale || !diff) return { ok: false, problem: 'loading' };
-    if (diff.empty) return { ok: false, problem: 'no_change' };
-    if (state.window === 'past_window') return { ok: false, problem: 'past_window' };
-    // إعادة الفحص لحظة الحفظ (مراجعة ميوز، عالي-20): القفل كان بيتقرأ عند فتح
-    // الشاشة بس، فتبويب تاني على نفس الفاتورة كان بيكتب فوق الأساس الأول.
-    try {
-      const live = await pendingOpsForSale(input.saleId);
-      if (live.some((op) => op.status === 'queued' || op.status === 'review')) {
-        return { ok: false, problem: 'pending_exists' };
+  const save = useCallback(
+    async (surplus: number): Promise<{ ok: boolean; problem?: string }> => {
+      if (!saleState || !nextState || !state.sale || !diff) {
+        return { ok: false, problem: 'loading' };
       }
-    } catch {
-      return { ok: false, problem: 'unknown' };
-    }
-    const snapshot = baseSnapshotOf(state.sale);
-    // تغيير العميل لوحده نوع عملية مستقل (بند 1)، مش تعديل سطور.
-    const customerOnly =
-      diff.customerChanged &&
-      diff.linesAdded === 0 &&
-      diff.linesRemoved === 0 &&
-      !diff.qtyChanged &&
-      !diff.priceChanged &&
-      !diff.paymentChanged &&
-      // الآجل جزء من التعديل مش من تغيير العميل: من غير الشرط ده كان تغيير
-      // عميل مع تعديل آجل بيتبعت change_customer والتعديل يضيع (جولة 2 عالي-11).
-      diff.creditDelta === 0;
-    setBusy(true);
-    try {
-      await submitEdit({
-        saleId: saleState.saleId,
-        snapshot,
-        customerOnly,
-        lines: nextState.lines,
-        total: saleTotal(nextState.lines),
-        paidCash: nextState.paidCash,
-        onCredit: nextState.onCredit,
-        customerId: nextState.customerId,
-        settle: state.settle,
-        refundText: state.refundText,
-        surplus,
-      });
-      setAttempt((value) => value + 1);
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, problem: error instanceof Error ? error.message : 'unknown' };
-    } finally {
-      setBusy(false);
-    }
-  }, [
-    saleState,
-    nextState,
-    state.sale,
-    state.settle,
-    state.refundText,
-    state.window,
-    diff,
-    input.saleId,
-  ]);
+      if (diff.empty) return { ok: false, problem: 'no_change' };
+      if (state.window === 'past_window') return { ok: false, problem: 'past_window' };
+      // إعادة الفحص لحظة الحفظ (مراجعة ميوز، عالي-20): القفل كان بيتقرأ عند فتح
+      // الشاشة بس، فتبويب تاني على نفس الفاتورة كان بيكتب فوق الأساس الأول.
+      try {
+        const live = await pendingOpsForSale(input.saleId);
+        if (live.some((op) => op.status === 'queued' || op.status === 'review')) {
+          return { ok: false, problem: 'pending_exists' };
+        }
+      } catch {
+        return { ok: false, problem: 'unknown' };
+      }
+      const snapshot = baseSnapshotOf(state.sale);
+      // تغيير العميل لوحده نوع عملية مستقل (بند 1)، مش تعديل سطور.
+      const customerOnly =
+        diff.customerChanged &&
+        diff.linesAdded === 0 &&
+        diff.linesRemoved === 0 &&
+        !diff.qtyChanged &&
+        !diff.priceChanged &&
+        !diff.paymentChanged &&
+        // الآجل جزء من التعديل مش من تغيير العميل: من غير الشرط ده كان تغيير
+        // عميل مع تعديل آجل بيتبعت change_customer والتعديل يضيع (جولة 2 عالي-11).
+        diff.creditDelta === 0;
+      setBusy(true);
+      try {
+        await submitEdit({
+          saleId: saleState.saleId,
+          snapshot,
+          customerOnly,
+          lines: nextState.lines,
+          total: saleTotal(nextState.lines),
+          paidCash: nextState.paidCash,
+          onCredit: nextState.onCredit,
+          customerId: nextState.customerId,
+          settle: state.settle,
+          refundText: state.refundText,
+          surplus,
+        });
+        setAttempt((value) => value + 1);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, problem: error instanceof Error ? error.message : 'unknown' };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [
+      saleState,
+      nextState,
+      state.sale,
+      state.settle,
+      state.refundText,
+      state.window,
+      diff,
+      input.saleId,
+    ],
+  );
 
   return {
     ...state,

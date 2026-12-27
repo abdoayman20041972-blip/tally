@@ -16,6 +16,7 @@ import { Chip } from '../../ui/Chip';
 import { t } from '../../i18n/ar';
 import { auditRows, saleIdByReceipt, type AuditRow } from '../../data/repos/sales';
 import { currentShopId } from '../../data/repos/op-log';
+import { usePermissions } from '../permissions/usePermissions';
 
 const TABS = [
   { id: 'voided', label: 'auditTabVoided' },
@@ -36,6 +37,11 @@ export function AuditFlagsPage() {
   const [receipt, setReceipt] = useState('');
   const [receiptProblem, setReceiptProblem] = useState(false);
   const navigate = useNavigate();
+  const permissions = usePermissions();
+  // تاب «معدلة» بيقرا `entity_revisions`، والاستريم بيشحن الصفوف للمالك بس
+  // (قرار المرحلة ٢). تاب بيفضل فاضي على جهاز الكاشير أسوأ من تاب مش موجود —
+  // التفاصيل والخطوات في DEBT.md.
+  const tabs = permissions.role === 'owner' ? TABS : TABS.filter((tab) => tab.id !== 'edited');
 
   async function openByReceipt() {
     setReceiptProblem(false);
@@ -62,7 +68,7 @@ export function AuditFlagsPage() {
       <section className="card">
         <h1 className="card__title">{t('auditTitle')}</h1>
         <div className="row" role="tablist">
-          {TABS.map((entry) => (
+          {tabs.map((entry) => (
             <Chip key={entry.id} active={tab === entry.id} onClick={() => setTab(entry.id)}>
               {t(entry.label)}
             </Chip>
