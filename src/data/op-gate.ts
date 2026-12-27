@@ -162,7 +162,7 @@ export async function applyReviewDecisions(db: QueueDb): Promise<DecisionResult>
           [],
         );
         for (const row of waiting) {
-          if (customerIdOf(row.payload) === op.opId) await releaseBlocked(db, row.opId);
+          if (customerIdOf(row.payload) === op.opId) await releaseBlocked(db, row.op_id);
         }
       }
       // اللي بعدها: ترجع queued، وأول واحدة تاخد rev_after.
