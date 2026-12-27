@@ -1,0 +1,224 @@
+name: backup
+
+# النسخ الاحتياطي اليومي والنبض والمراقبة — في الريبو العام، لأن Actions هنا شغال
+# مجانًا؛ والمخزن (النسخ المشفّرة + المانيفستات) ريبو خاص بيتبعت له بتوكن.
+# كل المفاتيح أسرار على الريبو ده، والنسخة بتتشفر **قبل** ما تسيب الـrunner،
+# فالريبو العام بيشيل أسرار بس ومش بيشيل ولا بايت من بيانات المحل.
+
+on:
+  schedule:
+    - cron: '0 2 * * *' # كل يوم ٠٢:٠٠ UTC = ٠٤:٠٠ القاهرة
+    - cron: '30 5 * * 1,4' # الاثنين والخميس: نبض PowerSync
+    # المراقب كل 6 ساعات (المراجعة الموحّدة، ع-4): بكرون يومي واحد كان أقصى كشف
+    # للسكون ~48 ساعة، وهو فوق حد 36 ساعة اللي الخطة كتبته.
+    - cron: '0 */6 * * *'
+  push:
+    branches: [main, 'feat/**', 'phase7a/**']
+    paths:
+      - 'scripts/backups/**'
+      - '.github/workflows/backup.yml'
+      # الترحيلات جزء من عقد النسخة: تغييرها لازم يعيد الـdrill، وإلا «صفر
+      # فروق» بتفضل شهادة قديمة على سكيما اتغيّرت.
+      - 'supabase/migrations/**'
+  pull_request:
+    paths:
+      - 'scripts/backups/**'
+      - '.github/workflows/backup.yml'
+      - 'supabase/migrations/**'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'نسخة وتحقق بدون رفع وبدون صف في backup_runs'
+        type: boolean
+        default: false
+      ping_powersync:
+        # نبض PowerSync كان مربوط بكرون الاثنين/الخميس، فـworkflow_dispatch كان
+        # بيتخطاه دايمًا وما كانش ممكن يتجرب يدويًا (ع-4).
+        description: 'شغّل نبض PowerSync بدل نبض Supabase'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+# القفل على مستوى الـjob مش الـworkflow (المراجعة الموحّدة، ع-4): مجموعة واحدة
+# للـworkflow كله كانت بتخلي وظيفة الـdrill تشارك النسخة اليومية نفس المجموعة،
+# فدفعة push تانية بتلغي النسخة اليومية المعلّقة. كل وظيفة ليها مجموعتها.
+jobs:
+  drill:
+    name: Restore drill (real dump, scratch database, zero diffs)
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    # الـdrill بيخص الفرع: دفعة جديدة بتلغي drill قديم مش مهم.
+    concurrency:
+      group: drill-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Unit tests (prune rules, naming, manifest)
+        # بوابة تفشل لو مفيش اختبارات: `node --test` على glob فاضي بيرجع 0.
+        run: |
+          set -euo pipefail
+          files=$(ls scripts/backups/test/*.test.mjs 2>/dev/null | wc -l)
+          if [ "$files" -lt 3 ]; then echo "expected the fixture suites, found $files"; exit 1; fi
+          node --test scripts/backups/test/*.test.mjs
+      - name: Install clients
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client age
+      - name: Start Postgres (same major as the client, wal_level=logical)
+        # نسخة العميل لازم تساوي نسخة السيرفر: أرشيف pg_dump 17 فيه
+        # `SET transaction_timeout` وسيرفر 16 بيرفضه. بنختار الصورة من العميل
+        # المثبّت، مش من رقم ثابت.
+        run: |
+          MAJOR=$(psql --version | sed -E 's/psql \(PostgreSQL\) ([0-9]+).*/\1/')
+          echo "postgres client major: $MAJOR"
+          docker run -d --name drill-pg -p 5432:5432 \
+            -e POSTGRES_PASSWORD=postgres "postgres:$MAJOR" -c wal_level=logical
+          for i in $(seq 1 60); do
+            if PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c 'select 1' >/dev/null 2>&1; then
+              echo "postgres is up"; exit 0
+            fi
+            sleep 2
+          done
+          docker logs drill-pg; exit 1
+      - name: Run the drill
+        env:
+          PGSUPER: postgres://postgres:postgres@localhost:5432/postgres
+          PGPASSWORD: postgres
+          APP_REPO: .
+          APP_REF: HEAD
+          WORK: work
+        run: node scripts/backups/harness/ci-drill.mjs
+      - name: Show the manifest
+        if: always()
+        run: ls -la work/out || true
+
+  backup:
+    name: Daily backup
+    # نسخة واحدة في اليوم. كرون الاثنين/الخميس بتاع النبض كان بيشغّل نسخة
+    # كمان، فآخر ٦٠ «يومية» كانت بتغطي ~46 يوم.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && github.event.schedule == '0 2 * * *')
+    # نسخة واحدة في اليوم: الدفعات على الريبو ما بتلغي ولا بتستنى النسخة.
+    concurrency:
+      group: backup-daily
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
+      HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+      GITHUB_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+      BACKUP_REPO: abdoayman20041972-blip/tally-backups
+      APP_REPO_DIR: .
+      APP_REF: HEAD
+      WORK_DIR: out
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install clients
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client age
+      - name: Backup
+        run: node scripts/backups/backup.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
+      - name: Prune
+        if: ${{ !inputs.dry_run }}
+        run: node scripts/backups/prune.mjs --quarantine-report
+      - name: Healthcheck ping
+        if: ${{ !inputs.dry_run }}
+        env:
+          HEALTHCHECK_REQUIRED: '1'
+        run: node scripts/backups/ping.mjs
+      - name: Open a backup-alert issue on failure
+        # التشغيل التجريبي بيفشل في اللوج وخلاص: مش بيفتح issue على ريبو حقيقي.
+        if: failure() && !inputs.dry_run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # التنبيه على الريبو اللي بيتقرا (العام)، مش على ريبو النسخ.
+          ALERT_REPO: ${{ github.repository }}
+        run: node scripts/backups/alert.mjs
+
+  deadman:
+    name: Dead-man check
+    # مش في التشغيل التجريبي: أول dry run مالوش نسخة سابقة، فالفحص بيفتح issue
+    # على غياب حاجة لسه ما اتعملتش.
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !inputs.dry_run
+    concurrency:
+      group: deadman
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Check the last backup and the last pings
+        env:
+          GITHUB_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+          ALERT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BACKUP_REPO: abdoayman20041972-blip/tally-backups
+          PING_DB_URL: ${{ secrets.PING_DB_URL }}
+          ALERT_REPO: ${{ github.repository }}
+          MAX_AGE_HOURS: '36'
+        run: node scripts/backups/deadman.mjs
+
+  keepalive:
+    name: Keepalive
+    # النبض بيكتب صف في service_pings: في dry run مفيش أي كتابة على مستوى
+    # الـworkflow، مش بس في backup.mjs.
+    # النبض ليه كروناته هو (اليومي والاثنين/الخميس) + التشغيل اليدوي. كرون
+    # المراقبة كل 6 ساعات ما بيشغّلش النبض (كان بيبعت 6 نبضات في اليوم).
+    if: >-
+      !inputs.dry_run &&
+      ((github.event_name == 'schedule' &&
+        (github.event.schedule == '0 2 * * *' || github.event.schedule == '30 5 * * 1,4')) ||
+       github.event_name == 'workflow_dispatch')
+    concurrency:
+      group: keepalive
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Supabase ping (daily)
+        if: >-
+          (github.event_name == 'schedule' && github.event.schedule != '30 5 * * 1,4') ||
+          (github.event_name == 'workflow_dispatch' && !inputs.ping_powersync)
+        env:
+          PING_DB_URL: ${{ secrets.PING_DB_URL }}
+          PING_TOKEN: ${{ secrets.PING_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: node scripts/backups/keepalive.mjs --source supabase
+      - name: PowerSync ping (twice weekly)
+        if: >-
+          (github.event_name == 'schedule' && github.event.schedule == '30 5 * * 1,4') ||
+          (github.event_name == 'workflow_dispatch' && inputs.ping_powersync)
+        env:
+          PING_DB_URL: ${{ secrets.PING_DB_URL }}
+          # توكن مصدر powersync، مش توكن supabase: provision بيزرع لكل مصدر
+          # هاشه، وrecord_service_ping بيقارن التوكن بهاش المصدر نفسه.
+          PING_TOKEN_PS: ${{ secrets.PING_TOKEN_PS }}
+          POWERSYNC_URL: ${{ secrets.POWERSYNC_URL }}
+        run: node scripts/backups/keepalive.mjs --source powersync
