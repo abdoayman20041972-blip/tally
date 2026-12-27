@@ -38,6 +38,7 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { HomePage } from '../features/home/HomePage';
 import { WasteDemo } from './harness-waste';
 import { PermissionsDemo } from './harness-permissions';
+import { DeviceSetupDemo } from './harness-device';
 import { ExpensesDemo, SuppliersDemo } from './harness-legacy-demos';
 import { demoDay } from './harness-day-data';
 
@@ -66,7 +67,8 @@ type Screen =
   | 'login'
   | 'home'
   | 'waste'
-  | 'permissions';
+  | 'permissions'
+  | 'devices';
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine !== false);
@@ -110,7 +112,8 @@ export function Harness() {
     requested === 'login' ||
     requested === 'home' ||
     requested === 'waste' ||
-    requested === 'permissions'
+    requested === 'permissions' ||
+    requested === 'devices'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -197,6 +200,7 @@ export function Harness() {
           {screen === 'home' ? <HomePage /> : null}
           {screen === 'waste' ? <WasteDemo /> : null}
           {screen === 'permissions' ? <PermissionsDemo /> : null}
+          {screen === 'devices' ? <DeviceSetupDemo mode={params.get('mode') ?? ''} /> : null}
         </main>
 
         <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />
