@@ -67,11 +67,12 @@ export function ExpenseEditSheet({
       return;
     }
     setProblem(null);
+    // `''` = امسح الملاحظة، و`null` = سيبها زي ما هي (عقد 0058/0063).
     onSave({
       categoryId,
       amount: piastres,
       businessDate: date,
-      note: note.trim() === '' ? null : note.trim(),
+      note: note.trim(),
       reason: reason.trim() === '' ? null : reason.trim(),
     });
   }

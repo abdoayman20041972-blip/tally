@@ -4,7 +4,6 @@
  */
 import { useState } from 'react';
 import { Button } from '../../ui/Button';
-import { Confirm } from '../../ui/Confirm';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Field } from '../../ui/Field';
@@ -12,6 +11,10 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { usePermissions } from '../permissions/usePermissions';
+import { ScreenGate } from '../permissions/ScreenGate';
+import { VoidReasonSheet } from '../suppliers/VoidReasonSheet';
+import { rejectionText } from '../../ui/rejection-text';
+import { currentMonthLocal, todayLocal } from '../../domain/dates';
 import {
   createExpenseCategory,
   editExpense,
@@ -25,12 +28,8 @@ import { ExpenseForm } from './ExpenseForm';
 import { ExpenseEditSheet } from './ExpenseEditSheet';
 import { CategoriesSheet } from './CategoriesSheet';
 
-function currentMonth(): string {
-  return new Date().toISOString().slice(0, 7);
-}
-
-export function ExpensesPage() {
-  const [month, setMonth] = useState(currentMonth());
+function ExpensesPageInner() {
+  const [month, setMonth] = useState(currentMonthLocal());
   const { status, rows, categories, pending, shopId, reload } = useExpenses(month);
   const permissions = usePermissions();
   const canManage = permissions.can('manage_expenses');
@@ -39,20 +38,26 @@ export function ExpensesPage() {
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [voiding, setVoiding] = useState<ExpenseRow | null>(null);
   const [editing, setEditing] = useState<ExpenseRow | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const today = new Date().toISOString().slice(0, 10);
+  // تاريخ الجهاز مش UTC: بين منتصف الليل و02:00 القاهرة كان بيسجّل يوم أمس.
+  const today = todayLocal();
   const total = rows
     .filter((row) => row.status === 'final')
     .reduce((sum, row) => sum + row.amount, 0);
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
+    setProblem(null);
     try {
       await action();
       setFormOpen(false);
       setVoiding(null);
       setEditing(null);
       reload();
+    } catch (error) {
+      // رفض البوابة كان بيضيع في صمت: الورقة بتقفل والصف ما بيتغيّرش.
+      setProblem(rejectionText(error instanceof Error ? error.message : String(error)));
     } finally {
       setBusy(false);
     }
@@ -67,6 +72,11 @@ export function ExpensesPage() {
         <p className="customers__balance">
           {t('expensesTotal')}: <MoneyText piastres={total} strong />
         </p>
+        {problem ? (
+          <p className="tag tag--warning" role="alert">
+            {problem}
+          </p>
+        ) : null}
         <div className="row">
           {canManage ? (
             <>
@@ -122,17 +132,7 @@ export function ExpensesPage() {
                     </Button>
                   </>
                 ) : null}
-                {voiding?.id === row.id ? (
-                  <Confirm
-                    confirmLabel={t('expenseVoidConfirm')}
-                    cancelLabel={t('suppliersCancel')}
-                    busy={busy}
-                    onConfirm={() => void run(() => voidExpense(row.id, row.rev, null))}
-                    onCancel={() => setVoiding(null)}
-                  >
-                    {t('expenseVoidBody')}
-                  </Confirm>
-                ) : null}
+
               </li>
             ))}
           </ul>
@@ -170,6 +170,21 @@ export function ExpensesPage() {
           );
         }}
       />
+      {/* الإلغاء بسبب (بند 2 و7): `Confirm` كانت بتبعت `reason = null`، والسيرفر
+          بقى بيرفضه `reason_required` — نفس ورقة سبب الشراء والدفعة. */}
+      <VoidReasonSheet
+        open={voiding !== null}
+        busy={busy}
+        title={t('expenseVoidTitle')}
+        body={t('expenseVoidBody')}
+        actions={[{ label: t('expenseVoidConfirm'), variant: 'danger' }]}
+        onClose={() => setVoiding(null)}
+        onConfirm={(reason) => {
+          const row = voiding;
+          if (row) void run(() => voidExpense(row.id, row.rev, reason));
+        }}
+      />
+
       <CategoriesSheet
         open={categoriesOpen}
         busy={busy}
@@ -182,5 +197,14 @@ export function ExpensesPage() {
         onToggle={(row) => void run(() => setExpenseCategoryActive(row.id, row.rev, !row.active))}
       />
     </div>
+  );
+}
+
+/** الشاشة محروسة بصلاحية `manage_expenses` — فتح الرابط بالكتابة بيرجع للرئيسية. */
+export function ExpensesPage() {
+  return (
+    <ScreenGate permission="manage_expenses">
+      <ExpensesPageInner />
+    </ScreenGate>
   );
 }

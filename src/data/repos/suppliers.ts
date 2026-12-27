@@ -114,6 +114,8 @@ interface PaymentDbRow {
   business_date: string;
   note: string | null;
   rev: number;
+  created_by: string | null;
+  reversed: number | boolean;
 }
 
 export async function listPayments(
@@ -123,7 +125,12 @@ export async function listPayments(
 ): Promise<PaymentRow[]> {
   const rows = await readDb(db).getAll<PaymentDbRow>(
     `SELECT p.id, p.supplier_id, p.purchase_id, p.kind, p.direction, p.amount,
-            p.business_date, p.note, p.rev
+            p.business_date, p.note, p.rev, p.created_by,
+            EXISTS (
+              SELECT 1 FROM supplier_ledger r
+                JOIN supplier_ledger l ON l.id = r.reversed_ref_id
+               WHERE l.shop_id = p.shop_id AND l.ref_id = p.id AND l.reason = 'payment'
+            ) AS reversed
        FROM supplier_payments p
       WHERE p.shop_id = ?${supplierId ? ' AND p.supplier_id = ?' : ''}
       ORDER BY p.business_date DESC, p.created_at DESC`,
@@ -139,6 +146,8 @@ export async function listPayments(
     businessDate: row.business_date,
     note: row.note,
     rev: Number(row.rev ?? 0),
+    createdBy: row.created_by,
+    reversed: Boolean(row.reversed),
   }));
 }
 

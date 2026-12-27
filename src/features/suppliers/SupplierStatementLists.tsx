@@ -6,13 +6,20 @@ import { Button } from '../../ui/Button';
 import { VoidReasonSheet } from './VoidReasonSheet';
 import { MoneyText } from '../../ui/MoneyText';
 import { t, type Messages } from '../../i18n/ar';
-import type { LedgerRow, PaymentRow, PurchaseRow } from '../../domain/suppliers';
+import { canReversePayment, type LedgerRow, type PaymentRow, type PurchaseRow } from '../../domain/suppliers';
 
+/**
+ * مفاتيح أسباب الدفتر والدفعات. `purchase_refund` (النقد الراجع من إلغاء أو
+ * تعديل شراء) و`payment_void` (القيد المقابل لإلغاء دفعة) كانوا ناقصين، فالنقد
+ * الراجع كان بيتعرض بملصق «دفعة» (جولة الفحص الخارجي، متوسط-8).
+ */
 const REASON_KEYS: Record<string, keyof Messages> = {
   purchase_credit: 'ledgerReasonPurchaseCredit',
   purchase_adjust: 'ledgerReasonPurchaseAdjust',
   purchase_void: 'ledgerReasonPurchaseVoid',
+  purchase_refund: 'ledgerReasonPurchaseRefund',
   payment: 'ledgerReasonPayment',
+  payment_void: 'ledgerReasonPaymentVoid',
   refund: 'ledgerReasonRefund',
   supplier_refund: 'ledgerReasonSupplierRefund',
   adjust: 'ledgerReasonAdjust',
@@ -24,12 +31,20 @@ export interface SupplierStatementListsProps {
   purchases: PurchaseRow[];
   payments: PaymentRow[];
   canManage: boolean;
+  /** المستخدم الحالي: الكاشير بيعدّل/يلغي صفوفه هو بس. */
+  userId: string | null;
+  isOwner: boolean;
   busy: boolean;
   voidingPurchase: PurchaseRow | null;
   voidingPayment: PaymentRow | null;
   onVoidPurchase: (row: PurchaseRow | null) => void;
   onVoidPayment: (row: PaymentRow | null) => void;
-  onVoidPurchaseSettle: (row: PurchaseRow, settle: 'refund' | 'credit', reason: string) => void;
+  onVoidPurchaseSettle: (
+    row: PurchaseRow,
+    settle: 'refund' | 'credit',
+    reason: string,
+    refundAmount?: number,
+  ) => void;
   onVoidPaymentConfirm: (row: PaymentRow, reason: string) => void;
   onEditPurchase: (row: PurchaseRow) => void;
   onEditPayment: (row: PaymentRow) => void;
@@ -41,6 +56,8 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
     purchases,
     payments,
     canManage,
+    userId,
+    isOwner,
     busy,
     voidingPurchase,
     voidingPayment,
@@ -124,7 +141,10 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
                   </span>
                 </div>
                 <MoneyText piastres={row.direction === 'out' ? row.amount : -row.amount} />
-                {canManage ? (
+                {/* الأزرار على الدفعات الأصلية بس: صفوف الرجوع (`in`) والدفعات
+                    الملغية بيرفضها السيرفر بـ`not_reversible`/`already_voided`،
+                    والكاشير ما بيعدّلش صفوف غيره (متوسط-8). */}
+                {canManage && canReversePayment(row, userId, isOwner) ? (
                   <>
                     <Button variant="ghost" onClick={() => onEditPayment(row)}>
                       {t('paymentEdit')}
@@ -143,15 +163,24 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
         open={voidingPurchase !== null}
         busy={busy}
         title={t('statementVoidPurchase')}
-        body={t('voidPurchaseBody')}
-        actions={[
-          { label: t('voidPurchaseRefund'), settle: 'refund', variant: 'danger' },
-          { label: t('voidPurchaseCredit'), settle: 'credit' },
-        ]}
+        body={
+          voidingPurchase && voidingPurchase.paid > 0
+            ? t('voidPurchaseBody')
+            : t('voidPurchaseNoCash')
+        }
+        refundAmount={(voidingPurchase?.paid ?? 0) > 0}
+        actions={
+          (voidingPurchase?.paid ?? 0) > 0
+            ? [
+                { label: t('voidPurchaseRefund'), settle: 'refund', variant: 'danger' },
+                { label: t('voidPurchaseCredit'), settle: 'credit' },
+              ]
+            : [{ label: t('voidPurchaseCredit'), settle: 'credit' }]
+        }
         onClose={() => setVoidingPurchase(null)}
-        onConfirm={(reason, settle) => {
+        onConfirm={(reason, settle, refundAmount) => {
           const row = voidingPurchase;
-          if (row && settle) onVoidPurchaseSettle(row, settle, reason);
+          if (row && settle) onVoidPurchaseSettle(row, settle, reason, refundAmount);
         }}
       />
       <VoidReasonSheet

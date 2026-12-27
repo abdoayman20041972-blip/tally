@@ -24,10 +24,16 @@ export function PurchaseEditSheet({
   busy: boolean;
   row: PurchaseRow | null;
   onClose: () => void;
-  onSave: (input: { total: number; settle?: 'refund' | 'credit'; reason: string | null }) => void;
+  onSave: (input: {
+    total: number;
+    settle?: 'refund' | 'credit';
+    refundAmount?: number;
+    reason: string | null;
+  }) => void;
 }) {
   const [total, setTotal] = useState('');
   const [settle, setSettle] = useState<'refund' | 'credit'>('credit');
+  const [refund, setRefund] = useState('');
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -35,9 +41,16 @@ export function PurchaseEditSheet({
     if (!open || !row) return;
     setTotal(formatMoney(row.total));
     setSettle('credit');
+    setRefund('');
     setReason('');
     setProblem(null);
   }, [open, row]);
+
+  // الحقل الفاضي كان بيتقرا صفر، فكانت أزرار التسوية بتظهر قبل ما يكتب حاجة
+  // (جولة الفحص الخارجي، منخفض-5).
+  const typedTotal = total.trim() === '' ? null : Math.round(Number(total.replace(/,/g, '')) * 100);
+  const lower =
+    row !== null && typedTotal !== null && Number.isFinite(typedTotal) && typedTotal < row.total;
 
   function submit() {
     if (!row) return;
@@ -53,11 +66,24 @@ export function PurchaseEditSheet({
     setProblem(null);
     // الفلوس بترجع نقدًا بس لو الإجمالي قلّ والمستخدم اختار refund.
     const wantsRefund = piastres < row.total ? settle : null;
-    const payload: { total: number; settle?: 'refund' | 'credit'; reason: string | null } = {
+    const payload: {
+      total: number;
+      settle?: 'refund' | 'credit';
+      refundAmount?: number;
+      reason: string | null;
+    } = {
       total: piastres,
       reason: reason.trim() === '' ? null : reason.trim(),
     };
     if (wantsRefund) payload.settle = wantsRefund;
+    if (wantsRefund === 'refund' && refund.trim() !== '') {
+      const explicit = Math.round(Number(refund.replace(/,/g, '')) * 100);
+      if (!Number.isFinite(explicit) || explicit <= 0) {
+        setProblem(t('rejectBadAmount'));
+        return;
+      }
+      payload.refundAmount = explicit;
+    }
     onSave(payload);
   }
 
@@ -82,7 +108,7 @@ export function PurchaseEditSheet({
       </p>
       <Field label={t('purchaseTotal')} value={total} onChange={setTotal} numeric />
       <Field label={t('adjustDebtReason')} value={reason} onChange={setReason} maxLength={500} />
-      {row && Number(total.replace(/,/g, '')) * 100 < row.total ? (
+      {lower ? (
         <div className="row">
           <Button
             variant={settle === 'credit' ? 'primary' : 'ghost'}
@@ -97,6 +123,18 @@ export function PurchaseEditSheet({
             {t('voidPurchaseRefund')}
           </Button>
         </div>
+      ) : null}
+      {lower && settle === 'refund' ? (
+        <>
+          <Field
+            label={t('purchaseRefundAmount')}
+            value={refund}
+            onChange={setRefund}
+            numeric
+            maxLength={12}
+          />
+          <p className="muted">{t('purchaseRefundAmountHint')}</p>
+        </>
       ) : null}
       {problem ? (
         <p className="tag tag--warning" role="alert">

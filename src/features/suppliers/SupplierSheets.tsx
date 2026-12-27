@@ -12,6 +12,12 @@ import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
 import { formatMoney } from '../../domain/money';
 import { purchaseTotal } from '../../domain/suppliers';
+import { todayLocal } from '../../domain/dates';
+
+/** رقم من حقل نصي: الفاصلة الألفية اللي المستخدم بيكتبها أو بيلزقها بتتشال. */
+function toNumber(value: string): number {
+  return Number(value.replace(/,/g, ''));
+}
 
 export interface SheetProps {
   open: boolean;
@@ -63,17 +69,17 @@ export function PurchaseSheet({
   }, [open, today]);
 
   // الوزن بالجرام وسعر الكيلو بالقروش: الإجمالي = وزن × سعر / 1000 (تقريب واحد).
-  const grams = Math.round(Number(kilos || '0') * 1000);
-  const price = Math.round(Number(pricePerKg || '0') * 100);
+  const grams = Math.round(toNumber(kilos || '0') * 1000);
+  const price = Math.round(toNumber(pricePerKg || '0') * 100);
   const computed = purchaseTotal(grams, price);
 
   function submit() {
-    const totalPiastres = total.trim() === '' ? computed : Math.round(Number(total) * 100);
+    const totalPiastres = total.trim() === '' ? computed : Math.round(toNumber(total) * 100);
     if (!Number.isFinite(totalPiastres) || totalPiastres <= 0) {
       setProblem(t('purchaseTotalRequired'));
       return;
     }
-    const paidPiastres = paid.trim() === '' ? 0 : Math.round(Number(paid) * 100);
+    const paidPiastres = paid.trim() === '' ? 0 : Math.round(toNumber(paid) * 100);
     if (!Number.isFinite(paidPiastres) || paidPiastres < 0) {
       setProblem(t('purchaseTotalRequired'));
       return;
@@ -88,7 +94,7 @@ export function PurchaseSheet({
       businessDate: date,
       total: totalPiastres,
       paid: paidPiastres,
-      heads: Math.round(Number(heads || '0')),
+      heads: Math.round(toNumber(heads || '0')),
       netGrams: grams,
       pricePerKg: price,
       note: note.trim() === '' ? null : note.trim(),
@@ -168,7 +174,7 @@ export function PaymentSheet({
   }, [open, today]);
 
   function submit() {
-    const piastres = Math.round(Number(amount) * 100);
+    const piastres = Math.round(toNumber(amount) * 100);
     if (!Number.isFinite(piastres) || piastres <= 0) {
       setProblem(t('paymentAmountRequired'));
       return;
@@ -230,18 +236,21 @@ export function AmountReasonSheet({
 }) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayLocal());
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setAmount('');
     setReason('');
+    // التاريخ كان بيتثبت وقت التركيب: ورقة اتفتحت يوم واتسجلت يوم تاني كانت
+    // بتحفظ تاريخ أول فتح (جولة الفحص الخارجي، منخفض-6).
+    setDate(todayLocal());
     setProblem(null);
   }, [open]);
 
   function submit() {
-    const piastres = Math.round(Number(amount) * 100);
+    const piastres = Math.round(toNumber(amount) * 100);
     if (!Number.isFinite(piastres) || piastres === 0) {
       setProblem(t('adjustDebtAmountZero'));
       return;

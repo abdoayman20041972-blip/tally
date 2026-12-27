@@ -47,6 +47,19 @@ export interface PaymentRow {
   businessDate: string;
   note: string | null;
   rev: number;
+  /** كاتب الصف — الكاشير بيعدّل/يلغي اللي هو كتبه بس. */
+  createdBy: string | null;
+  /** اتكتب له قيد مقابل خلاص (إلغاء أو تعديل) — الأزرار بتختفي. */
+  reversed: boolean;
+}
+
+/**
+ * هل الصف ده قابل للتعديل/الإلغاء من الشاشة؟ نفس شروط السيرفر (0059):
+ * دفعة أصلية (`out`)، مش ملغية، والمالك أو كاتبها.
+ */
+export function canReversePayment(row: PaymentRow, userId: string | null, isOwner: boolean): boolean {
+  if (row.direction !== 'out' || row.reversed) return false;
+  return isOwner || (userId !== null && row.createdBy === userId);
 }
 
 export interface LedgerRow {

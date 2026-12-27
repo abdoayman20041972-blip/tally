@@ -98,13 +98,20 @@ export async function voidPurchase(
   baseRev: number,
   settle: 'refund' | 'credit',
   reason: string,
+  refundAmount?: number,
   deps: SupplierDeps = {},
 ): Promise<string> {
-  const { opId } = await submitOp(
-    'void_purchase',
-    { purchase_id: purchaseId, base_rev: baseRev, settle, reason },
-    writeDeps(deps),
-  );
+  const values: Record<string, unknown> = {
+    purchase_id: purchaseId,
+    base_rev: baseRev,
+    settle,
+    reason,
+  };
+  // المبلغ الصريح اختياري: السيرفر بيحسب الافتراضي من صافي المدفوع، وسقفه
+  // الأقل من (المدفوع، الإجمالي). الورقة كانت بتوعد بيه والسيرفر بيدعمه وما
+  // كانش بيتبعت (جولة الفحص الخارجي، منخفض-5).
+  if (refundAmount !== undefined) values.refund_amount = refundAmount;
+  const { opId } = await submitOp('void_purchase', values, writeDeps(deps));
   return opId;
 }
 

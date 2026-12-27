@@ -14,8 +14,10 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { usePermissions } from '../permissions/usePermissions';
+import { ScreenGate } from '../permissions/ScreenGate';
 import { watchSyncChanges } from '../../data/repos/sync-watch';
-import { currentShopId } from '../../data/repos/op-log';
+import { currentShopId, currentUserId } from '../../data/repos/op-log';
+import { todayLocal } from '../../domain/dates';
 import {
   adjustSupplierDebt,
   editPurchase,
@@ -35,12 +37,13 @@ import { AmountReasonSheet, PaymentSheet, PurchaseSheet } from './SupplierSheets
 import { SupplierStatementLists } from './SupplierStatementLists';
 import { PaymentEditSheet, PurchaseEditSheet } from './SupplierEditSheets';
 
-export function SupplierStatementPage() {
+function SupplierStatementPageInner() {
   const { supplierId } = useParams<{ supplierId: string }>();
   const permissions = usePermissions();
   const canManage = permissions.can('manage_suppliers_purchases');
   const isOwner = permissions.role === 'owner';
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [userId, setUserId] = useState<string | null>(null);
   const [supplier, setSupplier] = useState<SupplierRow | null>(null);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [purchases, setPurchases] = useState<PurchaseRow[]>([]);
@@ -53,7 +56,8 @@ export function SupplierStatementPage() {
   const [editingPurchase, setEditingPurchase] = useState<PurchaseRow | null>(null);
   const [editingPayment, setEditingPayment] = useState<PaymentRow | null>(null);
 
-  const today = new Date().toISOString().slice(0, 10);
+  // تاريخ الجهاز مش UTC: بين منتصف الليل و02:00 القاهرة كان بيسجّل يوم أمس.
+  const today = todayLocal();
 
   const load = useCallback(async () => {
     if (!supplierId) return;
@@ -63,12 +67,14 @@ export function SupplierStatementPage() {
         setStatus('ready');
         return;
       }
-      const [suppliers, rows, purchaseRows, paymentRows] = await Promise.all([
+      const [suppliers, rows, purchaseRows, paymentRows, me] = await Promise.all([
         listSuppliers(shopId),
         listLedger(shopId, supplierId),
         listPurchases(shopId, supplierId),
         listPayments(shopId, supplierId),
+        currentUserId(),
       ]);
+      setUserId(me);
       setSupplier(suppliers.find((row) => row.id === supplierId) ?? null);
       setLedger(rows);
       setPurchases(purchaseRows);
@@ -147,13 +153,15 @@ export function SupplierStatementPage() {
         purchases={purchases}
         payments={payments}
         canManage={canManage}
+        userId={userId}
+        isOwner={isOwner}
         busy={busy}
         voidingPurchase={voidingPurchase}
         voidingPayment={voidingPayment}
         onVoidPurchase={setVoidingPurchase}
         onVoidPayment={setVoidingPayment}
-        onVoidPurchaseSettle={(row, settle, reason) =>
-          void run(() => voidPurchase(row.id, row.rev, settle, reason))
+        onVoidPurchaseSettle={(row, settle, reason, refundAmount) =>
+          void run(() => voidPurchase(row.id, row.rev, settle, reason, refundAmount))
         }
         onVoidPaymentConfirm={(row, reason) =>
           void run(() => voidSupplierPayment(row.id, row.rev, reason))
@@ -247,5 +255,14 @@ export function SupplierStatementPage() {
         }
       />
     </div>
+  );
+}
+
+/** كشف الحساب تحت نفس صلاحية الموردين والمشتريات. */
+export function SupplierStatementPage() {
+  return (
+    <ScreenGate permission="manage_suppliers_purchases">
+      <SupplierStatementPageInner />
+    </ScreenGate>
   );
 }

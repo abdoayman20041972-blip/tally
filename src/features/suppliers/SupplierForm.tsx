@@ -52,10 +52,12 @@ export function SupplierForm({ open, row, busy, onClose, onSave }: SupplierFormP
       return;
     }
     setProblem(null);
+    // `null` في العقد معناها «سيب القيمة زي ما هي»، فمسح التليفون أو الملاحظة
+    // بيتبعت كنص فاضي (`''`) والسيرفر بيحوّله `null` (جولة الفحص الخارجي، متوسط-5).
     onSave({
       name: trimmedName,
-      phone: trimmedPhone === '' ? null : trimmedPhone,
-      note: note.trim() === '' ? null : note.trim(),
+      phone: trimmedPhone,
+      note: note.trim(),
     });
   }
 

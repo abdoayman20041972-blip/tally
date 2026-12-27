@@ -12,6 +12,8 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { t, type Messages } from '../../i18n/ar';
 import { usePermissions } from '../permissions/usePermissions';
+import { ScreenGate } from '../permissions/ScreenGate';
+import { rejectionText } from '../../ui/rejection-text';
 import {
   balanceState,
   sortSuppliers,
@@ -29,7 +31,7 @@ function balanceLabelKey(state: 'due' | 'credit' | 'settled'): keyof Messages {
   return 'suppliersBalanceSettled';
 }
 
-export function SuppliersPage() {
+function SuppliersPageInner() {
   const { status, rows, pending, shopId, reload } = useSuppliers();
   const permissions = usePermissions();
   const canManage = permissions.can('manage_suppliers_purchases');
@@ -55,8 +57,10 @@ export function SuppliersPage() {
       setFormOpen(false);
       setEditing(null);
       reload();
-    } catch {
-      setProblem(t('suppliersRevConflict'));
+    } catch (error) {
+      // «اتعدّل من جهاز تاني» كانت بتظهر لأي خطأ، ومنها تليفون طويل أو رفض
+      // صلاحية (جولة الفحص الخارجي، منخفض-3).
+      setProblem(rejectionText(error instanceof Error ? error.message : String(error)));
     } finally {
       setBusy(false);
     }
@@ -68,8 +72,8 @@ export function SuppliersPage() {
       await setSupplierActive(row.id, row.rev, !row.active);
       setConfirming(null);
       reload();
-    } catch {
-      setProblem(t('suppliersRevConflict'));
+    } catch (error) {
+      setProblem(rejectionText(error instanceof Error ? error.message : String(error)));
     } finally {
       setBusy(false);
     }
@@ -114,7 +118,7 @@ export function SuppliersPage() {
       {pending.length > 0 ? (
         <section className="card">
           <p className="muted">
-            {pending.length} {t('suppliersPendingUpload')} — {t('opPendingHint')}
+            {pending.length} {t('suppliersPendingUploadLabel')} — {t('opPendingHint')}
           </p>
         </section>
       ) : null}
@@ -190,5 +194,14 @@ export function SuppliersPage() {
         onSave={(values) => void save(values)}
       />
     </div>
+  );
+}
+
+/** الشاشة محروسة بصلاحية `manage_suppliers_purchases` (زي شاشة الأصناف). */
+export function SuppliersPage() {
+  return (
+    <ScreenGate permission="manage_suppliers_purchases">
+      <SuppliersPageInner />
+    </ScreenGate>
   );
 }
