@@ -34,37 +34,14 @@ import {
   listQueued,
   markOp,
   type PendingOp,
-  type QueueDb,
 } from './repos/pending-ops';
 import { currentUserId } from './repos/identity';
 
 const MAX_OP_ATTEMPTS = 5;
 
-export interface OpRpcResult {
-  data?: unknown;
-  error?: unknown;
-  status?: number;
-}
+import type { DrainDeps, DrainResult, OpRpcResult } from './ops/drain-types';
 
-export interface DrainDeps {
-  db: QueueDb;
-  /** نداء `apply_operation` — بيتحقن في الاختبارات. */
-  call: (payload: Record<string, unknown>) => Promise<OpRpcResult>;
-  /** رقم جديد لفاتورة اتصل رقمها — بيتحقن في الاختبارات (بيقرا عدّاد الجهاز). */
-  resequence?: (op: PendingOp) => Promise<Record<string, unknown> | null>;
-}
-
-export interface DrainResult {
-  applied: number;
-  rejected: number;
-  review: number;
-  failed: number;
-  /** عمليات اتاخدلها رقم جديد بدل الرفض. */
-  resequenced: number;
-  /** عمليات مستنية الأب (شراء/مورد) ترفع الأول — مش فشل. */
-  pendingParent: number;
-  remaining: number;
-}
+export type { DrainDeps, DrainResult, OpRpcResult };
 
 /**
  * تفريغ واحد بس في المرة الواحدة.
@@ -278,6 +255,13 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       markUploadOk();
       result.review += 1;
       continue;
+    }
+
+    // (م-14ب) `deferred`/`dependency_pending` مش رد غير متوقع: الاعتمادية لسه ما
+    // اترفعتش، والسيرفر بيفك الحجز عشان العملية تتعاد. تسجيله كخطأ 500 كان
+    // بيوقف رأس الطابور ويعلم «مشكلة» على عملية سليمة.
+    if (outcome === 'retry' && reason === 'dependency_pending') {
+      break;
     }
 
     // رد غير متوقع: إعادة بنفس op_id.

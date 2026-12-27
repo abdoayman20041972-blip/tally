@@ -10,7 +10,7 @@ import path from 'node:path';
  * القراءة هنا مش معتمدة على تنسيق الملفات: بنقرا الأقواس المتوازنة، وبنرتّب
  * ملفات الـmigrations، فإعادة التنسيق أو إضافة migration جديد مش بتكسر الاختبار.
  */
-const schemaSource = ['schema.ts', 'schema-phase5.ts']
+const schemaSource = ['schema.ts', 'schema-phase3.ts', 'schema-phase5.ts']
   .map((file) => fs.readFileSync(path.resolve('src/data', file), 'utf8'))
   .join('\n');
 const migrationsDir = path.resolve('supabase/migrations');
@@ -140,6 +140,8 @@ const ALTER_ADD_COLUMN = new RegExp(
       'json',
       'numeric',
       'integer',
+      // `int` اختصار Postgres لنفس النوع، ومستخدم في 0078 (`rev_after int`).
+      'int',
       'bigint',
       'smallint',
       'serial',

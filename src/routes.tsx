@@ -23,6 +23,8 @@ import { SuppliersPage } from './features/suppliers/SuppliersPage';
 import { SupplierStatementPage } from './features/suppliers/SupplierStatementPage';
 import { ExpensesPage } from './features/expenses/ExpensesPage';
 import { WastePage } from './features/waste/WastePage';
+import { EditSalePage } from './features/sale/EditSalePage';
+import { AuditFlagsPage } from './features/audit/AuditFlagsPage';
 
 /**
  * معارض التطوير (`/ui` و`/customers-preview`): مسارات للمطورين بس.
@@ -217,6 +219,26 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <WastePage />
+          </RequireSession>
+        }
+      />
+      {/* تعديل الفاتورة (المرحلة 4، بند 5): الحارس جوه الصفحة — الملكية
+          والصلاحيات والمهلة محسومة على السيرفر. */}
+      <Route
+        path="/invoices/:id/edit"
+        element={
+          <RequireSession>
+            <EditSalePage />
+          </RequireSession>
+        }
+      />
+      {/* «ملغية ومعدلة» (بند 8): أربع تابات، والصفوف اللي بتوصل محكومة بسياسة
+          السيرفر (0078) — الكاشير مش بيشوف تاريخ غيره. */}
+      <Route
+        path="/audit"
+        element={
+          <RequireSession>
+            <AuditFlagsPage />
           </RequireSession>
         }
       />

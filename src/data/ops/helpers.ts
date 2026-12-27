@@ -1,6 +1,6 @@
 /** أدوات مشتركة بين مواصفات العمليات: تحويل القيم وUPDATE آمن لصف واحد. */
 import type { OpTarget, OpTx } from './types';
-import { safeColumn } from './types';
+import { safeColumn, safeTable } from './types';
 
 export function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -31,4 +31,29 @@ export async function updateRow(
 
 export function idsOf(targets: OpTarget[], table: string): string[] {
   return targets.filter((target) => target.table === table).map((target) => target.id);
+}
+
+/** UPSERT صف كامل بأعمدة معروفة (المفاتيح من صفوف السيرفر) — للمصالحة. */
+export async function upsertRow(
+  tx: OpTx,
+  table: string,
+  row: Record<string, unknown>,
+): Promise<boolean> {
+  const id = row.id;
+  if (typeof id !== 'string' || !safeTable(table)) return false;
+  const names = Object.keys(row).filter((name) => safeColumn(name));
+  if (names.length === 0) return false;
+  const values = names.map((name) => {
+    const value = row[name];
+    if (typeof value === 'boolean') return value ? 1 : 0;
+    if (value === undefined || value === null) return null;
+    if (typeof value === 'object') return JSON.stringify(value);
+    return value as string | number;
+  });
+  const placeholders = names.map(() => '?').join(', ');
+  await tx.execute(
+    `INSERT OR REPLACE INTO ${table} (id, ${names.join(', ')}) VALUES (?, ${placeholders})`,
+    [id, ...values],
+  );
+  return true;
 }

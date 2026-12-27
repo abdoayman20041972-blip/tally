@@ -25,6 +25,7 @@ import {
   type PinRole,
 } from '../../domain/pin';
 import { usePinGate } from '../pin/usePinGate';
+import { UndoWindowCard } from './UndoWindowCard';
 import { pinProblemKey } from '../pin/pin-text';
 
 export function SettingsPage() {
@@ -192,6 +193,10 @@ export function SettingsPage() {
           </div>
         </form>
       </section>
+
+      {/* مهلة تراجع الكاشير (المرحلة 4، بند 4): المالك بس، والقيمة بتوصل كل
+          الأجهزة بالمزامنة لأنها حاكمة على سلوك الكاشير. */}
+      {owner ? <UndoWindowCard /> : null}
 
       <section className="card">
         <h2 className="card__title">{t('settingsSignOut')}</h2>

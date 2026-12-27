@@ -215,6 +215,28 @@ export const REJECTION_KEYS: Record<string, string> = {
   take_over_request: 'rejectTakeOverRequest',
   permission_pending: 'rejectPermissionPending',
   row_changed_review_again: 'rejectRowChangedReviewAgain',
+  // المرحلة 4 (عقد 0076): التعديل والإلغاء وإلغاء التحصيل والمسامحة.
+  sale_not_final: 'rejectSaleNotFinal',
+  sale_already_void: 'rejectSaleAlreadyVoid',
+  stale_base: 'rejectStaleBase',
+  dependency_pending: 'rejectDependencyPending',
+  past_window: 'rejectPastWindow',
+  late_arrival: 'rejectLateArrival',
+  no_change: 'rejectNoChange',
+  line_removed: 'rejectLineRemoved',
+  collection_not_found: 'rejectCollectionNotFound',
+  collection_not_collection: 'rejectCollectionNotCollection',
+  collection_already_void: 'rejectCollectionAlreadyVoid',
+  void_after_collection_conflict: 'rejectVoidAfterCollectionConflict',
+  not_collection_owner: 'rejectNotCollectionOwner',
+  settle_required: 'rejectSettleRequired',
+  refund_exceeds_surplus: 'rejectRefundExceedsSurplus',
+  // حارس الشاشة قبل الإرسال (settleWire): رد بلا مبلغ.
+  refund_required: 'rejectRefundRequired',
+  nothing_to_forgive: 'rejectNothingToForgive',
+  amount_exceeds_balance: 'rejectAmountExceedsBalance',
+  superseded: 'rejectSuperseded',
+  not_stale: 'rejectNotStale',
 };
 
 export function rejectionKey(reason: string): string {

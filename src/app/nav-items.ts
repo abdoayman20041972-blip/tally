@@ -68,6 +68,9 @@ export const NAV_MORE: NavItemSpec[] = [
     labelKey: 'navWaste',
     visibility: { kind: 'permission', permission: 'manage_products' },
   },
+  // «ملغية ومعدلة» (المرحلة 4، بند 8): كل دور بيشوف اللي مسموح له على السيرفر،
+  // والكاشير بيفتحه للفواتير اللي عنده صلاحية تاريخها.
+  { to: '/audit', labelKey: 'navAudit', visibility: { kind: 'session' } },
   { to: '/logs', labelKey: 'logsTitle', visibility: { kind: 'session' } },
   // إعداد الجهاز: متاح لكل دور — الكود بيدخل رقم الفاتورة، والمالك بيسجّل
   // أجهزة المحل من هنا.

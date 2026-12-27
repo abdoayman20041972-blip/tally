@@ -45,6 +45,8 @@ export interface CustomersViewProps {
   /** تصحيح الرصيد الافتتاحي (مالك بس). */
   canAdjust: boolean;
   onAdjust: (row: CustomerRow) => void;
+  onHistory: (row: CustomerRow) => void;
+  onForgive: ((row: CustomerRow) => void) | null;
 }
 
 export function CustomersView(props: CustomersViewProps) {
@@ -116,6 +118,8 @@ export function CustomersView(props: CustomersViewProps) {
             onCollect={props.onCollect}
             canAdjust={props.canAdjust}
             onAdjust={props.onAdjust}
+            onHistory={props.onHistory}
+            onForgive={props.onForgive}
           />
         </section>
       ) : null}

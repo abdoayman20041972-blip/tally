@@ -39,13 +39,13 @@ select is(
   'display_name is stored'
 );
 
--- 5. الـ19 صلاحية الافتراضية اتكتبت للمحل الجديد.
+-- 5. الـ21 صلاحية الافتراضية اتكتبت للمحل الجديد (19 + مفتاحين المرحلة 4).
 select is(
   (select count(*)::int from public.cashier_permissions p
    join public.shop_members m on m.shop_id = p.shop_id
    where m.user_id = 'dddddddd-3333-4000-8000-000000000001'),
-  19,
-  'the 19 default cashier permissions are seeded'
+  21,
+  'the 21 default cashier permissions are seeded'
 );
 
 -- 6. idempotent: نداء تاني بيرجّع نفس المحل.

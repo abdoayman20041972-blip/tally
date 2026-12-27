@@ -2,7 +2,7 @@
 import type { OpSpec } from './types';
 import { num, text } from './helpers';
 import { dateOk, NOTE_MAX, piastres } from './limits';
-import { AMOUNT_MAX, insertRow, SALE_DEVICE_SHAPE } from './specs-sales-shared';
+import { AMOUNT_MAX, insertRow } from './specs-sales-shared';
 
 const collectDebt: OpSpec = {
   kind: 'collect_debt',
@@ -101,28 +101,4 @@ const adjustBalance: OpSpec = {
   },
 };
 
-const voidCollection: OpSpec = {
-  kind: 'void_collection',
-  tables: ['customer_ledger'],
-  payload: (values) => {
-    const entryId = text(values.collection_entry_id);
-    const reason = text(values.reason);
-    const businessDate = text(values.business_date);
-    const device = text(values.device_code);
-    if (!entryId || !reason || !businessDate || !device) return null;
-    const trimmed = reason.trim();
-    if (trimmed.length < 3 || trimmed.length > 200) return null;
-    if (!dateOk(businessDate) || !SALE_DEVICE_SHAPE.test(device)) return null;
-    return {
-      collection_entry_id: entryId,
-      reason: trimmed,
-      business_date: businessDate,
-      device_code: device,
-    };
-  },
-  // مفيش صف متفائل: معرّف القيد العكسي على السيرفر.
-  targets: async () => [],
-  apply: async () => undefined,
-};
-
-export const COLLECT_SPECS: OpSpec[] = [collectDebt, adjustBalance, voidCollection];
+export const COLLECT_SPECS: OpSpec[] = [collectDebt, adjustBalance];

@@ -5,6 +5,7 @@
  * عرض بس — مفيش قراءة من القاعدة ولا قرار هنا، عشان تتختبر بالرندر المباشر
  * وتتعرض في المعرض بإثبات بصري من غير بيانات محل.
  */
+import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { MoneyText } from '../../ui/MoneyText';
 import { t, type Messages } from '../../i18n/ar';
@@ -25,11 +26,34 @@ export interface ReviewCardProps {
   busy?: boolean;
   onApprove: () => void;
   onReject: () => void;
+  /** إعادة تأسيس الأساس (البطاقة اللي أساسها اتغير). */
+  onResetBase?: () => void;
+  /** تاب «محسومة»: عرض بس، مفيش قرار. */
+  decided?: boolean;
+  /** أسماء العملاء: البطاقة بتعرض اسم مش معرّف (جولة 2 عالي-10). */
+  customerNames?: Record<string, string>;
 }
 
-export function ReviewCard({ item, busy = false, onApprove, onReject }: ReviewCardProps) {
-  const rows = compareReview(item);
+/** سبب المنع اللي السيرفر ختمه في معاينة التسوية (0079، م-4). */
+function settlementBlocked(item: ReviewItem): string | null {
+  const settlement = item.before?.settlement;
+  if (!settlement || typeof settlement !== 'object') return null;
+  const blocked = (settlement as Record<string, unknown>).blocked;
+  return typeof blocked === 'string' && blocked !== '' ? blocked : null;
+}
+
+export function ReviewCard({
+  item,
+  busy = false,
+  onApprove,
+  onReject,
+  onResetBase,
+  decided = false,
+  customerNames,
+}: ReviewCardProps) {
+  const rows = compareReview(item, customerNames);
   const time = formatOperationTime(item.performedAt) ?? item.performedAt;
+  const blocked = settlementBlocked(item);
 
   return (
     <section className="card review-card">
@@ -46,6 +70,12 @@ export function ReviewCard({ item, busy = false, onApprove, onReject }: ReviewCa
           {time}
         </bdi>
       </p>
+
+      {blocked ? (
+        <Banner tone="danger">
+          {t('reviewSettlementBlocked', { reason: reasonLabel(blocked) })}
+        </Banner>
+      ) : null}
 
       {rows.length > 0 ? (
         <div
@@ -78,14 +108,31 @@ export function ReviewCard({ item, busy = false, onApprove, onReject }: ReviewCa
         </div>
       ) : null}
 
-      <div className="row">
-        <Button onClick={onApprove} loading={busy}>
-          {t('reviewApprove')}
-        </Button>
-        <Button variant="danger" onClick={onReject} disabled={busy}>
-          {t('reviewReject')}
-        </Button>
-      </div>
+      {item.state === 'stale' && onResetBase ? (
+        <p className="muted">{t('reviewStaleHint')}</p>
+      ) : null}
+
+      {decided ? (
+        <p className="muted">
+          {t('reviewDecidedAt')}:{' '}
+          {(item.decidedAt ? formatOperationTime(item.decidedAt) : null) ?? item.decidedAt ?? ''} —{' '}
+          {item.note ?? ''}
+        </p>
+      ) : (
+        <div className="row">
+          <Button onClick={onApprove} loading={busy} disabled={item.state === 'stale'}>
+            {t('reviewApprove')}
+          </Button>
+          <Button variant="danger" onClick={onReject} disabled={busy}>
+            {t('reviewReject')}
+          </Button>
+          {item.state === 'stale' && onResetBase ? (
+            <Button variant="ghost" onClick={onResetBase} disabled={busy}>
+              {t('reviewResetBase')}
+            </Button>
+          ) : null}
+        </div>
+      )}
     </section>
   );
 }

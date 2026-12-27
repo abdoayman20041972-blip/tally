@@ -11,12 +11,12 @@
  * بيسيب صداها لأن العملية نفسها لسه في `pending_ops` — مفيش رفع تاني.
  */
 import { opSpec } from './specs';
-import type { QueueTx } from '../repos/pending-ops';
 import type { OpTx, OpTarget } from './types';
 import { safeColumn, safeTable } from './types';
 import type { PendingOp } from '../repos/pending-ops';
 import type { SaleLinesSnapshot } from './types';
 import { lineTotal } from '../../domain/sale';
+export { localMatches } from './reconcile-match';
 import type { Unit } from '../../domain/sale';
 
 async function restoreRow(
@@ -138,60 +138,6 @@ async function restoreLines(tx: OpTx, saleId: string, snapshot: SaleLinesSnapsho
   }
 }
 
-/**
- * الصف المحلي لسه على القيمة اللي المرجع بيعبّر عنها؟
- *
- * المرجع هو لقطة السيرفر (`current` / `before_snapshot`) أو حمولة العملية نفسها.
- * `false` = فيه قيمة أحدث نزلت بالمزامنة، فممنوع نكتب فوقها قيمة أقدم
- * (مراجعة ميوز، عالي-2 ومتوسط-جديد-2).
- */
-export async function localMatches(
-  tx: QueueTx,
-  kind: string,
-  targets: OpTarget[],
-  reference: Record<string, unknown> | null,
-): Promise<boolean> {
-  if (!reference) return false;
-  try {
-    if (kind === 'set_prices') {
-      const items = Array.isArray(reference.items)
-        ? (reference.items as Record<string, unknown>[])
-        : [];
-      for (const item of items) {
-        const id = item.product_id;
-        const price = item.price;
-        if (typeof id !== 'string' || typeof price !== 'number') continue;
-        const row = await tx.getOptional<{ price: number | null }>(
-          'SELECT price FROM products WHERE id = ?',
-          [id],
-        );
-        if (row && Number(row.price ?? 0) !== Number(price)) return false;
-      }
-      return true;
-    }
-    if (kind === 'set_credit_limit' && 'credit_limit' in reference) {
-      const target = targets[0];
-      if (!target) return true;
-      const row = await tx.getOptional<{ credit_limit: number | null }>(
-        'SELECT credit_limit FROM customers WHERE id = ?',
-        [target.id],
-      );
-      if (!row) return true;
-      const local = row.credit_limit === null ? null : Number(row.credit_limit);
-      const want = reference.credit_limit === null ? null : Number(reference.credit_limit);
-      return local === want;
-    }
-    return true;
-  } catch {
-    // مش عارفين: الأمان إننا ما نكتبش فوق الصف المحلي.
-    return false;
-  }
-}
-
-/**
- * بيرجّع الصفوف لحالتها الحقيقية: `current` من السيرفر الأول، وبعده لقطة
- * `before_json`. بيرجّع عدد الصفوف اللي اترجعت (للاختبار والتشخيص).
- */
 export async function reconcileOp(
   tx: OpTx,
   op: PendingOp,

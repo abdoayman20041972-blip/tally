@@ -33,7 +33,7 @@ describe('قرار الصلاحية', () => {
   it('المفاتيح المعروفة بس بتتقبل', () => {
     expect(isPermissionKey('daily_prices')).toBe(true);
     expect(isPermissionKey('sell_everything')).toBe(false);
-    expect(PERMISSION_KEYS).toHaveLength(19);
+    expect(PERMISSION_KEYS).toHaveLength(21);
   });
 });
 

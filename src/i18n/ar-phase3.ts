@@ -218,12 +218,9 @@ export const arPhase3 = {
   saleErrRowChanged: 'الفاتورة اتغيّرت بعد ما شفتها — افتحها من جديد وقرر على الأرقام الحالية.',
 
   // ===== أسباب رفض المرحلة 3 في شاشة المراجعة والتفاصيل =====
-  rejectSaleNotFound: 'الفاتورة مش موجودة على السيرفر.',
   rejectSaleNotOpen: 'الفاتورة اتقفلت — التعديل مش ممكن.',
-  rejectNotSaleOwner: 'الفاتورة على جهاز تاني — مش من حقك تعدّلها.',
   rejectDeviceNotSale: 'الجهاز ده مش جهاز بيع مسجّل.',
   rejectLinesDiverged: 'أسطر الفاتورة مختلفة بين الجهاز والسيرفر.',
-  rejectTotalMismatch: 'الإجمالي مش مطابق لأسطر الفاتورة.',
   rejectReceiptConflict: 'رقم الفاتورة اتاخد في نفس اللحظة.',
   rejectDaySeqConflict: 'رقم اليوم اتاخد في نفس اللحظة.',
   rejectCollectionDuplicate: 'التحصيل ده مسجل بالفعل.',
@@ -236,19 +233,12 @@ export const arPhase3 = {
   rejectAdjustExceedsOpening: 'التصحيح أكبر من قيمة الرصيد الافتتاحي.',
   rejectRowsMismatch: 'عدد الصفوف اللي اتكتب مش مطابق للعقد.',
   rejectCustomerNotFound: 'العميل مش موجود في المحل.',
-  rejectLineNotFound: 'السطر مش موجود في الفاتورة.',
   rejectLinesEmpty: 'الفاتورة فاضية.',
   rejectTooManyLines: 'الفاتورة عدّت 50 سطر.',
   rejectLineQtyOutOfRange: 'كمية السطر بره المدى المسموح.',
   rejectLinePriceOutOfRange: 'سعر السطر بره المدى المسموح.',
-  rejectUnitMismatch: 'وحدة السطر مختلفة عن وحدة الصنف.',
-  rejectDuplicateLine: 'السطر مكرر في الفاتورة.',
   rejectOverLimit: 'حد الدين اتعدّى.',
-  rejectCreditWithoutCustomer: 'الآجل محتاج عميل.',
-  rejectPaymentExceedsTotal: 'المدفوع أكبر من الإجمالي.',
   rejectPriceDrift: 'السعر بعيد عن سعر السيرفر — محتاج موافقة.',
-  rejectSaleRevConflict: 'الفاتورة اتغيرت على جهاز تاني — محتاج موافقة.',
-  rejectOwnerChanged: 'الفاتورة اتستلمت على جهاز تاني — محتاج موافقة.',
   rejectBusinessDateSkew: 'تاريخ العمل مختلف عن تاريخ التنفيذ — محتاج موافقة.',
   rejectTakeOverRequest: 'طلب استلام فاتورة — مستني قرار المالك.',
   rejectPermissionPending: 'مستنية موافقة المالك.',
@@ -264,7 +254,6 @@ export const arPhase3 = {
   reviewKindSetSaleNote: 'ملاحظة على الفاتورة',
   reviewKindCollectDebt: 'تحصيل دين',
   reviewKindAdjustCustomerBalance: 'تصحيح رصيد عميل',
-  reviewKindVoidCollection: 'إلغاء تحصيل',
   reviewFieldQty: 'الكمية',
   reviewFieldTotal: 'الإجمالي',
   reviewFieldPaidCash: 'المدفوع نقدًا',
@@ -276,16 +265,12 @@ export const arPhase3 = {
   reviewFieldPerformedAt: 'وقت التنفيذ',
   reviewFieldReason: 'السبب',
   reviewFieldCustomerName: 'العميل',
-  reviewReasonOwnerChanged:
-    'الفاتورة اتستلمت على جهاز تاني بعد ما اتعملت — القرار: تنفّذ على الجهاز الجديد ولا لأ.',
   reviewReasonBusinessDateSkew:
     'تاريخ العمل مختلف عن تاريخ التنفيذ بأكتر من يوم — راجع التاريخين قبل ما توافق.',
   reviewReasonPriceDrift: 'السعر المستخدم بعيد عن سعر السيرفر — راجع السعرين قبل ما توافق.',
   reviewReasonVoidWindowExpired: 'نافذة الإلغاء (30 يوم) خلصت — الموافقة بتلغي التحصيل برغم كده.',
   reviewReasonTakeOverRequest:
     'كاشير طلب يستلم فاتورة عضو تاني — الموافقة بتنقل الفاتورة لجهازه، والرفض بيسيبها زي ما هي.',
-  reviewReasonSaleRevConflict:
-    'حد تاني عدّل الفاتورة في نفس الوقت — راجع الحالة الحالية قبل ما توافق.',
   reviewReasonRowChangedReviewAgain:
     'الفاتورة اتغيّرت بعد ما شفتها (الاستلام اللي وافقت عليه) — راجع الأرقام الجديدة ووافق تاني.',
 } as const;

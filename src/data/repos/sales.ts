@@ -43,6 +43,36 @@ export interface SaleLineRow {
   removed_at: string | null;
 }
 
+export interface LocalSale {
+  id: string;
+  receipt_no: string;
+  status: string;
+  customer_id: string | null;
+  total: number;
+  paid_cash: number;
+  on_credit: number;
+  rev: number;
+  business_date: string | null;
+  finalized_at: string | null;
+  owner_device_code: string | null;
+  created_by: string | null;
+  over_limit: number;
+}
+
+export interface LocalSaleLine {
+  id: string;
+  product_id: string | null;
+  name_snapshot: string;
+  unit: string;
+  qty: number;
+  original_price_snapshot: number;
+  price_snapshot: number;
+  price_overridden: number;
+  price_drift_minor: number;
+  line_total: number;
+  removed_at: string | null;
+}
+
 export interface SalePaymentRow {
   id: string;
   sale_id: string;
@@ -210,3 +240,4 @@ export async function listPaymentsForDay(shopId: string, date: string): Promise<
     [shopId, date],
   );
 }
+export * from './sales-audit';

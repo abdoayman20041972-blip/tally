@@ -4,6 +4,7 @@
  * والرصيد الافتتاحي للمالك بس. السيرفر بيفرض نفس القاعدة (0031 و0034).
  */
 import { useMemo, useState } from 'react';
+import { runWithBusy } from './run-with-busy';
 import { Navigate } from 'react-router-dom';
 import { Dialog } from '../../ui/Dialog';
 import { Loading } from '../../ui/Loading';
@@ -19,18 +20,15 @@ import {
 } from '../../domain/customers';
 import { formatMoney } from '../../domain/money';
 import { balanceSideText } from './customer-text';
-import {
-  createCustomer,
-  setCreditLimit,
-  setCustomerActive,
-  updateCustomer,
-} from '../../data/repos/customers';
+import { setCreditLimit, setCustomerActive } from '../../data/repos/customers';
 import { cancelOpeningBalance, recordOpeningBalance } from '../../data/repos/customer-opening';
 import { CustomersView } from './CustomersView';
 import { CollectSheet } from './CollectSheet';
 import { AdjustSheet } from './AdjustSheet';
 import { openingBalance } from '../../data/repos/customer-ledger';
+import { CustomerHistorySheets } from './CustomerHistorySheets';
 import { CustomerForm, type CustomerFormValues } from './CustomerForm';
+import { saveCustomerForm } from './save-customer-form';
 import { CreditLimitSheet } from './CreditLimitSheet';
 import { OpeningBalanceSheet, type OpeningBalanceValues } from './OpeningBalanceSheet';
 import { useCustomers } from './useCustomers';
@@ -44,6 +42,9 @@ export function CustomersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerRow | null>(null);
   const [stopping, setStopping] = useState<CustomerRow | null>(null);
+  // المرحلة 4: كشف العميل (بند 8) ومسامحة الدين (بند 11).
+  const [historyRow, setHistoryRow] = useState<CustomerRow | null>(null);
+  const [forgiveRow, setForgiveRow] = useState<CustomerRow | null>(null);
   const [limitRow, setLimitRow] = useState<CustomerRow | null>(null);
   const [openingRow, setOpeningRow] = useState<CustomerRow | null>(null);
   const [cancelling, setCancelling] = useState<CustomerRow | null>(null);
@@ -62,18 +63,8 @@ export function CustomersPage() {
   const canAdd = permissions.can('add_customer');
   const isOwner = permissions.role === 'owner';
 
-  async function run(key: string, work: () => Promise<unknown>, done: string) {
-    setBusyId(key);
-    try {
-      await work();
-      toastStore.push(done, { tone: 'success' });
-      data.reload();
-    } catch {
-      toastStore.push(t('customerSaveFailed'), { tone: 'danger' });
-    } finally {
-      setBusyId(null);
-    }
-  }
+  const run = (key: string, work: () => Promise<unknown>, done: string) =>
+    runWithBusy(key, work, done, setBusyId, data.reload);
 
   return (
     <>
@@ -117,6 +108,8 @@ export function CustomersPage() {
             setAdjustRow(row);
           });
         }}
+        onHistory={(row) => setHistoryRow(row)}
+        onForgive={isOwner ? (row) => setForgiveRow(row) : null}
       />
 
       {/* المرحلة 3: السداد وإلغاء التحصيل، وتصحيح الرصيد الافتتاحي. */}
@@ -151,29 +144,7 @@ export function CustomersPage() {
         onSave={(values: CustomerFormValues) => {
           const row = editing;
           setFormOpen(false);
-          if (row) {
-            void run(
-              'form',
-              () =>
-                updateCustomer(row.id, {
-                  name: values.name,
-                  phone: values.phone,
-                  note: values.note,
-                }),
-              t('customerUpdated'),
-            );
-          } else {
-            void run(
-              'form',
-              () =>
-                createCustomer({
-                  name: values.name,
-                  ...(values.phone === null ? {} : { phone: values.phone }),
-                  ...(values.note === null ? {} : { note: values.note }),
-                }),
-              t('customerAdded'),
-            );
-          }
+          void saveCustomerForm(row, values, run);
         }}
       />
 
@@ -289,6 +260,18 @@ export function CustomersPage() {
               }),
             t('openingSaved'),
           );
+        }}
+      />
+      <CustomerHistorySheets
+        historyRow={historyRow}
+        forgiveRow={forgiveRow}
+        isOwner={isOwner}
+        canVoidCollection={isOwner || permissions.can('void_collection')}
+        onCloseHistory={() => setHistoryRow(null)}
+        onCloseForgive={() => setForgiveRow(null)}
+        onForgiven={() => {
+          setForgiveRow(null);
+          data.reload();
         }}
       />
     </>

@@ -28,6 +28,18 @@ export const CREDIT_LIMIT_MAX = 100000000;
 export const OPENING_BALANCE_MAX = 100000000;
 export const DEVICE_NAME_MAX = 40;
 
+/** المرحلة 4 (بند 1 و4): حدود التعديل ومهلة التراجع. */
+export const EDIT_LINES_MIN = 1;
+export const EDIT_LINES_MAX = 100;
+export const EDIT_QTY_MAX = 1000000;
+export const EDIT_TOTAL_MAX = 100000000;
+export const UNDO_MINUTES_MIN = 0;
+export const UNDO_MINUTES_MAX = 10080;
+export const UNDO_MINUTES_DEFAULT = 1440;
+export const FORGIVE_REASON_MIN = 3;
+export const FORGIVE_REASON_MAX = 200;
+export const DEPENDS_ON_MAX = 50;
+
 /** كود الجهاز: حرف كبير + 1..3 أرقام، أولها مش صفر. */
 export const DEVICE_CODE = /^[A-Z][1-9][0-9]{0,2}$/;
 /** شكل الهاتف المسموح على السيرفر. */

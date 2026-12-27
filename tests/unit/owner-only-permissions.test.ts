@@ -13,8 +13,13 @@ import {
  * زرار بيوعد بحاجة السيرفر بيرفضها.
  */
 describe('مفاتيح مالك-بس', () => {
-  it('الأصناف وحد الدين بس', () => {
-    expect([...OWNER_ONLY_PERMISSIONS].sort()).toEqual(['set_credit_limit']);
+  it('حد الدين ورد الرصيد الدائن بس', () => {
+    // `set_credit_limit` من 0034 (المرحلة 3)، و`refund_customer_credit` من 0076
+    // (المرحلة 4، ع-4) — الاتنين مالك-بس على السيرفر.
+    expect([...OWNER_ONLY_PERMISSIONS].sort()).toEqual([
+      'refund_customer_credit',
+      'set_credit_limit',
+    ]);
   });
 
   it('والمفتاحين لسه في قايمة الـ19 (الصفوف ما اتشالتش)', () => {

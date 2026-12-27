@@ -7,7 +7,7 @@
  * (fail-closed) — الشاشة ما تفتحش على شك.
  */
 
-/** الـ19 مفتاح في `cashier_permissions` (0011) — مصدر واحد للاسم في الواجهة. */
+/** الـ21 مفتاح في `cashier_permissions` (0011 + 0076) — مصدر واحد للاسم في الواجهة. */
 export const PERMISSION_KEYS = [
   'sale_open',
   'collect_debt',
@@ -28,6 +28,11 @@ export const PERMISSION_KEYS = [
   'stock_count',
   'full_daily_summary',
   'monthly_report',
+  // المرحلة 4 (بند 1): عميل الفاتورة مفتاح لوحده، وchange_customer_or_payment
+  // بيفضل للدفع/الآجل بس (0076).
+  'change_customer',
+  // رد الرصيد الدائن نقدي — مالك بس افتراضيًا (0076).
+  'refund_customer_credit',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -41,8 +46,11 @@ export type PermissionKey = (typeof PERMISSION_KEYS)[number];
  * نفسها مالك-بس في `validate_operation_core` بغض النظر عن المفتاح، لكن الهالك
  * (`record_waste`/`correct_waste`) متسجل على المفتاح ده في 0058 والخطة بتحط
  * الهالك في قايمة الكاشير — فالمفتاح بقى معروض للتفعيل عشان يفتح الهالك بس.
+ *
+ * `refund_customer_credit` (0076، ع-4) زيادة من المرحلة 4: رد الرصيد الدائن نقدي
+ * قراره للمالك، والسيرفر بيرفضه لأي دور تاني، فالشاشة ما تعرضهوش ولا تسمح بمنحه.
  */
-export const OWNER_ONLY_PERMISSIONS = ['set_credit_limit'] as const;
+export const OWNER_ONLY_PERMISSIONS = ['set_credit_limit', 'refund_customer_credit'] as const;
 
 export function isOwnerOnlyPermission(action: string): boolean {
   return (OWNER_ONLY_PERMISSIONS as readonly string[]).includes(action);
@@ -68,5 +76,6 @@ export function canDo(
 ): boolean {
   if (role === 'owner') return true;
   if (role !== 'cashier') return false;
+  if (isOwnerOnlyPermission(action)) return false;
   return permissions[action] === true;
 }
