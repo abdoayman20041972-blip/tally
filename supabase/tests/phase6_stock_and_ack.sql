@@ -45,7 +45,11 @@ create table public.p6_inputs as
 select to_char((now() at time zone 'Africa/Cairo') - interval '1 month', 'YYYY-MM') as m,
        to_char((now() at time zone 'Africa/Cairo') - interval '1 month', 'YYYY-MM')
          || '-15T12:00:00.000Z' as c,
-       'e6e6e6e6-0000-4000-8000-000000000001'::text as product;
+       'e6e6e6e6-0000-4000-8000-000000000001'::text as product,
+       -- شهر أقدم باثنين (للإقرار: جرد لـM-2 وإقرار لـM-1).
+       to_char((now() at time zone 'Africa/Cairo') - interval '2 months', 'YYYY-MM') as m2,
+       to_char((now() at time zone 'Africa/Cairo') - interval '2 months', 'YYYY-MM')
+         || '-15T12:00:00.000Z' as c2;
 
 grant select on public.p6_inputs to authenticated;
 
@@ -226,7 +230,7 @@ select is(
 select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'set_opening_zero_ack', 'op_id', 'f6000000-0000-4000-8000-000000000009',
-     'month', (select m from public.p6_inputs)
+     'month', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM')
   )))->>'reason',
   'ack_not_past',
   'إقرار للشهر الجاري → ack_not_past'
@@ -238,10 +242,10 @@ select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'record_stock_count', 'op_id', 'f6000000-0000-4000-8000-000000000010',
      'stock_count_id', 'a6000000-0000-4000-8000-000000000007',
-     'target_month', (select m from public.p6_inputs),
-     'counted_at', (select c from public.p6_inputs),
+     'target_month', (select m2 from public.p6_inputs),
+     'counted_at', (select c2 from public.p6_inputs),
      'live_heads', 0, 'live_grams', 0, 'live_value', 0,
-     'count_digest', public.p6_digest((select m from public.p6_inputs), (select c from public.p6_inputs),
+     'count_digest', public.p6_digest((select m2 from public.p6_inputs), (select c2 from public.p6_inputs),
                                       '0', '0', '0',
                                       'e6e6e6e6-0000-4000-8000-000000000002|2|7000'),
      'lines', jsonb_build_array(jsonb_build_object(
@@ -253,7 +257,7 @@ select is(
 select is(
   (public.apply_operation(jsonb_build_object(
      'kind', 'set_opening_zero_ack', 'op_id', 'f6000000-0000-4000-8000-000000000011',
-     'month', to_char((now() at time zone 'Africa/Cairo'), 'YYYY-MM')
+     'month', (select m from public.p6_inputs)
   )))->>'reason',
   'ack_conflicts_count',
   'إقرار لشهر ختامي اللي قبله معروف → ack_conflicts_count'

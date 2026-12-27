@@ -29,6 +29,7 @@ import {
   type CountRow,
 } from '../../domain/stock';
 import type { ProductRow } from '../../data/repos/products';
+import type { PendingStockCount } from '../../data/repos/stock-count';
 import { todayInCairo, type ReportsSource } from './reports-source';
 import { AckPanel } from './AckPanel';
 import { CountHistory } from './CountHistory';
@@ -59,9 +60,7 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
   const [draft, setDraft] = useState<Record<string, DraftLine>>({});
   const [counts, setCounts] = useState<CountRow[]>([]);
   const [acks, setAcks] = useState<AckRow[]>([]);
-  const [pending, setPending] = useState<{ opId: string; targetMonth: string; total: number }[]>(
-    [],
-  );
+  const [pending, setPending] = useState<PendingStockCount[]>([]);
   const [warning, setWarning] = useState<string[] | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [note, setNote] = useState('');

@@ -101,7 +101,6 @@ export async function readExpenseRows(
        FROM expenses
       WHERE shop_id = ? AND ${cleanRangeSql()}`,
     [shopId, ...cleanRangeParams(shopId, from, to, today)],
-    db,
   );
   return rows.map((row) => ({
     businessDate: row.businessDate,

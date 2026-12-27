@@ -35,3 +35,45 @@ export function isBusinessDate(value: string): boolean {
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return day <= daysInMonth;
 }
+
+const CAIRO_CLOCK = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Africa/Cairo',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+/** إزاحة القاهرة عن UTC بالدقايق في اللحظة دي (+120 شتاءً، +180 صيفًا). */
+export function cairoOffsetMinutes(at: Date): number {
+  const parts = CAIRO_CLOCK.formatToParts(at);
+  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const asUtc = Date.UTC(
+    value('year'),
+    value('month') - 1,
+    value('day'),
+    value('hour'),
+    value('minute'),
+    value('second'),
+  );
+  return Math.round((asUtc - at.getTime()) / 60000);
+}
+
+/**
+ * مُعدِّل SQLite لتحويل تاريخ UTC لتاريخ القاهرة: `date(voided_at, ?)`.
+ * SQLite مفيهاش قاعدة مناطق زمنية، فبندبعت الإزاحة كبارامتر بدل `localtime`
+ * اللي بيتبع توقيت الجهاز (مراجعة موحّدة، متوسطة-10).
+ */
+export function cairoOffsetModifier(date: string): string {
+  const minutes = cairoOffsetMinutes(new Date(`${date}T12:00:00Z`));
+  return `${minutes >= 0 ? '+' : ''}${minutes} minutes`;
+}
+
+/** لحظة بداية يوم القاهرة `YYYY-MM-DD` بالمللي ثانية. */
+export function cairoDayStart(date: string): number {
+  const utcMidnight = Date.parse(`${date}T00:00:00Z`);
+  return utcMidnight - cairoOffsetMinutes(new Date(utcMidnight)) * 60000;
+}
