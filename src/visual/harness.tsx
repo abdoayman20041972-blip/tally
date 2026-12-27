@@ -38,6 +38,7 @@ import {
 import { MonthlyReportDemo, StatementDemo, StockCountDemo } from './harness-reports';
 import { AdjustDemo, CollectDemo } from './harness-collect';
 import { SuppliersDemo } from './harness-suppliers';
+import { CategoriesDemo, PaymentDemo } from './harness-sheets';
 
 type Screen =
   | 'products'
@@ -58,7 +59,9 @@ type Screen =
   | 'operations'
   | 'collection'
   | 'adjust'
-  | 'suppliers-list';
+  | 'suppliers-list'
+  | 'categories'
+  | 'supplier-payment';
 
 const noop = () => undefined;
 
@@ -178,7 +181,9 @@ export function Harness() {
     requested === 'operations' ||
     requested === 'collection' ||
     requested === 'adjust' ||
-    requested === 'suppliers-list'
+    requested === 'suppliers-list' ||
+    requested === 'categories' ||
+    requested === 'supplier-payment'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -259,6 +264,8 @@ export function Harness() {
           {screen === 'collection' ? <CollectDemo /> : null}
           {screen === 'adjust' ? <AdjustDemo /> : null}
           {screen === 'suppliers-list' ? <SuppliersDemo /> : null}
+          {screen === 'categories' ? <CategoriesDemo /> : null}
+          {screen === 'supplier-payment' ? <PaymentDemo /> : null}
         </main>
 
         <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />
