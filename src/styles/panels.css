@@ -35,6 +35,26 @@
   flex-wrap: wrap;
 }
 
+/* تفاصيل الخطأ (stack) في «أخطاء الأجهزة»: نص طويل من غير فواصل — بيلف
+   جوه الصندوق بدل ما يوسّع الصفحة أفقيًا على الموبايل (مراجعة ميوز ٧ب). */
+.list__details {
+  flex-basis: 100%;
+  min-inline-size: 0;
+}
+
+.list__stack {
+  margin-block: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 12rem;
+  overflow-y: auto;
+}
+
 .list__member {
   /* نص الحساب هو اللي ياخد المساحة ويقصّر — الإيميل الطويل كان يوسّع الصف. */
   min-inline-size: 0;
