@@ -101,7 +101,7 @@ reset role;
 select is(
   (select message || '|' || stack from public.client_errors
     where id = 'a7a7a7a7-0000-4000-8000-000000000003'),
-  '[email] tel [number] total [number]|[token]',
+  'mail [email] tel [number] total [number]|[token]',
   'email, phone, long digit runs and JWTs are sanitized'
 );
 

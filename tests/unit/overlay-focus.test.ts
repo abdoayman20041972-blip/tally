@@ -27,11 +27,6 @@ function mount(node: ReactElement) {
 
 function App({ kind }: { kind: 'sheet' | 'dialog' }) {
   const [open, setOpen] = useState(false);
-  const props = {
-    open,
-    title: 'عنوان',
-    onClose: () => setOpen(false),
-  };
   const body = [
     createElement('button', { key: 'a', id: 'inside-a', type: 'button' }, 'أ'),
     createElement('button', { key: 'b', id: 'inside-b', type: 'button' }, 'ب'),
@@ -41,15 +36,19 @@ function App({ kind }: { kind: 'sheet' | 'dialog' }) {
     null,
     createElement('button', { id: 'opener', type: 'button', onClick: () => setOpen(true) }, 'افتح'),
     kind === 'sheet'
-      ? createElement(Sheet, props, ...body)
-      : createElement(
-          Dialog,
-          {
-            ...props,
-            actions: createElement('button', { id: 'inside-ok', type: 'button' }, 'تمام'),
-          },
-          ...body,
-        ),
+      ? createElement(Sheet, {
+          open,
+          title: 'عنوان',
+          onClose: () => setOpen(false),
+          children: body,
+        })
+      : createElement(Dialog, {
+          open,
+          title: 'عنوان',
+          onClose: () => setOpen(false),
+          children: body,
+          actions: createElement('button', { id: 'inside-ok', type: 'button' }, 'تمام'),
+        }),
   );
 }
 
