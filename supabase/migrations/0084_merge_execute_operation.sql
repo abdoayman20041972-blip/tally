@@ -15,6 +15,7 @@ alter function public.execute_operation(uuid, uuid, text, text, jsonb, uuid)
 revoke all on function public.execute_operation_phase3(uuid, uuid, text, text, jsonb, uuid) from public;
 revoke all on function public.execute_operation_phase3(uuid, uuid, text, text, jsonb, uuid) from anon, authenticated;
 
+create or replace function public.execute_operation_phase5(
   p_shop uuid, p_user uuid, p_role text, p_kind text, p_payload jsonb, p_op_id uuid
 )
 returns int
@@ -34,8 +35,6 @@ begin
   return public.execute_operation_core(p_shop, p_user, p_role, p_kind, p_payload, p_op_id);
 end;
 $$;
-
-revoke all on function public.execute_operation(uuid, uuid, text, text, jsonb, uuid) from public;
 
 revoke all on function public.execute_operation_phase5(uuid, uuid, text, text, jsonb, uuid) from public;
 revoke all on function public.execute_operation_phase5(uuid, uuid, text, text, jsonb, uuid) from anon, authenticated;
