@@ -15,6 +15,7 @@
 import { log, run } from './exec.mjs';
 import { query, quoteIdent, quoteLiteral } from './pg.mjs';
 import { migrationFileFor } from './manifest.mjs';
+import { addForeignKeys, dropForeignKeys, publicForeignKeys } from './restore-fks.mjs';
 import { migrationFilesAt, showFile } from './git.mjs';
 
 const NO_SETTINGS = { PGOPTIONS: '' };
@@ -104,42 +105,6 @@ async function pgRestore(targetUrl, dumpPath, role, extra, env) {
   );
 }
 
-async function publicForeignKeys(targetUrl) {
-  const rows = await query(
-    targetUrl,
-    `select c.conrelid::regclass::text, c.conname, pg_get_constraintdef(c.oid)
-       from pg_constraint c join pg_namespace n on n.oid = c.connamespace
-      where c.contype = 'f' and n.nspname = 'public'
-      order by 1, 2`,
-    NO_SETTINGS,
-  );
-  return rows.map(([table, name, def]) => ({ table, name, def }));
-}
-
-async function dropForeignKeys(targetUrl, fks) {
-  for (const fk of fks) {
-    await query(targetUrl, `alter table ${fk.table} drop constraint ${quoteIdent(fk.name)}`, NO_SETTINGS);
-  }
-  if (fks.length) log(`drill: dropped ${fks.length} foreign key(s) before the load`);
-}
-
-async function addForeignKeys(targetUrl, fks) {
-  const failures = [];
-  for (const fk of fks) {
-    try {
-      await query(
-        targetUrl,
-        `alter table ${fk.table} add constraint ${quoteIdent(fk.name)} ${fk.def}`,
-        NO_SETTINGS,
-      );
-    } catch (e) {
-      failures.push(`${fk.table}.${fk.name}: ${e.message}`);
-    }
-  }
-  if (failures.length) throw new Error(`could not re-add foreign keys: ${failures.join('; ')}`);
-  if (fks.length) log(`drill: re-added ${fks.length} foreign key(s) after the load`);
-}
-
 async function setUserTriggers(targetUrl, enable) {
   const rows = await query(
     targetUrl,
@@ -182,19 +147,40 @@ export async function suspendRls(targetUrl) {
     NO_SETTINGS,
   );
   const tables = rows.map(([name, enabled, forced]) => ({ name, enabled: enabled === 't', forced: forced === 't' }));
-  for (const t of tables) {
-    await query(targetUrl, `alter table public.${quoteIdent(t.name)} disable row level security`, NO_SETTINGS);
+  const suspended = [];
+  try {
+    for (const t of tables) {
+      await query(targetUrl, `alter table public.${quoteIdent(t.name)} disable row level security`, NO_SETTINGS);
+      suspended.push(t);
+    }
+  } catch (e) {
+    // سقوط في النص معناه جداول مفتوحة والمستدعي ما عندهوش قايمتها: بنرجّع اللي
+    // اتفك قبل ما نفشل (مراجعة ميوز، ع-1).
+    await restoreRls(targetUrl, suspended).catch((err) =>
+      log(`drill: could not re-enable the RLS already suspended (${err.message})`),
+    );
+    throw new Error(`could not suspend RLS (${e.message}); re-enabled ${suspended.length} table(s)`);
   }
   if (tables.length) log(`drill: suspended RLS on ${tables.length} public table(s) for the load`);
   return tables;
 }
 
 export async function restoreRls(targetUrl, tables) {
+  const failures = [];
   for (const t of tables) {
-    await query(targetUrl, `alter table public.${quoteIdent(t.name)} enable row level security`, NO_SETTINGS);
-    if (t.forced) {
-      await query(targetUrl, `alter table public.${quoteIdent(t.name)} force row level security`, NO_SETTINGS);
+    try {
+      await query(targetUrl, `alter table public.${quoteIdent(t.name)} enable row level security`, NO_SETTINGS);
+      if (t.forced) {
+        await query(targetUrl, `alter table public.${quoteIdent(t.name)} force row level security`, NO_SETTINGS);
+      }
+    } catch (e) {
+      // بنكمل على الباقي: جدول فاشل ما يمنعش إرجاع التانيين، والقايمة الكاملة
+      // بتطلع في الخطأ (مراجعة ميوز، ع-1).
+      failures.push(`public.${t.name}: ${e.message}`);
     }
+  }
+  if (failures.length) {
+    throw new Error(`could not restore RLS on ${failures.length} table(s): ${failures.join('; ')}`);
   }
   if (tables.length) {
     log(`drill: restored RLS on ${tables.length} public table(s) after the load`);
