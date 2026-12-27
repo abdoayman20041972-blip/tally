@@ -43,7 +43,7 @@ const demoSuppliers: SupplierRow[] = [
   },
 ];
 
-export function SuppliersDemo() {
+export function SuppliersListDemo() {
   return (
     <div className="page">
       <section className="card">

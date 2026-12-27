@@ -37,7 +37,7 @@ import {
 } from './harness-screens-b';
 import { MonthlyReportDemo, StatementDemo, StockCountDemo } from './harness-reports';
 import { AdjustDemo, CollectDemo } from './harness-collect';
-import { SuppliersDemo } from './harness-suppliers';
+import { SuppliersListDemo } from './harness-suppliers';
 import { CategoriesDemo, PaymentDemo } from './harness-sheets';
 import { LoginPage } from '../features/auth/LoginPage';
 
@@ -266,7 +266,7 @@ export function Harness() {
           {screen === 'operations' ? <OperationsDemo /> : null}
           {screen === 'collection' ? <CollectDemo /> : null}
           {screen === 'adjust' ? <AdjustDemo /> : null}
-          {screen === 'suppliers-list' ? <SuppliersDemo /> : null}
+          {screen === 'suppliers-list' ? <SuppliersListDemo /> : null}
           {screen === 'categories' ? <CategoriesDemo /> : null}
           {screen === 'supplier-payment' ? <PaymentDemo /> : null}
           {screen === 'login' ? <LoginPage /> : null}
