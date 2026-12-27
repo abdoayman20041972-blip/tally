@@ -27,7 +27,7 @@ export const SCREENS = [
   { name: 'دفعة مورد', harness: 'supplier-payment' },
   { name: 'المصروفات', harness: 'expenses' },
   { name: 'فئات المصروفات', harness: 'categories' },
-  { name: 'الهالك', harness: null },
+  { name: 'الهالك', harness: 'waste' },
   { name: 'الجرد', harness: 'stock-count' },
   { name: 'ملخص اليوم', harness: 'day' },
   { name: 'التقرير الشهري', harness: 'monthly' },
