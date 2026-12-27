@@ -570,8 +570,12 @@ begin
   if v_performed is null then
     return 'bad_payload';
   end if;
-  if v_performed < now() - interval '30 days'
-     or v_performed > now() + interval '1 day' then
+  -- (ميوز جولة 15) الحد الأدنى اللي كان هنا (٣٠ يوم) كان بيقفل اعتماد المالك
+  -- لبطاقة قديمة: decide_review بيعيد التحقق بنفس performed_at، فبطاقة اتأخر
+  -- قرارها ٣١ يوم كانت تترفض بدل ما تتنفذ، ونفس الحكاية لعملية أوفلاين اتأخر
+  -- رفعها. المهلة نفسها هي اللي بتحمي التطبيق المباشر، والباقي بيروح
+  -- late_arrival للمراجعة. الفحص الباقي: وقت في المستقبل بعيد = حمولة مشوّهة.
+  if v_performed > now() + interval '1 day' then
     return 'bad_payload';
   end if;
 
@@ -683,9 +687,11 @@ begin
   v_old_credit := v_sale.on_credit;
   v_old_paid := v_sale.paid_cash;
   v_anchor := coalesce(v_sale.finalized_at, v_sale.opened_at);
-  -- (ع-١) عملية حصلت قبل الفاتورة نفسها مش عملية.
+  -- (ميوز جولة 15) «قبل الفاتورة» ما بقاش رفضًا نهائيًا: ساعة جهاز متأخرة
+  -- دقايق عن ختم السيرفر كانت بترفض تعديلًا شرعيًا. الحالة دي بتروح مراجعة
+  -- (`late_arrival`) صاحب المحل يحسمها.
   if v_performed < v_anchor then
-    return 'bad_payload';
+    return 'late_arrival';
   end if;
   v_device := nullif(btrim(coalesce(p_payload->>'device_code', '')), '');
 

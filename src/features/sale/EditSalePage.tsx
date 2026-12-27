@@ -178,7 +178,11 @@ export function EditSalePage() {
           // القايمة بتتفلتر على النشط، فكان العميل الحالي يختفي من اختياره.
           options={[
             { value: '', label: t('editNoCustomer') },
-            ...customers.map((person) => ({ value: person.id, label: person.name })),
+            // (ميوز جولة 15) الموقوف يظهر بس لو هو العميل الحالي؛ الإصلاح الأول
+            // فتح اختيار أي عميل موقوف، وده بيسمح بنقل آجل لعميل موقوف.
+            ...customers
+              .filter((person) => person.active !== false || person.id === edit.customerId)
+              .map((person) => ({ value: person.id, label: person.name })),
           ]}
         />
       </section>

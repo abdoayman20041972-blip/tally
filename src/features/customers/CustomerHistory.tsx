@@ -93,7 +93,9 @@ export function CustomerHistory({
             !reversedIds.has(row.id) &&
             // (م-19) زر إلغاء التحصيل كان بيظهر للكاشير على تحصيلات غيره،
             // والسيرفر يرفضه `not_collection_owner`.
-            (isOwner || row.created_by === userId);
+            // (ميوز جولة 15) userId بيبدأ null؛ `null === null` كانت بتخلي زر
+            // الإلغاء يظهر لقيد قديم created_by بتاعه null.
+            (isOwner || (userId !== null && row.created_by === userId));
           return (
             <li key={row.id} className="history__row">
               <span className="history__action">{ledgerReasonText(row.reason)}</span>

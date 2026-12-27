@@ -4,7 +4,7 @@
 -- اللي بيتبني فيه البطاقات من عمليات حقيقية.
 begin;
 set search_path = public, extensions;
-select plan(7);
+select plan(9);
 
 create or replace function public.test_decide_base(p_sale uuid)
 returns jsonb
