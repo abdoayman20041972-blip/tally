@@ -48,7 +48,7 @@ begin
   v_note := nullif(btrim(coalesce(p_payload->>'note', '')), '');
 
   -- قفل المحل: كل عمليات الموردين بتمشي بالتوالي داخل المحل الواحد.
-  perform pg_advisory_xact_lock(hashtext('suppliers:' || p_shop::text));
+  perform public.phase5_lock(p_shop, 'suppliers');
 
   -- ---------- الموردين ----------
   if p_kind = 'create_supplier' then
@@ -69,11 +69,15 @@ begin
     v_entity := (p_payload->>'supplier_id')::uuid;
     perform 1 from public.suppliers s where s.id = v_entity and s.shop_id = p_shop for update;
     v_before := public.supplier_snapshot(v_entity);
+    -- `p5_has` مش `?`: المفتاح اللي قيمته `null` معناه «سيب القيمة زي ما هي»،
+    -- والنص الفاضي (`''`) معناه «امسحها». الاختبار بوجود المفتاح كان بيمسح
+    -- التليفون والملاحظة لما العميل يبعت تعديل جزئي (متوسط-5).
     update public.suppliers s
-    set name = case when p_payload ? 'name' then btrim(p_payload->>'name') else s.name end,
-        phone = case when p_payload ? 'phone'
+    set name = case when public.p5_has(p_payload, 'name')
+                    then btrim(p_payload->>'name') else s.name end,
+        phone = case when public.p5_has(p_payload, 'phone')
                      then nullif(btrim(coalesce(p_payload->>'phone', '')), '') else s.phone end,
-        note = case when p_payload ? 'note'
+        note = case when public.p5_has(p_payload, 'note')
                     then nullif(btrim(coalesce(p_payload->>'note', '')), '') else s.note end,
         rev = s.rev + 1
     where s.id = v_entity and s.shop_id = p_shop;
@@ -115,8 +119,8 @@ begin
     v_after := jsonb_build_object('amount', v_amount, 'reason', 'opening_balance', 'business_date', v_date);
     perform public.write_entity_revision(p_shop, 'supplier_ledger', v_ledger, null, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object('ledger_id', v_ledger, 'amount', v_amount,
-      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.supplier_id = v_supplier));
-    v_summary := 'رصيد افتتاحي لمورد: ' || v_amount::text;
+      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.shop_id = p_shop and l.supplier_id = v_supplier));
+    v_summary := 'رصيد افتتاحي لمورد: ' || public.p5_money_text(v_amount);
     v_ref_type := 'supplier';
     v_ref_id := v_supplier;
     v_rows := 1;
@@ -131,8 +135,8 @@ begin
     v_after := jsonb_build_object('amount', v_amount, 'reason', 'adjust', 'reason_text', v_reason);
     perform public.write_entity_revision(p_shop, 'supplier_ledger', v_ledger, null, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object('ledger_id', v_ledger, 'amount', v_amount, 'reason_text', v_reason,
-      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.supplier_id = v_supplier));
-    v_summary := 'تعديل دين مورد: ' || v_amount::text || ' — ' || coalesce(v_reason, '');
+      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.shop_id = p_shop and l.supplier_id = v_supplier));
+    v_summary := 'تعديل دين مورد: ' || public.p5_money_text(v_amount) || ' — ' || coalesce(v_reason, '');
     v_ref_type := 'supplier';
     v_ref_id := v_supplier;
     v_rows := 1;
@@ -172,9 +176,9 @@ begin
     perform public.write_entity_revision(p_shop, 'purchase', v_entity, null, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object(
       'total', v_total, 'paid', v_paid,
-      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.supplier_id = v_supplier)
+      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.shop_id = p_shop and l.supplier_id = v_supplier)
     );
-    v_summary := 'شراء بمبلغ ' || v_total::text || ' — مدفوع ' || v_paid::text;
+    v_summary := 'شراء بمبلغ ' || public.p5_money_text(v_total) || ' — مدفوع ' || public.p5_money_text(v_paid);
     v_ref_type := 'purchase';
     v_ref_id := v_entity;
 
@@ -185,14 +189,17 @@ begin
     v_before := public.purchase_snapshot(v_entity);
     v_new_supplier := coalesce((p_payload->>'supplier_id')::uuid, v_purchase.supplier_id);
     v_new_total := coalesce((p_payload->>'total')::int, v_purchase.total);
-    v_date := coalesce((p_payload->>'business_date')::date, v_purchase.business_date);
+    -- `business_date` مش مفتاح في عقد `edit_purchase` (0058)، فالقراءة القديمة
+    -- كانت كود ميت بيرجع دايمًا تاريخ الشراء (منخفض-8). التاريخ ده بيخص الشراء
+    -- نفسه؛ حركة النقد الناتجة بتتأرخ وقت حدوثها تحت.
+    v_date := v_purchase.business_date;
     v_settle := p_payload->>'settle';
 
     if v_new_supplier is distinct from v_purchase.supplier_id then
       -- تغيير المورد (بند 2): القديم بيتقفل بالكامل والنقد اللي اتدفع بيرجع منه،
       -- والجديد بياخد نفس الإجمالي ودفعة مساوية. الرصيد في الناحية الجديدة صح.
-      perform 1 from public.suppliers s where s.id = v_purchase.supplier_id for update;
-      perform 1 from public.suppliers s where s.id = v_new_supplier for update;
+      perform 1 from public.suppliers s where s.id = v_purchase.supplier_id and s.shop_id = p_shop for update;
+      perform 1 from public.suppliers s where s.id = v_new_supplier and s.shop_id = p_shop for update;
       v_paid := public.purchase_paid_net(p_shop, v_entity);
       perform public.write_supplier_ledger(
         p_shop, p_user, v_purchase.supplier_id, -v_purchase.total, 'purchase_adjust',
@@ -217,7 +224,7 @@ begin
         );
       end if;
     elsif v_new_total <> v_purchase.total then
-      perform 1 from public.suppliers s where s.id = v_new_supplier for update;
+      perform 1 from public.suppliers s where s.id = v_new_supplier and s.shop_id = p_shop for update;
       perform public.write_supplier_ledger(
         p_shop, p_user, v_new_supplier, v_new_total - v_purchase.total, 'purchase_adjust',
         v_entity, null, v_date, v_at, null, v_reason
@@ -258,9 +265,9 @@ begin
     perform public.write_entity_revision(p_shop, 'purchase', v_entity, v_before, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object(
       'total_before', v_purchase.total, 'total_after', v_new_total,
-      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.supplier_id = v_new_supplier)
+      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.shop_id = p_shop and l.supplier_id = v_new_supplier)
     );
-    v_summary := 'تعديل شراء: ' || v_purchase.total::text || ' ← ' || v_new_total::text;
+    v_summary := 'تعديل شراء: ' || public.p5_money_text(v_purchase.total) || ' ← ' || public.p5_money_text(v_new_total);
     v_ref_type := 'purchase';
     v_ref_id := v_entity;
 
@@ -271,7 +278,7 @@ begin
     v_before := public.purchase_snapshot(v_entity);
     v_date := v_purchase.business_date;
     v_settle := p_payload->>'settle';
-    perform 1 from public.suppliers s where s.id = v_purchase.supplier_id for update;
+    perform 1 from public.suppliers s where s.id = v_purchase.supplier_id and s.shop_id = p_shop for update;
     update public.purchases p
     set status = 'void', voided_at = now(), voided_by = p_user,
         void_reason = v_reason, rev = p.rev + 1
@@ -285,9 +292,11 @@ begin
       v_entity, null, v_date, v_at, null, v_reason
     );
     if v_settle = 'refund' then
+      -- الافتراضي = الأقل من (صافي المدفوع، إجمالي الشراء): دفعة أكبر من الإجمالي
+      -- مسموحة وبتبقى رصيد عند المورد، وما بترجعش نقد من الإلغاء.
       v_refund := coalesce(
         (p_payload->>'refund_amount')::int,
-        greatest(public.purchase_paid_net(p_shop, v_entity), 0)
+        least(greatest(public.purchase_paid_net(p_shop, v_entity), 0), v_purchase.total)
       );
       if v_refund > 0 then
         perform public.write_supplier_payment(
@@ -304,9 +313,9 @@ begin
     perform public.write_entity_revision(p_shop, 'purchase', v_entity, v_before, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object(
       'settle', v_settle, 'refund', coalesce(v_refund, 0), 'total', v_purchase.total,
-      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.supplier_id = v_purchase.supplier_id)
+      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.shop_id = p_shop and l.supplier_id = v_purchase.supplier_id)
     );
-    v_summary := 'إلغاء شراء بمبلغ ' || v_purchase.total::text;
+    v_summary := 'إلغاء شراء بمبلغ ' || public.p5_money_text(v_purchase.total);
     v_ref_type := 'purchase';
     v_ref_id := v_entity;
 
@@ -332,8 +341,8 @@ begin
                                   'purchase_id', p_payload->'purchase_id', 'direction', 'out');
     perform public.write_entity_revision(p_shop, 'supplier_payment', v_entity, null, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object('amount', v_amount,
-      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.supplier_id = v_supplier));
-    v_summary := 'دفعة لمورد: ' || v_amount::text;
+      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.shop_id = p_shop and l.supplier_id = v_supplier));
+    v_summary := 'دفعة لمورد: ' || public.p5_money_text(v_amount);
     v_ref_type := 'supplier_payment';
     v_ref_id := v_entity;
 
@@ -341,10 +350,23 @@ begin
     v_entity := (p_payload->>'payment_id')::uuid;
     select * into v_payment from public.supplier_payments sp
     where sp.id = v_entity and sp.shop_id = p_shop for update;
-    perform 1 from public.suppliers s where s.id = v_payment.supplier_id for update;
+    -- إعادة التحقق من `rev` جوه التنفيذ: التحقق اللي قبل القفل ما يكفيش لو العملية
+    -- دخلت من مسار تاني (موافقة المالك في `decide_review`)، والصف المقفول هو
+    -- المصدر — لقطة مراجعة متسقة بدل تعديل فوق تعديل (متوسط-1).
+    if v_payment.rev <> coalesce((p_payload->>'base_rev')::int, v_payment.rev) then
+      raise exception 'phase5: rev_conflict على الدفعة %', v_entity;
+    end if;
+    perform 1 from public.suppliers s where s.id = v_payment.supplier_id and s.shop_id = p_shop for update;
     select l.id into v_ledger from public.supplier_ledger l
     where l.shop_id = p_shop and l.ref_id = v_payment.id and l.reason = 'payment';
-    v_date := v_payment.business_date;
+    -- القيد الأصلي غايب = مفيش قيد مقابل يتكتب، والصف كان هيعدي بـ
+    -- `reversed_ref_id = null` والفهرس الفريد ما بيمنعش التكرار (منخفض-1).
+    if v_ledger is null then
+      raise exception 'phase5: مفيش قيد دفتر للدفعة %', v_entity;
+    end if;
+    -- النقد بيتأرخ وقت حدوثه بتوقيت القاهرة، زي تعديل/إلغاء الشراء، مش بتاريخ
+    -- الدفعة الأصلية — وإلا الحركة تختفي من تقارير اليوم اللي حصلت فيه (متوسط-12).
+    v_date := (v_at at time zone 'Africa/Cairo')::date;
 
     -- الإلغاء: صف رجوع مستقل (in) مربوط بالقيد الأصلي بـ`reversed_ref_id`،
     -- والفهرس الفريد على العمود ده بيمنع الإلغاء مرتين.
@@ -383,19 +405,38 @@ begin
       where p.id = v_payment.purchase_id and p.shop_id = p_shop;
     end if;
     v_before := jsonb_build_object('payment_id', v_entity, 'amount', v_payment.amount);
-    v_after := jsonb_build_object('payment_id', v_new_payment, 'amount', (p_payload->>'amount')::int);
+    -- الإلغاء مالوش دفعة جديدة: `amount_after` بيبقى صفر بدل `null` اللي كان
+    -- بيتكتب في اللقطة (منخفض-8).
+    v_after := jsonb_build_object(
+      'payment_id', v_new_payment,
+      'amount', case when p_kind = 'edit_supplier_payment'
+                     then (p_payload->>'amount')::int else 0 end,
+      'reversal_payment_id', v_refund_payment
+    );
     perform public.write_entity_revision(
       p_shop, 'supplier_payment', v_entity, v_before, v_after, p_kind, p_user, p_op_id
     );
+    -- الدفعة الجديدة صف قائم بحاله وليها سجلها: التعديل كان بيكتب مراجعة
+    -- للقديمة بس، فالدفعة الجديدة كانت بتظهر من غير أي أثر في السجل (منخفض-8).
+    if v_new_payment is not null then
+      perform public.write_entity_revision(
+        p_shop, 'supplier_payment', v_new_payment, null,
+        jsonb_build_object('supplier_id', v_payment.supplier_id,
+                           'amount', (p_payload->>'amount')::int,
+                           'purchase_id', v_payment.purchase_id,
+                           'direction', 'out', 'replaces', v_entity),
+        p_kind, p_user, p_op_id
+      );
+    end if;
     v_flags := jsonb_build_object(
       'amount_before', v_payment.amount,
       'amount_after', case when p_kind = 'edit_supplier_payment'
                            then (p_payload->>'amount')::int else 0 end,
       'new_payment_id', v_new_payment,
-      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.supplier_id = v_payment.supplier_id)
+      'balance_after', (select coalesce(sum(l.amount), 0) from public.supplier_ledger l where l.shop_id = p_shop and l.supplier_id = v_payment.supplier_id)
     );
     v_summary := case when p_kind = 'edit_supplier_payment' then 'تعديل دفعة: ' else 'إلغاء دفعة: ' end
-                 || v_payment.amount::text;
+                 || public.p5_money_text(v_payment.amount);
     v_ref_type := 'supplier_payment';
     v_ref_id := v_entity;
   end if;

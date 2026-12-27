@@ -4,6 +4,20 @@
 -- اللي بيتحقق هنا: الكمية والوحدة (لازم تطابق وحدة الصنف)، والتصحيح بسقف
 -- مجموع التصحيحات ≤ كمية الأصل.
 
+-- كمية (هالك/تصحيح): نفس فحص العدد الصحيح الموجب المستخدم للفلوس، باسم يوصّف
+-- الاستخدام. الهالك مخزّن بالجرام لأصناف الكيلو وبالعدد للقطعة/الراس، والسقف
+-- مليون وحدة — يعني 1000 كجم كحد أقصى للصنف الواحد.
+create or replace function public.is_valid_qty(p_value jsonb, p_min int, p_max int)
+returns boolean
+language sql
+immutable
+as $$
+  select public.is_valid_piastres(p_value, p_min, p_max);
+$$;
+
+revoke all on function public.is_valid_qty(jsonb, int, int) from public;
+revoke all on function public.is_valid_qty(jsonb, int, int) from anon, authenticated;
+
 create or replace function public.validate_phase5_expenses_operation(
   p_shop uuid, p_role text, p_kind text, p_payload jsonb
 )
@@ -22,7 +36,7 @@ declare
 begin
   -- جولة موس 2 (عالي-2): نفس سبب قفل 0059 — مسار موافقة المالك بيمر من هنا
   -- من غير قفل المرحلة، فقفل المعاملة بيتاخد هنا (قابل لإعادة الدخول).
-  perform pg_advisory_xact_lock(hashtext('expenses:' || p_shop::text));
+  perform public.phase5_lock(p_shop, 'expenses');
   if p_kind in ('edit_expense', 'void_expense', 'set_expense_category_active', 'correct_waste') then
     if not public.is_valid_piastres(p_payload->'base_rev', 0, 100000000) then
       return 'bad_payload';
@@ -97,8 +111,11 @@ begin
       if v_category.id is null then
         return 'not_found';
       end if;
-      -- الفئة الموقوفة ما بتقبلش مصروف جديد؛ المصروف القديم بيفضل شايل لقطته.
-      if not v_category.active then
+      -- الفئة الموقوفة ما بتقبلش مصروف جديد ولا نقل مصروف إليها؛ المصروف القديم
+      -- بيفضل شايل لقطته، فتعديل مبلغه أو تاريخه من غير تغيير الفئة مسموح —
+      -- نفس قاعدة `edit_purchase` مع المورد الموقوف (جولة الفحص الخارجي، متوسط-7).
+      if not v_category.active
+         and (p_payload->>'category_id')::uuid is distinct from v_expense.category_id then
         return 'category_inactive';
       end if;
     elsif p_kind = 'record_expense' then
@@ -124,7 +141,14 @@ begin
     if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
       return 'bad_payload';
     end if;
-    if public.p5_has(p_payload, 'reason') and not public.is_valid_optional_text(p_payload->'reason', 500) then
+    if p_kind = 'void_expense' then
+      -- الإلغاء بسبب (بند 2 و7): نفس قاعدة الشراء والدفعة، عشان كشف الشهر
+      -- يفسّر نفسه من غير ما يقرا `op_log` (جولة الفحص الخارجي، متوسط-11).
+      if not public.is_valid_text(p_payload->'reason', 500) then
+        return 'reason_required';
+      end if;
+    elsif public.p5_has(p_payload, 'reason')
+          and not public.is_valid_optional_text(p_payload->'reason', 500) then
       return 'bad_payload';
     end if;
     return null;
@@ -141,7 +165,12 @@ begin
     if v_product.id is null then
       return 'not_found';
     end if;
-    if not public.is_valid_piastres(p_payload->'qty', 1, 1000000) then
+    -- صنف موقوف ما يقبلش هالك جديد: الهالك بيخص مخزون شغّال، والتصحيح على هالك
+    -- قديم لصنف اتوقف لسه مسموح (بيتصحح في `correct_waste`).
+    if not v_product.active then
+      return 'product_inactive';
+    end if;
+    if not public.is_valid_qty(p_payload->'qty', 1, 1000000) then
       return 'bad_qty';
     end if;
     if p_payload->>'unit' is distinct from v_product.unit then
@@ -170,7 +199,12 @@ begin
     if v_waste.rev <> v_base_rev then
       return 'rev_conflict';
     end if;
-    if not public.is_valid_piastres(p_payload->'qty', 1, 1000000) then
+    -- الملكية: الكاشير بيصحح اللي هو سجّله بس، والمالك أي حاجة — نفس قاعدة
+    -- `edit_purchase`/`edit_expense` (جولة الفحص الخارجي، متوسط-9).
+    if p_role is distinct from 'owner' and v_waste.created_by is distinct from auth.uid() then
+      return 'not_owner_row';
+    end if;
+    if not public.is_valid_qty(p_payload->'qty', 1, 1000000) then
       return 'bad_qty';
     end if;
     if p_payload->>'unit' is distinct from v_waste.unit then

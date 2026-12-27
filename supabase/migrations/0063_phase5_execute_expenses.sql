@@ -40,7 +40,7 @@ begin
 
   -- قفل المحل: فئات المصروفات والهالك بيتحاسبوا على نفس المحل، والتسلسل بيمنع
   -- تعارض فئتين بنفس الاسم في نفس اللحظة.
-  perform pg_advisory_xact_lock(hashtext('expenses:' || p_shop::text));
+  perform public.phase5_lock(p_shop, 'expenses');
 
   -- ---------- فئات المصروفات ----------
   if p_kind = 'create_expense_category' then
@@ -90,7 +90,7 @@ begin
     );
     perform public.write_entity_revision(p_shop, 'expense', v_entity, null, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object('amount', (p_payload->>'amount')::int, 'category', v_category.name);
-    v_summary := 'مصروف ' || v_category.name || ': ' || (p_payload->>'amount');
+    v_summary := 'مصروف ' || v_category.name || ': ' || public.p5_money_text((p_payload->>'amount')::int);
     v_ref_type := 'expense';
     v_ref_id := v_entity;
 
@@ -103,7 +103,7 @@ begin
       'amount', v_expense.amount, 'business_date', v_expense.business_date,
       'note', v_expense.note, 'status', v_expense.status
     );
-    if p_payload ? 'category_id' then
+    if public.p5_has(p_payload, 'category_id') then
       select * into v_category from public.expense_categories c
       where c.id = (p_payload->>'category_id')::uuid and c.shop_id = p_shop;
     else
@@ -115,7 +115,8 @@ begin
         category_name_snapshot = coalesce(v_category.name, e.category_name_snapshot),
         amount = coalesce((p_payload->>'amount')::int, e.amount),
         business_date = coalesce((p_payload->>'business_date')::date, e.business_date),
-        note = case when p_payload ? 'note' then v_note else e.note end,
+        -- `null` = سيب الملاحظة زي ما هي، و`''` = امسحها (متوسط-5).
+        note = case when public.p5_has(p_payload, 'note') then v_note else e.note end,
         rev = e.rev + 1
     where e.id = v_entity and e.shop_id = p_shop;
     get diagnostics v_rows = row_count;
@@ -126,7 +127,7 @@ begin
       'note', v_expense.note, 'status', v_expense.status
     );
     perform public.write_entity_revision(p_shop, 'expense', v_entity, v_before, v_after, p_kind, p_user, p_op_id);
-    v_summary := 'تعديل مصروف: ' || v_expense.amount::text;
+    v_summary := 'تعديل مصروف: ' || public.p5_money_text(v_expense.amount);
     v_ref_type := 'expense';
     v_ref_id := v_entity;
 
@@ -142,7 +143,7 @@ begin
     get diagnostics v_rows = row_count;
     v_after := jsonb_build_object('amount', v_expense.amount, 'status', 'void', 'reason', v_reason);
     perform public.write_entity_revision(p_shop, 'expense', v_entity, v_before, v_after, p_kind, p_user, p_op_id);
-    v_summary := 'إلغاء مصروف: ' || v_expense.amount::text;
+    v_summary := 'إلغاء مصروف: ' || public.p5_money_text(v_expense.amount);
     v_ref_type := 'expense';
     v_ref_id := v_entity;
 
@@ -161,7 +162,7 @@ begin
     );
     perform public.write_entity_revision(p_shop, 'waste', v_entity, null, v_after, p_kind, p_user, p_op_id);
     v_flags := jsonb_build_object('qty', (p_payload->>'qty')::int, 'unit', p_payload->>'unit');
-    v_summary := 'هالك: ' || (p_payload->>'qty') || ' ' || (p_payload->>'unit');
+    v_summary := 'هالك: ' || public.p5_qty_text((p_payload->>'qty')::int, p_payload->>'unit');
     v_ref_type := 'waste';
     v_ref_id := v_entity;
 
@@ -189,18 +190,25 @@ begin
                                     where c.shop_id = p_shop and c.correction_of = v_waste.id
                                   ), 0));
     perform public.write_entity_revision(p_shop, 'waste', v_waste.id, v_before, v_after, p_kind, p_user, p_op_id);
-    v_flags := jsonb_build_object('correction_of', v_waste.id, 'qty', (p_payload->>'qty')::int);
-    v_summary := 'تصحيح هالك: ' || (p_payload->>'qty') || ' ' || v_waste.unit;
+    v_flags := jsonb_build_object('correction_of', v_waste.id, 'correction_id', v_entity,
+                                  'qty', (p_payload->>'qty')::int);
+    v_summary := 'تصحيح هالك: ' || public.p5_qty_text((p_payload->>'qty')::int, v_waste.unit);
+    -- المرجع هو الهالك الأصلي (اللي اتغيّر صافيه) مش صف التصحيح: السجل والمراجعة
+    -- الاتنين على نفس الكيان (متوسط-4).
     v_ref_type := 'waste';
-    v_ref_id := v_entity;
+    v_ref_id := v_waste.id;
   end if;
 
   if v_rows <> 1 then
     return v_rows;
   end if;
 
+  -- `scope` من الخطة (بند 4): الهالك والتصحيح `shared` — مالوش أثر مالي، فمالوش
+  -- سبب يختفي من زميل ممنوح. المصروفات وفئاتها `owner` (فيها مبالغ).
   insert into public.op_log (id, shop_id, at, "by", kind, ref_type, ref_id, summary, scope, flags)
-  values (p_op_id, p_shop, now(), p_user, p_kind, v_ref_type, v_ref_id, v_summary, 'owner', v_flags);
+  values (p_op_id, p_shop, now(), p_user, p_kind, v_ref_type, v_ref_id, v_summary,
+          case when p_kind in ('record_waste', 'correct_waste') then 'shared' else 'owner' end,
+          v_flags);
 
   return v_rows;
 end;

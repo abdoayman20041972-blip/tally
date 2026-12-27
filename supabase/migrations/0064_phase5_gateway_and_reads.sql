@@ -7,6 +7,24 @@
 --   3) سياسات قراءة الجداول السبعة + `entity_revisions` لصاحب الكيان، وإضافة
 --      الجدولين الجديدين للـpublication ولدور النسخ.
 
+-- ---------- (0) قفل المحل ----------
+-- مفتاح القفل بيتشتق في مكان واحد. القفل نفسه قابل لإعادة الدخول في نفس
+-- المعاملة، فالنداء المتكرر (البوابة ثم التحقق ثم التنفيذ) آمن ومقصود؛ اللي
+-- اتغيّر إن اشتقاق المفتاح ما بقاش مكرر في خمس دوال (جولة الفحص الخارجي، منخفض-12).
+create or replace function public.phase5_lock(p_shop uuid, p_area text)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtext(p_area || ':' || p_shop::text));
+end;
+$$;
+
+revoke all on function public.phase5_lock(uuid, text) from public;
+revoke all on function public.phase5_lock(uuid, text) from anon, authenticated;
+
 -- ---------- (1) موزّع التنفيذ ----------
 alter function public.execute_operation(uuid, uuid, text, text, jsonb, uuid)
   rename to execute_operation_core;
@@ -112,9 +130,9 @@ begin
   if v_kind in ('record_expense', 'edit_expense', 'void_expense',
                 'create_expense_category', 'set_expense_category_active',
                 'record_waste', 'correct_waste') then
-    perform pg_advisory_xact_lock(hashtext('expenses:' || v_shop::text));
+    perform public.phase5_lock(v_shop, 'expenses');
   else
-    perform pg_advisory_xact_lock(hashtext('suppliers:' || v_shop::text));
+    perform public.phase5_lock(v_shop, 'suppliers');
   end if;
 
   v_reason := public.validate_operation(v_shop, v_role, v_kind, payload);
@@ -134,6 +152,10 @@ begin
       raise exception 'apply_operation: لم يتم كتابة أي صف للعملية %', v_op_id;
     end if;
   exception when others then
+    -- `enqueue_review` (0031) بتحوّل `applied_ops` لـ`review` جوه نفس الاستدعاء،
+    -- فالصف ما بيفضلش `applied` لعملية ما اتنفذتش، وإعادة الإرسال بترجع
+    -- `already_review` مش `already_applied`. الحارس على السلوك ده في
+    -- `phase5_external_fixes.sql` (بند عالي-1 عند المتكيف).
     perform public.enqueue_review(v_shop, v_user, v_op_id, v_kind, payload, null, sqlerrm);
     return jsonb_build_object('status', 'review', 'reason', 'server_error', 'op_id', v_op_id);
   end;
@@ -224,13 +246,44 @@ create policy waste_logs_select on public.waste_logs for select to authenticated
 drop policy if exists entity_revisions_select on public.entity_revisions;
 create policy entity_revisions_select on public.entity_revisions for select to authenticated
   using (
-    public.is_shop_owner(shop_id)
-    or "by" = auth.uid()
-    or entity_id in (select p.id from public.purchases p where p.created_by = auth.uid())
-    or entity_id in (select e.id from public.expenses e where e.created_by = auth.uid())
-    or entity_id in (select w.id from public.waste_logs w where w.created_by = auth.uid())
-    or entity_id in (select s.id from public.suppliers s where s.created_by = auth.uid())
-    or entity_id in (select sp.id from public.supplier_payments sp where sp.created_by = auth.uid())
+    -- عضوية نشطة أولًا: عضو موقوف أو مُزال ما يقراش لقطات فيها أرصدة الموردين
+    -- وأسباب الإلغاء والمبالغ (جولة الفحص الخارجي، عالي-2).
+    public.is_active_member(shop_id)
+    and (
+      public.is_shop_owner(shop_id)
+      or (
+        -- وصلاحية المنطقة على نوع الكيان: العضو اللي اتسحبت منه صلاحية الموردين
+        -- أو المصروفات ما يفضلش يقرا لقطات كياناتها. أنواع المراحل التانية
+        -- (أصناف/عملاء) مالهاش منطقة هنا، فبتفضل على شرط «صفوفه هو» زي ما هي.
+        case
+          when entity_type in ('expense', 'expense_category')
+            then public.can_access_shop_area(shop_id, 'manage_expenses')
+          when entity_type = 'waste'
+            then public.can_access_shop_area(shop_id, 'manage_products')
+          when entity_type in ('supplier', 'purchase', 'supplier_payment', 'supplier_ledger')
+            then public.can_access_shop_area(shop_id, 'manage_suppliers_purchases')
+          else true
+        end
+        and (
+          "by" = auth.uid()
+          or entity_id in (select p.id from public.purchases p
+                            where p.created_by = auth.uid()
+                              and p.shop_id = entity_revisions.shop_id)
+          or entity_id in (select e.id from public.expenses e
+                            where e.created_by = auth.uid()
+                              and e.shop_id = entity_revisions.shop_id)
+          or entity_id in (select w.id from public.waste_logs w
+                            where w.created_by = auth.uid()
+                              and w.shop_id = entity_revisions.shop_id)
+          or entity_id in (select s.id from public.suppliers s
+                            where s.created_by = auth.uid()
+                              and s.shop_id = entity_revisions.shop_id)
+          or entity_id in (select sp.id from public.supplier_payments sp
+                            where sp.created_by = auth.uid()
+                              and sp.shop_id = entity_revisions.shop_id)
+        )
+      )
+    )
   );
 
 -- ---------- (4) النسخ: الجدولان الجديدان ----------
@@ -254,3 +307,20 @@ begin
     end loop;
   end loop;
 end $$;
+
+-- ---------- (5) سجل العمليات: `scope` بيحكم مين يشوف إيه ----------
+-- الخطة (بند 4، صف `op_log`): «shared بس لو can_view_all_logs، وإلا صفوفه هو».
+-- سياسة 0028 كانت بتدي الكاشير الممنوح كل صفوف المحل، والمرحلة 5 بتكتب عمليات
+-- الفلوس بـ`scope = 'owner'` وفيها المبالغ والأرصدة — فالمنح كان بيسرّب مبالغ
+-- الموردين والمصروفات لجهاز الكاشير (جولة الفحص الخارجي، عالي-3).
+drop policy if exists op_log_select on public.op_log;
+create policy op_log_select on public.op_log
+  for select to authenticated
+  using (
+    public.is_active_member(shop_id)
+    and (
+      public.is_shop_owner(shop_id)
+      or "by" = auth.uid()
+      or (public.member_can_view_all_logs(shop_id) and scope = 'shared')
+    )
+  );

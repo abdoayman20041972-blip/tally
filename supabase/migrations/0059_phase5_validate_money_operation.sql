@@ -19,6 +19,32 @@ $$;
 revoke all on function public.is_valid_uuid_text(jsonb) from public;
 revoke all on function public.is_valid_uuid_text(jsonb) from anon, authenticated;
 
+-- تليفون المورد بثلاث حالات: `null` = سيب القيمة زي ما هي (تعديل)، `''` = امسحها،
+-- وغير كده 3..32 حرف بالشكل المسموح. الفحص القديم كان بيعتبر `''` خطأ، فمسح
+-- التليفون من الفورم كان بيترفض؛ وكان بيطبق الـregex على النص قبل `btrim`
+-- (جولة الفحص الخارجي، متوسط-5 ومنخفض-9).
+create or replace function public.is_valid_phone_text(p_value jsonb)
+returns boolean
+language sql
+immutable
+as $$
+  select p_value is null
+    or jsonb_typeof(p_value) = 'null'
+    or (
+      jsonb_typeof(p_value) = 'string'
+      and (
+        char_length(btrim(p_value #>> '{}')) = 0
+        or (
+          char_length(btrim(p_value #>> '{}')) between 3 and 32
+          and btrim(p_value #>> '{}') ~ '^[0-9+][0-9 +()-]*$'
+        )
+      )
+    );
+$$;
+
+revoke all on function public.is_valid_phone_text(jsonb) from public;
+revoke all on function public.is_valid_phone_text(jsonb) from anon, authenticated;
+
 create or replace function public.validate_phase5_money_operation(
   p_shop uuid, p_role text, p_kind text, p_payload jsonb
 )
@@ -39,7 +65,7 @@ begin
   -- والتنفيذ من غير قفل المرحلة 5، فقرارين متزامنين كانوا يقدروا يكتبوا رجوع
   -- نقدي مرتين. القفل هنا بيغطي المسارين: `apply_operation` قافل أصلًا والقفل
   -- قابل لإعادة الدخول في نفس المعاملة، فالسلوك المباشر ما بيتغيرش.
-  perform pg_advisory_xact_lock(hashtext('suppliers:' || p_shop::text));
+  perform public.phase5_lock(p_shop, 'suppliers');
   -- `base_rev` إلزامي في أنواع التعديل، ورقم صحيح غير سالب.
   if p_kind in ('update_supplier', 'set_supplier_active', 'edit_purchase', 'void_purchase',
                 'edit_supplier_payment', 'void_supplier_payment') then
@@ -57,12 +83,7 @@ begin
     if not public.is_valid_text(p_payload->'name', 80) then
       return 'bad_payload';
     end if;
-    if public.p5_has(p_payload, 'phone') and not (
-      jsonb_typeof(p_payload->'phone') = 'null'
-      or (jsonb_typeof(p_payload->'phone') = 'string'
-          and char_length(btrim(p_payload->>'phone')) between 3 and 32
-          and (p_payload->>'phone') ~ '^[0-9+][0-9 +()-]*$')
-    ) then
+    if public.p5_has(p_payload, 'phone') and not public.is_valid_phone_text(p_payload->'phone') then
       return 'bad_payload';
     end if;
     if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
@@ -97,12 +118,7 @@ begin
     if public.p5_has(p_payload, 'name') and not public.is_valid_text(p_payload->'name', 80) then
       return 'bad_payload';
     end if;
-    if public.p5_has(p_payload, 'phone') and not (
-      jsonb_typeof(p_payload->'phone') = 'null'
-      or (jsonb_typeof(p_payload->'phone') = 'string'
-          and char_length(btrim(p_payload->>'phone')) between 3 and 32
-          and (p_payload->>'phone') ~ '^[0-9+][0-9 +()-]*$')
-    ) then
+    if public.p5_has(p_payload, 'phone') and not public.is_valid_phone_text(p_payload->'phone') then
       return 'bad_payload';
     end if;
     if public.p5_has(p_payload, 'note') and not public.is_valid_optional_text(p_payload->'note', 500) then
@@ -244,11 +260,10 @@ begin
     end if;
 
     if p_kind = 'record_purchase' then
-      -- جولة موس 1 (متوسط-1): دفعة أكبر من إجمالي الشراء كانت بتتكتب وتخلي
-      -- `purchase_paid_net` أكبر من الإجمالي، فالرجوع والإلغاء بيحسبوا غلط.
-      if coalesce((p_payload->>'paid')::int, 0) > coalesce((p_payload->>'total')::int, 0) then
-        return 'bad_amount';
-      end if;
+      -- الدفع الأكبر من الإجمالي مسموح (قرار المرحلة، بند 3): الفرق بيبقى رصيد
+      -- لينا عند المورد، و`record_supplier_payment` بتسمحه من الأول. اللي كان
+      -- ناقص هو إن سقف رجوع الشراء ما كانش بياخد الإجمالي في الحساب — اتصلح
+      -- تحت في `void_purchase`/`edit_purchase` بـ`least(paid_net, total)`.
       if coalesce((p_payload->>'paid')::int, 0) > 0 then
         if not public.is_valid_uuid_text(p_payload->'payment_id') then
           return 'bad_payload';
@@ -291,7 +306,12 @@ begin
       if public.p5_has(p_payload, 'refund_amount')
          and jsonb_typeof(p_payload->'refund_amount') <> 'null' then
         if p_kind = 'void_purchase' then
-          v_cap := greatest(public.purchase_paid_net(p_shop, v_purchase.id), 0);
+          -- السقف = الأقل من (صافي المدفوع، إجمالي الشراء): دفعة أكبر من الإجمالي
+          -- مسموحة، والزيادة رصيد عند المورد ما بترجعش نقد من إلغاء الشراء.
+          v_cap := least(
+            greatest(public.purchase_paid_net(p_shop, v_purchase.id), 0),
+            v_purchase.total
+          );
         elsif p_payload->>'settle' = 'refund' and public.p5_has(p_payload, 'total') then
           v_cap := least(
             greatest(public.purchase_paid_net(p_shop, v_purchase.id), 0),
