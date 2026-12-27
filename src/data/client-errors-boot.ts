@@ -51,13 +51,18 @@ export function startClientErrorUpload(submit?: Submitter): {
   const timer = window.setInterval(() => {
     void flush();
   }, FLUSH_INTERVAL_MS);
-  void flush();
+  // أول رفعة بعد المهمة الحالية مش جوّاها: الرفع الفوري كان بيقفل `flushing`
+  // والخطأ اللي بيتسجل في نفس اللحظة بيستنى الدقيقة الجاية.
+  const kickoff = window.setTimeout(() => {
+    void flush();
+  }, 0);
 
   return {
     flush,
     stop: () => {
       window.removeEventListener('online', onOnline);
       window.clearInterval(timer);
+      window.clearTimeout(kickoff);
       setErrorSink(null);
     },
   };
