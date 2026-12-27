@@ -29,7 +29,7 @@ async function queuedCustomer(db: ReturnType<typeof fakeDb>) {
 async function queuedSaleCustomer(db: ReturnType<typeof fakeDb>, customerId: string) {
   const { opId } = await submitOp(
     'set_sale_customer',
-    { sale_id: 'sale-1', base_rev: 1, customer_id: customerId },
+    { sale_id: 'sale-1', base_rev: 1, device_code: 'A1', customer_id: customerId },
     { db },
   );
   return opId;
@@ -123,7 +123,8 @@ describe('مجلة حمل الطابور', () => {
   });
 
   it('السقف بالبايت: نص عربي كبير بيترفض بدل ما يترمي بصمت', () => {
-    const heavy = carryRow('op-2', JSON.stringify({ note: 'ط'.repeat(700_000) }));
+    // العربي حرفين UTF-8 للحرف، فـ1.1 مليون حرف = 2.2 ميجا بايت: فوق السقف.
+    const heavy = carryRow('op-2', JSON.stringify({ note: 'ط'.repeat(1_100_000) }));
     expect(journalQueue([heavy])).toBe(false);
     expect(readQueueJournal()).toHaveLength(0);
   });
