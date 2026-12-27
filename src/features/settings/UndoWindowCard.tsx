@@ -20,7 +20,10 @@ export function UndoWindowCard() {
   }, []);
 
   async function save() {
-    const minutes = Number(text);
+    // (م-16) `Number('')` = 0 وهو داخل المدى، فحقل فاضي كان بيقفل مهلة الكاشير
+    // بصمت. الفاضي بقى خطأ صريح.
+    const trimmed = text.trim();
+    const minutes = trimmed === '' ? Number.NaN : Number(trimmed);
     if (!Number.isInteger(minutes) || minutes < UNDO_MINUTES_MIN || minutes > UNDO_MINUTES_MAX) {
       setError(t('undoInvalid'));
       return;

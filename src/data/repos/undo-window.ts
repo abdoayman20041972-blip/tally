@@ -5,15 +5,19 @@
  * من `settings` المحلي. الحفظ عملية `update_setting` زي أي إعداد تاني.
  */
 import { getDb } from '../db';
+import { currentShopId } from './op-log';
 import { UNDO_MINUTES_DEFAULT, UNDO_MINUTES_MAX, UNDO_MINUTES_MIN } from '../ops/limits';
 import { submitOp } from '../write-gate';
 
 export async function readUndoMinutes(): Promise<number> {
   try {
     const db = getDb();
+    // (ل-13) فلتر المحل: الجهاز ممكن يكون شايف أكتر من محل.
+    const shopId = await currentShopId();
+    if (!shopId) return UNDO_MINUTES_DEFAULT;
     const row = await db.getOptional<{ value: string | null }>(
-      `SELECT value FROM settings WHERE key = 'cashier_undo_minutes' LIMIT 1`,
-      [],
+      `SELECT value FROM settings WHERE shop_id = ? AND key = 'cashier_undo_minutes' LIMIT 1`,
+      [shopId],
     );
     if (!row?.value) return UNDO_MINUTES_DEFAULT;
     const parsed: unknown = JSON.parse(row.value);

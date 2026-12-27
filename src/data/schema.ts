@@ -86,6 +86,9 @@ const entityRevisions = new Table({
   reason: column.text,
   /** العملية اللي كتبت المراجعة (0031) — للسجل، وnull لأي صف قديم. */
   op_id: column.text,
+  /** (ل-12) عمودا الخصوصية اللي 0078 ضافهم: صف الفاتورة وصاحبها. */
+  sale_id: column.text,
+  sale_owner_id: column.text,
   created_at: column.text,
 });
 

@@ -45,7 +45,12 @@ export function EditLinesCard({
               value={String(line.qty)}
               numeric
               disabled={locked || line.removed}
-              onChange={(value) => onSetLine(line.lineId, { qty: Number(value) || 0 })}
+              onChange={(value) => {
+                // (ل-15) الكمية بالجرام: `Number(value) || 0` كان بيحوّل أي إدخال
+                // مش رقمي لصفر بصمت؛ بناخد الأرقام بس.
+                const digits = value.replace(/[^0-9]/g, '');
+                onSetLine(line.lineId, { qty: digits === '' ? 0 : Number(digits) });
+              }}
             />
             <Field
               label={t('editPrice')}

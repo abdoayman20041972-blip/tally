@@ -218,6 +218,13 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
       continue;
     }
 
+    // (م-14ب) `deferred`/`dependency_pending` مش رد غير متوقع: الاعتمادية لسه ما
+    // اترفعتش، والسيرفر بيفك الحجز عشان العملية تتعاد. تسجيله كخطأ 500 كان
+    // بيوقف رأس الطابور ويعلم «مشكلة» على عملية سليمة.
+    if (outcome === 'retry' && reason === 'dependency_pending') {
+      break;
+    }
+
     // رد غير متوقع: إعادة بنفس op_id.
     logError('sync.operation', new Error(`unexpected-reply:${reason}`));
     throw Object.assign(new Error(`unexpected-reply:${reason}`), { status: 500 });

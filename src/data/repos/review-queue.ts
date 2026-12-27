@@ -81,10 +81,12 @@ export async function listReviewItems(
 ): Promise<ReviewItem[]> {
   // البطاقة المستبدَلة (superseded) مش شغل مفتوح: بعد إعادة تأسيس الأساس بتظهر
   // بطاقة جديدة، والقديمة كانت بتظهر جنبها وتفضل معلقة (مراجعة ميوز، عالي-14).
+  // (م-17) `state` ممكن يكون null في صفوف قديمة، و`<> 'superseded'` على null
+  // بيرجّع null فيسقط الصف.
   const where =
     filter === 'pending'
-      ? "r.status = 'pending' AND r.state <> 'superseded'"
-      : "r.status <> 'pending' OR r.state = 'superseded'";
+      ? "r.status = 'pending' AND coalesce(r.state, 'open') <> 'superseded'"
+      : "r.status <> 'pending' OR coalesce(r.state, '') = 'superseded'";
   const rows = await getDb().getAll<ReviewRow>(
     `SELECT r.op_id, r.kind, r.payload, r.before_snapshot, r."by", r.performed_at,
             r.reason, r.status, r.state, r.decision_note, r.decided_at,
@@ -153,6 +155,11 @@ export async function decideReview(
       };
     }
     const reply = (data ?? null) as { status?: string; reason?: string } | null;
+    // (م-17) `already_decided` بيرجع status=decided مع reason، فاعتباره نجاحًا كان
+    // بيعرض توست نجاح على قرار ما اتنفّذش في النداء ده.
+    if (reply?.status === 'decided' && reply.reason === 'already_decided') {
+      return { ok: false, reason: 'already_decided' };
+    }
     if (reply?.status === 'decided') return { ok: true, reason: '' };
     return { ok: false, reason: reply?.reason ?? 'unknown' };
   } catch (error) {

@@ -61,6 +61,9 @@ export function ReviewPage() {
         const rows = shopId ? await listReviewItems(shopId, tab) : [];
         if (!alive) return;
         setItems(rows.filter((row) => !decided.current.has(row.opId)));
+        // (م-17) القائمة تبان جاهزة قبل أسماء العملاء: جلب الأسماء تجميلي وكان
+        // بيأخّر `ready` خلف استعلام مش ضروري.
+        setLoad('ready');
         if (shopId) {
           // الأسماء تجميلية: فشل جلبها ما يوقّعش القائمة كلها كفشل (مراجعة ميوز،
           // جولة 4 متوسط).
@@ -75,7 +78,6 @@ export function ReviewPage() {
             // البطاقات بتتعرض بالمعرّفات، والقائمة تفضل شغالة.
           }
         }
-        setLoad('ready');
       } catch {
         if (!alive) return;
         setLoad('failed');

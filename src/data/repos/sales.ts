@@ -10,6 +10,7 @@
  * stale_base مراجعة.
  */
 import { getDb } from '../db';
+import { dayRangeUtc } from '../../domain/day-range';
 import { linesDigest, type SaleBaseSnapshotWire, type Unit } from '../../domain/edit';
 
 export interface LocalSale {
@@ -87,8 +88,19 @@ export async function pendingOpsForSale(
        AND status IN ('queued', 'review', 'failed')`,
     [],
   );
+  // (ل-14) تحليل JSON بدل بحث نصي: `includes` كان بيطابق معرّفات جزئية.
   return rows
-    .filter((row) => row.targets.includes(saleId))
+    .filter((row) => {
+      try {
+        const targets: unknown = JSON.parse(row.targets);
+        return (
+          Array.isArray(targets) &&
+          targets.some((target) => (target as { id?: string } | null)?.id === saleId)
+        );
+      } catch {
+        return false;
+      }
+    })
     .map((row) => ({ opId: row.op_id, kind: row.kind, status: row.status }));
 }
 
@@ -116,22 +128,25 @@ export interface AuditRow {
   total: number;
 }
 
-export async function auditRows(tab: string, day: string): Promise<AuditRow[]> {
+export async function auditRows(tab: string, day: string, shopId: string): Promise<AuditRow[]> {
   const db = getDb();
+  // (م-10) فلتر المحل زي `saleIdByReceipt`، والمدى محسوب من اليوم المحلي (م-1)
+  // بدل `substr(at, 1, 10)` على نص UTC.
+  const { start, end } = dayRangeUtc(day);
   if (tab === 'voided') {
     return db.getAll<AuditRow>(
       `SELECT id, receipt_no, voided_at AS at, voided_by AS by, total FROM sales
-       WHERE status = 'void' AND substr(coalesce(voided_at, ''), 1, 10) = ?
+       WHERE shop_id = ? AND status = 'void' AND voided_at >= ? AND voided_at < ?
        ORDER BY voided_at DESC`,
-      [day],
+      [shopId, start, end],
     );
   }
   if (tab === 'over_limit') {
     return db.getAll<AuditRow>(
       `SELECT id, receipt_no, over_limit_at AS at, created_by AS by, total FROM sales
-       WHERE over_limit = 1 AND substr(coalesce(over_limit_at, ''), 1, 10) = ?
+       WHERE shop_id = ? AND over_limit = 1 AND over_limit_at >= ? AND over_limit_at < ?
        ORDER BY over_limit_at DESC`,
-      [day],
+      [shopId, start, end],
     );
   }
   if (tab === 'price_overridden') {
@@ -139,20 +154,20 @@ export async function auditRows(tab: string, day: string): Promise<AuditRow[]> {
       `SELECT s.id, s.receipt_no, l.price_overridden_at AS at, l.price_overridden_by AS by,
               s.total
        FROM sales s JOIN sale_lines l ON l.sale_id = s.id
-       WHERE l.price_overridden = 1
-         AND substr(coalesce(l.price_overridden_at, ''), 1, 10) = ?
+       WHERE s.shop_id = ? AND l.price_overridden = 1
+         AND l.price_overridden_at >= ? AND l.price_overridden_at < ?
        GROUP BY s.id, s.receipt_no, l.price_overridden_at, l.price_overridden_by, s.total
        ORDER BY l.price_overridden_at DESC`,
-      [day],
+      [shopId, start, end],
     );
   }
   return db.getAll<AuditRow>(
     `SELECT s.id, s.receipt_no, r.at AS at, r."by" AS by, s.total
      FROM entity_revisions r JOIN sales s ON s.id = r.entity_id
-     WHERE r.entity_type = 'sale' AND r.action = 'edit'
-       AND substr(r.at, 1, 10) = ?
+     WHERE r.shop_id = ? AND r.entity_type = 'sale' AND r.action = 'edit'
+       AND r.at >= ? AND r.at < ?
      ORDER BY r.at DESC`,
-    [day],
+    [shopId, start, end],
   );
 }
 

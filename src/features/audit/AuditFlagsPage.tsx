@@ -5,7 +5,7 @@
  * مفيش «حالة حالية بتاريخ مشتق».
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
@@ -56,9 +56,14 @@ export function AuditFlagsPage() {
 
   const load = useCallback(() => {
     setFailed(false);
-    void auditRows(tab, day)
-      .then(setRows)
-      .catch(() => setFailed(true));
+    void (async () => {
+      try {
+        const shopId = await currentShopId();
+        setRows(shopId ? await auditRows(tab, day, shopId) : []);
+      } catch {
+        setFailed(true);
+      }
+    })();
   }, [tab, day]);
 
   useEffect(load, [load]);
@@ -95,9 +100,9 @@ export function AuditFlagsPage() {
                 <MoneyText piastres={Number(row.total)} />
                 {/* شاشة التعديل هي اللي موجودة، مش شاشة عرض فاتورة: الرابط
                     القديم كان ميت (مراجعة ميوز، جولة 4 عالي-6). */}
-                <a className="link" href={`/invoices/${row.id}/edit`}>
+                <Link className="link" to={`/invoices/${row.id}/edit`}>
                   {t('auditOpen')}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>

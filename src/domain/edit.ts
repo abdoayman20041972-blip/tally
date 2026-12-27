@@ -98,6 +98,10 @@ export function diffSale(before: SaleState, after: SaleState): SaleDiff {
     const old = beforeLive.get(lineId);
     if (!old) {
       added += 1;
+      // (م-15) سطر جديد بسعر مختلف عن سعر الصنف بيطلب `fix_price` على السيرفر
+      // (0076). الشاشة كانت بتحسب الاتحاد من تغيير سطر موجود بس، فتسمح بحفظ
+      // السيرفر يرفضه.
+      if (line.price !== line.originalPrice) priceChanged = true;
       continue;
     }
     if (old.qty !== line.qty) qtyChanged = true;

@@ -358,3 +358,70 @@ describe('حارس حمولة التسوية (settleWire)', () => {
     });
   });
 });
+
+describe('سطر جديد بسعر يدوي (م-15)', () => {
+  const before = sale({ total: 10000, paid: 10000, credit: 0 });
+
+  it('سطر جديد بسعر أقل من سعر الصنف بيطلب fix_price', () => {
+    const after: SaleState = {
+      ...before,
+      total: 15000,
+      paidCash: 15000,
+      lines: [
+        ...before.lines,
+        {
+          lineId: 'l2',
+          productId: 'p2',
+          qty: 1000,
+          unit: 'kg',
+          price: 8000,
+          originalPrice: 10000,
+          removed: false,
+        },
+      ],
+    };
+    const diff = diffSale(before, after);
+    expect(diff.priceChanged).toBe(true);
+    expect(unionPermissions(diff)).toContain('fix_price');
+  });
+
+  it('سطر جديد بسعر الصنف نفسه مش تغيير سعر', () => {
+    const after: SaleState = {
+      ...before,
+      total: 20000,
+      paidCash: 20000,
+      lines: [
+        ...before.lines,
+        {
+          lineId: 'l2',
+          productId: 'p2',
+          qty: 1000,
+          unit: 'kg',
+          price: 10000,
+          originalPrice: 10000,
+          removed: false,
+        },
+      ],
+    };
+    const diff = diffSale(before, after);
+    expect(diff.priceChanged).toBe(false);
+    expect(unionPermissions(diff)).not.toContain('fix_price');
+  });
+});
+
+describe('النافذة fail-closed على الشاشة (ع-1)', () => {
+  const base = {
+    role: 'cashier' as const,
+    performedAt: '2026-12-27T10:00:00Z',
+    receivedAt: '2026-12-27T10:00:00Z',
+    undoMinutes: 1440,
+  };
+
+  it('من غير مرجع وقت مفيش نافذة', () => {
+    expect(canEdit({ ...base, anchorAt: null })).toBe('past_window');
+  });
+
+  it('مرجع وقت مش قابل للقراءة = مفيش نافذة', () => {
+    expect(canEdit({ ...base, anchorAt: 'not-a-date' })).toBe('past_window');
+  });
+});

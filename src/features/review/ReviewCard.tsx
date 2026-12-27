@@ -114,7 +114,9 @@ export function ReviewCard({
 
       {decided ? (
         <p className="muted">
-          {t('reviewDecidedAt')}: {item.decidedAt ?? ''} — {item.note ?? ''}
+          {t('reviewDecidedAt')}:{' '}
+          {(item.decidedAt ? formatOperationTime(item.decidedAt) : null) ?? item.decidedAt ?? ''} —{' '}
+          {item.note ?? ''}
         </p>
       ) : (
         <div className="row">

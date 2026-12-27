@@ -74,6 +74,13 @@ const editSale: OpSpec = {
         await tx.getAll<{ id: string }>('SELECT id FROM sale_lines WHERE sale_id = ?', [saleId])
       ).map((row) => row.id),
     );
+    // (م-14) السطر الجديد كان بيتكتب ناقص shop_id وname_snapshot وprice_overridden،
+    // فالصف المتفائل ما بيطابقش شكل صف السيرفر (وschema-parity بيمسك الغياب ده).
+    const saleRow = await tx.getOptional<{ shop_id: string }>(
+      'SELECT shop_id FROM sales WHERE id = ?',
+      [saleId],
+    );
+    const shopId = saleRow?.shop_id ?? null;
     for (const line of lines) {
       const amount = lineTotal(line.unit, line.qty, line.price);
       const removedAt = line.removed ? new Date().toISOString() : null;
@@ -86,19 +93,27 @@ const editSale: OpSpec = {
           removed_at: removedAt,
         });
       } else {
+        const product = line.productId
+          ? await tx.getOptional<{ name: string }>('SELECT name FROM products WHERE id = ?', [
+              line.productId,
+            ])
+          : null;
         await tx.execute(
           `INSERT OR REPLACE INTO sale_lines
-             (id, sale_id, product_id, unit, qty, original_price_snapshot, price_snapshot,
-              line_total, removed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             (id, shop_id, sale_id, product_id, name_snapshot, unit, qty,
+              original_price_snapshot, price_snapshot, price_overridden, line_total, removed_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             line.lineId,
+            shopId,
             saleId,
             line.productId,
+            product?.name ?? '',
             line.unit,
             line.qty,
             line.originalPrice,
             line.price,
+            line.price !== line.originalPrice ? 1 : 0,
             amount,
             removedAt,
           ],
