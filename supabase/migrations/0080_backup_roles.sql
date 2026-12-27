@@ -14,21 +14,50 @@ do $$
 begin
   -- الخصائص بتتفرض في الحالتين: لو الدور موجود (مسار الإطلاق الاحتياطي هو
   -- إنشاؤه من الداشبورد قبل الترحيل)، `alter role` هو اللي بيضمن إنه login
-  -- inherit bypassrls فعلاً — مش بس وجوده.
+  -- inherit فعلاً — مش بس وجوده.
   if not exists (select 1 from pg_roles where rolname = 'backup_role') then
-    -- inherit: عشان يورث pg_read_all_data. bypassrls: الدور بيقرا كل الصفوف،
-    -- والقراءة دي هي وظيفته الوحيدة (قرار مكتوب في DECISIONS.md).
-    execute 'create role backup_role login inherit bypassrls';
+    execute 'create role backup_role login inherit';
   else
-    execute 'alter role backup_role login inherit bypassrls';
+    execute 'alter role backup_role login inherit';
   end if;
 
   if not exists (select 1 from pg_roles where rolname = 'ping_role') then
     -- من غير bypassrls ومن غير أي صلاحية جدول: بينفّذ دالتين بس (0081).
-    execute 'create role ping_role login inherit nobypassrls';
+    execute 'create role ping_role login inherit';
   else
-    execute 'alter role ping_role login inherit nobypassrls';
+    execute 'alter role ping_role login inherit';
   end if;
+end $$;
+
+-- BYPASSRLS خاصية بيتحكم فيها السوبر يوزر بس، والترحيل بيتنفذ على Supabase بدور
+-- إداري مش سوبر يوزر — فالأمر بيفشل بـ`permission denied to alter role`. الخطة
+-- نفسها سابت البديل: «BYPASSRLS أو policy قراءة لكل جدول». فبنحاول هنا وبنكمّل
+-- لو مرفوضة، والقراءة بتتغطى بالسياسة الصريحة اللي تحت.
+do $$
+begin
+  execute 'alter role backup_role bypassrls';
+exception
+  when insufficient_privilege then
+    raise notice 'backup_role: BYPASSRLS needs a superuser; relying on the per-table select policy';
+end $$;
+
+-- القراءة المضمونة لكل جداول public: سياسة select صريحة لـbackup_role. سياسات
+-- RLS بتتحكم في أي دور غير مالك الجدول، وpg_read_all_data لوحدها مش بتتخطاها.
+-- الجداول اللي بتتعمل بعد الترحيل ده محتاجة سياستها في ترحيلها (نفس النمط).
+do $$
+declare
+  t record;
+begin
+  for t in
+    select c.relname
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relispartition
+     order by 1
+  loop
+    execute format('drop policy if exists backup_role_read on public.%I', t.relname);
+    execute format('create policy backup_role_read on public.%I for select to backup_role using (true)', t.relname);
+  end loop;
 end $$;
 
 -- backup_role: قراءة كل البيانات في القاعدة. الكتابة الوحيدة المسموحة له هي

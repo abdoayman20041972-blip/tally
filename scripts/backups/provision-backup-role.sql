@@ -21,8 +21,10 @@
 
 \set ON_ERROR_STOP on
 
-alter role backup_role with login inherit bypassrls password :'pw';
-alter role ping_role with login inherit nobypassrls password :'ping_pw';
+-- الخصائص اللي مش محتاجة سوبر يوزر بس: BYPASSRLS بتتحاول في الترحيل 0080
+-- (وبتترجع لسياسة select لو الدور الإداري مش سوبر يوزر).
+alter role backup_role with login inherit password :'pw';
+alter role ping_role with login inherit password :'ping_pw';
 
 -- التوكنات: صف لكل مصدر، والقيمة الخام بتروح في سر (PING_TOKEN للمصدر
 -- supabase و PING_TOKEN_PS للمصدر powersync)، والهاش بس بيفضل هنا.
