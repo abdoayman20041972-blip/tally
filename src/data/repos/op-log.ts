@@ -33,12 +33,21 @@ export async function currentShopId(): Promise<string | null> {
   return row?.shop_id ?? null;
 }
 
+/** معرّف المستخدم الحالي من الجلسة — للشاشات اللي بتقارن `created_by`. */
+export async function currentUserId(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
 /** اللي بيعرض السجل: مين فاتح الشاشة، وبيشوف سجلات مين. */
 export interface LogViewer {
   userId: string;
   shopId: string;
   /** المالك أو الكاشير الممنوح `can_view_all_logs` (0028). */
   seeAll: boolean;
+  /** المالك بيشوف كل الصفوف؛ الممنوح بيشوف `shared` بس (الخطة، بند 4). */
+  isOwner: boolean;
 }
 
 /**
@@ -70,6 +79,7 @@ export async function currentLogViewer(): Promise<LogViewer | null> {
   return {
     userId,
     shopId: row.shop_id,
+    isOwner: row.role === 'owner',
     seeAll: canViewAllLogs({
       role: row.role ?? '',
       active: Boolean(row.active),
@@ -94,13 +104,18 @@ export async function currentLogViewer(): Promise<LogViewer | null> {
  * من غير منح ما يشوفش غير عملياته، سواء الصفوف وصلت دلوقتي أو كانت موجودة.
  */
 export async function listOperations(viewer: LogViewer): Promise<OperationRow[]> {
+  // `scope` بيحكم الممنوح: صفوفه هو + `shared`. صفوف `owner` فيها مبالغ
+  // المشتريات والمصروفات وأرصدة الموردين، فما بتنزلش جهازه أصلًا (الاستريم) وما
+  // بتتعرضش هنا كمان لو الصف كان موجود من قبل (جولة الفحص الخارجي، عالي-3).
+  const seeShared = viewer.seeAll ? 1 : 0;
+  const seeOwnerRows = viewer.isOwner ? 1 : 0;
   return getDb().getAll<OperationRow>(
     `SELECT o.id, o.at, o."by", o.kind, o.summary, m.display_name AS by_name
        FROM op_log o
        LEFT JOIN shop_members m ON m.user_id = o."by" AND m.shop_id = o.shop_id
-      WHERE o.shop_id = ? AND (? = 1 OR o."by" = ?)
+      WHERE o.shop_id = ? AND (o."by" = ? OR (? = 1 AND (? = 1 OR o.scope = 'shared')))
       ORDER BY o.at DESC`,
-    [viewer.shopId, viewer.seeAll ? 1 : 0, viewer.userId],
+    [viewer.shopId, viewer.userId, seeShared, seeOwnerRows],
   );
 }
 
