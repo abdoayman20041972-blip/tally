@@ -92,6 +92,7 @@ async function main() {
   let rls = [];
   if (!useReplica) rls = await suspendRls(TARGET);
   let result;
+  let rlsError;
   try {
     await restoreData({ targetUrl: TARGET, dumpPath: path.resolve(DUMP), role: RESTORE_ROLE, useReplica });
     result = await compareTarget({ manifest, targetUrl: TARGET });
@@ -100,9 +101,14 @@ async function main() {
       try {
         await restoreRls(TARGET, rls);
       } catch (e) {
-        log(`drill: could not restore RLS (${e.message})`);
+        // فشل إرجاع RLS مايتغطاش: من غيره الهدف بيفضل مفتوح، والمقارنة اللي
+        // فوق اتعملت على قاعدة مش في حالتها (مراجعة ميوز). بنفشل التشغيل كله.
+        rlsError = e;
       }
     }
+  }
+  if (rlsError) {
+    throw new Error(`could not restore RLS on the target (${rlsError.message}); the drill target is left with RLS off`);
   }
   printComparison({ manifest, ...result });
   const seconds = Math.round((Date.now() - started) / 1000);
