@@ -14,6 +14,12 @@
 /** المهلة اللي بعدها العملية المعلّقة بتتحوّل لتنبيه. */
 export const PENDING_PARENT_TTL_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * كود الرفض اللي بيوصل للمستخدم بعد المهلة. مش `not_found` العام: الشاشة
+ * بتعرف من الكود ده إن فيه قرار مطلوب (سجّلها دفعة غير مربوطة، أو اربطها بشراء).
+ */
+export const PENDING_PARENT_REASON = 'pending_parent_expired';
+
 /** الحقول اللي بتشاور على الأب في حمولة كل نوع. */
 const PARENT_FIELDS: Record<string, readonly string[]> = {
   record_purchase: ['supplier_id'],

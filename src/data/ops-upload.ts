@@ -18,7 +18,11 @@ import { recordFailedUpload } from './failed-uploads';
 import { recordSyncIssue } from './sync-errors';
 import { logError } from '../infra/logger';
 import { reconcileOp } from './ops/reconcile';
-import { isPendingParent, pendingParentExpired } from './ops/pending-parent';
+import {
+  PENDING_PARENT_REASON,
+  isPendingParent,
+  pendingParentExpired,
+} from './ops/pending-parent';
 import { readReply, type ApplyReply } from './ops/types';
 import {
   bumpAttempt,
@@ -212,8 +216,14 @@ export async function drainPendingOps(deps: DrainDeps): Promise<DrainResult> {
         result.pendingParent += 1;
         continue;
       }
-      await settle(deps.db, op, 'rejected', reason, null);
-      recordOpFailure(op, reason || 'rejected', op.attempts);
+      const expiredParent =
+        isPendingParent(op.kind, op.payload, reason) &&
+        pendingParentExpired(op.createdAt, Date.now());
+      // بعد 24 ساعة الكود بيبقى `pending_parent_expired` مش `not_found`: الشاشة
+      // بتعرض القرارين اللي الخطة بتطلبهم (دفعة غير مربوطة، أو ربط بشراء).
+      const settledReason = expiredParent ? PENDING_PARENT_REASON : reason;
+      await settle(deps.db, op, 'rejected', settledReason, null);
+      recordOpFailure(op, settledReason || 'rejected', op.attempts);
       result.rejected += 1;
       continue;
     }

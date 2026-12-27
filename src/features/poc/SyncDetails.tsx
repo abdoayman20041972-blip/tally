@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
 import { logError } from '../../infra/logger';
@@ -12,7 +13,13 @@ import { forceClearDevice } from '../../data/sync';
 import { LocalResetCard } from '../sync-status/LocalResetCard';
 import { rejectionText } from '../../ui/rejection-text';
 import { clearWarning } from './clear-scope';
-import { ignoreFailed, listFailed, retryFailed } from '../../data/repos/failed-uploads';
+import {
+  ignoreFailed,
+  listFailed,
+  refileUnlinkedPayment,
+  retryFailed,
+} from '../../data/repos/failed-uploads';
+import { PENDING_PARENT_REASON } from '../../data/ops/pending-parent';
 import { POC_TABLE } from '../../data/upload-errors';
 import type { FailedUpload } from '../../data/failed-uploads';
 
@@ -26,6 +33,7 @@ interface Details {
 
 /** تفاصيل حالة المزامنة — بتخلي نجاح/فشل الـPoC ظاهر مش مخمّن (خطة 7.5). */
 export function SyncDetails() {
+  const navigate = useNavigate();
   const [details, setDetails] = useState<Details>({
     connected: false,
     hasSynced: false,
@@ -88,6 +96,23 @@ export function SyncDetails() {
     read();
   }
 
+  /**
+   * دفعة مستنية شراءها أكتر من 24 ساعة (بند 2): الخطة بتطلب قرار بإيد
+   * المستخدم — دفعة غير مربوطة، أو ربط بشراء من كشف المورد.
+   */
+  async function refile(entry: FailedUpload) {
+    setRetryError(null);
+    try {
+      const done = await refileUnlinkedPayment(entry.rowId);
+      if (done) ignore(entry);
+      else setRetryError(t('suppliersSaveFailed'));
+    } catch (error) {
+      logError('poc.refilePayment', error);
+      setRetryError(t('failedRetryError'));
+    }
+    read();
+  }
+
   function ignore(entry: FailedUpload) {
     ignoreFailed(entry);
     setConfirmIgnore(null);
@@ -143,8 +168,21 @@ export function SyncDetails() {
                 <span>
                   <strong>{entry.op}</strong> {entry.rowId.slice(0, 8)} —{' '}
                   {rejectionText(entry.message)}
+                  {entry.message === PENDING_PARENT_REASON ? (
+                    <span className="muted">{t('pendingParentBody')}</span>
+                  ) : null}
                 </span>
                 <span className="row">
+                  {entry.message === PENDING_PARENT_REASON ? (
+                    <>
+                      <Button variant="secondary" onClick={() => void refile(entry)}>
+                        {t('pendingParentRefile')}
+                      </Button>
+                      <Button variant="ghost" onClick={() => navigate('/suppliers')}>
+                        {t('pendingParentLink')}
+                      </Button>
+                    </>
+                  ) : null}
                   {confirmIgnore === entry.key ? (
                     <>
                       <Button variant="danger" onClick={() => ignore(entry)}>
