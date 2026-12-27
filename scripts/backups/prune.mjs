@@ -101,10 +101,11 @@ async function main() {
       log(`prune: ${plan.quarantine.length} quarantined, ${due.length} due for manual deletion`);
       for (const d of due) log(`prune: due ${d.tag} (${d.createdAt}) — ${d.reason}`);
       await markQuarantined(client, releases, plan);
-      await writeReport(client, releases, plan, due);
     }
 
     if (dryRun) {
+      // في الـdry run مفيش حذف، فالتقرير بيتكتب من الحالة الحالية.
+      if (reportQuarantine) await writeReport(client, releases, plan, due);
       log('prune: dry run, nothing deleted');
       return;
     }
@@ -126,6 +127,14 @@ async function main() {
     const replan = planPrune(after);
     if (replan.remove.length) {
       throw new Error(`prune is not idempotent: ${replan.remove.join(', ')} still planned for deletion`);
+    }
+
+    // التقرير بيتكتب بعد الحذف ومن الحالة اللي بعده: تقرير مكتوب قبل الحذف
+    // ممكن يوصف واقع ما اتنفذش لو التشغيل وقع في النص (مراجعة ميوز).
+    if (reportQuarantine) {
+      const afterDue = quarantineDue(after);
+      await markQuarantined(client, after, replan);
+      await writeReport(client, after, replan, afterDue);
     }
   });
 
