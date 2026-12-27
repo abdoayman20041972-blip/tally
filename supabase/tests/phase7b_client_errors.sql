@@ -10,7 +10,7 @@
 -- (الدور الإداري بتاع الاختبار)، وكل نداء للدالة بيتعمل جوّه `authenticated`.
 begin;
 set search_path = public, extensions;
-select plan(24);
+select plan(26);
 
 insert into public.shops (id, name) values
   ('7b7b7b7b-1111-4111-8111-111111111111', 'shop-7b'),
@@ -122,6 +122,36 @@ select is(
   '500/2000',
   'message and stack are truncated on the server'
 );
+
+-- ---------- 8ب: area وdevice_code مش حقلين حرين ----------
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"c7c7c7c7-0000-4000-8000-000000000002"}';
+
+select public.submit_client_errors(
+  '[{"id":"a7a7a7a7-0000-4000-8000-000000000005","device_code":"dev-2","area":"sale a.b@shop.com",
+     "message":"x"}]'::jsonb);
+
+reset role;
+
+select is(
+  (select area from public.client_errors where id = 'a7a7a7a7-0000-4000-8000-000000000005'),
+  'sale [email]',
+  'area is sanitized too (no emails or numbers reach the owner screen)'
+);
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"c7c7c7c7-0000-4000-8000-000000000002"}';
+
+select is(
+  (public.submit_client_errors(
+     '[{"id":"a7a7a7a7-0000-4000-8000-000000000006","device_code":"a.b@shop.com","area":"sale","message":"x"}]'::jsonb))
+   ->> 'invalid',
+  '1',
+  'a device_code that is not a device code is rejected'
+);
+
+reset role;
 
 -- ---------- 9-11: الحدود ----------
 

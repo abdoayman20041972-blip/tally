@@ -28,6 +28,7 @@ import type { DayData } from '../features/sale/day-data';
 import { demoSaleSource } from './fake-sale-source';
 import { demoPricesSource, demoProductsSource } from './fake-source';
 import { BackupCardDemo, ClientErrorsDemo } from './harness-phase7';
+import { CustomersDemo, ReceiptDemo, ReviewDemo } from './harness-screens-b';
 
 type Screen =
   | 'products'
@@ -37,7 +38,10 @@ type Screen =
   | 'suppliers'
   | 'expenses'
   | 'client-errors'
-  | 'backup-card';
+  | 'backup-card'
+  | 'customers'
+  | 'review'
+  | 'receipt';
 
 const noop = () => undefined;
 
@@ -146,7 +150,10 @@ export function Harness() {
     requested === 'suppliers' ||
     requested === 'expenses' ||
     requested === 'client-errors' ||
-    requested === 'backup-card'
+    requested === 'backup-card' ||
+    requested === 'customers' ||
+    requested === 'review' ||
+    requested === 'receipt'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -216,6 +223,9 @@ export function Harness() {
           {screen === 'expenses' ? <ExpensesDemo /> : null}
           {screen === 'client-errors' ? <ClientErrorsDemo mode={params.get('mode') ?? ''} /> : null}
           {screen === 'backup-card' ? <BackupCardDemo mode={params.get('mode') ?? ''} /> : null}
+          {screen === 'customers' ? <CustomersDemo /> : null}
+          {screen === 'review' ? <ReviewDemo /> : null}
+          {screen === 'receipt' ? <ReceiptDemo /> : null}
         </main>
 
         <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />

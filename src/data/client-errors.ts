@@ -121,6 +121,28 @@ export function queueClientError(area: string, error: unknown): QueuedClientErro
   return row;
 }
 
+/**
+ * بيدخل صف جاهز من الـlogger في الطابور. الرسالة والـstack بينضّفوا هنا كمان
+ * (الـlogger بينقّي التوكنات، والتنقية دي بتشيل بيانات الاتصال).
+ */
+export function queueFromLog(row: {
+  area: string;
+  message: string;
+  stack: string;
+  at: string;
+}): QueuedClientError {
+  const queued: QueuedClientError = {
+    id: newId(),
+    device_code: readDeviceCode(),
+    area: scrubContent(row.area).slice(0, 100),
+    message: scrubContent(redactSecrets(row.message)).slice(0, limits.errorMessageMax),
+    stack: scrubContent(redactSecrets(row.stack)).slice(0, limits.errorStackMax),
+    at: row.at,
+  };
+  writeQueue([...readQueue(), queued].slice(-CLIENT_ERROR_QUEUE_MAX));
+  return queued;
+}
+
 export function pendingClientErrors(): number {
   return readQueue().length;
 }
@@ -149,6 +171,28 @@ async function submitToServer(batch: QueuedClientError[]): Promise<SubmitResult>
  * اللي بيتبعت ومش بيرجع في العدّين (`inserted` + `invalid`) هو اللي اتصاد بالحد
  * اليومي، وبيفضل في الطابور لحد بكره — مش بيترمي.
  */
+/**
+ * بيلف الدفعات لحد ما الطابور يفضى أو السيرفر يرد `rate_limited`.
+ * بلا اللف ده، ٢٥ خطأ كانوا بياخدوا ٢٠ في أول رفعة والباقي يستنى النداء الجاي
+ * (دقيقة كاملة) — والخطأ اللي بعدها كان بيتحوّل لصف وحش لأن الطابور بيمسح الأقدم.
+ */
+export async function flushAllClientErrors(
+  submit: Submitter = submitToServer,
+  maxRounds = 5,
+): Promise<FlushOutcome> {
+  let last: FlushOutcome = { status: 'idle', sent: 0, pending: readQueue().length };
+  for (let round = 0; round < maxRounds; round += 1) {
+    const outcome = await flushClientErrors(submit);
+    last = {
+      status: outcome.status,
+      sent: last.sent + outcome.sent,
+      pending: outcome.pending,
+    };
+    if (outcome.status !== 'sent' || outcome.pending === 0) break;
+  }
+  return last;
+}
+
 export async function flushClientErrors(submit: Submitter = submitToServer): Promise<FlushOutcome> {
   const rows = readQueue();
   if (rows.length === 0) return { status: 'idle', sent: 0, pending: 0 };

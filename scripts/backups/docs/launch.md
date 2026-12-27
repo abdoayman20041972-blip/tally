@@ -33,9 +33,17 @@
       الباسورد والمنح.
    التأكيد: `select rolname, rolbypassrls from pg_roles where rolname='backup_role';`
    لازم `rolbypassrls = true`.
-3. **الترحيلات**: `supabase db push` بيطبّق 0080–0082 (الدورين بيتعملوا في
+3. **الترحيلات**: `supabase db push` بيطبّق 0080–0082 و0090 (التلات أدوار
+   بيتعملوا في
    الترحيل نفسه). لازم ده يحصل **قبل** خطوة ٤، لأن provision بيمنح صلاحيات على
-   دوال 0082.
+   دوال 0082 و0090.
+   **`cleanup_role` (٧ب):** الترحيل بيعمله لو الدور اللي بيطبّق الترحيلات عنده
+   CREATEROLE. على الحي (Supabase) ده مش مضمون، فلو `db push` طبع
+   `cleanup_role: create role needs CREATEROLE`، اعمله من الداشبورد قبل خطوة ٤:
+   `create role cleanup_role login inherit password '<64 حرف>';` — وبعدها
+   provision بيحط الباسورد والمنح. ولحد ما سر `CLEANUP_DB_URL` يتزوّد،
+   `cleanup.yml` بيفشل بصوت عالي كل يوم (وده المقصود: مسح مش شغال أحسن من مسح
+   صامت).
 4. **الأدوار**: `provision-backup-role.sql` بيتنفذ بدور إداري على المشروع الحي،
    بخمس قيم من `openssl rand -hex 32` (`pw`, `ping_pw`, `cleanup_pw`,
    `ping_token`, `ping_token_ps`). بيعمل باسورد التلات أدوار وبيدخل التوكنين

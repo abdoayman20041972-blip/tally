@@ -43,9 +43,18 @@ declare
 begin
   -- الترتيب مقصود: الإيميل قبل الهاتف (الإيميل فيه أرقام)، والتوكن قبل الأرقام.
   v := regexp_replace(v, 'eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}', '[token]', 'g');
+  -- نفس أنماط `src/infra/logger.ts` (مراجعة ميوز، مانع-3): المفاتيح اللي مش JWT،
+  -- وBearer، وأي `key=value` لاسم حساس.
+  v := regexp_replace(v, '\msb_(?:publishable|secret)_[A-Za-z0-9_-]{8,}', '[key]', 'g');
+  v := regexp_replace(v, '\mBearer\s+[A-Za-z0-9._~+/-]{8,}=*', 'Bearer [redacted]', 'gi');
+  v := regexp_replace(v,
+    '\m(access_token|refresh_token|apikey|api_key|token|password|secret|pin|key)=[^&\s"'']{3,}',
+    '\1=[redacted]', 'gi');
   v := regexp_replace(v, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[email]', 'g');
-  v := regexp_replace(v, '\+?[0-9][0-9 ()-]{6,}[0-9]', '[number]', 'g');
+  -- الهاتف بيتكتب بنقط وشرطات كمان، والأرقام المشرقية (٠-٩ و۰-۹) كانت بتعدّي.
+  v := regexp_replace(v, '\+?[0-9][0-9 .()_-]{6,}[0-9]', '[number]', 'g');
   v := regexp_replace(v, '[0-9]{6,}', '[number]', 'g');
+  v := regexp_replace(v, '[\u0660-\u0669\u06F0-\u06F9]{6,}', '[number]', 'g');
   -- مسافات وأسطر مكررة: الصف بيتبعت في JSON، مش ملف لوج.
   v := regexp_replace(v, '\s+', ' ', 'g');
   return left(btrim(v), greatest(coalesce(p_max, 0), 0));
@@ -68,6 +77,7 @@ declare
   v_device text;
   v_extra text;
   v_today int;
+  v_user_today int;
   v_inserted int := 0;
   v_invalid int := 0;
   v_limited int := 0;
@@ -94,6 +104,10 @@ begin
     raise exception 'batch_too_large' using errcode = '22023';
   end if;
 
+  -- قفل على المستخدم قبل أي عدّ: من غير كده دفعتين متوازيتين بيعدّوا الحد
+  -- (العدّ والإدراج في معاملة واحدة، بس العدّ مش متسلسل).
+  perform pg_advisory_xact_lock(hashtext(v_user::text));
+
   for v_row in select value from jsonb_array_elements(p_batch) loop
     -- savepoint لكل صف: صف وحش بيتحسب invalid والباقي بيدخل.
     begin
@@ -108,8 +122,10 @@ begin
         raise exception 'unknown_field:%', v_extra;
       end if;
 
+      -- شكل الكود نفسه: `device_code` حمولة عميل، فبنرفض أي حاجة مش كود جهاز
+      -- (كان إيميل أو توكن بيعدّي ويتخزن ويتعرض للمالك — مراجعة ميوز، مانع-3).
       v_device := nullif(btrim(coalesce(v_row ->> 'device_code', '')), '');
-      if v_device is null or char_length(v_device) > 64 then
+      if v_device is null or v_device !~ '^[A-Za-z0-9-]{2,16}$' then
         raise exception 'bad_device_code';
       end if;
       if nullif(btrim(coalesce(v_row ->> 'area', '')), '') is null then
@@ -125,6 +141,17 @@ begin
         continue;
       end if;
 
+      -- الحد الأساسي على المستخدم مش على الجهاز (مانع-2): الكود من حمولة
+      -- العميل، فتبديله كل صف كان بيلف الحد. الاتنين بيتقاسوا.
+      select count(*) into v_user_today
+        from public.client_errors
+       where user_id = v_user
+         and created_at >= date_trunc('day', now());
+      if v_user_today >= 200 then
+        v_limited := v_limited + 1;
+        continue;
+      end if;
+
       insert into public.client_errors
         (id, device_code, shop_id, user_id, area, message, stack, at, created_at)
       values (
@@ -132,7 +159,7 @@ begin
         v_device,
         v_shop,
         v_user,
-        left(btrim(v_row ->> 'area'), 100),
+        public.client_error_sanitize(v_row ->> 'area', 100),
         public.client_error_sanitize(v_row ->> 'message', 500),
         public.client_error_sanitize(v_row ->> 'stack', 2000),
         coalesce(nullif(v_row ->> 'at', '')::timestamptz, now()),

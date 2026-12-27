@@ -67,8 +67,9 @@
 
 ```bash
 PW=$(openssl rand -hex 32); PING_PW=$(openssl rand -hex 32)
+CLEANUP_PW=$(openssl rand -hex 32)
 PING_TOKEN=$(openssl rand -hex 32); PING_TOKEN_PS=$(openssl rand -hex 32)
-psql "$SUPABASE_DB_URL_ADMIN" -v pw="$PW" -v ping_pw="$PING_PW" \
+psql "$SUPABASE_DB_URL_ADMIN" -v pw="$PW" -v ping_pw="$PING_PW" -v cleanup_pw="$CLEANUP_PW" \
      -v ping_token="$PING_TOKEN" -v ping_token_ps="$PING_TOKEN_PS" \
      -f scripts/backups/provision-backup-role.sql
 ```

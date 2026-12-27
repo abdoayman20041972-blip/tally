@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { initUiPrefs } from './app/ui-prefs';
 import { logError } from './infra/logger';
+import { startClientErrorUpload } from './data/client-errors-boot';
 import { requestPersistentStorage } from './infra/storage';
 import './theme/tokens.css';
 import './styles/base.css';
@@ -30,6 +31,8 @@ window.addEventListener('error', (event) => {
 window.addEventListener('unhandledrejection', (event) => {
   logError('promise', event.reason);
 });
+// ٧ب: ربط الـlogger بطابور الرفع — من غير السطر ده مفيش خطأ بيوصل للمالك.
+startClientErrorUpload();
 
 const container = document.getElementById('root');
 if (!container) {

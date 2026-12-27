@@ -23,6 +23,11 @@ const FOCUSABLE = [
 
 export function useOverlay(open: boolean, onClose: () => void): RefObject<HTMLElement | null> {
   const layerRef = useRef<HTMLElement | null>(null);
+  // `onClose` بيتحفظ في ref: في الريبو ٣٧ موضع بيمرّر دالة inline، فلو الأثر
+  // اتعلّق بالدالة كان أي إعادة رندر والطبقة مفتوحة بيعيد تشغيله — الفوكس
+  // بيرجع لزرار الإغلاق و`openerRef` بيتكتب فوقه (مراجعة ميوز، مانع-4).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   // العنصر اللي كان عليه الفوكس قبل الفتح — بيرجع له بعد الإغلاق.
   const openerRef = useRef<HTMLElement | null>(null);
 
@@ -45,7 +50,7 @@ export function useOverlay(open: boolean, onClose: () => void): RefObject<HTMLEl
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        closeRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -77,7 +82,7 @@ export function useOverlay(open: boolean, onClose: () => void): RefObject<HTMLEl
       if (opener && document.contains(opener)) opener.focus();
       openerRef.current = null;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return layerRef;
 }
