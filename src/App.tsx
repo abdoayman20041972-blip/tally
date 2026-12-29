@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './routes';
 import { SyncPill } from './ui/SyncPill';
 import { resolveSyncState } from './ui/sync-state';
@@ -16,6 +16,7 @@ import { usePermissions } from './features/permissions/usePermissions';
 import { useReviewSettle } from './features/review/useReviewSettle';
 import { NAV_GROUPS, NAV_PRIMARY, visibleNav, visibleNavGroups } from './app/nav-items';
 import { NavBar } from './ui/NavBar';
+import { MoreMenu } from './ui/MoreMenu';
 import { ToastHost } from './ui/Toast';
 function UpdatePrompt() {
   const {
@@ -98,11 +99,9 @@ function Shell() {
   return (
     <div className="shell">
       <header className="shell__header">
-        <Link className="shell__brand" to="/">
-          <img className="shell__logo" src="/icons/favicon.svg" alt="" width={32} height={32} />
-          <span>{t('appName')}</span>
-          <span className="shell__phase">{t('tagline')}</span>
-        </Link>
+        {/* اسم المحل هو زرار القايمة: كل الشاشات اللي مش في الشريط السفلي
+            بتوصل من هنا (ui/MoreMenu). */}
+        <MoreMenu groups={groups} title={t('appName')} subtitle={t('tagline')} />
         <SyncPill state={state} pendingCount={sync.pendingCount} reviewCount={sync.reviewCount} />
       </header>
 
@@ -120,14 +119,7 @@ function Shell() {
         <AppRoutes />
       </main>
 
-      {navReady ? (
-        <NavBar
-          items={primary}
-          groups={groups}
-          label={t('navMainLabel')}
-          moreLabel={t('navMore')}
-        />
-      ) : null}
+      {navReady ? <NavBar items={primary} groups={groups} label={t('navMainLabel')} /> : null}
       <ToastHost />
     </div>
   );

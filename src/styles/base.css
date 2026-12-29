@@ -92,10 +92,13 @@ a:hover {
   min-height: 100dvh;
 }
 
+/* الهيدر في طبقة 60: أعلى من شريط التنقل (30) وشريط إجراءات الشاشة (40)،
+   عشان قايمة اسم المحل تنزل فوقهم. الورقة والحوار (70) والتنيبهات (80)
+   فوقه، والسلّم كامل في `ui-kit.css`. */
 .shell__header {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 60;
   display: flex;
   align-items: center;
   justify-content: space-between;

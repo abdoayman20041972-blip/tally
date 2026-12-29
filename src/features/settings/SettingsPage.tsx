@@ -28,6 +28,7 @@ import { usePinGate } from '../pin/usePinGate';
 import { UndoWindowCard } from './UndoWindowCard';
 import { LastBackupCard } from './LastBackupCard';
 import { DeviceDataCard } from './DeviceDataCard';
+import { AppearanceCard } from './AppearanceCard';
 import { pinProblemKey } from '../pin/pin-text';
 
 export function SettingsPage() {
@@ -125,6 +126,10 @@ export function SettingsPage() {
         <h1 className="card__title">{t('settingsTitle')}</h1>
         <p className="muted">{t('settingsIntro')}</p>
       </section>
+
+      {/* المظهر وحجم الخط (29 ديسمبر): اتنقلوا من الرئيسية لكارت في الإعدادات،
+          نفس التفضيل المحفوظ على الجهاز. */}
+      <AppearanceCard />
 
       <section className="card">
         <h2 className="card__title">{t('settingsPin')}</h2>

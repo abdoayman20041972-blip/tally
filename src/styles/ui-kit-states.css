@@ -5,7 +5,7 @@
   position: fixed;
   inset-inline: 0;
   inset-block-end: calc(72px + env(safe-area-inset-bottom));
-  z-index: 50;
+  z-index: 80;
   display: grid;
   gap: var(--space-2);
   padding-inline: var(--space-4);
@@ -148,8 +148,7 @@
   border-block-start: 1px solid var(--border);
 }
 
-.navbar__link,
-.navbar__more {
+.navbar__link {
   min-block-size: var(--tap-min);
   display: inline-flex;
   align-items: center;
@@ -170,16 +169,15 @@
   color: var(--primary);
 }
 
-/* المداخل الزيادة على الموبايل بتتجمع في «المزيد». */
+/* المداخل الزيادة على الموبايل بتتجمع في قايمة اسم المحل في الهيدر. */
 .navbar__link--extra {
   display: none;
 }
 
 /**
- * الشريط السفلي على الشاشات الضيقة (320-420px): خمس مداخل (4 + «المزيد») على
- * 320px لسه محتاجة حشو أقل من الافتراضي. من 29 ديسمبر الشريط 5 مداخل بس بدل 9،
- * فالمقاس بقى مريح على 390؛ القاعدة سايبة احتياط لـ320 ولأي مدخل طويل،
- * والمدخل بيتقلّص (min-inline-size: 0) بدل ما يزق الشريط لبره.
+ * الشريط السفلي على الشاشات الضيقة (320-420px): أربع مداخل بس (29 ديسمبر)،
+ * فالمقاس مريح على 390؛ القاعدة سايبة احتياط لـ320 ولأي مدخل طويل، والمدخل
+ * بيتقلّص (min-inline-size: 0) بدل ما يزق الشريط لبره.
  * الشريط الجانبي على 1280 مش متأثر: القاعدة دي مقفولة على العرض الضيق.
  */
 @media (max-width: 420px) {
@@ -188,8 +186,7 @@
     padding-inline: var(--space-1);
   }
 
-  .navbar__link,
-  .navbar__more {
+  .navbar__link {
     flex: 0 1 auto;
     min-inline-size: 0;
     padding-inline: 2px;
@@ -235,14 +232,9 @@
     display: inline-flex;
   }
 
-  .navbar__link,
-  .navbar__more {
+  .navbar__link {
     justify-content: flex-start;
     font-size: var(--text-body);
-  }
-
-  .navbar__more {
-    display: none;
   }
 }
 

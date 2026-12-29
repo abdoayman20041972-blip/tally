@@ -5,31 +5,16 @@
  * إعداد البيئة، قايمة قبول المرحلة 0، وكارت التثبيت — الأولين اتنقلوا لشاشة
  * «عن النسخة» (للمالك)، والتثبيت بقى نص إرشادي هناك، وقايمة القبول اتشالت
  * لأن المرحلة 0 عدّت خلاص.
+ *
+ * وكمان (29 ديسمبر) المظهر وحجم الخط اتنقلوا لكارت في الإعدادات
+ * (`settings/AppearanceCard`) — الرئيسية بقت لوحة الأرقام بس.
  */
 import { useEffect, useState } from 'react';
-import { Chip } from '../../ui/Chip';
-import { t } from '../../i18n/ar';
-import { useUiPrefs, type FontSizePreference, type ThemePreference } from '../../app/ui-prefs';
 import type { Role } from '../../domain/permissions';
 import { PinPrompt } from '../pin/PinPrompt';
 import { usePermissions } from '../permissions/usePermissions';
 import { HomeDashboard } from './HomeDashboard';
 import { loadHomeStats, type HomeStats } from './home-data';
-
-const themes: ThemePreference[] = ['light', 'dark', 'system'];
-const sizes: FontSizePreference[] = ['small', 'medium', 'large'];
-
-const themeLabel: Record<ThemePreference, string> = {
-  light: t('themeLight'),
-  dark: t('themeDark'),
-  system: t('themeSystem'),
-};
-
-const sizeLabel: Record<FontSizePreference, string> = {
-  small: t('fontSmall'),
-  medium: t('fontMedium'),
-  large: t('fontLarge'),
-};
 
 export interface HomePageProps {
   /** المعرض البصري بيحقن محمّل بديل من غير قاعدة. */
@@ -39,10 +24,6 @@ export interface HomePageProps {
 }
 
 export function HomePage({ loadStats = loadHomeStats, role }: HomePageProps = {}) {
-  const theme = useUiPrefs((state) => state.theme);
-  const fontSize = useUiPrefs((state) => state.fontSize);
-  const setTheme = useUiPrefs((state) => state.setTheme);
-  const setFontSize = useUiPrefs((state) => state.setFontSize);
   const permissions = usePermissions();
   const effectiveRole = role ?? permissions.role;
   const [stats, setStats] = useState<HomeStats | null>(null);
@@ -62,25 +43,6 @@ export function HomePage({ loadStats = loadHomeStats, role }: HomePageProps = {}
       <HomeDashboard role={effectiveRole} stats={stats} />
 
       <PinPrompt />
-
-      <section className="card">
-        <h2 className="card__title">{t('theme')}</h2>
-        <div className="row">
-          {themes.map((option) => (
-            <Chip key={option} active={theme === option} onClick={() => setTheme(option)}>
-              {themeLabel[option]}
-            </Chip>
-          ))}
-        </div>
-        <h2 className="card__title card__title--spaced">{t('fontSize')}</h2>
-        <div className="row">
-          {sizes.map((option) => (
-            <Chip key={option} active={fontSize === option} onClick={() => setFontSize(option)}>
-              {sizeLabel[option]}
-            </Chip>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

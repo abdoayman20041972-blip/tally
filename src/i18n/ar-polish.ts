@@ -33,6 +33,9 @@ export const arPolish = {
   dashReading: 'بنجيب أرقام النهاردة…',
   dashProvisional: 'الأرقام مؤقتة — {count} عملية لسه ما اترفعتش',
 
+  settingsAppearance: 'المظهر وحجم الخط',
+  settingsAppearanceHint: 'الوضع فاتح أو داكن أو تلقائي زي إعداد الجهاز، وحجم الخط على الشاشة.',
+
   settingsDeviceData: 'بيانات الجهاز',
   settingsDeviceDataHint:
     'إعادة تحميل البيانات من السيرفر بعد تغيير المخطط. ما بيتمّش لو فيه عمليات لسه ما اترفعتش.',
