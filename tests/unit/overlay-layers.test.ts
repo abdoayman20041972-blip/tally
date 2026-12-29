@@ -49,6 +49,23 @@ describe('سلّم الطبقات', () => {
       expect(source).toMatch(/createPortal\(tree, document\.body\)/);
     }
   });
+
+  it('the update and schema notices occupy the content column, not the sidebar auto-placement slot', () => {
+    const app = read('src/App.tsx');
+    expect(app).toMatch(/<div className="shell__notices">[\s\S]*<UpdatePrompt \/>/);
+    expect(app).toMatch(/onAction=\{\(\) => void updateServiceWorker\(true\)\}/);
+    expect(base).toMatch(/grid-template-rows:\s*auto auto minmax\(0, 1fr\)/);
+    expect(base).toMatch(/\.shell__notices\s*\{\s*grid-column:\s*2;\s*grid-row:\s*2;/);
+    expect(base).toMatch(/\.shell__main\s*\{\s*grid-column:\s*2;\s*grid-row:\s*3;/);
+  });
+
+  it('the visual harness can render and exercise the update action in the shell', () => {
+    const harness = read('src/visual/harness.tsx');
+    expect(harness).toMatch(/params\.get\('update'\) === '1'/);
+    expect(harness).toMatch(/onAction=\{\(\) => setUpdateApplied\(true\)\}/);
+    expect(harness).toMatch(/data-testid="update-applied"/);
+    expect(harness).toMatch(/<div className="shell__notices">/);
+  });
 });
 
 describe('قايمة اسم المحل بدل «المزيد» في الشريط', () => {
