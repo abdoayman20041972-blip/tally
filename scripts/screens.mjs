@@ -9,6 +9,9 @@
 export const SCREENS = [
   { name: 'تسجيل الدخول', harness: 'login' },
   { name: 'الرئيسية', harness: 'home' },
+  // قايمة اسم المحل مفتوحة (29 ديسمبر): «المزيد» بقت قايمة من الهيدر.
+  { name: 'قايمة اسم المحل', harness: 'home', query: 'menu=1' },
+  { name: 'قايمة اسم المحل فوق شريط البيع', harness: 'sale', query: 'menu=1' },
   { name: 'الرئيسية (كاشير)', harness: 'home-cashier' },
   { name: 'عن النسخة', harness: 'about' },
   { name: 'البيع', harness: 'sale' },
@@ -36,6 +39,7 @@ export const SCREENS = [
   { name: 'المراجعة', harness: 'review' },
   { name: 'سجل الأخطاء', harness: 'client-errors' },
   { name: 'الإعدادات', harness: 'backup-card' },
+  { name: 'المظهر وحجم الخط', harness: 'appearance' },
   { name: 'المستخدمين والصلاحيات', harness: 'permissions' },
   { name: 'الأجهزة', harness: 'devices' },
   { name: 'النسخ الاحتياطي', harness: 'backup-card' },

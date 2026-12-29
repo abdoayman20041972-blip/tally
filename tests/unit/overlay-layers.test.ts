@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+
+/**
+ * سلّم الطبقات (29 ديسمبر): عيب شافه عبده في لقطة من الموبايل — قايمة/ورقة
+ * «المزيد» على شاشة البيع كانت شريط الفاتورة الثابت («الفاتورة (0) ج.م»)
+ * بيتصبغ فوقها، وشريط التنقل بيبان من وراها.
+ *
+ * السبب: الورقة كانت z-index 40 زي `.sale__bar` بالظبط، وبتترسم جوه العنصر
+ * اللي فتحها، فطبقتها كانت محبوسة جوه طبقة الأب (شريط التنقل 30). الحل:
+ * الورقة والحوار بيتعرضوا بـportal على body، وطبقتهم 70 فوق كل الشرائط.
+ *
+ * الاختبار ده بيحرس الرقمين والـportal مع بعض — لو حد رجّع أي واحد فيهم،
+ * العيب بيرجع.
+ */
+const read = (path: string): string => fs.readFileSync(path, 'utf8');
+
+function zIndex(css: string, selector: string): number {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = new RegExp(`${escaped}\\s*\\{[^}]*?z-index:\\s*(\\d+)`, 's').exec(css);
+  if (!match?.[1]) throw new Error(`مفيش z-index لـ${selector}`);
+  return Number(match[1]);
+}
+
+const kit = read('src/styles/ui-kit.css');
+const states = read('src/styles/ui-kit-states.css');
+const base = read('src/styles/base.css');
+const saleEntry = read('src/styles/phase3-sale-entry.css');
+
+describe('سلّم الطبقات', () => {
+  it('الورقة والحوار فوق شريط التنقل وفوق شريط إجراءات الشاشة', () => {
+    const overlay = zIndex(kit, '.overlay');
+    expect(overlay).toBeGreaterThan(zIndex(states, '.navbar'));
+    expect(overlay).toBeGreaterThan(zIndex(saleEntry, '.sale__bar'));
+  });
+
+  it('التنبيهات فوق الورقة، وقايمة الهيدر فوق الشرائط وتحت الورقة', () => {
+    const overlay = zIndex(kit, '.overlay');
+    expect(zIndex(states, '.toast-host')).toBeGreaterThan(overlay);
+    const header = zIndex(base, '.shell__header');
+    expect(header).toBeGreaterThan(zIndex(states, '.navbar'));
+    expect(header).toBeGreaterThan(zIndex(saleEntry, '.sale__bar'));
+    expect(header).toBeLessThan(overlay);
+  });
+
+  it('الورقة والحوار بيترسموا portal على body مش جوه العنصر اللي فتحهم', () => {
+    for (const path of ['src/ui/Sheet.tsx', 'src/ui/Dialog.tsx']) {
+      const source = read(path);
+      expect(source).toMatch(/createPortal\(tree, document\.body\)/);
+    }
+  });
+});
+
+describe('قايمة اسم المحل بدل «المزيد» في الشريط', () => {
+  it('الشريط السفلي أربع مداخل ومفيش زرار «المزيد» جواه', () => {
+    const navBar = read('src/ui/NavBar.tsx');
+    expect(navBar).not.toContain('navbar__more');
+    expect(navBar).not.toContain('Sheet');
+    const navItems = read('src/app/nav-items.ts');
+    const primary = /NAV_PRIMARY: NavItemSpec\[\] = \[([\s\S]*?)\];/.exec(navItems)?.[1] ?? '';
+    const targets = [...primary.matchAll(/to: '([^']+)'/g)].map((match) => match[1]);
+    expect(targets).toEqual(['/', '/sale', '/invoices', '/customers']);
+  });
+
+  it('اسم المحل في الهيدر هو اللي بيفتح القايمة، بأقسامها الأربعة', () => {
+    const app = read('src/App.tsx');
+    expect(app).toMatch(/<MoreMenu\s+groups=\{groups\}/);
+    const menu = read('src/ui/MoreMenu.tsx');
+    expect(menu).toMatch(/aria-haspopup="true"/);
+    expect(menu).toMatch(/aria-expanded=\{open\}/);
+    expect(menu).toMatch(/navbar__group-title/);
+  });
+});
+
+describe('المظهر وحجم الخط في الإعدادات', () => {
+  it('الكارت في الإعدادات، ومش على الرئيسية', () => {
+    expect(read('src/features/settings/SettingsPage.tsx')).toMatch(/<AppearanceCard \/>/);
+    const home = read('src/features/home/HomePage.tsx');
+    expect(home).not.toMatch(/useUiPrefs/);
+    expect(home).not.toMatch(/Chip/);
+  });
+
+  it('نفس مصدر التفضيل المحفوظ (ui-prefs) — مفيش تخزين جديد', () => {
+    const card = read('src/features/settings/AppearanceCard.tsx');
+    expect(card).toMatch(/useUiPrefs/);
+    expect(card).toMatch(/setTheme/);
+    expect(card).toMatch(/setFontSize/);
+  });
+});

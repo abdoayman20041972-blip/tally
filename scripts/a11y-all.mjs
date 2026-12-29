@@ -37,7 +37,10 @@ for (const theme of ['light', 'dark']) {
         locale: 'ar-EG',
       });
       const page = await context.newPage();
-      await page.goto(`${BASE}?screen=${screen.harness}&theme=${theme}`, { waitUntil: 'load' });
+      await page.goto(
+        `${BASE}?screen=${screen.harness}&theme=${theme}${screen.query ? `&${screen.query}` : ''}`,
+        { waitUntil: 'load' },
+      );
       await page.waitForTimeout(400);
       const textLength = await page.evaluate(
         () => (document.querySelector('main')?.innerText ?? '').trim().length,

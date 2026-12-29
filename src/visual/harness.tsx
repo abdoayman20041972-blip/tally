@@ -11,7 +11,8 @@
 import { useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { NavBar } from '../ui/NavBar';
-import { SyncPill } from '../ui/SyncPill';
+import { MoreMenu } from '../ui/MoreMenu';
+import { SyncPill, type SyncState } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
 import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
@@ -38,6 +39,7 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { HomePage } from '../features/home/HomePage';
 import { AboutBuildPage } from '../features/home/AboutBuildPage';
 import { demoHomeCashierStats, demoHomeOwnerStats } from './harness-home';
+import { AppearanceCard } from '../features/settings/AppearanceCard';
 import { WasteDemo } from './harness-waste';
 import { PermissionsDemo } from './harness-permissions';
 import { DeviceSetupDemo } from './harness-device';
@@ -70,6 +72,7 @@ type Screen =
   | 'home'
   | 'home-cashier'
   | 'about'
+  | 'appearance'
   | 'waste'
   | 'permissions'
   | 'devices';
@@ -117,6 +120,7 @@ export function Harness() {
     requested === 'home' ||
     requested === 'home-cashier' ||
     requested === 'about' ||
+    requested === 'appearance' ||
     requested === 'waste' ||
     requested === 'permissions' ||
     requested === 'devices'
@@ -129,8 +133,20 @@ export function Harness() {
   // مش الشاشات الساكنة بس (الحوارات هي مكان أغلب مشاكل التركيز و aria).
   const openVoid = params.get('sheet') === 'void';
   // `sheet=more` بيفتح ورقة «المزيد» عشان تتفحص وتتصور (تنقل 29 ديسمبر).
-  const openMore = params.get('sheet') === 'more';
+  // `menu=1` بيفتح قايمة اسم المحل عشان تتفحص وتتصور (29 ديسمبر).
+  const openMenu = params.get('menu') === '1';
   const online = useOnline();
+  // `sync=` بيحقن حالة نقطة المزامنة عشان تصوير الحالات التلاتة.
+  const syncParam = params.get('sync') ?? '';
+  const syncState: SyncState =
+    syncParam === 'syncing' ||
+    syncParam === 'offline' ||
+    syncParam === 'problem' ||
+    syncParam === 'review'
+      ? (syncParam as SyncState)
+      : online
+        ? 'online'
+        : 'offline';
 
   useEffect(() => {
     document.documentElement.dataset['theme'] = theme;
@@ -168,12 +184,17 @@ export function Harness() {
     >
       <div className="shell">
         <header className="shell__header">
-          <span className="shell__brand">
-            <img className="shell__logo" src="/icons/favicon.svg" alt="" width={32} height={32} />
-            <span>{t('appName')}</span>
-            <span className="shell__phase">{t('tagline')}</span>
-          </span>
-          <SyncPill state={online ? 'online' : 'offline'} pendingCount={online ? 0 : 3} />
+          <MoreMenu
+            groups={groups}
+            title={t('appName')}
+            subtitle={t('tagline')}
+            initialOpen={openMenu}
+          />
+          <SyncPill
+            state={syncState}
+            pendingCount={syncParam === 'pending' ? 3 : 0}
+            reviewCount={syncState === 'review' ? 2 : 0}
+          />
         </header>
 
         <main className="shell__main">
@@ -210,18 +231,17 @@ export function Harness() {
             <HomePage loadStats={demoHomeCashierStats} role="cashier" />
           ) : null}
           {screen === 'about' ? <AboutBuildPage /> : null}
+          {screen === 'appearance' ? (
+            <div className="page">
+              <AppearanceCard />
+            </div>
+          ) : null}
           {screen === 'waste' ? <WasteDemo /> : null}
           {screen === 'permissions' ? <PermissionsDemo /> : null}
           {screen === 'devices' ? <DeviceSetupDemo mode={params.get('mode') ?? ''} /> : null}
         </main>
 
-        <NavBar
-          items={nav}
-          groups={groups}
-          label={t('navMainLabel')}
-          moreLabel={t('navMore')}
-          initialMoreOpen={openMore}
-        />
+        <NavBar items={nav} groups={groups} label={t('navMainLabel')} />
         <ToastHost />
       </div>
     </MemoryRouter>
