@@ -65,6 +65,26 @@ export async function listCustomers(shopId: string, db?: CustomerReadDb): Promis
   }));
 }
 
+/**
+ * العملاء اللي ينفع يتحذفوا: مفيش عليهم أي فاتورة (بأي حالة) ولا أي قيد في
+ * الدفتر. الشاشة بتعرض زرار الحذف على دول بس، والسيرفر بيفحص نفس الشرط قبل
+ * الحذف (0092) — الحالتين لازم يتفقوا.
+ */
+export async function listDeletableCustomerIds(
+  shopId: string,
+  db?: CustomerReadDb,
+): Promise<string[]> {
+  const rows = await readDb(db).getAll<{ id: string }>(
+    `SELECT c.id
+       FROM customers c
+      WHERE c.shop_id = ?
+        AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.customer_id = c.id)
+        AND NOT EXISTS (SELECT 1 FROM customer_ledger l WHERE l.customer_id = c.id)`,
+    [shopId],
+  );
+  return rows.map((row) => row.id);
+}
+
 /** عميل لسه مستني الرفع: الإنشاء مالوش صف محلي، فالكارت بيتقرا من الطابور. */
 export interface PendingCustomer {
   opId: string;
@@ -167,6 +187,17 @@ export async function setCustomerActive(
     { customer_id: customerId, active },
     writeDeps(deps),
   );
+  return opId;
+}
+
+/**
+ * حذف عميل بلا حركة — مالك بس، والسيرفر بيرفض لو على العميل أي فاتورة أو قيد.
+ *
+ * «إيقاف» يفضل الطريق العادي لعميل عنده تاريخ؛ ده للحذف النهائي لصف اتعمل
+ * بالغلط (0092).
+ */
+export async function deleteCustomer(customerId: string, deps: CustomerDeps = {}): Promise<string> {
+  const { opId } = await submitOp('delete_customer', { customer_id: customerId }, writeDeps(deps));
   return opId;
 }
 

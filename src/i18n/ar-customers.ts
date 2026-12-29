@@ -94,6 +94,18 @@ export const arCustomers = {
   customersPreviewOwner: 'شاشة المالك',
   customersPreviewCashier: 'شاشة الكاشير',
 
+  // حذف عميل بلا حركة (0092): مالك بس، والتحذير بعد الزرار بيقول إنه نهائي.
+  customerDelete: 'حذف',
+  customerDeleteTitle: 'حذف العميل نهائيًا؟',
+  customerDeleteBody:
+    'هيتحذف العميل «{name}» من قاعدة المحل نهائيًا: مش هيفضل له صف ولا رصيد ولا أي أثر في القوايم، ومش هينفع ترجّعه. مفيش عليه فواتير ولا قيود، فمفيش تاريخ بيضيع. لو عايز تسيبه في السجل بس تمنع البيع عليه، استخدم «إيقاف» بدل الحذف.',
+  customerDeleteConfirm: 'أيوه، احذفه نهائي',
+  customerDeleteDone: 'العميل اتحذف نهائي',
+  customerDeletePendingHint: 'الحذف مستني الرفع — العميل بيختفي من السيرفر أول ما يوصل.',
+  customerDeleteLockedHint: 'عليه فواتير أو قيود — الحذف مش متاح، استخدم «إيقاف».',
+  rejectCustomerHasActivity:
+    'مش هينفع نحذف العميل: عليه فواتير أو قيود في الدفتر. استخدم «إيقاف» بدل الحذف.',
+
   customersPendingTitle: 'مستني الرفع',
   customersPendingHint: 'العميل بيتكتب على السيرفر أول ما النت يرجع، وبعدها بينزل بالصف بتاعه.',
 } as const;

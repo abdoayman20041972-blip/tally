@@ -47,6 +47,10 @@ export interface CustomersViewProps {
   onAdjust: (row: CustomerRow) => void;
   onHistory: (row: CustomerRow) => void;
   onForgive: ((row: CustomerRow) => void) | null;
+  /** حذف عميل بلا حركة (0092): مالك بس. */
+  canDelete: boolean;
+  deletableIds: string[];
+  onDelete: (row: CustomerRow) => void;
 }
 
 export function CustomersView(props: CustomersViewProps) {
@@ -120,6 +124,9 @@ export function CustomersView(props: CustomersViewProps) {
             onAdjust={props.onAdjust}
             onHistory={props.onHistory}
             onForgive={props.onForgive}
+            canDelete={props.canDelete}
+            deletableIds={props.deletableIds}
+            onDelete={props.onDelete}
           />
         </section>
       ) : null}

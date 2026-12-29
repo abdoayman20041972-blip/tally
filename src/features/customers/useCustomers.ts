@@ -8,6 +8,7 @@ import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { currentShopId } from '../../data/repos/op-log';
 import {
   listCustomers,
+  listDeletableCustomerIds,
   listLockedCustomerIds,
   listPendingCustomerCreates,
   type PendingCustomer,
@@ -35,6 +36,8 @@ export interface CustomersData {
   openingCancelTargets: OpeningCancelTarget[];
   /** عليهم إلغاء سابق لسه ما نزلش على الجهاز (في الطابور أو الحذف ما وصلش). */
   openingCancelPendingIds: string[];
+  /** عملاء بلا أي فاتورة ولا قيد — دول بس اللي ينفع يتحذفوا (0092). */
+  deletableIds: string[];
   shopId: string | null;
 }
 
@@ -47,6 +50,7 @@ const EMPTY: CustomersData = {
   openingPendingIds: [],
   openingCancelTargets: [],
   openingCancelPendingIds: [],
+  deletableIds: [],
   shopId: null,
 };
 
@@ -70,6 +74,7 @@ export function useCustomers() {
         openingPendingIds,
         openingCancelTargets,
         openingCancelPendingIds,
+        deletableIds,
       ] = await Promise.all([
         listCustomers(shopId),
         listPendingCustomerCreates(),
@@ -78,6 +83,7 @@ export function useCustomers() {
         listPendingOpeningBalanceIds(),
         listCancellableOpeningBalances(shopId),
         listBlockedOpeningCancelCustomerIds(),
+        listDeletableCustomerIds(shopId),
       ]);
       setData({
         status: 'ready',
@@ -88,6 +94,7 @@ export function useCustomers() {
         openingPendingIds,
         openingCancelTargets,
         openingCancelPendingIds,
+        deletableIds,
         shopId,
       });
     } catch {

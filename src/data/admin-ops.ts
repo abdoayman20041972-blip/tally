@@ -237,6 +237,9 @@ export const REJECTION_KEYS: Record<string, string> = {
   amount_exceeds_balance: 'rejectAmountExceedsBalance',
   superseded: 'rejectSuperseded',
   not_stale: 'rejectNotStale',
+  // حذف عميل بلا حركة (0092): مالك بس، ومرفوض لو على العميل أي حركة.
+  // (`customer_not_found` موجود قبل كده في عقد المرحلة 3، فبنعيد استخدامه.)
+  customer_has_activity: 'rejectCustomerHasActivity',
   // المرحلة 6 (0070): الجرد والإقرار.
   stock_count_conflict: 'rejectStockCountConflict',
   digest_mismatch: 'rejectDigestMismatch',

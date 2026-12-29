@@ -24,6 +24,7 @@ async function restoreRow(
   target: OpTarget,
   row: Record<string, unknown>,
   touched: string[] | null,
+  reinsert: boolean,
 ): Promise<void> {
   if (!safeTable(target.table)) return;
   // الأعمدة اللي العملية كتبتها بس. الباقي ممكن يكون اتغيّر على جهاز تاني بعد
@@ -43,6 +44,21 @@ async function restoreRow(
     ...values,
     target.id,
   ]);
+  // النوع ده بيمسح الصف محليًا؟ يبقى الـUPDATE ممكن يكون مشي في الفراغ، ولو
+  // الصف مش موجود بنرجّعه بإدخال من اللقطة (حذف عميل اترفض، 0092).
+  if (!reinsert) return;
+  const alive = await tx.getOptional<{ id: string }>(
+    `SELECT id FROM ${target.table} WHERE id = ?`,
+    [target.id],
+  );
+  if (alive) return;
+  const insertColumns = Object.keys(row).filter(safeColumn);
+  if (insertColumns.length === 0) return;
+  const placeholders = insertColumns.map(() => '?').join(', ');
+  await tx.execute(
+    `INSERT INTO ${target.table} (id, ${insertColumns.join(', ')}) VALUES (?, ${placeholders})`,
+    [target.id, ...values],
+  );
 }
 
 /** بيشيل صف أنشأته العملية نفسها (مفيش لقطة قبله). */
@@ -146,6 +162,7 @@ export async function reconcileOp(
 ): Promise<number> {
   const spec = opSpec(op.kind);
   const touched = spec?.touched?.(op.payload) ?? null;
+  const reinsert = spec?.reinsertOnRestore === true;
   let restored = 0;
 
   // 0) لقطة أسطر السيرفر (رفض `lines_diverged`): الأسطر المحلية بتتستبدل بيها.
@@ -183,7 +200,7 @@ export async function reconcileOp(
         if (target.table === 'sales') continue;
         if (!(target.table in op.before)) continue;
         const snapshot = op.before[target.table]?.find((row) => row.id === target.id);
-        if (snapshot) await restoreRow(tx, target, snapshot, touched);
+        if (snapshot) await restoreRow(tx, target, snapshot, touched, reinsert);
         else await dropRow(tx, target);
       }
     }
@@ -196,7 +213,7 @@ export async function reconcileOp(
     if (!(target.table in op.before)) continue;
     const snapshot = op.before[target.table]?.find((row) => row.id === target.id) ?? null;
     if (snapshot) {
-      await restoreRow(tx, target, snapshot, touched);
+      await restoreRow(tx, target, snapshot, touched, reinsert);
       restored += 1;
       continue;
     }

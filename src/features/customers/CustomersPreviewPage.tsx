@@ -95,6 +95,9 @@ export function CustomersPreviewPage() {
         onAdd={() => undefined}
         onHistory={() => undefined}
         onForgive={null}
+        canDelete={owner}
+        deletableIds={owner ? ['c2', 'c4'] : []}
+        onDelete={() => undefined}
         onRetry={() => undefined}
         onEdit={() => undefined}
         onToggle={() => undefined}

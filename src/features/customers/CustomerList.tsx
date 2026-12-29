@@ -43,6 +43,11 @@ export interface CustomerListProps {
   onHistory: (row: CustomerRow) => void;
   /** مسامحة دين (المرحلة 4، بند 11): مالك بس. */
   onForgive: ((row: CustomerRow) => void) | null;
+  /** حذف عميل بلا حركة (0092): مالك بس، وبيظهر على اللي مالوش فواتير ولا قيود. */
+  canDelete: boolean;
+  /** العملاء اللي ينفع يتحذفوا — من نفس شرط السيرفر. */
+  deletableIds: string[];
+  onDelete: (row: CustomerRow) => void;
   openingDoneIds: string[];
   /** عليهم قيد افتتاحي لسه في الطابور. */
   openingPendingIds: string[];
@@ -71,6 +76,9 @@ export function CustomerList({
   onAdjust,
   onHistory,
   onForgive,
+  canDelete,
+  deletableIds,
+  onDelete,
   openingDoneIds,
   openingPendingIds,
   openingCancelIds,
@@ -180,6 +188,16 @@ export function CustomerList({
               <Button variant="ghost" onClick={() => onHistory(row)}>
                 {t('customerHistoryTitle')}
               </Button>
+              {/* الحذف على اللي مالوش أي حركة بس؛ صاحب الفواتير بياخد «إيقاف». */}
+              {canDelete && !locked && deletableIds.includes(row.id) ? (
+                <Button
+                  variant="danger"
+                  loading={busyId === `delete-${row.id}`}
+                  onClick={() => onDelete(row)}
+                >
+                  {t('customerDelete')}
+                </Button>
+              ) : null}
               {onForgive && row.balance > 0 ? (
                 <Button variant="ghost" onClick={() => onForgive(row)}>
                   {t('forgiveTitle')}
