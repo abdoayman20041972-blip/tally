@@ -81,7 +81,7 @@ describe('التنقل والتنبيهات', () => {
         null,
         createElement(NavBar, {
           items: [{ to: '/', label: 'الرئيسية' }],
-          more: [{ to: '/logs', label: 'سجل الأخطاء' }],
+          groups: [{ title: 'إدارة', items: [{ to: '/logs', label: 'سجل الأخطاء' }] }],
           label: 'التنقل',
           moreLabel: 'المزيد',
         }),

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { NAV_MORE } from '../../src/app/nav-items';
 
 /**
- * حراسة أسطح التطوير بعد تلميع ٢٩ ديسمبر:
+ * حراسة أسطح التطوير بعد تلميع 29 ديسمبر:
  *
  * «تجربة المزامنة» كانت تاب في التنقل ووصل من الإعدادات وشارة المزامنة. الشاشة
  * بقيت مسار تطوير بس (بيتشال من بناء الإنتاج)، والمسح القسري/إعادة التحميل
@@ -11,6 +11,7 @@ import { NAV_MORE } from '../../src/app/nav-items';
  * الأجهزة (مالك بس).
  */
 const routes = fs.readFileSync('src/routes.tsx', 'utf8');
+const extra = fs.readFileSync('src/app/extra-routes.tsx', 'utf8');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
 const settings = fs.readFileSync('src/features/settings/SettingsPage.tsx', 'utf8');
 const nav = fs.readFileSync('src/app/nav-items.ts', 'utf8');
@@ -18,11 +19,12 @@ const clientErrors = fs.readFileSync('src/features/logs/ClientErrorsScreen.tsx',
 
 describe('«تجربة المزامنة»: مسار تطوير بس', () => {
   it('المسار متحوّط في فرع DEV ومحمي بالمالك', () => {
-    expect(routes).toMatch(/const DevPocPage = import\.meta\.env\.DEV/);
-    expect(routes).toMatch(
+    expect(routes).toMatch(/\{extraRoutes\(\)\}/);
+    expect(extra).toMatch(/const DevPocPage = import\.meta\.env\.DEV/);
+    expect(extra).toMatch(
       /path="\/poc"[\s\S]*?<RequireSession>[\s\S]*?<RequireOwner>[\s\S]*?<DevPocPage \/>[\s\S]*?<\/RequireOwner>[\s\S]*?<\/RequireSession>/,
     );
-    expect(routes).toMatch(/import \{ RequireOwner \} from '\.\/features\/auth\/RequireOwner';/);
+    expect(extra).toMatch(/import \{ RequireOwner \} from '\.\.\/features\/auth\/RequireOwner';/);
   });
 
   it('ما بقاش في التنقل ولا في الإعدادات ولا في شارة المزامنة', () => {
@@ -44,7 +46,7 @@ describe('«سجل الأخطاء»: اتضم لأخطاء الأجهزة', () =
   });
 
   it('المسار للمالك بس', () => {
-    expect(routes).toMatch(
+    expect(extra).toMatch(
       /path="\/logs"[\s\S]*?<RequireSession>[\s\S]*?<RequireOwner>[\s\S]*?<LogsPage \/>[\s\S]*?<\/RequireOwner>[\s\S]*?<\/RequireSession>/,
     );
   });

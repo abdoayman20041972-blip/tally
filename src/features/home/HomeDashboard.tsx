@@ -1,5 +1,5 @@
 /**
- * لوحة الرئيسية (٢٩ ديسمبر): أرقام المحل النهاردة + إجراءات سريعة، بدل صفحة
+ * لوحة الرئيسية (29 ديسمبر): أرقام المحل النهاردة + إجراءات سريعة، بدل صفحة
  * حالة البناء اللي كانت بتعدّد المراحل. الشكل هنا بس — الأرقام جاية من
  * `home-data`، والاختيار بين لوحة المالك ولوحة الكاشير من الدور.
  */
@@ -18,7 +18,7 @@ export interface HomeDashboardProps {
 interface Tile {
   label: string;
   value: ReactNode;
-  hint?: string;
+  hint?: string | undefined;
   to?: string;
 }
 
@@ -64,7 +64,12 @@ function cashierTiles(stats: HomeStats): Tile[] {
       to: '/invoices',
     },
     { label: t('dashCash'), value: money(stats.cashTotal), to: '/day' },
-    { label: t('dashSalesToday'), value: money(stats.salesTotal), hint: t('dashSalesCount', { count: stats.salesCount }), to: '/day' },
+    {
+      label: t('dashSalesToday'),
+      value: money(stats.salesTotal),
+      hint: t('dashSalesCount', { count: stats.salesCount }),
+      to: '/day',
+    },
   ];
 }
 
@@ -106,7 +111,9 @@ export function HomeDashboard({ role, stats }: HomeDashboardProps) {
           ) : null}
         </header>
         {stats.pendingUploads > 0 ? (
-          <p className="dash__provisional">{t('dashProvisional', { count: stats.pendingUploads })}</p>
+          <p className="dash__provisional">
+            {t('dashProvisional', { count: stats.pendingUploads })}
+          </p>
         ) : null}
         <div className="dash__grid">
           {tiles.map((tile) => {

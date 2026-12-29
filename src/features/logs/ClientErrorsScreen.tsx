@@ -54,7 +54,7 @@ export function ClientErrorsScreen({
           <Button variant="secondary" onClick={onRefresh} disabled={busy}>
             {t('ceRefresh')}
           </Button>
-          {/* سجل الأخطاء المحلي اتضم هنا (٢٩ ديسمبر): كان مدخل تنقل لكل دور. */}
+          {/* سجل الأخطاء المحلي اتضم هنا (29 ديسمبر): كان مدخل تنقل لكل دور. */}
           <Link className="btn btn--ghost btn--md" to="/logs">
             <span>{t('ceLocalLog')}</span>
           </Link>

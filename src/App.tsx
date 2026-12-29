@@ -56,8 +56,8 @@ function Shell() {
   };
   const primary = visibleNav(NAV_PRIMARY, navInput);
   const groups = visibleNavGroups(NAV_GROUPS, navInput);
-  // الشريط ما بيترسمش قبل ما الدور والصلاحيات تحسم: قبل كده كان بيرسم ٦ مداخل
-  // وبعدها ٩ في نفس الفتحة (وميض في كل تحميل).
+  // الشريط ما بيترسمش قبل ما الدور والصلاحيات تحسم: قبل كده كان بيرسم 6 مداخل
+  // وبعدها 9 في نفس الفتحة (وميض في كل تحميل).
   const navReady = session !== 'checking' && (!signedIn || permissions.status !== 'loading');
 
   // قرار المالك على عملية كانت `review` بيرجع مع المزامنة: اللي بيقفل عملية

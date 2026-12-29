@@ -68,7 +68,7 @@ describe('مداخل التنقل', () => {
     expect(none).toEqual([]);
   });
 
-  it('الشريط السفلي ٤ مداخل بس — الباقي في «المزيد» (٢٩ ديسمبر)', () => {
+  it('الشريط السفلي 4 مداخل بس — الباقي في «المزيد» (29 ديسمبر)', () => {
     expect(NAV_PRIMARY.map((item) => item.to)).toEqual(['/', '/sale', '/invoices', '/customers']);
     expect(NAV_MORE.length).toBeGreaterThan(10);
   });

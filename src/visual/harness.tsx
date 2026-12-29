@@ -128,7 +128,7 @@ export function Harness() {
   // `sheet=void` بيفتح ورقة سبب الإلغاء عشان فحص الوصول يشمل الحوارات كمان،
   // مش الشاشات الساكنة بس (الحوارات هي مكان أغلب مشاكل التركيز و aria).
   const openVoid = params.get('sheet') === 'void';
-  // `sheet=more` بيفتح ورقة «المزيد» عشان تتفحص وتتصور (تنقل ٢٩ ديسمبر).
+  // `sheet=more` بيفتح ورقة «المزيد» عشان تتفحص وتتصور (تنقل 29 ديسمبر).
   const openMore = params.get('sheet') === 'more';
   const online = useOnline();
 

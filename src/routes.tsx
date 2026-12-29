@@ -1,8 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { HomePage } from './features/home/HomePage';
-import { AboutBuildPage } from './features/home/AboutBuildPage';
-import { LogsPage } from './features/logs/LogsPage';
 import { ClientErrorsPage } from './features/logs/ClientErrorsPage';
 import { NotFoundPage } from './features/home/NotFoundPage';
 import { LoginPage } from './features/auth/LoginPage';
@@ -27,6 +25,7 @@ import { WastePage } from './features/waste/WastePage';
 import { EditSalePage } from './features/sale/EditSalePage';
 import { AuditFlagsPage } from './features/audit/AuditFlagsPage';
 import { reportRoutes } from './app/report-routes';
+import { extraRoutes } from './app/extra-routes';
 
 /**
  * معارض التطوير (`/ui` و`/customers-preview`): مسارات للمطورين بس.
@@ -35,11 +34,6 @@ import { reportRoutes } from './app/report-routes';
  * المعارض ما بتدخلش `dist` خالص (تحميل ديناميكي جوّه فرع ميت). في التطوير
  * بتفضل شغالة زي ما هي. `scripts/check-dist.mjs` بيتأكد من ده بعد البناء.
  */
-const DevPocPage = import.meta.env.DEV
-  ? lazy(() =>
-      import('./features/poc/PocPage').then((mod) => ({ default: mod.PocPage })),
-    )
-  : null;
 const DevUiGallery = import.meta.env.DEV
   ? lazy(() =>
       import('./features/ui-gallery/UiGalleryPage').then((mod) => ({ default: mod.UiGalleryPage })),
@@ -63,33 +57,6 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <HomePage />
-          </RequireSession>
-        }
-      />
-      {/* تجربة المزامنة: مسار تطوير بس (٢٩ ديسمبر). الشاشة اتشالت من التنقل ومن
-          الإعدادات، والمسح القسري/إعادة التحميل بقوا في كارت الإعدادات للمالك
-          وبوابة المخطط. الفرع الميت ده بيتشال من بناء الإنتاج. */}
-      {DevPocPage ? (
-        <Route
-          path="/poc"
-          element={
-            <RequireSession>
-              <RequireOwner>
-                <Suspense fallback={null}>
-                  <DevPocPage />
-                </Suspense>
-              </RequireOwner>
-            </RequireSession>
-          }
-        />
-      ) : null}
-      <Route
-        path="/about"
-        element={
-          <RequireSession>
-            <RequireOwner>
-              <AboutBuildPage />
-            </RequireOwner>
           </RequireSession>
         }
       />
@@ -124,17 +91,6 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <PermissionsPage />
-          </RequireSession>
-        }
-      />
-      {/* سجل الأخطاء المحلي: اتشال من التنقل واتضم لأخطاء الأجهزة — المالك بس. */}
-      <Route
-        path="/logs"
-        element={
-          <RequireSession>
-            <RequireOwner>
-              <LogsPage />
-            </RequireOwner>
           </RequireSession>
         }
       />
@@ -300,6 +256,7 @@ export function AppRoutes() {
         />
       ) : null}
       {reportRoutes()}
+      {extraRoutes()}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
