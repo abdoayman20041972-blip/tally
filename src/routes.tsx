@@ -26,7 +26,7 @@ import { ExpensesPage } from './features/expenses/ExpensesPage';
 import { WastePage } from './features/waste/WastePage';
 import { EditSalePage } from './features/sale/EditSalePage';
 import { AuditFlagsPage } from './features/audit/AuditFlagsPage';
-import { ReportRoutes } from './app/report-routes';
+import { reportRoutes } from './app/report-routes';
 
 /**
  * معارض التطوير (`/ui` و`/customers-preview`): مسارات للمطورين بس.
@@ -277,7 +277,7 @@ export function AppRoutes() {
           }
         />
       ) : null}
-      <ReportRoutes />
+      {reportRoutes()}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

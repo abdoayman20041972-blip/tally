@@ -10,7 +10,7 @@ import { StatementPage } from '../features/reports/StatementPage';
  * تحت حد الـ300 سطر (`tests/unit/rules.test.ts`)، والحارس جوه كل صفحة
  * (`ScreenGate`): الجرد والتقارير للمالك، وكشف الحساب لأي عضو نشط.
  */
-export function ReportRoutes() {
+export function reportRoutes() {
   return (
     <>
       <Route
