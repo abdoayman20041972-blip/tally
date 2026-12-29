@@ -89,7 +89,7 @@ export const arCustomers = {
   openingCancelQueued: 'الإلغاء اتسجل وهيوصل السيرفر مع الرفع — استنى لحد ما يترفع.',
   openingCancelPendingHint: 'الإلغاء مستني الرفع — استنى لحد ما يترفع.',
   openingCancelLockedHint:
-    'مش بيتشال: على العميل قيود تانية في الدفتر. التصحيح بقى قيد في المرحلة 3.',
+    'مش بيتشال: على العميل قيود تانية في الدفتر. التصحيح بقى بقيود تعديل من شاشة العميل.',
 
   customersPreviewOwner: 'شاشة المالك',
   customersPreviewCashier: 'شاشة الكاشير',

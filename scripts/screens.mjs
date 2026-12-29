@@ -9,6 +9,8 @@
 export const SCREENS = [
   { name: 'تسجيل الدخول', harness: 'login' },
   { name: 'الرئيسية', harness: 'home' },
+  { name: 'الرئيسية (كاشير)', harness: 'home-cashier' },
+  { name: 'عن النسخة', harness: 'about' },
   { name: 'البيع', harness: 'sale' },
   // «اختيار الصنف» و«السلة والدفع» حالات جوه شاشة البيع نفسها (نص الخطة:
   // «بطاقة الإدخال» و«إتمام البيع» مش شاشات) — بيتصوّروا من نفس المعرض.

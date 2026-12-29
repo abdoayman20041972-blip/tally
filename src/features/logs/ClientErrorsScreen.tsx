@@ -4,6 +4,7 @@
  * البصري بيرسم نفس المكوّن ده ببيانات وهمية.
  */
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { Loading } from '../../ui/Loading';
@@ -40,6 +41,7 @@ export function ClientErrorsScreen({
       <section className="card">
         <h1 className="card__title">{t('ceTitle')}</h1>
         <p className="muted">{t('ceIntro')}</p>
+        <p className="muted">{t('ceLocalLogHint')}</p>
         {state.kind === 'ok' ? (
           <p className="muted">
             {t('ceCounts', {
@@ -52,6 +54,10 @@ export function ClientErrorsScreen({
           <Button variant="secondary" onClick={onRefresh} disabled={busy}>
             {t('ceRefresh')}
           </Button>
+          {/* سجل الأخطاء المحلي اتضم هنا (٢٩ ديسمبر): كان مدخل تنقل لكل دور. */}
+          <Link className="btn btn--ghost btn--md" to="/logs">
+            <span>{t('ceLocalLog')}</span>
+          </Link>
           {state.kind === 'ok' ? (
             <>
               <Button onClick={onMarkRead} loading={busy}>

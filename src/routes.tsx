@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { HomePage } from './features/home/HomePage';
-import { PocPage } from './features/poc/PocPage';
+import { AboutBuildPage } from './features/home/AboutBuildPage';
 import { LogsPage } from './features/logs/LogsPage';
 import { ClientErrorsPage } from './features/logs/ClientErrorsPage';
 import { NotFoundPage } from './features/home/NotFoundPage';
@@ -35,6 +35,11 @@ import { reportRoutes } from './app/report-routes';
  * المعارض ما بتدخلش `dist` خالص (تحميل ديناميكي جوّه فرع ميت). في التطوير
  * بتفضل شغالة زي ما هي. `scripts/check-dist.mjs` بيتأكد من ده بعد البناء.
  */
+const DevPocPage = import.meta.env.DEV
+  ? lazy(() =>
+      import('./features/poc/PocPage').then((mod) => ({ default: mod.PocPage })),
+    )
+  : null;
 const DevUiGallery = import.meta.env.DEV
   ? lazy(() =>
       import('./features/ui-gallery/UiGalleryPage').then((mod) => ({ default: mod.UiGalleryPage })),
@@ -61,15 +66,29 @@ export function AppRoutes() {
           </RequireSession>
         }
       />
-      {/* تجربة المزامنة: للمالك بس (24 ديسمبر). كانت مفتوحة لكل دور أثناء
-          قبول المرحلة 1، والدَين في DEBT.md اتقفل قبل الإنتاج: المسح القسري
-          وإعادة تحميل الجهاز والدخول بحساب تاني ما يوصلوش لكاشير. */}
+      {/* تجربة المزامنة: مسار تطوير بس (٢٩ ديسمبر). الشاشة اتشالت من التنقل ومن
+          الإعدادات، والمسح القسري/إعادة التحميل بقوا في كارت الإعدادات للمالك
+          وبوابة المخطط. الفرع الميت ده بيتشال من بناء الإنتاج. */}
+      {DevPocPage ? (
+        <Route
+          path="/poc"
+          element={
+            <RequireSession>
+              <RequireOwner>
+                <Suspense fallback={null}>
+                  <DevPocPage />
+                </Suspense>
+              </RequireOwner>
+            </RequireSession>
+          }
+        />
+      ) : null}
       <Route
-        path="/poc"
+        path="/about"
         element={
           <RequireSession>
             <RequireOwner>
-              <PocPage />
+              <AboutBuildPage />
             </RequireOwner>
           </RequireSession>
         }
@@ -108,11 +127,14 @@ export function AppRoutes() {
           </RequireSession>
         }
       />
+      {/* سجل الأخطاء المحلي: اتشال من التنقل واتضم لأخطاء الأجهزة — المالك بس. */}
       <Route
         path="/logs"
         element={
           <RequireSession>
-            <LogsPage />
+            <RequireOwner>
+              <LogsPage />
+            </RequireOwner>
           </RequireSession>
         }
       />

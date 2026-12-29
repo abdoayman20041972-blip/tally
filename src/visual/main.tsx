@@ -15,6 +15,7 @@ import '../styles/phase3-sale-entry.css';
 import '../styles/phase3-sale-extra.css';
 import '../styles/phase3-ops-detail.css';
 import '../styles/phase3-invoices.css';
+import '../styles/home-dashboard.css';
 
 const container = document.getElementById('visual-root');
 if (!container) throw new Error('visual-root missing');

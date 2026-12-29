@@ -112,7 +112,7 @@ export const arPhase3 = {
   receiptNote: 'الملاحظة',
   receiptNew: 'بيع جديد',
   receiptEdit: 'تعديل الفاتورة',
-  receiptEditLater: 'تعديل الفاتورة المحفوظة في المرحلة 4.',
+  receiptEditLater: 'تعديل الفاتورة المحفوظة من تفاصيل الفاتورة.',
 
   invoicesTitle: 'الفواتير',
   invoicesIntro: 'كل فاتورة برقمها وتاريخها. اضغط على أي فاتورة تشوف تفاصيلها.',
