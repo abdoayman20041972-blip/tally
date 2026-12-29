@@ -43,6 +43,21 @@ async function restoreRow(
     ...values,
     target.id,
   ]);
+  // الصف مش موجود بعد الـUPDATE؟ يبقى العملية دي حذفته محليًا (حذف عميل، 0092)
+  // والسيرفر رفضها: بنرجّعه بإدخال من اللقطة. UPDATE لوحده كان بيضرب في الفراغ
+  // والعميل كان هيفضل غايب عن الشاشة والسيرفر لسه شايفه.
+  const alive = await tx.getOptional<{ id: string }>(
+    `SELECT id FROM ${target.table} WHERE id = ?`,
+    [target.id],
+  );
+  if (alive) return;
+  const insertColumns = Object.keys(row).filter(safeColumn);
+  if (insertColumns.length === 0) return;
+  const placeholders = insertColumns.map(() => '?').join(', ');
+  await tx.execute(
+    `INSERT INTO ${target.table} (id, ${insertColumns.join(', ')}) VALUES (?, ${placeholders})`,
+    [target.id, ...values],
+  );
 }
 
 /** بيشيل صف أنشأته العملية نفسها (مفيش لقطة قبله). */

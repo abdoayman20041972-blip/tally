@@ -195,6 +195,9 @@ export function CustomersDemo() {
       onAdjust={noop}
       onHistory={noop}
       onForgive={noop}
+      canDelete
+      deletableIds={['c2', 'c4']}
+      onDelete={noop}
     />
   );
 }

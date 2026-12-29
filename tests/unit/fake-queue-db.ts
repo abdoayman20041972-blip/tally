@@ -234,6 +234,18 @@ export function fakeDb(store: FakeStore): QueueDb & { store: FakeStore } {
       throw new Error(`unhandled execute: ${sql}`);
     },
     async getAll<T>(sql: string, params: unknown[]): Promise<T[]> {
+      // عملاء بلا أي حركة (0092): EXISTS على sales وcustomer_ledger — الفيك
+      // بيقيّم الشرط من المتجر بدل ما يفسّر SQL.
+      if (/FROM customers c/i.test(sql) && /NOT EXISTS/i.test(sql)) {
+        const shopId = params[0];
+        const busy = new Set([
+          ...(store.sales ?? []).map((row) => row.customer_id),
+          ...(store.customer_ledger ?? []).map((row) => row.customer_id),
+        ]);
+        return (store.customers ?? [])
+          .filter((row) => row.shop_id === shopId && !busy.has(row.id))
+          .map((row) => ({ id: row.id })) as T[];
+      }
       // حارس الترتيب وقرارات المراجعة (المرحلة 3): نفس الجدول بحالات مختلفة.
       if (/FROM pending_ops WHERE status IN \('queued', 'review', 'blocked'\)/i.test(sql)) {
         return rows(QUEUE)

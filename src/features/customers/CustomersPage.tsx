@@ -20,7 +20,7 @@ import {
 } from '../../domain/customers';
 import { formatMoney } from '../../domain/money';
 import { balanceSideText } from './customer-text';
-import { setCreditLimit, setCustomerActive } from '../../data/repos/customers';
+import { deleteCustomer, setCreditLimit, setCustomerActive } from '../../data/repos/customers';
 import { cancelOpeningBalance, recordOpeningBalance } from '../../data/repos/customer-opening';
 import { CustomersView } from './CustomersView';
 import { CollectSheet } from './CollectSheet';
@@ -30,6 +30,7 @@ import { CustomerHistorySheets } from './CustomerHistorySheets';
 import { CustomerForm, type CustomerFormValues } from './CustomerForm';
 import { saveCustomerForm } from './save-customer-form';
 import { CreditLimitSheet } from './CreditLimitSheet';
+import { DeleteCustomerDialog } from './DeleteCustomerDialog';
 import { OpeningBalanceSheet, type OpeningBalanceValues } from './OpeningBalanceSheet';
 import { useCustomers } from './useCustomers';
 
@@ -42,6 +43,8 @@ export function CustomersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerRow | null>(null);
   const [stopping, setStopping] = useState<CustomerRow | null>(null);
+  // حذف عميل بلا حركة (0092): الزرار بيفتح تحذير، والتأكيد هو اللي بيبعت.
+  const [deleting, setDeleting] = useState<CustomerRow | null>(null);
   // المرحلة 4: كشف العميل (بند 8) ومسامحة الدين (بند 11).
   const [historyRow, setHistoryRow] = useState<CustomerRow | null>(null);
   const [forgiveRow, setForgiveRow] = useState<CustomerRow | null>(null);
@@ -110,6 +113,9 @@ export function CustomersPage() {
         }}
         onHistory={(row) => setHistoryRow(row)}
         onForgive={isOwner ? (row) => setForgiveRow(row) : null}
+        canDelete={isOwner}
+        deletableIds={data.deletableIds}
+        onDelete={(row) => setDeleting(row)}
       />
 
       {/* المرحلة 3: السداد وإلغاء التحصيل، وتصحيح الرصيد الافتتاحي. */}
@@ -179,6 +185,18 @@ export function CustomersPage() {
           {stopping?.active === false ? t('customerResumeBody') : t('customerStopBody')}
         </p>
       </Dialog>
+
+      <DeleteCustomerDialog
+        name={deleting?.name ?? null}
+        busy={busyId === `delete-${deleting?.id ?? ''}`}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          const row = deleting;
+          setDeleting(null);
+          if (!row) return;
+          void run(`delete-${row.id}`, () => deleteCustomer(row.id), t('customerDeleteDone'));
+        }}
+      />
 
       <CreditLimitSheet
         open={limitRow !== null}

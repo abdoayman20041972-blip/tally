@@ -22,6 +22,7 @@ const CONTRACT_FILES = [
   '0060_phase5_validate_expenses_operation.sql',
   '0076_phase4_edit_contract.sql',
   '0070_phase6_reports.sql',
+  '0092_customer_delete.sql',
 ];
 const sql = CONTRACT_FILES.map((file) =>
   fs.readFileSync(path.resolve('supabase/migrations', file), 'utf8'),
@@ -75,6 +76,8 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
     note: 'رصيد افتتاحي',
   },
   cancel_opening_balance: { customer_id: 'c1', ledger_id: 'l1' },
+  // حذف عميل بلا حركة (0092).
+  delete_customer: { customer_id: 'c1' },
   // المرحلة 4 (0076).
   void_collection: { entryId: 'l1', deviceCode: 'A1', reason: null, dependsOn: [] },
   edit_sale: {
@@ -330,6 +333,7 @@ const i18nSource = [
   'ar-phase4.ts',
   'ar-phase5.ts',
   'ar-phase6.ts',
+  'ar-customers.ts',
 ]
   .map((file) => fs.readFileSync(path.resolve('src/i18n', file), 'utf8'))
   .join('\n');
@@ -349,8 +353,8 @@ describe('مرآة عقد 0031 + 0033', () => {
   it('0031 بتقبل 17 نوع (15 + نوعين المرحلة 6)، والمرحلة 5 بتضيف 18، والعقد كله مع المرحلة 4', () => {
     expect(whitelist).toHaveLength(17);
     expect(phase5).toHaveLength(18);
-    expect(kinds).toHaveLength(41);
-    expect(keys.size).toBe(41);
+    expect(kinds).toHaveLength(42);
+    expect(keys.size).toBe(42);
     // النوع الجديد مالوش مسار في `validate_operation` (بيتحقق في 0033)، فقايمة
     // 0031 لازم تفضل 15 ومتكونش فيه لخبطة بين الملفين.
     expect(whitelist).not.toContain('cancel_opening_balance');
@@ -416,6 +420,9 @@ describe('مرآة عقد 0031 + 0033', () => {
       // إلغاء الرصيد الافتتاحي (0033).
       'opening_balance_missing',
       'opening_balance_has_entries',
+      // حذف عميل بلا حركة (0092).
+      'customer_has_activity',
+      'customer_not_found',
       // المرحلة 5 (0059/0060).
       'bad_amount',
       'bad_qty',
