@@ -16,7 +16,7 @@ export const arPolish = {
 
   dashTitle: 'النهاردة في المحل',
   dashSalesToday: 'مبيعات النهاردة',
-  dashSalesCount: '{count} فاتورة',
+  dashSalesCount: 'عدد الفواتير: {count}',
   dashCash: 'نقدي',
   dashCredit: 'آجل',
   dashOpenInvoices: 'فواتير مفتوحة',
