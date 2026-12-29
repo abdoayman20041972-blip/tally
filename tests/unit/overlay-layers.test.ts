@@ -55,7 +55,7 @@ describe('سلّم الطبقات', () => {
     expect(app).toMatch(/<div className="shell__notices">[\s\S]*<UpdatePrompt \/>/);
     expect(app).toMatch(/onAction=\{\(\) => void updateServiceWorker\(true\)\}/);
     expect(base).toMatch(/grid-template-rows:\s*auto auto minmax\(0, 1fr\)/);
-    expect(base).toMatch(/\.shell__notices\s*\{\s*grid-column:\s*2;\s*grid-row:\s*2;/);
+    expect(base).toMatch(/\.shell__notices\s*\{[^}]*grid-column:\s*2;\s*grid-row:\s*2;/);
     expect(base).toMatch(/\.shell__main\s*\{\s*grid-column:\s*2;\s*grid-row:\s*3;/);
   });
 
