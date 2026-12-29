@@ -27,6 +27,15 @@ streams:
       # القسم في الشاشة يبقى من `display_name` (0028).
       - SELECT * FROM shop_members WHERE user_id = auth.user_id() OR (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND can_view_all_logs = true AND active = true AND removed_at IS NULL)))
 
+  # صف المحل نفسه: تقارير المرحلة ٦ بتقارن تاريخ الحركة بتاريخ إنشاء المحل
+  # (`report-dates.ts`). من غير الاستريم ده الجدول بيفضل فاضي على الجهاز،
+  # والمقارنة بتطلع NULL فتُستبعد كل الصفوف والتقرير يطلع أصفار. الصف الوحيد
+  # اللي بينزل هو محل العضوية النشطة.
+  shops:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM shops WHERE id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
   devices:
     auto_subscribe: true
     queries:
