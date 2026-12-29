@@ -42,6 +42,11 @@ function datedRowsSql(): string {
  * الصف الشاذ. البارامترات: النهاردة (القاهرة)، معرّف المحل (لتاريخ إنشائه).
  * `date(created_at,'localtime')` لأن الجهاز في القاهرة (نفس افتراض `localtime`
  * المسجل في DECISIONS)؛ وUTC كانت بتحوّل يوم التسجيل.
+ *
+ * `COALESCE` حول تاريخ إنشاء المحل مش تزيين: صف `shops` مش بينزل على الجهاز
+ * (مفيش استريم ليه)، فالـsubquery بترجع NULL، و`business_date < NULL` بتدي
+ * NULL، و`NOT (… OR NULL)` بتدي NULL — يعني **كل** صف يتستبعد والتقرير يطلع
+ * أصفار من غير أي خطأ. لما تاريخ الإنشاء يبقى معروف، الشرط بيرجع زي ما هو.
  */
 export function badRowSql(prefix = ''): string {
   const date = `${prefix}business_date`;
@@ -52,7 +57,7 @@ export function badRowSql(prefix = ''): string {
     OR substr(${date}, 6, 2) NOT BETWEEN '01' AND '12'
     OR substr(${date}, 9, 2) <> strftime('%d', ${date})
     OR ${date} > ?
-    OR ${date} < (SELECT date(s.created_at, 'localtime') FROM shops s WHERE s.id = ?)
+    OR ${date} < COALESCE((SELECT date(s.created_at, 'localtime') FROM shops s WHERE s.id = ?), '0000-01-01')
     OR (${created} IS NOT NULL AND date(${created}, 'localtime') > date(${date}, '+7 days'))
   )`;
 }
