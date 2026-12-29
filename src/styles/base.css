@@ -156,7 +156,7 @@ textarea,
   .shell {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     min-height: 100dvh;
   }
 
@@ -166,9 +166,16 @@ textarea,
     grid-row: 1;
   }
 
-  .shell__main {
+  .shell__notices {
+    /* Keep banners in the content column; auto-placement used to create a
+       third column that overlapped the sidebar's hit area. */
     grid-column: 2;
     grid-row: 2;
+  }
+
+  .shell__main {
+    grid-column: 2;
+    grid-row: 3;
     padding: var(--space-6);
     padding-block-end: var(--space-8);
   }
