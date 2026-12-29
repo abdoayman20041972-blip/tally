@@ -16,6 +16,7 @@ import { text } from './helpers';
 const deleteCustomer: OpSpec = {
   kind: 'delete_customer',
   tables: ['customers'],
+  reinsertOnRestore: true,
   payload: (values) => {
     const customerId = text(values.customer_id);
     if (!customerId) return null;
