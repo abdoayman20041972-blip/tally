@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { NavBar } from '../ui/NavBar';
 import { MoreMenu } from '../ui/MoreMenu';
-import { SyncPill } from '../ui/SyncPill';
+import { SyncPill, type SyncState } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
 import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
@@ -136,6 +136,17 @@ export function Harness() {
   // `menu=1` بيفتح قايمة اسم المحل عشان تتفحص وتتصور (29 ديسمبر).
   const openMenu = params.get('menu') === '1';
   const online = useOnline();
+  // `sync=` بيحقن حالة نقطة المزامنة عشان تصوير الحالات التلاتة.
+  const syncParam = params.get('sync') ?? '';
+  const syncState: SyncState =
+    syncParam === 'syncing' ||
+    syncParam === 'offline' ||
+    syncParam === 'problem' ||
+    syncParam === 'review'
+      ? (syncParam as SyncState)
+      : online
+        ? 'online'
+        : 'offline';
 
   useEffect(() => {
     document.documentElement.dataset['theme'] = theme;
@@ -179,7 +190,11 @@ export function Harness() {
             subtitle={t('tagline')}
             initialOpen={openMenu}
           />
-          <SyncPill state={online ? 'online' : 'offline'} pendingCount={online ? 0 : 3} />
+          <SyncPill
+            state={syncState}
+            pendingCount={syncParam === 'pending' ? 3 : 0}
+            reviewCount={syncState === 'review' ? 2 : 0}
+          />
         </header>
 
         <main className="shell__main">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './routes';
 import { SyncPill } from './ui/SyncPill';
@@ -7,7 +7,8 @@ import { Banner } from './ui/Banner';
 import { t } from './i18n/ar';
 import { isSyncConfigured } from './infra/config';
 import { useSyncStatus } from './features/poc/useSyncStatus';
-import { startSyncSession } from './data/sync';
+import { connectSync, startSyncSession } from './data/sync';
+import { resumePendingOps } from './data/ops-nudge';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { readSchemaMismatch, subscribeSchemaMismatch } from './data/repos/schema-mismatch';
 import { LocalResetCard } from './features/sync-status/LocalResetCard';
@@ -70,6 +71,28 @@ function Shell() {
     startSyncSession();
   }, []);
 
+  // تطبيق محل مش موقع: قايمة الضغط الطويل (نسخ/إعادة تحميل) مش لها لازمة على أي
+  // شاشة، والحقول مستثناة عشان الكاشير يفضل يقدر يحدد ويعدّل جوه الخانة.
+  useEffect(() => {
+    const onContextMenu = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+    };
+    document.addEventListener('contextmenu', onContextMenu);
+    return () => document.removeEventListener('contextmenu', onContextMenu);
+  }, []);
+
+  // دوسة نقطة المزامنة: نوصّل لو مش متوصّل، وبعدها نرفع اللي مستني.
+  const syncNow = useCallback(async () => {
+    try {
+      await connectSync();
+    } catch {
+      // الفشل بيظهر في حالة النقطة نفسها، مش هنا.
+    }
+    await resumePendingOps();
+  }, []);
+
   // عدم تطابق المخطط بيوصل أثناء التشغيل، فالكارت لازم يتحدّث مش يتقرا مرة واحدة.
   useEffect(() => subscribeSchemaMismatch(setSchemaMismatch), []);
 
@@ -102,7 +125,12 @@ function Shell() {
         {/* اسم المحل هو زرار القايمة: كل الشاشات اللي مش في الشريط السفلي
             بتوصل من هنا (ui/MoreMenu). */}
         <MoreMenu groups={groups} title={t('appName')} subtitle={t('tagline')} />
-        <SyncPill state={state} pendingCount={sync.pendingCount} reviewCount={sync.reviewCount} />
+        <SyncPill
+          state={state}
+          pendingCount={sync.pendingCount}
+          reviewCount={sync.reviewCount}
+          onSync={syncNow}
+        />
       </header>
 
       <UpdatePrompt />

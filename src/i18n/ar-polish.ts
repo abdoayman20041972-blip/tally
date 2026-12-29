@@ -33,6 +33,8 @@ export const arPolish = {
   dashReading: 'بنجيب أرقام النهاردة…',
   dashProvisional: 'الأرقام مؤقتة — {count} عملية لسه ما اترفعتش',
 
+  syncTapToSync: 'دوس للمزامنة دلوقتي',
+
   settingsAppearance: 'المظهر وحجم الخط',
   settingsAppearanceHint: 'الوضع فاتح أو داكن أو تلقائي زي إعداد الجهاز، وحجم الخط على الشاشة.',
 
