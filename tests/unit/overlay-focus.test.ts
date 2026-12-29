@@ -10,6 +10,10 @@ import { Dialog } from '../../src/ui/Dialog';
  *
  * الاختبار بيرندر `Sheet` و`Dialog` الحقيقيين (مش نسخة مكتوبة هنا)، عشان لو
  * حد شال `ref` من العنصر يرجع أحمر.
+ *
+ * 29 ديسمبر: الطبقة بقت تترسم بـportal على `document.body` (عشان تفضل فوق
+ * شريط التنقل وشريط إجراءات الشاشة)، فبنقراها من `document` مش من حاوية
+ * الاختبار — الزرار اللي بيفتحها لسه جوه الحاوية.
  */
 function mount(node: ReactElement) {
   const container = document.createElement('div');
@@ -83,7 +87,7 @@ describe('فوكس الورقة والحوار', () => {
       act(() => opener?.focus());
       act(() => opener?.click());
 
-      const layer = container.querySelector<HTMLElement>('[role="dialog"]');
+      const layer = document.querySelector<HTMLElement>('[role="dialog"]');
       expect(layer).not.toBeNull();
       expect(layer?.contains(document.activeElement)).toBe(true);
       // أول عنصر قابل للتركيز جوه الطبقة = زرار الإغلاق.
@@ -94,7 +98,7 @@ describe('فوكس الورقة والحوار', () => {
     it(`${kind}: الـTab بيلف جوه الطبقة ومش بيخرج للحجاب`, () => {
       const { container, unmount } = mount(createElement(App, { kind }));
       act(() => container.querySelector<HTMLElement>('#opener')?.click());
-      const layer = container.querySelector<HTMLElement>('[role="dialog"]');
+      const layer = document.querySelector<HTMLElement>('[role="dialog"]');
       const inside = [...(layer?.querySelectorAll<HTMLElement>('button') ?? [])];
 
       // من آخر عنصر جوه الطبقة، Tab بيرجع لأول واحد.
@@ -114,10 +118,10 @@ describe('فوكس الورقة والحوار', () => {
       const opener = container.querySelector<HTMLElement>('#opener');
       act(() => opener?.focus());
       act(() => opener?.click());
-      expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(document.querySelector('[role="dialog"]')).not.toBeNull();
 
       escape();
-      expect(container.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
       expect(document.activeElement).toBe(opener);
       unmount();
     });

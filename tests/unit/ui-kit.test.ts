@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { createElement, type ReactElement } from 'react';
+import { act, createElement, type ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { createRoot } from 'react-dom/client';
 import { Dialog } from '../../src/ui/Dialog';
 import { ErrorState } from '../../src/ui/ErrorState';
 import { Loading } from '../../src/ui/Loading';
@@ -64,17 +65,27 @@ describe('البلاطة والطبقات', () => {
   });
 
   it('المفتوح بيبقى dialog معلن بعنوانه', () => {
-    const markup = html(
-      createElement(Dialog, { open: true, title: 'متأكد؟', onClose: () => {}, children: null }),
-    );
+    // الطبقة بترسم بـportal على `document.body` (29 ديسمبر)، والـSSR مش بيدعم
+    // البوابات، فبنرندر في DOM حقيقي ونقرا اللي وصل للصفحة.
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    act(() => {
+      root.render(
+        createElement(Dialog, { open: true, title: 'متأكد؟', onClose: () => {}, children: null }),
+      );
+    });
+    const markup = document.body.innerHTML;
     expect(markup).toContain('role="dialog"');
     expect(markup).toContain('aria-modal="true"');
     expect(markup).toContain('aria-labelledby');
+    act(() => root.unmount());
+    host.remove();
   });
 });
 
 describe('التنقل والتنبيهات', () => {
-  it('المداخل الزيادة في «المزيد» على الموبايل وبتظهر كلها في الشريط', () => {
+  it('الشريط السفلي مداخل بس — المداخل الزيادة للشريط الجانبي على اللابتوب', () => {
     const markup = html(
       createElement(
         MemoryRouter,
@@ -83,12 +94,12 @@ describe('التنقل والتنبيهات', () => {
           items: [{ to: '/', label: 'الرئيسية' }],
           groups: [{ title: 'إدارة', items: [{ to: '/logs', label: 'سجل الأخطاء' }] }],
           label: 'التنقل',
-          moreLabel: 'المزيد',
         }),
       ),
     );
     expect(markup).toContain('navbar__link--extra');
-    expect(markup).toContain('navbar__more');
+    // «المزيد» خرج من الشريط (29 ديسمبر) وبقى قايمة من اسم المحل في الهيدر.
+    expect(markup).not.toContain('navbar__more');
   });
 
   it('مفيش تنبيهات = مفيش طبقة', () => {

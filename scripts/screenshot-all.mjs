@@ -38,7 +38,10 @@ for (const size of SIZES) {
         deviceScaleFactor: 1,
       });
       const page = await context.newPage();
-      await page.goto(`${BASE}?screen=${screen.harness}&theme=${theme}`, { waitUntil: 'load' });
+      await page.goto(
+        `${BASE}?screen=${screen.harness}&theme=${theme}${screen.query ? `&${screen.query}` : ''}`,
+        { waitUntil: 'load' },
+      );
       await page.waitForTimeout(400);
       const name = `${screen.harness}-${size.tag}-${theme}`;
       const file = `${OUT}/${name}.png`;
