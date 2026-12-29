@@ -67,6 +67,13 @@ export const expenses = new Table({
   category_id: column.text,
   category_name_snapshot: column.text,
   amount: column.integer,
+  /**
+   * مبلغ الرد عند الإلغاء (0070). كان ناقص من مخطط الجهاز، فكل استعلام تقرير
+   * بيلمسه (`readCashFlow`، `readExpenseRows`، `readRetroAdjustments`) كان
+   * بيرمي `no such column: refund_amount` — والتقرير اليومي والشهري ما كانوش
+   * بيتحسبوا خالص على الموقع.
+   */
+  refund_amount: column.integer,
   business_date: column.text,
   at: column.text,
   status: column.text,
