@@ -3,7 +3,9 @@
  * وتفاصيل الفاتورة. كلها بترسم نفس مكوّنات التطبيق (`CustomersView`،
  * `ReviewList`، `ReceiptView`) ببيانات وهمية.
  */
+import { useState } from 'react';
 import { CustomersView } from '../features/customers/CustomersView';
+import { DeleteCustomerDialog } from '../features/customers/DeleteCustomerDialog';
 import { InvoicesList } from '../features/invoices/InvoicesList';
 import { OperationsSections } from '../features/operations/OperationsSections';
 import { ReviewList } from '../features/review/ReviewList';
@@ -163,42 +165,53 @@ export function OperationsDemo() {
 }
 
 export function CustomersDemo() {
+  // الحذف في المعرض بيفتح التحذير الحقيقي: اللقطة المطلوبة هي الزرار وتحته
+  // التحذير، وبدون حالة هنا الورقة ما كانتش هتفتح أبدًا.
+  const [deleting, setDeleting] = useState<CustomerRow | null>(null);
   return (
-    <CustomersView
-      rows={demoCustomers}
-      pending={[]}
-      lockedIds={['c1']}
-      openingDoneIds={[]}
-      openingPendingIds={[]}
-      openingCancelIds={[]}
-      openingCancelPendingIds={[]}
-      query=""
-      sort="name"
-      status="ready"
-      canAdd
-      canEdit
-      canSetLimit
-      busyId={null}
-      onQueryChange={noop}
-      onSortChange={noop}
-      onAdd={noop}
-      onRetry={noop}
-      onEdit={noop}
-      onToggle={noop}
-      onCreditLimit={noop}
-      onOpeningBalance={noop}
-      onCancelOpeningBalance={noop}
-      canCollect
-      canVoidCollection
-      onCollect={noop}
-      canAdjust
-      onAdjust={noop}
-      onHistory={noop}
-      onForgive={noop}
-      canDelete
-      deletableIds={['c2', 'c4']}
-      onDelete={noop}
-    />
+    <>
+      <CustomersView
+        rows={demoCustomers}
+        pending={[]}
+        lockedIds={['c1']}
+        openingDoneIds={[]}
+        openingPendingIds={[]}
+        openingCancelIds={[]}
+        openingCancelPendingIds={[]}
+        query=""
+        sort="name"
+        status="ready"
+        canAdd
+        canEdit
+        canSetLimit
+        busyId={null}
+        onQueryChange={noop}
+        onSortChange={noop}
+        onAdd={noop}
+        onRetry={noop}
+        onEdit={noop}
+        onToggle={noop}
+        onCreditLimit={noop}
+        onOpeningBalance={noop}
+        onCancelOpeningBalance={noop}
+        canCollect
+        canVoidCollection
+        onCollect={noop}
+        canAdjust
+        onAdjust={noop}
+        onHistory={noop}
+        onForgive={noop}
+        canDelete
+        deletableIds={['c2', 'c4']}
+        onDelete={(row) => setDeleting(row)}
+      />
+      <DeleteCustomerDialog
+        name={deleting?.name ?? null}
+        busy={false}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => setDeleting(null)}
+      />
+    </>
   );
 }
 
