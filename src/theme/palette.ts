@@ -1,6 +1,11 @@
 /**
  * الباليت الوحيد للتطبيق (خطة 10.1). ممنوع أي لون (hex / rgb / hsl) في أي ملف تاني.
  * أي لون جديد يدخل هنا الأول، وبعده يتولد في tokens.css.
+ *
+ * جولة 30 ديسمبر (نظام التصميم): الباليت بقت «ورق وحبر» — محايد دافي بدل
+ * الرمادي الأزرق، وأكسنت واحد أخضر صنوبري غامق بدل الأزرق المتوسط. السبب:
+ * التطبيق بيقعد مفتوح طول اليوم في محل، والأزرق البارد على رمادي بارد كان
+ * بيخلي كل الشاشات شبه بعضها ومفيش هرمية غير «الغامق/العادي».
  */
 export type ThemeName = 'light' | 'dark';
 
@@ -9,6 +14,7 @@ export type ColorToken =
   | 'surface'
   | 'surfaceAlt'
   | 'border'
+  | 'borderStrong'
   | 'text'
   | 'textMuted'
   | 'primary'
@@ -28,6 +34,7 @@ export const cssVarByToken: Record<ColorToken, string> = {
   surface: '--surface',
   surfaceAlt: '--surface-alt',
   border: '--border',
+  borderStrong: '--border-strong',
   text: '--text',
   textMuted: '--text-muted',
   primary: '--primary',
@@ -44,41 +51,42 @@ export const cssVarByToken: Record<ColorToken, string> = {
 
 export const palette: Record<ThemeName, Record<ColorToken, string>> = {
   light: {
-    bg: '#F1F4F8',
+    bg: '#F6F3EC',
     surface: '#FFFFFF',
-    surfaceAlt: '#E6EBF1',
-    border: '#C7D0DB',
-    text: '#1A2029',
-    textMuted: '#4E5A68',
-    primary: '#1F5FBF',
-    primaryPress: '#174A95',
-    primarySoft: '#E3ECFA',
+    surfaceAlt: '#EFEAE0',
+    border: '#DFD8CB',
+    borderStrong: '#C4BAA8',
+    text: '#1A1713',
+    textMuted: '#675F53',
+    primary: '#17565A',
+    primaryPress: '#0F4044',
+    primarySoft: '#E1EFEE',
     onPrimary: '#FFFFFF',
-    danger: '#B02A2A',
-    dangerSoft: '#FBE8E8',
-    success: '#176B3A',
-    successSoft: '#E4F5EC',
-    warning: '#8F5700',
-    warningSoft: '#FFF3DC',
+    danger: '#A3271F',
+    dangerSoft: '#FBEAE7',
+    success: '#1F6B45',
+    successSoft: '#E5F3EA',
+    warning: '#8A5300',
+    warningSoft: '#FBEFDA',
   },
   dark: {
-    bg: '#0F141A',
-    surface: '#171E26',
-    surfaceAlt: '#202934',
-    border: '#2E3A48',
-    text: '#F0F4F8',
-    textMuted: '#9FAAB8',
-    primary: '#4D8AF0',
-    // اتفتحت في الجولة 0: onPrimary على primaryPress كان 4.04، وprimary على primarySoft 4.15
-    primaryPress: '#4A82E0',
-    primarySoft: '#152438',
-    onPrimary: '#0F141A',
-    danger: '#F26D6D',
-    dangerSoft: '#3B1B1B',
-    success: '#4CC38A',
-    successSoft: '#153124',
-    warning: '#F0B44C',
-    warningSoft: '#352811',
+    bg: '#14110D',
+    surface: '#1C1915',
+    surfaceAlt: '#272219',
+    border: '#3A332A',
+    borderStrong: '#544B3E',
+    text: '#F4EFE6',
+    textMuted: '#B0A695',
+    primary: '#5FBDB2',
+    primaryPress: '#7ACFC5',
+    primarySoft: '#102B2A',
+    onPrimary: '#101410',
+    danger: '#F09184',
+    dangerSoft: '#3A1D19',
+    success: '#6FCE93',
+    successSoft: '#12301F',
+    warning: '#E9B45F',
+    warningSoft: '#33260F',
   },
 };
 

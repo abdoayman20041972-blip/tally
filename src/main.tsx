@@ -8,6 +8,7 @@ import { requestPersistentStorage } from './infra/storage';
 import './theme/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
+import './styles/forms.css';
 import './styles/panels.css';
 import './styles/ui-kit.css';
 import './styles/ui-kit-states.css';
