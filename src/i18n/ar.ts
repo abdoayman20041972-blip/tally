@@ -11,6 +11,7 @@ import { arPhase3 } from './ar-phase3';
 import { arPhase5 } from './ar-phase5';
 import { arPhase4 } from './ar-phase4';
 import { arPhase7 } from './ar-phase7';
+import { arPolish } from './ar-polish';
 export const ar = {
   ...arPhase1,
   ...arPhase2,
@@ -22,6 +23,7 @@ export const ar = {
   ...arPhase4,
   ...arPhase6,
   ...arPhase7,
+  ...arPolish,
   appName: 'Tally',
   tagline: 'بيع ومخزون وديون — أوفلاين أولاً',
 
@@ -71,9 +73,7 @@ export const ar = {
   syncReview: 'فيه {count} عملية للمراجعة',
   syncDetails: 'تفاصيل المزامنة',
 
-  homeTitle: 'الأساس جاهز',
-  homeIntro:
-    'دي نسخة المرحلة 2: الدخول والحسابات والصلاحيات والـPIN، ومعاها الأصناف والعملاء والأسعار والمراجعة، كلها فوق نفس الأساس (الباليت والخط والـPWA). شاشات البيع والمخزون بتتبني في المراحل اللي بعدها.',
+  homeTitle: 'الرئيسية',
   paletteTitle: 'الباليت والتباين',
   paletteHint: 'كل لون من theme/palette.ts، والنسب دي مقاسة فعلياً على القيم المستخدمة.',
   contrastPair: 'النص على الخلفية',
@@ -92,14 +92,6 @@ export const ar = {
   contrastRatio: 'التباين',
   contrastPass: 'مقبول',
   contrastFail: 'ضعيف',
-  checklistTitle: 'قايمة قبول المرحلة 0',
-  checklistOpenLink: 'افتح الرابط على الموبايل واللابتوب',
-  checklistInstall: 'ثبّت التطبيق على أندرويد بأيقونة Tally',
-  checklistOffline: 'افتحه بعد قطع النت (بعد أول تحميل)',
-  checklistTheme: 'بدّل الفاتح والداكن وغيّر حجم الخط',
-  checklistSync: 'اكتب نص على الموبايل يظهر على اللابتوب — أوفلاين وبعد رجوع النت',
-  checklistGate: 'بوابة الصلاحيات: الحساب الموقوف والمفتوح',
-  checklistCounter: 'عداد الفواتير بيفضل بعد disconnectAndClear',
 
   envTitle: 'إعداد البيئة',
   envSupabase: 'Supabase',
@@ -215,7 +207,7 @@ export const ar = {
   rejectCreditLimitConflict: 'حد الدين اتغيّر على جهاز تاني — مستني موافقة المالك.',
   rejectOpeningBalanceExists: 'الرصيد الافتتاحي للعميل ده اتسجل قبل كده.',
   rejectOpeningBalanceHasEntries:
-    'مش مسموح بإلغاء الرصيد الافتتاحي بعد ما بقى على العميل قيود تانية. التصحيح بقى قيد تعديل في المرحلة 3.',
+    'مش مسموح بإلغاء الرصيد الافتتاحي بعد ما بقى على العميل قيود تانية. التصحيح بقى بقيود تعديل من شاشة العميل.',
   rejectOpeningBalanceMissing: 'مفيش رصيد افتتاحي على العميل ده يتشال.',
   rejectMemberInactive: 'حسابك كان موقوف أو مشال وقت المحاولة — رجّعه المالك واعمل الإلغاء تاني.',
   authTitle: 'تسجيل الدخول',

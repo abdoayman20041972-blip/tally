@@ -20,6 +20,7 @@ import './styles/phase3-sale-entry.css';
 import './styles/phase3-sale-extra.css';
 import './styles/phase3-ops-detail.css';
 import './styles/phase3-invoices.css';
+import './styles/home-dashboard.css';
 
 initUiPrefs();
 // تخزين دائم: من غير كده المتصفح ممكن يمسح بيانات أوفلاين تحت ضغط المساحة.

@@ -38,9 +38,8 @@ describe('قرار الصلاحية', () => {
 });
 
 describe('مداخل التنقل', () => {
-  const prices = NAV_PRIMARY.find((item) => item.to === '/prices');
-  const products = NAV_PRIMARY.find((item) => item.to === '/products');
-  const poc = NAV_MORE.find((item) => item.to === '/poc');
+  const prices = NAV_MORE.find((item) => item.to === '/prices');
+  const products = NAV_MORE.find((item) => item.to === '/products');
 
   it('«الأصناف» للمالك بس — الكاشير ما بيشوفهاش', () => {
     expect(products && isVisible(products, owner)).toBe(true);
@@ -54,8 +53,8 @@ describe('مداخل التنقل', () => {
   });
 
   it('قفل الصلاحية بيشيل المدخل من الشريط كله', () => {
-    const before = visibleNav(NAV_PRIMARY, cashierAll).map((item) => item.to);
-    const after = visibleNav(NAV_PRIMARY, cashierNoPrices).map((item) => item.to);
+    const before = visibleNav(NAV_MORE, cashierAll).map((item) => item.to);
+    const after = visibleNav(NAV_MORE, cashierNoPrices).map((item) => item.to);
     expect(before).toContain('/prices');
     expect(after).not.toContain('/prices');
   });
@@ -69,9 +68,20 @@ describe('مداخل التنقل', () => {
     expect(none).toEqual([]);
   });
 
-  it('«تجربة المزامنة» للمالك بس (الدَين اتقفل 24 ديسمبر)', () => {
-    expect(poc && isVisible(poc, owner)).toBe(true);
-    expect(poc && isVisible(poc, cashierNoPrices)).toBe(false);
-    expect(poc && isVisible(poc, cashierAll)).toBe(false);
+  it('الشريط السفلي 4 مداخل بس — الباقي في «المزيد» (29 ديسمبر)', () => {
+    expect(NAV_PRIMARY.map((item) => item.to)).toEqual(['/', '/sale', '/invoices', '/customers']);
+    expect(NAV_MORE.length).toBeGreaterThan(10);
+  });
+
+  it('«تجربة المزامنة» و«سجل الأخطاء» خرجوا من التنقل خالص', () => {
+    const targets = NAV_MORE.map((item) => item.to);
+    expect(targets).not.toContain('/poc');
+    expect(targets).not.toContain('/logs');
+  });
+
+  it('«عن النسخة» للمالك بس', () => {
+    const about = NAV_MORE.find((item) => item.to === '/about');
+    expect(about && isVisible(about, owner)).toBe(true);
+    expect(about && isVisible(about, cashierAll)).toBe(false);
   });
 });

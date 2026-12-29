@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, BrowserRouter, useNavigate } from 'react-router-dom';
+import { Link, BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './routes';
 import { SyncPill } from './ui/SyncPill';
 import { resolveSyncState } from './ui/sync-state';
@@ -14,7 +14,7 @@ import { LocalResetCard } from './features/sync-status/LocalResetCard';
 import { useSession } from './features/auth/useSession';
 import { usePermissions } from './features/permissions/usePermissions';
 import { useReviewSettle } from './features/review/useReviewSettle';
-import { NAV_MORE, NAV_PRIMARY, visibleNav } from './app/nav-items';
+import { NAV_GROUPS, NAV_PRIMARY, visibleNav, visibleNavGroups } from './app/nav-items';
 import { NavBar } from './ui/NavBar';
 import { ToastHost } from './ui/Toast';
 function UpdatePrompt() {
@@ -55,7 +55,10 @@ function Shell() {
     permissions: permissions.permissions,
   };
   const primary = visibleNav(NAV_PRIMARY, navInput);
-  const more = visibleNav(NAV_MORE, navInput);
+  const groups = visibleNavGroups(NAV_GROUPS, navInput);
+  // الشريط ما بيترسمش قبل ما الدور والصلاحيات تحسم: قبل كده كان بيرسم 6 مداخل
+  // وبعدها 9 في نفس الفتحة (وميض في كل تحميل).
+  const navReady = session !== 'checking' && (!signedIn || permissions.status !== 'loading');
 
   // قرار المالك على عملية كانت `review` بيرجع مع المزامنة: اللي بيقفل عملية
   // الجهاز (موافقة = done، رفض = رجوع القيمة + سبب في «فشل رفعه») بند 9.
@@ -80,8 +83,6 @@ function Shell() {
     };
   }, []);
 
-  const navigate = useNavigate();
-
   const state = resolveSyncState({
     configured: isSyncConfigured(),
     signedIn: sync.signedIn,
@@ -102,12 +103,7 @@ function Shell() {
           <span>{t('appName')}</span>
           <span className="shell__phase">{t('tagline')}</span>
         </Link>
-        <SyncPill
-          state={state}
-          pendingCount={sync.pendingCount}
-          reviewCount={sync.reviewCount}
-          onClick={signedIn && permissions.role === 'owner' ? () => navigate('/poc') : undefined}
-        />
+        <SyncPill state={state} pendingCount={sync.pendingCount} reviewCount={sync.reviewCount} />
       </header>
 
       <UpdatePrompt />
@@ -124,7 +120,14 @@ function Shell() {
         <AppRoutes />
       </main>
 
-      <NavBar items={primary} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />
+      {navReady ? (
+        <NavBar
+          items={primary}
+          groups={groups}
+          label={t('navMainLabel')}
+          moreLabel={t('navMore')}
+        />
+      ) : null}
       <ToastHost />
     </div>
   );

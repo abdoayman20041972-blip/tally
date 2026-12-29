@@ -15,7 +15,7 @@ import { SyncPill } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
 import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
-import { NAV_MORE, NAV_PRIMARY, visibleNav } from '../app/nav-items';
+import { NAV_GROUPS, NAV_PRIMARY, visibleNav, visibleNavGroups } from '../app/nav-items';
 import type { PermissionMap } from '../domain/permissions';
 import { PricesScreen } from '../features/prices/PricesScreen';
 import { SaleScreen } from '../features/sale/SaleScreen';
@@ -36,6 +36,8 @@ import { SuppliersListDemo } from './harness-suppliers';
 import { CategoriesDemo, PaymentDemo } from './harness-sheets';
 import { LoginPage } from '../features/auth/LoginPage';
 import { HomePage } from '../features/home/HomePage';
+import { AboutBuildPage } from '../features/home/AboutBuildPage';
+import { demoHomeCashierStats, demoHomeOwnerStats } from './harness-home';
 import { WasteDemo } from './harness-waste';
 import { PermissionsDemo } from './harness-permissions';
 import { DeviceSetupDemo } from './harness-device';
@@ -66,6 +68,8 @@ type Screen =
   | 'supplier-payment'
   | 'login'
   | 'home'
+  | 'home-cashier'
+  | 'about'
   | 'waste'
   | 'permissions'
   | 'devices';
@@ -111,6 +115,8 @@ export function Harness() {
     requested === 'supplier-payment' ||
     requested === 'login' ||
     requested === 'home' ||
+    requested === 'home-cashier' ||
+    requested === 'about' ||
     requested === 'waste' ||
     requested === 'permissions' ||
     requested === 'devices'
@@ -122,6 +128,8 @@ export function Harness() {
   // `sheet=void` بيفتح ورقة سبب الإلغاء عشان فحص الوصول يشمل الحوارات كمان،
   // مش الشاشات الساكنة بس (الحوارات هي مكان أغلب مشاكل التركيز و aria).
   const openVoid = params.get('sheet') === 'void';
+  // `sheet=more` بيفتح ورقة «المزيد» عشان تتفحص وتتصور (تنقل 29 ديسمبر).
+  const openMore = params.get('sheet') === 'more';
   const online = useOnline();
 
   useEffect(() => {
@@ -140,7 +148,7 @@ export function Harness() {
   };
   const navInput = { signedIn: true, role: 'owner' as const, permissions: allOn };
   const nav = visibleNav(NAV_PRIMARY, navInput);
-  const more = visibleNav(NAV_MORE, navInput);
+  const groups = visibleNavGroups(NAV_GROUPS, navInput);
 
   return (
     <MemoryRouter
@@ -197,13 +205,23 @@ export function Harness() {
           {screen === 'categories' ? <CategoriesDemo /> : null}
           {screen === 'supplier-payment' ? <PaymentDemo /> : null}
           {screen === 'login' ? <LoginPage /> : null}
-          {screen === 'home' ? <HomePage /> : null}
+          {screen === 'home' ? <HomePage loadStats={demoHomeOwnerStats} role="owner" /> : null}
+          {screen === 'home-cashier' ? (
+            <HomePage loadStats={demoHomeCashierStats} role="cashier" />
+          ) : null}
+          {screen === 'about' ? <AboutBuildPage /> : null}
           {screen === 'waste' ? <WasteDemo /> : null}
           {screen === 'permissions' ? <PermissionsDemo /> : null}
           {screen === 'devices' ? <DeviceSetupDemo mode={params.get('mode') ?? ''} /> : null}
         </main>
 
-        <NavBar items={nav} more={more} label={t('navMainLabel')} moreLabel={t('navMore')} />
+        <NavBar
+          items={nav}
+          groups={groups}
+          label={t('navMainLabel')}
+          moreLabel={t('navMore')}
+          initialMoreOpen={openMore}
+        />
         <ToastHost />
       </div>
     </MemoryRouter>

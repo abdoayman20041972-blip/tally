@@ -1,8 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { HomePage } from './features/home/HomePage';
-import { PocPage } from './features/poc/PocPage';
-import { LogsPage } from './features/logs/LogsPage';
 import { ClientErrorsPage } from './features/logs/ClientErrorsPage';
 import { NotFoundPage } from './features/home/NotFoundPage';
 import { LoginPage } from './features/auth/LoginPage';
@@ -27,6 +25,7 @@ import { WastePage } from './features/waste/WastePage';
 import { EditSalePage } from './features/sale/EditSalePage';
 import { AuditFlagsPage } from './features/audit/AuditFlagsPage';
 import { reportRoutes } from './app/report-routes';
+import { extraRoutes } from './app/extra-routes';
 
 /**
  * معارض التطوير (`/ui` و`/customers-preview`): مسارات للمطورين بس.
@@ -61,19 +60,6 @@ export function AppRoutes() {
           </RequireSession>
         }
       />
-      {/* تجربة المزامنة: للمالك بس (24 ديسمبر). كانت مفتوحة لكل دور أثناء
-          قبول المرحلة 1، والدَين في DEBT.md اتقفل قبل الإنتاج: المسح القسري
-          وإعادة تحميل الجهاز والدخول بحساب تاني ما يوصلوش لكاشير. */}
-      <Route
-        path="/poc"
-        element={
-          <RequireSession>
-            <RequireOwner>
-              <PocPage />
-            </RequireOwner>
-          </RequireSession>
-        }
-      />
       <Route
         path="/settings"
         element={
@@ -105,14 +91,6 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <PermissionsPage />
-          </RequireSession>
-        }
-      />
-      <Route
-        path="/logs"
-        element={
-          <RequireSession>
-            <LogsPage />
           </RequireSession>
         }
       />
@@ -278,6 +256,7 @@ export function AppRoutes() {
         />
       ) : null}
       {reportRoutes()}
+      {extraRoutes()}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

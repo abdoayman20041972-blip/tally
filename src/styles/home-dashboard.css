@@ -1,0 +1,97 @@
+/**
+ * لوحة الرئيسية (29 ديسمبر): شبكة أرقام + إجراءات سريعة.
+ *
+ * الأرقام في بطاقات 2×2 على الموبايل و3×2 على اللابتوب، وكل بطاقة لينك
+ * للشاشة اللي بتفصّل الرقم — عشان اللوحة تبقى مدخل مش ملخص ساكن.
+ */
+.dash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dash__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dash__title {
+  margin: 0;
+  font-size: var(--text-screen-title);
+  font-weight: var(--weight-extrabold);
+}
+
+.dash__date {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.dash__provisional {
+  margin: 0;
+  color: var(--warning);
+  font-size: var(--text-helper);
+}
+
+.dash__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.dash__tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.dash__tile:hover {
+  border-color: var(--primary);
+}
+
+.dash__label {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.dash__value {
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-extrabold);
+}
+
+.dash__hint {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.dash__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dash__action {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+@media (min-width: 1280px) {
+  .dash__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

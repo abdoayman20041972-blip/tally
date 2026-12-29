@@ -27,6 +27,7 @@ import {
 import { usePinGate } from '../pin/usePinGate';
 import { UndoWindowCard } from './UndoWindowCard';
 import { LastBackupCard } from './LastBackupCard';
+import { DeviceDataCard } from './DeviceDataCard';
 import { pinProblemKey } from '../pin/pin-text';
 
 export function SettingsPage() {
@@ -211,11 +212,6 @@ export function SettingsPage() {
           <Button variant="secondary" loading={signOutBusy} onClick={() => void leave()}>
             {t('settingsSignOutButton')}
           </Button>
-          {owner ? (
-            <Link className="btn btn--ghost btn--md" to="/poc">
-              <span>{t('settingsSignOutForce')}</span>
-            </Link>
-          ) : null}
         </div>
       </section>
 
@@ -241,6 +237,10 @@ export function SettingsPage() {
       {owner ? <LastBackupCard /> : null}
 
       {owner ? <RebindDeviceCard /> : null}
+
+      {/* بيانات الجهاز (29 ديسمبر): المسح القسري وإعادة التحميل كارت عادي للمالك
+          بعد ما اتشالت شاشة «تجربة المزامنة» من التنقل ومن الإعدادات. */}
+      {owner ? <DeviceDataCard /> : null}
 
       {owner ? (
         <section className="card">
