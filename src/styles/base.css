@@ -158,24 +158,40 @@ body {
   z-index: 60;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  /* الأيقونة والاسم في النص، والنقطة على اليمين (قرار المستخدم، 30 ديسمبر
+     2026). الهامش على ناحية البداية بيدفع المحتوى المتمركز ناحية الشمال بنص
+     قيمته، فـ20% = زحزحة ١٠% من عرض الشاشة. */
+  justify-content: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-4);
   background: var(--surface);
   border-block-end: 1px solid var(--border);
 }
 
+/* النقطة على ناحية البداية (اليمين في RTL)، والأيقونة والاسم في النص مزحوطين
+   ١٠% ناحية الشمال. */
+.shell__header .sync-dot {
+  position: absolute;
+  inset-inline-start: var(--space-4);
+  inset-block-start: 50%;
+  translate: 0 -50%;
+}
+
 .shell__brand {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  /* ٢٠% هامش بداية = مركز مزحوط ١٠% ناحية الشمال عن منتصف الشاشة. */
+  margin-inline-start: 20%;
   color: var(--text);
   font-weight: var(--weight-extrabold);
-  font-size: var(--text-card-title);
+  font-size: var(--text-screen-title);
   letter-spacing: var(--tracking-tight);
 }
 
 .shell__logo {
+  inline-size: 36px;
+  block-size: 36px;
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-1);
 }
