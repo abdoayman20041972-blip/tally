@@ -15,9 +15,9 @@
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-alt);
+  background: var(--surface-alt);
   align-self: flex-start;
 }
 
@@ -32,12 +32,12 @@
   margin: 0;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-md);
-  background: var(--color-warning-soft);
+  background: var(--warning-soft);
 }
 
 .pay__problem {
   margin: 0;
-  color: var(--color-danger);
+  color: var(--danger);
 }
 
 .pay__customer,
@@ -50,9 +50,9 @@
 .pay__customer select {
   min-height: var(--tap-min);
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
 }
 
@@ -71,5 +71,5 @@
 .pay__change {
   margin: 0;
   font-weight: 600;
-  color: var(--color-primary);
+  color: var(--primary);
 }
