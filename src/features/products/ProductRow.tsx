@@ -62,13 +62,15 @@ export function ProductRow({
 
       <div className="product-row__main">
         <span className="product-row__name">{product.name}</span>
-        <span className="product-row__meta">
-          <span className="tag">{unitLabel(product.unit)}</span>
+        <span className="product-row__price">
           {product.price > 0 ? (
             <MoneyText piastres={product.price} />
           ) : (
             <span className="muted">{t('pricesNoOld')}</span>
           )}
+        </span>
+        <span className="product-row__meta">
+          <span className="tag">{unitLabel(product.unit)}</span>
           {product.active ? null : <span className="tag tag--muted">{t('productsStopped')}</span>}
           {locked ? <span className="tag tag--warning">{t('productsReviewLocked')}</span> : null}
         </span>

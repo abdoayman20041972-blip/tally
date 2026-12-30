@@ -43,14 +43,14 @@ export function OperationsPage() {
 
   return (
     <div className="page">
-      <section className="card">
-        <h1 className="card__title">{t('operationsTitle')}</h1>
-        {error ? (
-          <p className="tag tag--warning" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </section>
+      <header className="page__head">
+        <h1 className="page__title">{t('operationsTitle')}</h1>
+      </header>
+      {error ? (
+        <p className="tag tag--warning" role="alert">
+          {error}
+        </p>
+      ) : null}
       {sections === null ? (
         <p className="muted">{t('operationsLoading')}</p>
       ) : (

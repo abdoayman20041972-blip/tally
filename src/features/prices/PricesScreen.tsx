@@ -158,9 +158,9 @@ export function PricesScreen({ source, highlightId = null }: PricesScreenProps) 
 
   return (
     <div className="page">
-      <div className="screen-head">
+      <div className="page__head">
         <div>
-          <h1 className="screen-title">{t('pricesTitle')}</h1>
+          <h1 className="page__title">{t('pricesTitle')}</h1>
         </div>
       </div>
 

@@ -150,9 +150,9 @@ export function ProductsScreen({ source }: { source: ProductsSource }) {
 
   return (
     <div className="page">
-      <div className="screen-head">
+      <div className="page__head">
         <div>
-          <h1 className="screen-title">{t('productsTitle')}</h1>
+          <h1 className="page__title">{t('productsTitle')}</h1>
         </div>
         <Button
           onClick={() => {
