@@ -160,7 +160,7 @@ body {
   align-items: center;
   /* الأيقونة والاسم في النص، والنقطة على اليمين (قرار المستخدم، 30 ديسمبر
      2026). الهامش على ناحية البداية بيدفع المحتوى المتمركز ناحية الشمال بنص
-     قيمته، فـ20% = زحزحة ١٠% من عرض الشاشة. */
+     قيمته، فـ20% = زحزحة 10% من عرض الشاشة. */
   justify-content: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-4);
@@ -169,7 +169,7 @@ body {
 }
 
 /* النقطة على ناحية البداية (اليمين في RTL)، والأيقونة والاسم في النص مزحوطين
-   ١٠% ناحية الشمال. */
+   10% ناحية الشمال. */
 .shell__header .sync-dot {
   position: absolute;
   inset-inline-start: var(--space-4);
@@ -181,7 +181,7 @@ body {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  /* ٢٠% هامش بداية = مركز مزحوط ١٠% ناحية الشمال عن منتصف الشاشة. */
+  /* 20% هامش بداية = مركز مزحوط 10% ناحية الشمال عن منتصف الشاشة. */
   margin-inline-start: 20%;
   color: var(--text);
   font-weight: var(--weight-extrabold);
