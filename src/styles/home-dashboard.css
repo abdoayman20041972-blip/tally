@@ -107,6 +107,14 @@ a.dash__tile:focus-visible {
   line-height: var(--leading-snug);
 }
 
+/* البطاقة الأخيرة بتاخد السطر كامل على الموبايل، عشان الشبكة ما تخلصش
+   ببطاقة يتيمة في نص سطر. */
+@media (max-width: 1279px) {
+  .dash__grid > .dash__tile:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
 /* الإجراءات السريعة: شبكة 2×2 بأهداف لمس كاملة، مش شرائح عايمة. */
 .dash__actions {
   display: grid;

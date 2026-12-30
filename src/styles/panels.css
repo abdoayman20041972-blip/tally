@@ -40,6 +40,20 @@
   border-block-end: 1px solid var(--border);
 }
 
+/* صف فيه 7 أزرار (زي العميل: تعديل/إيقاف/سداد/حد الدين/رصيد افتتاحي/كشف/حذف)
+   بيبقى مزدحم. في الصفوف: الفعل الأساسي بس هو اللي بخلفية، والباقي أزرار نصية. */
+.list__row .row .btn--secondary {
+  background: transparent;
+  border-color: transparent;
+  color: var(--primary);
+  padding-inline: var(--space-3);
+}
+
+.list__row .row .btn--secondary:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--border);
+}
+
 .list__row--wrap {
   /* صف فيه صندوق جوه السطر (تأكيد/فورم): يلف بدل ما يزق نفسه بره الشاشة. */
   flex-wrap: wrap;
