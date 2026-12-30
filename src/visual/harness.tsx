@@ -127,6 +127,7 @@ export function Harness() {
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+  const authScreen = screen === 'login';
   const fail = params.get('fail') === '1';
   const review = params.get('review') === '1';
   // `sheet=void` بيفتح ورقة سبب الإلغاء عشان فحص الوصول يشمل الحوارات كمان،
@@ -188,7 +189,7 @@ export function Harness() {
                   : '/products',
       ]}
     >
-      <div className="shell">
+      <div className={`shell${authScreen ? ' shell--auth' : ''}`}>
         <header className="shell__header">
           <Link className="shell__brand" to="/">
             {t('appName')}
@@ -258,7 +259,7 @@ export function Harness() {
           {screen === 'devices' ? <DeviceSetupDemo mode={params.get('mode') ?? ''} /> : null}
         </main>
 
-        <NavBar groups={groups} label={t('navMainLabel')} />
+        {!authScreen ? <NavBar groups={groups} label={t('navMainLabel')} /> : null}
         <ToastHost />
       </div>
     </MemoryRouter>

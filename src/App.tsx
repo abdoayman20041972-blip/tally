@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from './routes';
 import { Link } from 'react-router-dom';
 import { SyncPill } from './ui/SyncPill';
@@ -42,6 +42,8 @@ function UpdatePrompt() {
 }
 
 function Shell() {
+  const location = useLocation();
+  const authScreen = location.pathname === '/login';
   const [online, setOnline] = useState(() => navigator.onLine);
   const [schemaMismatch, setSchemaMismatch] = useState<string | null>(() => readSchemaMismatch());
   const sync = useSyncStatus();
@@ -126,7 +128,7 @@ function Shell() {
   });
 
   return (
-    <div className="shell">
+    <div className={`shell${authScreen ? ' shell--auth' : ''}`}>
       <header className="shell__header">
         {/* الهيدر: الاسم بس، ونقطة المزامنة. مفيش وصف ولا قايمة من الاسم —
             كل التنقل في الشريط السفلي. */}
@@ -157,7 +159,7 @@ function Shell() {
         <AppRoutes />
       </main>
 
-      {navReady ? <NavBar groups={groups} label={t('navMainLabel')} /> : null}
+      {!authScreen && navReady ? <NavBar groups={groups} label={t('navMainLabel')} /> : null}
       <ToastHost />
     </div>
   );

@@ -54,13 +54,21 @@ export function readInstallId(): string {
 }
 
 /**
+ * الكود المؤقت (`POC-`): كود مرحلة 0/1 اللي بيتولّد لوحده لما مفيش كود مسجّل
+ * على الجهاز. مش كود بيع — شاشة البيع والسيرفر بيرفضوه (`device_not_sale`)،
+ * والقاعدة هنا في مكان واحد عشان الطرفين ما يفترقوش.
+ */
+export function isPlaceholderCode(code: string): boolean {
+  return code.startsWith('POC-');
+}
+
+/**
  * هل على هذا الجهاز كود بيع مسجّل فعلًا؟
  *
- * سبب وجود الدالة (30 ديسمبر): `readDeviceCode` بتولّد كود `POC-` من نفسها لو
- * مفيش كود محفوظ، وشاشة البيع والسيرفر بيرفضوا `POC-` (جهاز مرحلة 0/1). فجهاز
- * المالك اللي ما كمّلش «إعداد الجهاز» كان بيدخل على البيع وياخد «الجهاز ليس
- * جهاز بيع» من غير أي طريق للإصلاح. الشاشة بتسأل الدالة دي الأول وتودّيه
- * لإعداد الجهاز بدل الرسالة الميتة.
+ * `readDeviceCode` بتولّد كود `POC-` من نفسها لو مفيش كود محفوظ، وشاشة البيع
+ * والسيرفر بيرفضوا `POC-`، فجهاز المالك اللي ما كمّلش «إعداد الجهاز» كان
+ * بياخد «الجهاز ليس جهاز بيع» من غير طريق للإصلاح. الشاشة بتسأل الدالة دي
+ * الأول وتودّيه لإعداد الجهاز بدل الرسالة الميتة.
  */
 export function hasSaleDevice(): boolean {
   let stored: string | null = null;
@@ -70,7 +78,7 @@ export function hasSaleDevice(): boolean {
     return false;
   }
   if (!stored || !CODE.test(stored)) return false;
-  return !stored.startsWith('POC-');
+  return !isPlaceholderCode(stored);
 }
 
 export function readDeviceCode(): string {
