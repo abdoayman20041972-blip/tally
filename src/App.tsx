@@ -141,15 +141,17 @@ function Shell() {
         />
       </header>
 
-      <UpdatePrompt />
+      <div className="shell__notices">
+        <UpdatePrompt />
 
-      {schemaMismatch ? (
-        <section className="panel" aria-live="polite">
-          <h2 className="panel__title">{t('schemaMismatchTitle')}</h2>
-          <p className="muted">{t('schemaMismatchBody')}</p>
-          <LocalResetCard />
-        </section>
-      ) : null}
+        {schemaMismatch ? (
+          <section className="panel" aria-live="polite">
+            <h2 className="panel__title">{t('schemaMismatchTitle')}</h2>
+            <p className="muted">{t('schemaMismatchBody')}</p>
+            <LocalResetCard />
+          </section>
+        ) : null}
+      </div>
 
       <main className="shell__main">
         <AppRoutes />
