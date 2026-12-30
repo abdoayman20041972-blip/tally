@@ -87,11 +87,19 @@
   min-inline-size: var(--tap-min);
   min-block-size: var(--tap-min);
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--primary);
 }
 
 .icon-btn:disabled {

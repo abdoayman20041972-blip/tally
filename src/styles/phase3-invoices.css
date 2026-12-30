@@ -11,9 +11,11 @@
 .pay__modes,
 .invoices__filters {
   display: inline-flex;
+  gap: 2px;
+  padding: 2px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-alt);
   align-self: flex-start;
 }
 

@@ -36,7 +36,6 @@
     border-color var(--motion-fast) var(--ease-standard);
 }
 
-/* الاختيار مش لون بس: حد أتخن + وزن خط + إطار داخلي (ضعيف تمييز الألوان). */
 .sale__chip--active {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
@@ -52,34 +51,6 @@
 .sale__strip-empty {
   color: var(--color-text-muted);
   font-size: var(--font-sm);
-}
-
-.sale__mode {
-  display: inline-flex;
-  gap: 0;
-  align-self: flex-start;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.sale__mode button,
-.pay__modes button,
-.invoices__filters button {
-  min-height: var(--tap-min);
-  padding: 0 var(--space-4);
-  border: 0;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-weight: var(--weight-medium);
-}
-
-.sale__mode button.is-active,
-.pay__modes button.is-active,
-.invoices__filters button.is-active {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: var(--weight-semibold);
 }
 
 .sale__entry-card {
