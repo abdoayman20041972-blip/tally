@@ -40,7 +40,7 @@ export function ReviewDemo() {
         <h1 className="page__title">{t('reviewTitle')}</h1>
         <span className="invoices__count">{demoReview.length}</span>
       </header>
-      <div className="invoices__filters" role="tablist">
+      <div className="invoices__filters" role="group" aria-label={t('reviewTitle')}>
         <Chip active onClick={noop}>
           {t('reviewTabsPending')}
         </Chip>

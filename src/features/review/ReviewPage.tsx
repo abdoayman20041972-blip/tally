@@ -153,7 +153,7 @@ export function ReviewPage() {
         <span className="invoices__count">{items.length}</span>
       </header>
 
-      <div className="invoices__filters" role="tablist">
+      <div className="invoices__filters" role="group" aria-label={t('reviewTitle')}>
         <Chip active={tab === 'pending'} onClick={() => setTab('pending')}>
           {t('reviewTabsPending')}
         </Chip>
