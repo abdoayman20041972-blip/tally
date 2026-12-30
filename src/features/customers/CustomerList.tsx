@@ -87,7 +87,7 @@ export function CustomerList({
   return (
     <ul className="list">
       {pending.map((item) => (
-        <li className="list__row list__row--wrap" key={item.opId}>
+        <li className="list__row list__row--wrap customer-row" key={item.opId}>
           <div className="list__member">
             <strong>{item.name}</strong>
             {item.note ? <p className="muted">{item.note}</p> : null}
@@ -108,7 +108,7 @@ export function CustomerList({
           cancellable: openingCancelIds.includes(row.id),
         });
         return (
-          <li className="list__row list__row--wrap" key={row.id}>
+          <li className="list__row list__row--wrap customer-row" key={row.id}>
             <div className="list__member">
               <strong>{row.name}</strong>
               {row.note ? <p className="muted">{row.note}</p> : null}
