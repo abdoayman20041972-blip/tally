@@ -21,9 +21,9 @@
   max-inline-size: 560px;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
   pointer-events: auto;
 }
 
@@ -167,6 +167,7 @@
 .navbar__link.active {
   background: var(--primary-soft);
   color: var(--primary);
+  font-weight: var(--weight-bold);
 }
 
 /* المداخل الزيادة على الموبايل بتتجمع في قايمة اسم المحل في الهيدر. */

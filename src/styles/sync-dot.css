@@ -6,8 +6,8 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: var(--tap-min);
+  block-size: var(--tap-min);
   flex: none;
   padding: 0;
   border: 1px solid var(--border);

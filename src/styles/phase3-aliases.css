@@ -8,6 +8,7 @@
  */
 :root {
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-surface: var(--surface);
   --color-surface-alt: var(--surface-alt);
   --color-text: var(--text);

@@ -10,7 +10,8 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: var(--space-3);
+  padding: var(--space-4);
+  gap: var(--space-3);
 }
 
 .sale__strip {
@@ -22,17 +23,26 @@
 }
 
 .sale__chip {
-  min-height: 44px;
-  padding: 0 var(--space-3);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
   border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
 }
 
+/* الاختيار مش لون بس: حد أتخن + وزن خط + إطار داخلي (ضعيف تمييز الألوان). */
 .sale__chip--active {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
 }
 
 .sale__chip--head {
@@ -56,11 +66,12 @@
 .sale__mode button,
 .pay__modes button,
 .invoices__filters button {
-  min-height: 44px;
-  padding: 0 var(--space-3);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
   border: 0;
   background: var(--color-surface);
   color: var(--color-text);
+  font-weight: var(--weight-medium);
 }
 
 .sale__mode button.is-active,
@@ -68,14 +79,16 @@
 .invoices__filters button.is-active {
   background: var(--color-primary);
   color: var(--color-on-primary);
+  font-weight: var(--weight-semibold);
 }
 
 .sale__entry-card {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-alt);
 }
 
@@ -90,10 +103,13 @@
 
 .sale__entry-value {
   grid-column: 1 / -1;
-  font-size: 56px;
-  line-height: 1.1;
-  font-weight: 800;
+  font-size: var(--text-sale-input);
+  line-height: var(--leading-tight);
+  font-weight: var(--weight-extrabold);
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
   text-align: center;
+  color: var(--color-text);
 }
 
 .numpad {
@@ -106,19 +122,36 @@
   display: none;
 }
 
+/* مفاتيح لوحة الأرقام أزرار حقيقية: سطح، حافة، وظل خفيف — قبل كده كانت
+   أرقام عايمة على نفس خلفية الكارت، فالكاشير ما كانش شايف فين يضغط. */
 .numpad__grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .numpad__key {
-  min-height: 56px;
-  font-size: var(--font-lg);
+  min-height: var(--tap-sale);
+  font-size: var(--text-money);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   background: var(--color-surface);
   color: var(--color-text);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.numpad__key:hover:not(:disabled) {
+  background: var(--color-surface-alt);
+}
+
+.numpad__key:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .numpad__key--enter {
@@ -126,10 +159,15 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
   border-color: var(--color-primary);
+  font-weight: var(--weight-bold);
 }
 
 .numpad__key--clear {
-  font-size: var(--font-sm);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+  background: var(--color-surface-alt);
+  color: var(--color-danger);
+  box-shadow: none;
 }
 
 .sale__lines {
@@ -144,10 +182,10 @@
 .sale__line {
   display: grid;
   grid-template-columns: 1fr auto auto auto;
-  gap: var(--space-1);
+  gap: var(--space-2);
   align-items: center;
-  min-height: 44px;
-  padding: var(--space-1) 0;
+  min-height: var(--tap-min);
+  padding-block: var(--space-2);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -160,13 +198,21 @@
   font-size: var(--font-sm);
 }
 
+/* هدف لمس 48px (كان 36px — أصغر هدف في التطبيق، وفي أخطر شاشة). */
 .sale__line-remove {
-  width: 36px;
-  height: 36px;
+  min-inline-size: var(--tap-min);
+  min-block-size: var(--tap-min);
   border-radius: var(--radius-pill);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-danger);
+  font-size: var(--text-card-title);
+  cursor: pointer;
+}
+
+.sale__line-remove:hover {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
 }
 
 .sale__lines-empty,
@@ -212,9 +258,12 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  min-height: 44px;
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-2);
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  border-top: 1px solid var(--color-border-strong);
+  padding-block-start: var(--space-3);
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-bold);
 }
 
 .sale__actions {
@@ -229,19 +278,21 @@
   /* فوق شريط التنقّل (z-index 30) ومرفوع بقده: الشريط ده هو مدخل إتمام البيع
      على الموبايل، وكان مدفون تحته (مراجعة جيمناي هليوم، حرج-4). */
   bottom: calc(64px + env(safe-area-inset-bottom));
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   background: var(--color-surface);
   border-top: 1px solid var(--color-border);
+  box-shadow: var(--shadow-2);
   z-index: 40;
 }
 
 .sale__bar-button {
   width: 100%;
-  min-height: 56px;
+  min-height: var(--tap-sale);
   border-radius: var(--radius-md);
   border: 0;
   background: var(--color-primary);
   color: var(--color-on-primary);
-  font-size: var(--font-md);
-  font-weight: 700;
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
 }

@@ -10,7 +10,8 @@
 
 .screen-title {
   font-size: var(--text-screen-title);
-  font-weight: var(--weight-extrabold);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
 }
 
 .form {

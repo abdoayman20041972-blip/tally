@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--tap-min);
   padding: var(--space-1) var(--space-2);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -103,7 +103,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--tap-min);
   padding: var(--space-1) var(--space-2);
   background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
