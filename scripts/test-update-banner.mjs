@@ -24,15 +24,25 @@ async function verify(screen, width, height) {
       hitTag: hit?.tagName ?? null,
       hitClass: typeof hit?.className === 'string' ? hit.className : '',
       buttonOwnsHit: hit === element || element.contains(hit),
+      fullyInViewport:
+        rect.left >= 0 &&
+        rect.top >= 0 &&
+        rect.right <= document.documentElement.clientWidth &&
+        rect.bottom <= document.documentElement.clientHeight,
     };
   });
+  if (!target.fullyInViewport) {
+    throw new Error(`${screen} ${width}px: update button is outside the viewport`);
+  }
   if (!target.buttonOwnsHit) {
     throw new Error(
       `${screen} ${width}px: center of update button is hit by ${target.hitTag}.${target.hitClass}`,
     );
   }
 
-  if (screen === 'customers' && width === 1280) {
+  if (screen === 'login') {
+    await page.screenshot({ path: path.join(outDir, `update-banner-login-${width}.png`) });
+  } else if (screen === 'customers' && width === 1280) {
     await page.screenshot({ path: path.join(outDir, 'update-banner-clickable.png') });
   }
 
@@ -63,7 +73,12 @@ try {
     await verify(screen, 1280, 800);
   }
   await verify('customers', 390, 844);
+  await verify('login', 1280, 800);
+  await verify('login', 390, 844);
 } finally {
   await browser.close();
 }
 console.log(`screenshot: ${path.join(outDir, 'update-banner-clickable.png')}`);
+console.log(
+  `login screenshots: ${path.join(outDir, 'update-banner-login-1280.png')}, ${path.join(outDir, 'update-banner-login-390.png')}`,
+);
