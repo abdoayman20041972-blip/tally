@@ -303,7 +303,8 @@ select is(
   'موافقة المالك على business_date_skew بتنفّذ'
 );
 
--- 13. ع-10: الجهاز المربوط بعضو ما يشتغلش باسم عضو تاني.
+-- 13. ع-10: كود الجهاز ما بقاش بيرفض — الفحص بيكمّل، والرفض بيرجع لسبب
+--     الفاتورة نفسها (owner_changed) مش للجهاز.
 reset role;
 update public.devices set member_id = 'c5555555-0000-4000-8000-000000000002'
  where id = 'd5555555-0000-4000-8000-000000000001';
@@ -318,8 +319,8 @@ select is(
     'base_rev', 2,
     'note', 'باسم جهاز حد تاني'
   )))->>'reason',
-  'device_not_sale',
-  'جهاز مربوط بعضو تاني → device_not_sale'
+  'owner_changed',
+  'جهاز مربوط بعضو تاني → مفيش رفض بسبب الجهاز (owner_changed)'
 );
 
 reset role;

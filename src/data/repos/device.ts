@@ -11,10 +11,24 @@ const STORAGE_KEY = 'tally.device_code.v1';
  */
 const INSTALL_KEY = 'tally.install_id.v1';
 const CODE = /^[A-Za-z0-9-]{2,16}$/;
+/** شكل بادئة رقم الفاتورة اللي السيرفر بيقبله (0048): حرف + 1–3 أرقام. */
+const PREFIX = /^[A-Z][1-9][0-9]{0,2}$/;
 
+/**
+ * بادئة رقم الفاتورة لجهاز ما اتسجلش.
+ *
+ * الهوية بقيت بالإيميل وكلمة السر (قرار المستخدم 30 ديسمبر 2026)، ومفيش
+ * تسجيل أجهزة. الفواتير لسه محتاجة بادئة بشكل `A1`، وكانت بتتولد `POC-XXXX`
+ * والسيرفر بيرفضها كـ`bad_receipt_no` — يعني جهاز جديد ما كانش يقدر يبيع
+ * أصلًا. البادئة دلوقتي بتتشتق من معرّف التثبيت: ثابتة على الجهاز، وبتدخل
+ * ضمن الشكل المسموح.
+ */
 function generate(): string {
-  const random = crypto.randomUUID().replace(/-/g, '').slice(0, 4).toUpperCase();
-  return `POC-${random}`;
+  const install = readInstallId().replace(/-/g, '');
+  const seed = Number.parseInt(install.slice(-6), 16) || 0;
+  const letter = String.fromCharCode(65 + (seed % 26));
+  const number = 1 + (Math.floor(seed / 26) % 99);
+  return `${letter}${number}`;
 }
 
 /** بيمسح كود الجهاز — المسح القسري بس، والكود بيتولّد من جديد بعدها. */
@@ -82,7 +96,9 @@ export function hasSaleDevice(): boolean {
 export function readDeviceCode(): string {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored && CODE.test(stored)) return stored;
+    // كود `POC-` قديم على الجهاز بيتبدّل مرة واحدة ببادئة صالحة: شكله مش
+    // مقبول في رقم الفاتورة، وما بقاش له معنى بعد ما اتشال تسجيل الأجهزة.
+    if (stored && PREFIX.test(stored)) return stored;
   } catch {
     /* التخزين ممكن يكون ممنوع — بنولّد كود للجلسة دي */
   }
