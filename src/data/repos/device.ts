@@ -53,6 +53,15 @@ export function readInstallId(): string {
   return id;
 }
 
+/**
+ * الكود المؤقت (`POC-`): كود مرحلة 0/1 اللي بيتولّد لوحده لما مفيش كود مسجّل
+ * على الجهاز. مش كود بيع — شاشة البيع والسيرفر بيرفضوه (`device_not_sale`)،
+ * والقاعدة هنا في مكان واحد عشان الطرفين ما يفترقوش.
+ */
+export function isPlaceholderCode(code: string): boolean {
+  return code.startsWith('POC-');
+}
+
 export function readDeviceCode(): string {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
