@@ -26,6 +26,15 @@ import {
   isSameBusinessDay,
 } from '../../src/domain/day-report';
 import { EMPTY_NUMPAD, press } from '../../src/ui/numpad-state';
+import {
+  clearDeviceCode,
+  isPlaceholderCode,
+  readDeviceCode,
+  saveDeviceCode,
+} from '../../src/data/repos/device';
+import { SaleError, assertSaleDevice } from '../../src/app/sale-ops';
+import { errorCodeKey } from '../../src/features/sale/sale-errors';
+import { t } from '../../src/i18n/ar';
 
 describe('حساب السطر (خطة 6.1)', () => {
   it('١.٢٥٠ كجم × ١٠٠ ج = ١٢٥ ج', () => {
@@ -267,5 +276,66 @@ describe('لوحة الأرقام (بند 6)', () => {
     state = press(state, '.');
     expect(state.text).toBe('0.');
     expect(press({ text: '0' }, '5').text).toBe('5');
+  });
+});
+
+/**
+ * «الجهاز ليس للبيع» على جهاز المالك (30 ديسمبر 2026).
+ *
+ * `readDeviceCode` بتولّد كود مؤقت `POC-XXXX` لو مفيش كود محفوظ، وشاشة البيع
+ * والسيرفر بيرفضوا الكود المؤقت. الاختبار بيثبت الحالتين اللي بوابة الجهاز في
+ * `SalePage` بتفرّق بينهم: جهاز لسه ما اتسجّلش (رفض + طريق إعداد الجهاز)،
+ * وجهاز مسجّل بكود بيع (البيع بيعدي).
+ */
+describe('بوابة الجهاز قبل البيع', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('جهاز جديد: الكود مؤقت، والبيع بيترفض برسالة «مش جهاز بيع»', () => {
+    const code = readDeviceCode();
+    expect(isPlaceholderCode(code)).toBe(true);
+    expect(() => assertSaleDevice(code)).toThrow(SaleError);
+    try {
+      assertSaleDevice(code);
+    } catch (error) {
+      expect((error as SaleError).code).toBe('device_not_sale');
+      // نفس الكود اللي شاشة البيع بتحوّله لنص — الرسالة اللي شافها المالك.
+      expect(errorCodeKey(error)).toBe('saleErrDevice');
+    }
+    expect(t('saleErrDevice')).not.toBe('');
+  });
+
+  it('بعد تسجيل كود بيع: الكود مش مؤقت والبيع بيعدي', () => {
+    saveDeviceCode('A1');
+    const code = readDeviceCode();
+    expect(code).toBe('A1');
+    expect(isPlaceholderCode(code)).toBe(false);
+    expect(() => assertSaleDevice(code)).not.toThrow();
+  });
+
+  it('أكواد البيع المسموحة كلها بتعدي (حرف + 1–3 أرقام)', () => {
+    for (const code of ['A1', 'B12', 'Z99']) {
+      expect(isPlaceholderCode(code)).toBe(false);
+      expect(() => assertSaleDevice(code)).not.toThrow();
+    }
+  });
+
+  it('المسح القسري بيرجّع الكود المؤقت، والرفض بيرجع معاه', () => {
+    saveDeviceCode('B12');
+    clearDeviceCode();
+    const code = readDeviceCode();
+    expect(isPlaceholderCode(code)).toBe(true);
+    expect(() => assertSaleDevice(code)).toThrow(SaleError);
+  });
+
+  it('الكاشير على جهاز غير مسجل بياخد نفس الرفض، والبوابة بتقول طريق الإعداد', () => {
+    // الفحص مش مربوط بدور: نفس الجهاز غير المسجّل = نفس الرفض للمالك والكاشير.
+    const code = readDeviceCode();
+    expect(() => assertSaleDevice(code)).toThrow(SaleError);
+    // نص البوابة هو الطريق: تسجيل الجهاز (وللكاشير بيتبعت لموافقة المالك).
+    expect(t('deviceGateTitle')).not.toBe('');
+    expect(t('deviceGateHint')).toContain('سجّله');
+    expect(t('devicePending')).not.toBe('');
   });
 });
