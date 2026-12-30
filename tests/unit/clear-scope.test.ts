@@ -17,8 +17,8 @@ describe('تحذير المسح القسري', () => {
     expect(text).toBe(t('forceClearWarnUnknownCount'));
     expect(text).not.toContain('0 عملية');
     // ما بنأكدش وجود عمليات: الصياغة تقول إن العدد مش معروف وإن فيه احتمال.
-    expect(text).toContain('مش معروف');
-    expect(text).toContain('ممكن');
+    expect(text).toContain('غير معروف');
+    expect(text).toContain('قد تضيع');
   });
 
   it('معلّق مش معروف + فاشل معروف = رقم الفاشل بيظهر، والمجهول بيتقال صريح', () => {
@@ -34,7 +34,7 @@ describe('تحذير المسح القسري', () => {
       t('forceClear'),
       'كود الجهاز',
       'عدّاد المحاولات',
-      'سجل الأخطاء بيفضل',
+      'يبقى سجل الأخطاء',
     ]) {
       expect(text).toContain(part);
     }
