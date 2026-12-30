@@ -220,7 +220,7 @@ select is(
   'اللاحقة اتقفلت معاها (cascade)'
 );
 
--- 10. owner_changed: استلام حصل على جهاز تاني → مراجعة، والموافقة بتنفّذ.
+-- 10. owner_changed بقى بالمستخدم: نفس المستخدم على أي جهاز مفيش مراجعة.
 -- (الكتابة على الفاتورة بحساب المالك قبل تبديل الدور: مفيش UPDATE grant.)
 reset role;
 update public.sales
@@ -229,6 +229,8 @@ update public.sales
  where id = 'a6555555-0000-4000-8000-000000000002';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"b5555555-0000-4000-8000-000000000001"}';
+-- المقارنة بقت بالمستخدم مش بالجهاز (قرار المستخدم 30 ديسمبر 2026): نفس
+-- المستخدم على جهاز تاني بيكمّل من غير مراجعة.
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'set_sale_note',
@@ -237,15 +239,16 @@ select is(
     'device_code', 'G1',
     'base_rev', 1,
     'note', 'بعد الاستلام'
-  )))->>'reason',
-  'owner_changed',
-  'تعديل من الجهاز القديم بعد الاستلام → owner_changed (مراجعة)'
+  )))->>'status',
+  'applied',
+  'نفس المستخدم على جهاز تاني بعد الاستلام → applied (مفيش مراجعة)'
 );
 
 select is(
-  (public.decide_review('a7555555-0000-4000-8000-000000000008', 'approve', 'موافق'))->>'status',
-  'decided',
-  'موافقة المالك على owner_changed بتنفّذ'
+  (select count(*)::int from public.review_queue
+   where op_id = 'a7555555-0000-4000-8000-000000000008'),
+  0,
+  'مفيش صف مراجعة اتولد لعملية نفس المستخدم'
 );
 
 -- 11. lines_diverged: رفض صريح، ومفيش صف مراجعة يتولد.

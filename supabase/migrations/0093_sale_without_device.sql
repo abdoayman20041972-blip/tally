@@ -99,7 +99,7 @@ begin
     -- الاستلام بينقل الجهاز مش الملكية (خطة المرحلة ٣، سطر 19 وجدول القرارات
     -- سطر 348): `created_by` بيفضل هو المالك، و`taken_over_by` بيسجّل مين استلم
     -- الجهاز. المستلِم بيعدّي فحص الملكية عشان يقدر يشتغل على الفاتورة، وبيتقابل
-    -- بـ`owner_changed` تحت (مراجعة المالك) لأن جهازه مختلف. الموافقة على
+    -- بـ`owner_changed` تحت (مراجعة المالك) لأنه مستخدم مختلف. الموافقة على
     -- الاستلام نفسه بتتخطى الفحص لأن ده القرار اللي بيتاخد.
     if not (p_approved_reason = 'take_over_request' and p_kind = 'take_over_open_sale') then
       if v_sale.created_by is distinct from p_user
@@ -108,17 +108,22 @@ begin
         return 'not_sale_owner';
       end if;
     end if;
-    -- owner_changed: جهاز مختلف + استلام حصل فعلًا. جهاز مختلف بلا استلام مش
-    -- owner_changed — ده كاشير على جهاز تاني بيفتح فاتورته هو.
+    -- owner_changed: مستخدم تاني على فاتورة اتستلمت (مش اللي فتحها ولا اللي
+    -- استلمها). نفس المستخدم على جهاز مختلف مش owner_changed — ده كاشير على
+    -- جهاز تاني بيكمّل شغله هو.
     -- الموافقة بتنفّذ: المالك هو السلطة اللي الفحص ده بيحميها، فموافقته بتحل
     -- السبب نفسه. (صف المراجعة بيسجّل اللي طالب واللي اتغيّر.)
     -- owner_changed بيتخطى مع أي موافقة: المالك بيقرر على حالة السيرفر
     -- الحالية، والفاتورة ممكن تكون اتستلمت في نفس اللحظة (اختبار الاستلام:
     -- عملية منشئ معلّقة بتوافق بعد الاستلام). اللي بقى سببًا بحاله هو انحراف
     -- السعر والنافذة وانحراف التاريخ.
+    -- المقارنة بالمستخدم مش بكود الجهاز (قرار المستخدم 30 ديسمبر 2026):
+    -- نفس المستخدم على أي جهاز بيكمّل من غير مراجعة، وأي مستخدم تاني (مش
+    -- اللي فتح ولا اللي استلم) بيروح لمراجعة المالك زي ما كان.
     if p_approved_reason is null
-       and v_code is distinct from v_sale.owner_device_code
-       and v_sale.taken_over_by is not null then
+       and v_sale.taken_over_by is not null
+       and p_user is distinct from v_sale.created_by
+       and p_user is distinct from v_sale.taken_over_by then
       return 'owner_changed';
     end if;
     -- مقارنة `rev` شغالة حتى مع الموافقة (قرار المالك، 26 ديسمبر): رقم اتغيّر
@@ -327,3 +332,26 @@ $$;
 
 revoke all on function public.sale_precheck(uuid, uuid, text, text, jsonb, text, int) from public;
 revoke all on function public.sale_precheck(uuid, uuid, text, text, jsonb, text, int) from anon, authenticated;
+
+-- موزّع `apply_operation` بيرجع زي 0083 بالحرف: مفيش أي نوع ليه مسار خاص
+-- بـ«مراجعة» بسبب الجهاز (كان فيه ترحيل بيحوّل `register_device` من الكاشير
+-- لمراجعة — ده اتشال بقرار المستخدم: مفيش تسجيل أجهزة ولا موافقة عليه).
+create or replace function public.apply_operation(payload jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_kind text := payload->>'kind';
+begin
+  if coalesce(v_kind = any (public.phase5_kinds()), false) then
+    return public.apply_operation_phase5(payload);
+  end if;
+  return public.apply_operation_phase3(payload);
+end;
+$$;
+
+revoke all on function public.apply_operation(jsonb) from public;
+revoke all on function public.apply_operation(jsonb) from anon;
+grant execute on function public.apply_operation(jsonb) to authenticated;
