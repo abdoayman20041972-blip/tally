@@ -84,26 +84,31 @@ describe('سلّم الطبقات', () => {
 describe('الشريط السفلي: أربع شاشات + «المزيد»', () => {
   it('أربع شاشات أساسية وزرار «المزيد» جوه الشريط', () => {
     const navBar = read('src/ui/NavBar.tsx');
-    // الزرار بياخد مكانه في نفس صف الشريط، ومفيش شيت من فوق.
-    expect(navBar).toContain('navbar__more-btn');
+    // «المزيد» عنصر خامس في نفس صف الشريط، ورابط لصفحة كاملة.
+    expect(navBar).toMatch(/to="\/more"/);
     expect(navBar).not.toContain('Sheet');
+    expect(navBar).not.toContain('navbar__more-panel');
     const navItems = read('src/app/nav-items.ts');
     const primary = /NAV_PRIMARY: NavItemSpec\[\] = \[([\s\S]*?)\];/.exec(navItems)?.[1] ?? '';
     const targets = [...primary.matchAll(/to: '([^']+)'/g)].map((match) => match[1]);
     expect(targets).toEqual(['/', '/sale', '/invoices', '/customers']);
   });
 
-  it('قايمة «المزيد» بعرض الشريط، وأقسامها بتتفتح جوه نفس القايمة', () => {
+  it('«المزيد» صفحة كاملة بأربع أقسام، وسجل الأخطاء وعن التطبيق جوه الإعدادات بس', () => {
     const app = read('src/App.tsx');
     // مفيش قايمة من الاسم ولا وصف تحت الاسم في الهيدر.
     expect(app).not.toMatch(/MoreMenu/);
     expect(app).not.toMatch(/subtitle=\{t\('tagline'\)\}/);
-    const navBar = read('src/ui/NavBar.tsx');
-    // القايمة جوه الشريط نفسه: لوحة بعرض الشريط، مش شيت ومش كارت صغير.
-    expect(navBar).toMatch(/navbar__more-panel/);
-    expect(navBar).toMatch(/aria-expanded=\{isOpen\}/);
-    // الرابع في الأقسام «الإعدادات» وفيه كل الإعدادات.
+    // الصفحة موجودة ومربوطة بمسار /more، ومفيش قايمة منسدلة في الشريط.
+    expect(read('src/features/more/MorePage.tsx')).toMatch(/more__head/);
+    expect(read('src/routes.tsx')).toMatch(/path="\/more"/);
+    expect(read('src/ui/NavBar.tsx')).not.toContain('navbar__more-panel');
+    // الرابع في الأقسام «الإعدادات».
     expect(read('src/i18n/ar-polish.ts')).toMatch(/navGroupAdmin: 'الإعدادات'/);
+    // سجل الأخطاء وعن التطبيق مش في قايمة التنقل — مكانهم جوه الإعدادات.
+    const navItems = read('src/app/nav-items.ts');
+    expect(navItems).not.toContain("to: '/client-errors'");
+    expect(navItems).not.toContain("to: '/about'");
   });
 });
 

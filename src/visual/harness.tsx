@@ -41,6 +41,7 @@ import { AboutBuildPage } from '../features/home/AboutBuildPage';
 import { demoHomeCashierStats, demoHomeOwnerStats } from './harness-home';
 import { AppearanceCard } from '../features/settings/AppearanceCard';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { MorePage } from '../features/more/MorePage';
 import { WasteDemo } from './harness-waste';
 import { PermissionsDemo } from './harness-permissions';
 import { DeviceSetupDemo } from './harness-device';
@@ -77,7 +78,8 @@ type Screen =
   | 'waste'
   | 'permissions'
   | 'devices'
-  | 'settings';
+  | 'settings'
+  | 'more';
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine !== false);
@@ -126,7 +128,8 @@ export function Harness() {
     requested === 'waste' ||
     requested === 'permissions' ||
     requested === 'devices' ||
-    requested === 'settings'
+    requested === 'settings' ||
+    requested === 'more'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -252,6 +255,12 @@ export function Harness() {
           ) : null}
           {screen === 'about' ? <AboutBuildPage /> : null}
           {screen === 'settings' ? <SettingsPage /> : null}
+          {screen === 'more' ? (
+            <MorePage
+              groupsOverride={groups}
+              {...(params.get('group') ? { initialOpen: params.get('group') ?? '' } : {})}
+            />
+          ) : null}
           {screen === 'appearance' ? (
             <div className="page">
               <AppearanceCard />
@@ -268,8 +277,6 @@ export function Harness() {
             groups={groups}
             label={t('navMainLabel')}
             moreLabel={t('navMore')}
-            defaultMoreOpen={params.get('more') === '1'}
-            {...(params.get('group') ? { defaultGroup: params.get('group') ?? '' } : {})}
           />
         ) : null}
         <ToastHost />

@@ -85,7 +85,7 @@ describe('البلاطة والطبقات', () => {
 });
 
 describe('التنقل والتنبيهات', () => {
-  it('الشريط السفلي أربع شاشات + «المزيد»، والقايمة ما بتترسمش قبل الضغط', () => {
+  it('الشريط السفلي أربع شاشات + «المزيد» كرابط لصفحة كاملة', () => {
     const markup = html(
       createElement(
         MemoryRouter,
@@ -97,7 +97,7 @@ describe('التنقل والتنبيهات', () => {
             { to: '/invoices', label: 'الفواتير' },
             { to: '/customers', label: 'العملاء' },
           ],
-          groups: [{ title: 'إدارة', items: [{ to: '/logs', label: 'سجل الأخطاء' }] }],
+          groups: [{ title: 'إعدادات', items: [{ to: '/settings', label: 'الإعدادات' }] }],
           label: 'التنقل',
           moreLabel: 'المزيد',
         }),
@@ -105,11 +105,10 @@ describe('التنقل والتنبيهات', () => {
     );
     // خمس عناصر في الشريط: أربع روابط + «المزيد».
     expect(markup.match(/class="navbar__item/g) ?? []).toHaveLength(5);
-    expect(markup).toContain('navbar__more-btn');
-    expect(markup).toContain('المزيد');
-    // الزرار بيقول إنه بيفتح قايمة، والقايمة نفسها ما بتترسمش قبل الضغط.
-    expect(markup).toContain('aria-expanded="false"');
+    // «المزيد» رابط لصفحة، مش زرار بيفتح قايمة.
+    expect(markup).toContain('href="/more"');
     expect(markup).not.toContain('navbar__more-panel');
+    expect(markup).not.toContain('aria-expanded');
     // الشريط الجانبي على اللابتوب بيعرض نفس المداخل مفرودة.
     expect(markup).toContain('navbar__side');
   });

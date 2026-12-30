@@ -79,9 +79,10 @@ describe('مداخل التنقل', () => {
     expect(targets).not.toContain('/logs');
   });
 
-  it('«عن النسخة» للمالك بس', () => {
-    const about = NAV_MORE.find((item) => item.to === '/about');
-    expect(about && isVisible(about, owner)).toBe(true);
-    expect(about && isVisible(about, cashierAll)).toBe(false);
+  it('«سجل الأخطاء» و«عن التطبيق» مكانهم جوه الإعدادات، مش في قايمة التنقل', () => {
+    // قرار المستخدم (30 ديسمبر 2026): العنصرين دول بيتكرروا في الإعدادات
+    // وفي القايمة، فاتشالوا من القايمة.
+    expect(NAV_MORE.some((item) => item.to === '/client-errors')).toBe(false);
+    expect(NAV_MORE.some((item) => item.to === '/about')).toBe(false);
   });
 });
