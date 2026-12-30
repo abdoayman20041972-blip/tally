@@ -45,7 +45,6 @@ export function OperationsPage() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('operationsTitle')}</h1>
-        <p className="muted">{t('operationsIntro')}</p>
         {error ? (
           <p className="tag tag--warning" role="alert">
             {error}

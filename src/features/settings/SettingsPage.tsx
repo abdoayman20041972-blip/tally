@@ -124,7 +124,6 @@ export function SettingsPage() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('settingsTitle')}</h1>
-        <p className="muted">{t('settingsIntro')}</p>
       </section>
 
       {/* المظهر وحجم الخط (29 ديسمبر): اتنقلوا من الرئيسية لكارت في الإعدادات،
@@ -133,7 +132,6 @@ export function SettingsPage() {
 
       <section className="card">
         <h2 className="card__title">{t('settingsPin')}</h2>
-        <p className="muted">{t('settingsPinIntro')}</p>
         {owner ? <p className="muted">{t('pinOwnerHint')}</p> : null}
 
         <h3 className="card__title card__title--spaced">{t('settingsIdle')}</h3>

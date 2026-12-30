@@ -60,7 +60,8 @@ describe('بطاقة المراجعة', () => {
       }),
     );
     expect(markup).toContain(ar.reviewEmptyTitle);
-    expect(markup).toContain(ar.reviewEmptyHint);
+    // 30 ديسمبر: الحالة الفاضية عنوان وإجراء بس.
+    expect(markup).not.toContain(ar.reviewEmptyHint);
     expect(markup).not.toContain(ar.reviewApprove);
   });
 });

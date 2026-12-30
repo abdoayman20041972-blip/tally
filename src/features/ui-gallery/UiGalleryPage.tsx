@@ -29,7 +29,6 @@ export function UiGalleryPage() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('uiGalleryTitle')}</h1>
-        <p className="muted">{t('uiGalleryIntro')}</p>
         <p className="muted">{t('gallerySampleLine')}</p>
       </section>
 
@@ -148,7 +147,6 @@ export function UiGalleryPage() {
 
       <section className="card">
         <h2 className="card__title">{t('reviewTitle')}</h2>
-        <p className="muted">{t('reviewIntro')}</p>
         <p className="review-counter">{t('reviewCount', { count: SAMPLE_REVIEW_ITEMS.length })}</p>
         <ReviewList
           items={SAMPLE_REVIEW_ITEMS}

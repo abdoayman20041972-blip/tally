@@ -60,7 +60,6 @@ export function CustomersView(props: CustomersViewProps) {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('customersTitle')}</h1>
-        <p className="muted">{t('customersIntro')}</p>
         <div className="customers__tools">
           <Field
             label={t('customersSearch')}

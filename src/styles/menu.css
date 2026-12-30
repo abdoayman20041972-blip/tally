@@ -1,73 +1,158 @@
 /**
- * قايمة اسم المحل في الهيدر (29 ديسمبر): زرار الاسم، والحجاب الشفاف،
- * والورقة النازلة منه بأقسامها. مفصولة عن `ui-kit-states.css` عشان الملف
- * يفضل تحت حد الـ300 سطر (`tests/unit/rules.test.ts`).
+ * الهيدر والشريط السفلي (30 ديسمبر).
+ *
+ * الهيدر: اسم التطبيق + نقطة المزامنة بس. لا وصف ولا قايمة من الاسم — كل حاجة
+ * في الشريط السفلي.
+ * الشريط السفلي: أربع مجموعات، وكل مجموعة بتفتح قايمتها لفوق من نفس مكانها.
  */
 
-/* ---------- قايمة اسم المحل في الهيدر (29 ديسمبر) ---------- */
+/* ---------- الهيدر ---------- */
 
-.shell__brand-wrap {
-  position: relative;
-  min-inline-size: 0;
+.shell__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-extrabold);
+  letter-spacing: var(--tracking-tight);
+  text-decoration: none;
 }
 
-/* اسم المحل هو زرار القايمة: شكل زرار واضح، مش نص ساكن. */
-.shell__brand--menu {
-  gap: var(--space-2);
+.shell__brand:hover {
+  text-decoration: none;
+  color: var(--primary);
+}
+
+/* ---------- الشريط السفلي: مجموعات ---------- */
+
+.navbar__mobile {
+  position: relative;
+  inline-size: 100%;
+}
+
+.navbar__row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.navbar__group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-block-size: var(--tap-min);
-  padding-inline: var(--space-2);
-  border: 1px solid transparent;
+  padding-inline: var(--space-1);
+  border: 0;
   border-radius: var(--radius-md);
   background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
   cursor: pointer;
-  text-align: start;
 }
 
-.shell__brand--menu:hover,
-.shell__brand--menu[aria-expanded='true'] {
-  border-color: var(--border);
+.navbar__group-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navbar__group-caret {
+  font-size: 10px;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.navbar__group[data-open='true'] {
   background: var(--primary-soft);
+  color: var(--primary);
 }
 
-.shell__brand-name {
+.navbar__group[data-open='true'] .navbar__group-caret {
+  transform: rotate(180deg);
+}
+
+/* المجموعة اللي فيها الشاشة الحالية: خط أوضح، من غير خلفية. */
+.navbar__group[data-current='true'] {
   color: var(--text);
 }
 
-.shell__menu-chevron {
-  color: var(--text-muted);
-  font-size: var(--text-helper);
-}
-
-/* الضغط بره القايمة بيقفلها؛ الحجاب خفيف عشان الشاشة تفضل باينة وراه. */
-.menu__backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  border: 0;
-  padding: 0;
-  background: var(--text);
-  opacity: 0.35;
-  cursor: pointer;
-}
-
-.menu {
+/* القايمة بتطلع من الشريط نفسه لفوق. */
+.navbar__panel {
   position: absolute;
-  z-index: 2;
-  inset-block-start: calc(100% + var(--space-2));
-  inset-inline-start: 0;
-  inline-size: min(360px, calc(100vw - 2 * var(--space-4)));
-  max-block-size: 70dvh;
-  overflow-y: auto;
-  padding: var(--space-3);
+  inset-inline: 0;
+  inset-block-end: calc(100% + var(--space-2));
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-1);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
 }
 
-/* الفوكس بيتنقل على اللوحة نفسها لما تفتح (عشان الكيبورد يدخل جواها)،
-   والإطار الأزرق حوالين اللوحة شكله عيب — الحالة باينة من زرار الاسم
-   (`aria-expanded`) ومن اللوحة نفسها. */
-.menu:focus {
-  outline: none;
+.navbar__panel-link {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.navbar__panel-link:hover {
+  background: var(--surface-alt);
+  text-decoration: none;
+}
+
+.navbar__panel-link.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---------- لابتوب: الشريط الجانبي ---------- */
+
+.navbar__side {
+  display: none;
+}
+
+.navbar__side-group + .navbar__side-group {
+  margin-block-start: var(--space-4);
+}
+
+.navbar__side-title {
+  margin: 0 0 var(--space-1);
+  padding-inline: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+}
+
+.navbar__link {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.navbar__link:hover {
+  background: var(--surface-alt);
+  text-decoration: none;
+}
+
+.navbar__link.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
 }

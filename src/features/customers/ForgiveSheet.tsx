@@ -97,7 +97,6 @@ export function ForgiveSheet({
         </div>
       }
     >
-      <p className="muted">{t('forgiveIntro')}</p>
       <p>
         {t('forgiveBalance')}: <MoneyText piastres={balance} />
       </p>

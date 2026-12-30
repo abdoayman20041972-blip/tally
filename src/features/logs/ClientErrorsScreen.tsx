@@ -40,7 +40,6 @@ export function ClientErrorsScreen({
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('ceTitle')}</h1>
-        <p className="muted">{t('ceIntro')}</p>
         <p className="muted">{t('ceLocalLogHint')}</p>
         {state.kind === 'ok' ? (
           <p className="muted">

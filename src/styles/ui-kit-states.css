@@ -132,84 +132,16 @@
 
 /* ---------- التنقل ---------- */
 
+/* الحاوية بس. الشكل الداخلي (المجموعات والقايمة المنسدلة والشريط الجانبي)
+   في `menu.css`، عشان كل ملف يفضل تحت 300 سطر. */
 .navbar {
   position: fixed;
   inset-inline: 0;
   inset-block-end: 0;
   z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: var(--space-1);
-  min-block-size: 64px;
-  padding: var(--space-2) var(--space-2);
-  padding-block-end: calc(var(--space-2) + env(safe-area-inset-bottom));
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
   background: var(--surface);
   border-block-start: 1px solid var(--border);
-}
-
-.navbar__link {
-  min-block-size: var(--tap-min);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding-inline: var(--space-2);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--text-helper);
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.navbar__link.active {
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: var(--weight-bold);
-}
-
-/* المداخل الزيادة على الموبايل بتتجمع في قايمة اسم المحل في الهيدر. */
-.navbar__link--extra {
-  display: none;
-}
-
-/**
- * الشريط السفلي على الشاشات الضيقة (320-420px): أربع مداخل بس (29 ديسمبر)،
- * فالمقاس مريح على 390؛ القاعدة سايبة احتياط لـ320 ولأي مدخل طويل، والمدخل
- * بيتقلّص (min-inline-size: 0) بدل ما يزق الشريط لبره.
- * الشريط الجانبي على 1280 مش متأثر: القاعدة دي مقفولة على العرض الضيق.
- */
-@media (max-width: 420px) {
-  .navbar {
-    gap: 2px;
-    padding-inline: var(--space-1);
-  }
-
-  .navbar__link {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    padding-inline: 2px;
-    overflow: hidden;
-  }
-}
-
-.navbar__more-link {
-  color: var(--text);
-  font-weight: var(--weight-semibold);
-}
-
-/* «المزيد» بقى أقسام: عنوان لكل قسم فوق مداخله. */
-.navbar__group + .navbar__group {
-  margin-block-start: var(--space-3);
-}
-
-.navbar__group-title {
-  margin: 0 0 var(--space-1);
-  color: var(--text-muted);
-  font-size: var(--text-helper);
-  font-weight: var(--weight-semibold);
 }
 
 @media (min-width: 1280px) {
@@ -219,9 +151,6 @@
     inset-block-end: auto;
     grid-column: 1;
     grid-row: 1 / -1;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
     inline-size: 240px;
     min-block-size: 100dvh;
     padding: var(--space-6) var(--space-3);
@@ -229,13 +158,12 @@
     border-inline-end: 1px solid var(--border);
   }
 
-  .navbar__link--extra {
-    display: inline-flex;
+  .navbar__mobile {
+    display: none;
   }
 
-  .navbar__link {
-    justify-content: flex-start;
-    font-size: var(--text-body);
+  .navbar__side {
+    display: block;
   }
 }
 

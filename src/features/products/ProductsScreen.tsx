@@ -153,7 +153,6 @@ export function ProductsScreen({ source }: { source: ProductsSource }) {
       <div className="screen-head">
         <div>
           <h1 className="screen-title">{t('productsTitle')}</h1>
-          <p className="muted">{t('productsIntro')}</p>
         </div>
         <Button
           onClick={() => {

@@ -67,7 +67,6 @@ function ExpensesPageInner() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('expensesTitle')}</h1>
-        <p className="muted">{t('expensesIntro')}</p>
         <Field label={t('expensesMonth')} value={month} onChange={setMonth} type="month" />
         <p className="customers__balance">
           {t('expensesTotal')}: <MoneyText piastres={total} strong />

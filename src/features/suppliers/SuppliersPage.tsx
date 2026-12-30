@@ -69,7 +69,6 @@ function SuppliersPageInner() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('suppliersTitle')}</h1>
-        <p className="muted">{t('suppliersIntro')}</p>
         <div className="row">
           {canManage ? (
             <Button

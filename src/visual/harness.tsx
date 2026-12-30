@@ -9,9 +9,8 @@
  *             &fail=1 و`&sheet=void` (بيفتح ورقة سبب الإلغاء لفحص الوصول).
  */
 import { useEffect, useState } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { NavBar } from '../ui/NavBar';
-import { MoreMenu } from '../ui/MoreMenu';
 import { SyncPill, type SyncState } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
 import { t } from '../i18n/ar';
@@ -134,7 +133,7 @@ export function Harness() {
   const openVoid = params.get('sheet') === 'void';
   // `sheet=more` بيفتح ورقة «المزيد» عشان تتفحص وتتصور (تنقل 29 ديسمبر).
   // `menu=1` بيفتح قايمة اسم المحل عشان تتفحص وتتصور (29 ديسمبر).
-  const openMenu = params.get('menu') === '1';
+
   const online = useOnline();
   // `sync=` بيحقن حالة نقطة المزامنة عشان تصوير الحالات التلاتة.
   const syncParam = params.get('sync') ?? '';
@@ -163,8 +162,11 @@ export function Harness() {
     manage_expenses: true,
   };
   const navInput = { signedIn: true, role: 'owner' as const, permissions: allOn };
-  const nav = visibleNav(NAV_PRIMARY, navInput);
-  const groups = visibleNavGroups(NAV_GROUPS, navInput);
+  const primary = visibleNav(NAV_PRIMARY, navInput);
+  // نفس تقسيم التطبيق: مداخل الشريط الأساسية جو مجموعة «بيع وتحصيل».
+  const groups = visibleNavGroups(NAV_GROUPS, navInput).map((group, index) =>
+    index === 0 ? { ...group, items: [...primary, ...group.items] } : group,
+  );
 
   return (
     <MemoryRouter
@@ -184,12 +186,9 @@ export function Harness() {
     >
       <div className="shell">
         <header className="shell__header">
-          <MoreMenu
-            groups={groups}
-            title={t('appName')}
-            subtitle={t('tagline')}
-            initialOpen={openMenu}
-          />
+          <Link className="shell__brand" to="/">
+            {t('appName')}
+          </Link>
           <SyncPill
             state={syncState}
             pendingCount={syncParam === 'pending' ? 3 : 0}
@@ -241,7 +240,7 @@ export function Harness() {
           {screen === 'devices' ? <DeviceSetupDemo mode={params.get('mode') ?? ''} /> : null}
         </main>
 
-        <NavBar items={nav} groups={groups} label={t('navMainLabel')} />
+        <NavBar groups={groups} label={t('navMainLabel')} />
         <ToastHost />
       </div>
     </MemoryRouter>

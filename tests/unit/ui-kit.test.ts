@@ -85,21 +85,22 @@ describe('البلاطة والطبقات', () => {
 });
 
 describe('التنقل والتنبيهات', () => {
-  it('الشريط السفلي مداخل بس — المداخل الزيادة للشريط الجانبي على اللابتوب', () => {
+  it('الشريط السفلي أربع مجموعات، وكل مجموعة قايمتها تنسدل من نفس المكان', () => {
     const markup = html(
       createElement(
         MemoryRouter,
         null,
         createElement(NavBar, {
-          items: [{ to: '/', label: 'الرئيسية' }],
           groups: [{ title: 'إدارة', items: [{ to: '/logs', label: 'سجل الأخطاء' }] }],
           label: 'التنقل',
         }),
       ),
     );
-    expect(markup).toContain('navbar__link--extra');
-    // «المزيد» خرج من الشريط (29 ديسمبر) وبقى قايمة من اسم المحل في الهيدر.
-    expect(markup).not.toContain('navbar__more');
+    // الزرار بيقول إنه بيفتح قايمة، والقايمة نفسها ما بتترسمش قبل الضغط.
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).not.toContain('navbar__panel');
+    // الشريط الجانبي على اللابتوب بيعرض نفس المداخل مفرودة.
+    expect(markup).toContain('navbar__side');
   });
 
   it('مفيش تنبيهات = مفيش طبقة', () => {

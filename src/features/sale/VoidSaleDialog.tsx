@@ -120,7 +120,6 @@ export function VoidSaleDialog({ saleId, open, onClose, onDone, canRefund }: Voi
         </>
       }
     >
-      <p className="muted">{t('voidIntro')}</p>
       <dl className="summary">
         <div className="summary__row">
           <dt>{t('voidCashBack')}</dt>

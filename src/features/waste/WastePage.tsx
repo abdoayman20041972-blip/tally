@@ -145,7 +145,6 @@ function WastePageInner() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('wasteTitle')}</h1>
-        <p className="muted">{t('wasteIntro')}</p>
         {canManage ? (
           <div className="row">
             <Button

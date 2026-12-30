@@ -45,7 +45,8 @@ describe('عرض سجل العمليات', () => {
   it('الحالة الفاضية: نص واضح وسبب، ومن غير أقسام', () => {
     const html = render([]);
     expect(html).toContain(ar.operationsEmpty);
-    expect(html).toContain(ar.operationsEmptyHint);
+    // 30 ديسمبر: الجملة التوضيحية تحت العنوان اتشالت بقرار المستخدم.
+    expect(html).not.toContain(ar.operationsEmptyHint);
     expect(html).not.toContain('card__title');
     expect(html).not.toContain('list__row');
   });

@@ -150,7 +150,6 @@ export function ReviewPage() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('reviewTitle')}</h1>
-        <p className="muted">{t('reviewIntro')}</p>
         <div className="row" role="tablist">
           <Chip active={tab === 'pending'} onClick={() => setTab('pending')}>
             {t('reviewTabsPending')}

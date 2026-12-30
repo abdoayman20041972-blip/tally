@@ -198,7 +198,6 @@ export function PocPage() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('pocTitle')}</h1>
-        <p className="muted">{t('pocIntro')}</p>
         {message ? <p className="muted">{message}</p> : null}
       </section>
 

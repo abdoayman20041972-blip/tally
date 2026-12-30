@@ -62,13 +62,15 @@ describe('قايمة اسم المحل بدل «المزيد» في الشريط
     expect(targets).toEqual(['/', '/sale', '/invoices', '/customers']);
   });
 
-  it('اسم المحل في الهيدر هو اللي بيفتح القايمة، بأقسامها الأربعة', () => {
+  it('الهيدر اسم التطبيق بس، والقوايم بتنسدل من الشريط السفلي نفسه', () => {
     const app = read('src/App.tsx');
-    expect(app).toMatch(/<MoreMenu\s+groups=\{groups\}/);
-    const menu = read('src/ui/MoreMenu.tsx');
-    expect(menu).toMatch(/aria-haspopup="true"/);
-    expect(menu).toMatch(/aria-expanded=\{open\}/);
-    expect(menu).toMatch(/navbar__group-title/);
+    // مفيش قايمة من الاسم ولا وصف تحت الاسم في الهيدر.
+    expect(app).not.toMatch(/MoreMenu/);
+    expect(app).not.toMatch(/subtitle=\{t\('tagline'\)\}/);
+    const navBar = read('src/ui/NavBar.tsx');
+    // القايمة جوه الشريط نفسه (accordion لفوق)، مش شيت.
+    expect(navBar).toMatch(/navbar__panel/);
+    expect(navBar).toMatch(/aria-expanded=\{isOpen\}/);
   });
 });
 

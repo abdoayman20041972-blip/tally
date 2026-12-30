@@ -30,7 +30,6 @@ export function PermissionsView({
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('permissionsTitle')}</h1>
-        <p className="muted">{t('permissionsIntro')}</p>
         {error ? (
           <p className="tag tag--warning" role="alert">
             {error}

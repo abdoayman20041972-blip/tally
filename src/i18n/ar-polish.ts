@@ -3,10 +3,10 @@
  * «عن النسخة»، وكارت بيانات الجهاز. ملف مستقل عشان قاعدة الـ300 سطر.
  */
 export const arPolish = {
-  navGroupSales: 'بيع وتحصيل',
-  navGroupStock: 'مخزون ومشتريات',
-  navGroupReports: 'تقارير',
-  navGroupAdmin: 'إدارة',
+  navGroupSales: 'المبيعات',
+  navGroupStock: 'المخزون',
+  navGroupReports: 'التقارير',
+  navGroupAdmin: 'الإدارة',
   navDailyReport: 'تقرير اليوم',
   navAbout: 'عن النسخة',
 

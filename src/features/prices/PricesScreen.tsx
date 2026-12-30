@@ -161,7 +161,6 @@ export function PricesScreen({ source, highlightId = null }: PricesScreenProps) 
       <div className="screen-head">
         <div>
           <h1 className="screen-title">{t('pricesTitle')}</h1>
-          <p className="muted">{t('pricesIntro')}</p>
         </div>
       </div>
 
