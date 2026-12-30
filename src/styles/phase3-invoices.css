@@ -1,64 +1,4 @@
-/* المرحلة 3: الفواتير وملخص اليوم والتحصيل وإعداد الجهاز. */
-.pay__total,
-.pay__split,
-.receipt__totals {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.pay__modes,
-.invoices__filters {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-alt);
-  align-self: flex-start;
-}
-
-.pay__split div {
-  display: flex;
-  gap: var(--space-1);
-  align-items: baseline;
-}
-
-.pay__warn,
-.collect__warn {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--color-warning-soft);
-}
-
-.pay__problem {
-  margin: 0;
-  color: var(--color-danger);
-}
-
-.pay__customer,
-.collect__customer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.pay__customer select {
-  min-height: var(--tap-min);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-}
-
-.pay__footer {
-  display: flex;
-  justify-content: flex-end;
-}
-
+/* المرحلة 3: الفواتير والإيصال وملخص اليوم والتحصيل. */
 .invoices {
   display: flex;
   flex-direction: column;
@@ -204,12 +144,13 @@
   gap: var(--space-2);
 }
 
+/* ملخص اليوم: ورقة أرقام واحدة — كل رقم في خانة بيضا جوه الورقة. */
 .day {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--color-surface);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
@@ -230,12 +171,33 @@
 .day__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-3) var(--space-4);
+  gap: var(--space-2);
   margin: 0;
 }
 
+.day__grid > div {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
 .day__grid dt {
-  font-size: var(--font-xs);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-text-muted);
+}
+
+/* الرقم بياخد حجم الخانة، مش حجم «المبلغ القوي» الافتراضي. */
+.day__grid dd .money--strong {
+  font-size: inherit;
+}
+
+.day__grid dd .money__unit {
+  font-size: var(--text-helper);
   color: var(--color-text-muted);
 }
 
@@ -275,17 +237,4 @@
   flex-direction: column;
   gap: var(--space-1);
   padding-top: var(--space-2);
-}
-
-/* الفكة (بند 8): المبلغ اللي في إيد العميل، واختصارات الفئات، والباقي للعرض. */
-.pay__cash {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.pay__change {
-  margin: 0;
-  font-weight: 600;
-  color: var(--color-primary);
 }

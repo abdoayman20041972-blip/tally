@@ -17,6 +17,7 @@ import '../styles/phase3-sale-entry.css';
 import '../styles/phase3-sale-extra.css';
 import '../styles/phase3-ops-detail.css';
 import '../styles/phase3-invoices.css';
+import '../styles/pay.css';
 import '../styles/home-dashboard.css';
 import '../styles/menu.css';
 import '../styles/sync-dot.css';
