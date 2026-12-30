@@ -9,7 +9,7 @@
  * من (كود الجهاز + تاريخ الفتح + التسلسل اليومي).
  */
 import { submitOp } from '../data/write-gate';
-import { isPlaceholderCode, readDeviceCode } from '../data/repos/device';
+import { readDeviceCode } from '../data/repos/device';
 import { currentUserId } from '../data/repos/identity';
 import { currentShopId } from '../data/repos/op-log';
 import { nextSeqFor, peekSeq, setCounter } from '../data/repos/receipt-counter';
@@ -34,23 +34,12 @@ export interface Context {
   deviceCode: string;
 }
 
-/**
- * بوابة الجهاز: الكود المؤقت (`POC-`) مرفوض — نفس حكم السيرفر (`device_not_sale`).
- *
- * الرفض هنا مقصود، بس من غير مخرج: `SaleDeviceGate` بتعرض شاشة إعداد الجهاز
- * قبل البيع طول ما الكود مؤقت، فالمستخدم بيسجّل جهازه بدل ما يقف على رسالة.
- */
-export function assertSaleDevice(deviceCode: string): void {
-  if (isPlaceholderCode(deviceCode)) throw new SaleError('device_not_sale');
-}
-
 async function context(): Promise<Context> {
   const [shopId, userId] = await Promise.all([currentShopId(), currentUserId()]);
   if (!shopId || !userId) throw new SaleError('no_session');
+  // كود الجهاز تتبّع للتشخيص وترقيم الفواتير بس — ما بيمنعش أي بيع (قرار
+  // المستخدم 30 ديسمبر 2026: الهوية بالإيميل وكلمة السر).
   const deviceCode = readDeviceCode();
-  // أجهزة POC- أجهزة مرحلة 0/1 (أو جهاز ما كمّلش إعداد الجهاز): شاشة البيع
-  // بترفضها (بند 7)، والسيرفر كمان.
-  assertSaleDevice(deviceCode);
   return { shopId, userId, deviceCode };
 }
 

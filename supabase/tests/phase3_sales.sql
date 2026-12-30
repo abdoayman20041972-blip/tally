@@ -384,7 +384,7 @@ select is(
   'فاتورة محل تاني → sale_not_found'
 );
 
--- 14. جهاز POC- → device_not_sale رفض.
+-- 14. كود جهاز قديم (POC-) ما بقاش يمنع: الفاتورة بتتفتح عادي.
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'open_sale',
@@ -395,9 +395,9 @@ select is(
     'opened_date', to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD'),
     'opened_at', now(),
     'device_code', 'POC-1234'
-  )))->>'reason',
-  'device_not_sale',
-  'جهاز POC- → device_not_sale'
+  )))->>'status',
+  'applied',
+  'كود POC- ما بقاش بيرفض — الفاتورة اتفتحت'
 );
 
 -- 15. الكاشير من غير صلاحية sale_open → مراجعة (permission_pending).

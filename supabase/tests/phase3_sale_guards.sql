@@ -220,7 +220,7 @@ select is(
   'اللاحقة اتقفلت معاها (cascade)'
 );
 
--- 10. owner_changed: استلام حصل على جهاز تاني → مراجعة، والموافقة بتنفّذ.
+-- 10. owner_changed بقى بالمستخدم: نفس المستخدم على أي جهاز مفيش مراجعة.
 -- (الكتابة على الفاتورة بحساب المالك قبل تبديل الدور: مفيش UPDATE grant.)
 reset role;
 update public.sales
@@ -229,6 +229,8 @@ update public.sales
  where id = 'a6555555-0000-4000-8000-000000000002';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"b5555555-0000-4000-8000-000000000001"}';
+-- المقارنة بقت بالمستخدم مش بالجهاز (قرار المستخدم 30 ديسمبر 2026): نفس
+-- المستخدم على جهاز تاني بيكمّل من غير مراجعة.
 select is(
   (public.apply_operation(jsonb_build_object(
     'kind', 'set_sale_note',
@@ -237,15 +239,16 @@ select is(
     'device_code', 'G1',
     'base_rev', 1,
     'note', 'بعد الاستلام'
-  )))->>'reason',
-  'owner_changed',
-  'تعديل من الجهاز القديم بعد الاستلام → owner_changed (مراجعة)'
+  )))->>'status',
+  'applied',
+  'نفس المستخدم على جهاز تاني بعد الاستلام → applied (مفيش مراجعة)'
 );
 
 select is(
-  (public.decide_review('a7555555-0000-4000-8000-000000000008', 'approve', 'موافق'))->>'status',
-  'decided',
-  'موافقة المالك على owner_changed بتنفّذ'
+  (select count(*)::int from public.review_queue
+   where op_id = 'a7555555-0000-4000-8000-000000000008'),
+  0,
+  'مفيش صف مراجعة اتولد لعملية نفس المستخدم'
 );
 
 -- 11. lines_diverged: رفض صريح، ومفيش صف مراجعة يتولد.
@@ -303,7 +306,8 @@ select is(
   'موافقة المالك على business_date_skew بتنفّذ'
 );
 
--- 13. ع-10: الجهاز المربوط بعضو ما يشتغلش باسم عضو تاني.
+-- 13. ع-10: كود الجهاز ما بقاش بيرفض ولا بيروح مراجعة — العملية بتعدي
+--     (قرار المستخدم 30 ديسمبر 2026: الهوية بالمستخدم مش بالجهاز).
 reset role;
 update public.devices set member_id = 'c5555555-0000-4000-8000-000000000002'
  where id = 'd5555555-0000-4000-8000-000000000001';
@@ -317,9 +321,9 @@ select is(
     'device_code', 'G1',
     'base_rev', 2,
     'note', 'باسم جهاز حد تاني'
-  )))->>'reason',
-  'device_not_sale',
-  'جهاز مربوط بعضو تاني → device_not_sale'
+  )))->>'status',
+  'applied',
+  'كود جهاز مربوط بعضو تاني ما بقاش بيرفض — العملية عدّت'
 );
 
 reset role;

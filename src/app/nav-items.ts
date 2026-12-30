@@ -105,6 +105,8 @@ export const NAV_GROUPS: NavGroupSpec[] = [
     titleKey: 'navGroupAdmin',
     items: [
       { to: '/settings', labelKey: 'settingsTitle', visibility: { kind: 'session' } },
+      // إعداد الجهاز اتشال من القايمة (قرار المستخدم 30 ديسمبر 2026): الهوية
+      // بالإيميل وكلمة السر، ومفيش تجهيز جهاز ولا كود بيمنع البيع.
       // أخطاء الأجهزة (المرحلة 7ب): المالك بس، وفيها كمان سجل الأخطاء المحلي.
       { to: '/client-errors', labelKey: 'navClientErrors', visibility: { kind: 'owner' } },
       { to: '/about', labelKey: 'navAbout', visibility: { kind: 'owner' } },
