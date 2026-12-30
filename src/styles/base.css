@@ -161,6 +161,12 @@ textarea,
   }
 
   /* في RTL العمود الأول على اليمين: الشريط الجانبي يمين (خطة 9.1) */
+  .shell--auth {
+    /* The sign-in surface has no app navigation. Give its notice row the full
+       grid so the service-worker update action stays in the visible hit area. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .shell__header {
     grid-column: 2;
     grid-row: 1;
@@ -171,6 +177,21 @@ textarea,
        third column that overlapped the sidebar's hit area. */
     grid-column: 2;
     grid-row: 2;
+  }
+
+  .shell--auth .shell__header {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .shell--auth .shell__notices {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .shell--auth .shell__main {
+    grid-column: 1;
+    grid-row: 3;
   }
 
   .shell__main {
