@@ -60,7 +60,6 @@ export function RebindDeviceCard() {
   return (
     <section className="card">
       <h2 className="card__title">{t('deviceRebindTitle')}</h2>
-      <p className="muted">{t('deviceRebindHint')}</p>
       {devices.length === 0 || members.length === 0 ? (
         <p className="muted">{t('deviceRebindEmpty')}</p>
       ) : (

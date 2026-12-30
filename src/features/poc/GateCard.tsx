@@ -53,7 +53,6 @@ export function GateCard() {
   return (
     <section className="card">
       <h2 className="card__title">{t('pocGateTitle')}</h2>
-      <p className="muted">{t('pocGateHint')}</p>
       <div className="row">
         <Button variant="secondary" onClick={() => void checkGate()}>
           {busy ? t('pocGateChecking') : t('pocGateTitle')}

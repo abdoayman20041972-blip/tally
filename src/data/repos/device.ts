@@ -62,6 +62,25 @@ export function isPlaceholderCode(code: string): boolean {
   return code.startsWith('POC-');
 }
 
+/**
+ * هل على هذا الجهاز كود بيع مسجّل فعلًا؟
+ *
+ * `readDeviceCode` بتولّد كود `POC-` من نفسها لو مفيش كود محفوظ، وشاشة البيع
+ * والسيرفر بيرفضوا `POC-`، فجهاز المالك اللي ما كمّلش «إعداد الجهاز» كان
+ * بياخد «الجهاز ليس جهاز بيع» من غير طريق للإصلاح. الشاشة بتسأل الدالة دي
+ * الأول وتودّيه لإعداد الجهاز بدل الرسالة الميتة.
+ */
+export function hasSaleDevice(): boolean {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return false;
+  }
+  if (!stored || !CODE.test(stored)) return false;
+  return !isPlaceholderCode(stored);
+}
+
 export function readDeviceCode(): string {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);

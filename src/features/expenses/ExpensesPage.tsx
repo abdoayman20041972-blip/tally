@@ -65,28 +65,30 @@ function ExpensesPageInner() {
 
   return (
     <div className="page">
+      <header className="page__head">
+        <h1 className="page__title">{t('expensesTitle')}</h1>
+        {canManage ? <Button onClick={() => setFormOpen(true)}>{t('expensesAdd')}</Button> : null}
+      </header>
+
+      {/* إجمالي الشهر هو رقم الشاشة الأول، وتحته اختيار الشهر والفئات. */}
       <section className="card">
-        <h1 className="card__title">{t('expensesTitle')}</h1>
-        <p className="muted">{t('expensesIntro')}</p>
-        <Field label={t('expensesMonth')} value={month} onChange={setMonth} type="month" />
-        <p className="customers__balance">
-          {t('expensesTotal')}: <MoneyText piastres={total} strong />
+        <p className="stat">
+          <span className="stat__label">{t('expensesTotal')}</span>
+          <MoneyText piastres={total} strong />
         </p>
+        <div className="expenses__tools">
+          <Field label={t('expensesMonth')} value={month} onChange={setMonth} type="month" />
+          {canManage ? (
+            <Button variant="ghost" onClick={() => setCategoriesOpen(true)}>
+              {t('expensesCategories')}
+            </Button>
+          ) : null}
+        </div>
         {problem ? (
           <p className="tag tag--warning" role="alert">
             {problem}
           </p>
         ) : null}
-        <div className="row">
-          {canManage ? (
-            <>
-              <Button onClick={() => setFormOpen(true)}>{t('expensesAdd')}</Button>
-              <Button variant="ghost" onClick={() => setCategoriesOpen(true)}>
-                {t('expensesCategories')}
-              </Button>
-            </>
-          ) : null}
-        </div>
       </section>
 
       {status === 'loading' ? <Loading rows={3} /> : null}
@@ -108,29 +110,29 @@ function ExpensesPageInner() {
 
       {rows.length > 0 ? (
         <section className="card">
-          <ul className="list">
+          <ul className="expenses__list">
             {rows.map((row) => (
-              <li className="list__row list__row--wrap" key={row.id}>
-                <div className="list__body">
-                  {/* التاريخ والفئة بفاصل: في RTL بيلزقوا في بعض من غيره. */}
-                  <span>
-                    {row.businessDate} · {row.categoryName}
-                  </span>
-                  {row.status === 'void' ? (
-                    <span className="chip">{t('expensesVoided')}</span>
-                  ) : null}
-                  {row.note ? <span className="muted">{row.note}</span> : null}
+              <li className="expense-row" key={row.id}>
+                <div className="expense-row__main">
+                  <span className="expense-row__category">{row.categoryName}</span>
+                  <span className="expense-row__date">{row.businessDate}</span>
+                  {row.note ? <span className="expense-row__note">{row.note}</span> : null}
                 </div>
-                <MoneyText piastres={row.amount} strong />
+                <div className="expense-row__side">
+                  <MoneyText piastres={row.amount} strong />
+                  {row.status === 'void' ? (
+                    <span className="tag tag--muted">{t('expensesVoided')}</span>
+                  ) : null}
+                </div>
                 {canManage && row.status === 'final' ? (
-                  <>
+                  <div className="expense-row__actions">
                     <Button variant="ghost" onClick={() => setEditing(row)}>
                       {t('expenseEdit')}
                     </Button>
                     <Button variant="ghost" onClick={() => setVoiding(row)}>
                       {t('expensesVoid')}
                     </Button>
-                  </>
+                  </div>
                 ) : null}
               </li>
             ))}

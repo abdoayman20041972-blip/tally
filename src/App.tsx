@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from './routes';
+import { Link } from 'react-router-dom';
 import { SyncPill } from './ui/SyncPill';
 import { resolveSyncState } from './ui/sync-state';
 import { Banner } from './ui/Banner';
@@ -17,7 +18,7 @@ import { usePermissions } from './features/permissions/usePermissions';
 import { useReviewSettle } from './features/review/useReviewSettle';
 import { NAV_GROUPS, NAV_PRIMARY, visibleNav, visibleNavGroups } from './app/nav-items';
 import { NavBar } from './ui/NavBar';
-import { MoreMenu } from './ui/MoreMenu';
+
 import { ToastHost } from './ui/Toast';
 function UpdatePrompt() {
   const {
@@ -58,8 +59,13 @@ function Shell() {
     role: permissions.role,
     permissions: permissions.permissions,
   };
+  // أربع مجموعات للشريط السفلي: الرئيسية/البيع/الفواتير/العملاء بيدخلوا جو
+  // مجموعة «بيع وتحصيل» بدل ما يبقوا مداخل مسطّحة.
   const primary = visibleNav(NAV_PRIMARY, navInput);
-  const groups = visibleNavGroups(NAV_GROUPS, navInput);
+  const visibleGroups = visibleNavGroups(NAV_GROUPS, navInput);
+  const groups = visibleGroups.map((group, index) =>
+    index === 0 ? { ...group, items: [...primary, ...group.items] } : group,
+  );
   // الشريط ما بيترسمش قبل ما الدور والصلاحيات تحسم: قبل كده كان بيرسم 6 مداخل
   // وبعدها 9 في نفس الفتحة (وميض في كل تحميل).
   const navReady = session !== 'checking' && (!signedIn || permissions.status !== 'loading');
@@ -124,9 +130,11 @@ function Shell() {
   return (
     <div className={`shell${authScreen ? ' shell--auth' : ''}`}>
       <header className="shell__header">
-        {/* اسم المحل هو زرار القايمة: كل الشاشات اللي مش في الشريط السفلي
-            بتوصل من هنا (ui/MoreMenu). */}
-        <MoreMenu groups={groups} title={t('appName')} subtitle={t('tagline')} />
+        {/* الهيدر: الاسم بس، ونقطة المزامنة. مفيش وصف ولا قايمة من الاسم —
+            كل التنقل في الشريط السفلي. */}
+        <Link className="shell__brand" to="/">
+          {t('appName')}
+        </Link>
         <SyncPill
           state={state}
           pendingCount={sync.pendingCount}
@@ -151,9 +159,7 @@ function Shell() {
         <AppRoutes />
       </main>
 
-      {!authScreen && navReady ? (
-        <NavBar items={primary} groups={groups} label={t('navMainLabel')} />
-      ) : null}
+      {!authScreen && navReady ? <NavBar groups={groups} label={t('navMainLabel')} /> : null}
       <ToastHost />
     </div>
   );

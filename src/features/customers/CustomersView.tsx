@@ -60,7 +60,6 @@ export function CustomersView(props: CustomersViewProps) {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('customersTitle')}</h1>
-        <p className="muted">{t('customersIntro')}</p>
         <div className="customers__tools">
           <Field
             label={t('customersSearch')}
@@ -82,8 +81,6 @@ export function CustomersView(props: CustomersViewProps) {
         <div className="row">
           {canAdd ? <Button onClick={props.onAdd}>{t('customersAdd')}</Button> : null}
         </div>
-        {canEdit ? null : <p className="muted">{t('customersCashierEditHint')}</p>}
-        {canSetLimit ? null : <p className="muted">{t('customersCashierLimitHint')}</p>}
       </section>
 
       {status === 'loading' ? <Loading rows={3} /> : null}

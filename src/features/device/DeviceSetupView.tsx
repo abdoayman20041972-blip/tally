@@ -39,14 +39,12 @@ export function DeviceSetupView({
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('deviceTitle')}</h1>
-        <p className="muted">{t('deviceIntro')}</p>
         {saved ? (
           <p className="muted">
             {t('deviceSaved')}: <bdi dir="ltr">{saved}</bdi>
           </p>
         ) : null}
         <Field label={t('deviceCode')} value={code} onChange={onCode} />
-        <p className="muted">{t('deviceCodeHint')}</p>
         <Field label={t('deviceName')} value={name} onChange={onName} />
         <p className="muted">
           {t('deviceSuggested')}: <bdi dir="ltr">{suggested}</bdi>

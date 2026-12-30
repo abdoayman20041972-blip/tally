@@ -122,10 +122,30 @@ export function SettingsPage() {
 
   return (
     <div className="page">
-      <section className="card">
-        <h1 className="card__title">{t('settingsTitle')}</h1>
-        <p className="muted">{t('settingsIntro')}</p>
-      </section>
+      <header className="page__head">
+        <h1 className="page__title">{t('settingsTitle')}</h1>
+      </header>
+
+      {/* الإعدادات بتجمع كل حاجة (قرار المستخدم، 30 ديسمبر): أقسامها هنا،
+          ومعاها إعدادات الجهاز وسجل الأخطاء وعن النسخة كمداخل. */}
+      <nav className="settings__links" aria-label={t('settingsTitle')}>
+        <Link className="settings__link" to="/device">
+          {t('deviceTitle')}
+        </Link>
+        {owner ? (
+          <Link className="settings__link" to="/client-errors">
+            {t('navClientErrors')}
+          </Link>
+        ) : null}
+        {owner ? (
+          <Link className="settings__link" to="/permissions">
+            {t('settingsPermissions')}
+          </Link>
+        ) : null}
+        <Link className="settings__link" to="/about">
+          {t('navAbout')}
+        </Link>
+      </nav>
 
       {/* المظهر وحجم الخط (29 ديسمبر): اتنقلوا من الرئيسية لكارت في الإعدادات،
           نفس التفضيل المحفوظ على الجهاز. */}
@@ -133,7 +153,6 @@ export function SettingsPage() {
 
       <section className="card">
         <h2 className="card__title">{t('settingsPin')}</h2>
-        <p className="muted">{t('settingsPinIntro')}</p>
         {owner ? <p className="muted">{t('pinOwnerHint')}</p> : null}
 
         <h3 className="card__title card__title--spaced">{t('settingsIdle')}</h3>
@@ -207,7 +226,6 @@ export function SettingsPage() {
 
       <section className="card">
         <h2 className="card__title">{t('settingsSignOut')}</h2>
-        <p className="muted">{t('settingsSignOutHint')}</p>
         {signOutError ? (
           <p className="tag tag--warning" role="alert">
             {signOutError}
@@ -222,7 +240,6 @@ export function SettingsPage() {
 
       <section className="card">
         <h2 className="card__title">{t('settingsOperations')}</h2>
-        <p className="muted">{t('settingsOperationsHint')}</p>
         <Link className="btn btn--secondary btn--md" to="/operations">
           <span>{t('settingsOperations')}</span>
         </Link>
@@ -231,7 +248,6 @@ export function SettingsPage() {
       {owner ? (
         <section className="card">
           <h2 className="card__title">{t('settingsPermissions')}</h2>
-          <p className="muted">{t('settingsPermissionsHint')}</p>
           <Link className="btn btn--secondary btn--md" to="/permissions">
             <span>{t('settingsPermissions')}</span>
           </Link>
@@ -250,7 +266,6 @@ export function SettingsPage() {
       {owner ? (
         <section className="card">
           <h2 className="card__title">{t('homeCashiers')}</h2>
-          <p className="muted">{t('homeCashiersHint')}</p>
           <Link className="btn btn--secondary btn--md" to="/cashiers">
             <span>{t('homeCashiers')}</span>
           </Link>

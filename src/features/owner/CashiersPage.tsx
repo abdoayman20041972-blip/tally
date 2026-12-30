@@ -211,7 +211,6 @@ export function CashiersPage() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('cashiersTitle')}</h1>
-        <p className="muted">{t('cashiersIntro')}</p>
         {error ? (
           <Banner tone="danger" actionLabel={t('cashiersRetry')} onAction={() => void load()}>
             {error}

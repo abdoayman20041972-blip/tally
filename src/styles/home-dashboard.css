@@ -3,11 +3,15 @@
  *
  * الأرقام في بطاقات 2×2 على الموبايل و3×2 على اللابتوب، وكل بطاقة لينك
  * للشاشة اللي بتفصّل الرقم — عشان اللوحة تبقى مدخل مش ملخص ساكن.
+ *
+ * جولة 30 ديسمبر: للوحة رقم واحد بيحكم الشاشة (مبيعات النهاردة) — بياخد
+ * عرض الشاشة على الموبايل ورقم أكبر، والباقي شبكة 2×2 تحته. قبل كده الستة
+ * كانوا بنفس الوزن، فعين الكاشير ما كانتش عارفة تبدأ منين.
  */
 .dash {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .dash__head {
@@ -20,18 +24,23 @@
 .dash__title {
   margin: 0;
   font-size: var(--text-screen-title);
-  font-weight: var(--weight-extrabold);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
 }
 
+/* التاريخ سطر مساعد صغير، مش منافس للعنوان. */
 .dash__date {
   color: var(--text-muted);
-  font-size: var(--text-helper);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
 }
 
 .dash__provisional {
   margin: 0;
   color: var(--warning);
   font-size: var(--text-helper);
+  font-weight: var(--weight-medium);
 }
 
 .dash__grid {
@@ -43,55 +52,110 @@
 .dash__tile {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
   min-inline-size: 0;
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   color: var(--text);
   text-decoration: none;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+/* البطاقة الأولى = مبيعات النهاردة: عرض كامل ورقم أكبر. */
+.dash__grid > .dash__tile:first-child {
+  grid-column: 1 / -1;
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.dash__grid > .dash__tile:first-child .dash__value {
+  font-size: var(--text-display);
+  color: var(--primary);
 }
 
 a.dash__tile:hover {
   border-color: var(--primary);
+  background: var(--surface-alt);
+}
+
+a.dash__tile:focus-visible {
+  outline: var(--focus-width) solid var(--primary);
+  outline-offset: var(--focus-offset);
 }
 
 .dash__label {
   color: var(--text-muted);
   font-size: var(--text-helper);
+  font-weight: var(--weight-medium);
 }
 
 .dash__value {
-  font-size: var(--text-card-title);
+  font-size: var(--text-money);
   font-weight: var(--weight-extrabold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
 }
 
 .dash__hint {
   color: var(--text-muted);
-  font-size: var(--text-helper);
+  font-size: var(--text-micro);
+  line-height: var(--leading-snug);
 }
 
+/* البطاقة الأخيرة بتاخد السطر كامل على الموبايل، عشان الشبكة ما تخلصش
+   ببطاقة يتيمة في نص سطر. */
+@media (max-width: 1279px) {
+  .dash__grid > .dash__tile:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* الإجراءات السريعة: شبكة 2×2 بأهداف لمس كاملة، مش شرائح عايمة. */
 .dash__actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
 .dash__action {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-block-size: var(--tap-min);
   padding-inline: var(--space-4);
-  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.dash__action:hover {
+  border-color: var(--primary);
   background: var(--primary-soft);
   color: var(--primary);
-  font-weight: var(--weight-semibold);
   text-decoration: none;
 }
 
 @media (min-width: 1280px) {
   .dash__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dash__grid > .dash__tile:first-child {
+    grid-column: span 2;
+  }
+
+  .dash__actions {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

@@ -14,7 +14,6 @@ export function AboutBuildPage() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{t('aboutTitle')}</h1>
-        <p className="muted">{t('aboutIntro')}</p>
       </section>
 
       <InstallCard />

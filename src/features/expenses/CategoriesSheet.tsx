@@ -60,7 +60,6 @@ export function CategoriesSheet({
         </div>
       }
     >
-      <p className="muted">{t('categoriesIntro')}</p>
       <Field label={t('categoriesName')} value={name} onChange={setName} maxLength={80} />
       {problem ? (
         <p className="tag tag--warning" role="alert">

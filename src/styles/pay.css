@@ -1,0 +1,75 @@
+/* الدفع والتحصيل: أوضاع الدفع، المبلغ المستلم، والفكة. منفصلة عن
+   phase3-invoices.css عشان كل ملف يفضل تحت 300 سطر. */
+/* المرحلة 3: الفواتير وملخص اليوم والتحصيل وإعداد الجهاز. */
+.pay__total,
+.pay__split,
+.receipt__totals {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.pay__modes,
+.invoices__filters {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  align-self: flex-start;
+}
+
+.pay__split div {
+  display: flex;
+  gap: var(--space-1);
+  align-items: baseline;
+}
+
+.pay__warn,
+.collect__warn {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+}
+
+.pay__problem {
+  margin: 0;
+  color: var(--danger);
+}
+
+.pay__customer,
+.collect__customer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pay__customer select {
+  min-height: var(--tap-min);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.pay__footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* الفكة (بند 8): المبلغ اللي في إيد العميل، واختصارات الفئات، والباقي للعرض. */
+.pay__cash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pay__change {
+  margin: 0;
+  font-weight: 600;
+  color: var(--primary);
+}

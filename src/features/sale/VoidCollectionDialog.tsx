@@ -62,7 +62,6 @@ export function VoidCollectionDialog({
         </>
       }
     >
-      <p className="muted">{t('voidCollectionIntro')}</p>
       <p>
         {/* (م-19) مبلغ التحصيل بيتعرض موجب: القيد نفسه سالب في الدفتر. */}
         {t('voidCollectionAmount')}: <MoneyText piastres={Math.abs(amount)} />

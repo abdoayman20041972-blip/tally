@@ -87,7 +87,6 @@ export function AdjustSheet({ open, row, openingAmount, onClose, onDone }: Adjus
 
   return (
     <Sheet open={open} title={t('adjustTitle')} onClose={onClose}>
-      <p className="muted">{t('adjustIntro')}</p>
       <p className="muted">
         {t('openingTitle')}: <MoneyText piastres={Math.abs(openingAmount)} />{' '}
         {balanceSideText(balanceSide(openingAmount))}

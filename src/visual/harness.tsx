@@ -9,9 +9,8 @@
  *             &fail=1 و`&sheet=void` و`&update=1` لاختبار زر شريط التحديث.
  */
 import { useEffect, useState } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { NavBar } from '../ui/NavBar';
-import { MoreMenu } from '../ui/MoreMenu';
 import { SyncPill, type SyncState } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
 import { Banner } from '../ui/Banner';
@@ -136,7 +135,8 @@ export function Harness() {
   const openVoid = params.get('sheet') === 'void';
   // `sheet=more` بيفتح ورقة «المزيد» عشان تتفحص وتتصور (تنقل 29 ديسمبر).
   // `menu=1` بيفتح قايمة اسم المحل عشان تتفحص وتتصور (29 ديسمبر).
-  const openMenu = params.get('menu') === '1';
+  // قائمة «المزيد» اتشالت في التصميم الجديد، فمفيش `menu=1` هنا؛ اللي فضل من main
+  // هو حقن حالة التحديث للقطة شاشة زر «حدّث الآن».
   const updatePrompt = params.get('update') === '1';
   const [updateApplied, setUpdateApplied] = useState(false);
   const online = useOnline();
@@ -167,8 +167,11 @@ export function Harness() {
     manage_expenses: true,
   };
   const navInput = { signedIn: true, role: 'owner' as const, permissions: allOn };
-  const nav = visibleNav(NAV_PRIMARY, navInput);
-  const groups = visibleNavGroups(NAV_GROUPS, navInput);
+  const primary = visibleNav(NAV_PRIMARY, navInput);
+  // نفس تقسيم التطبيق: مداخل الشريط الأساسية جو مجموعة «بيع وتحصيل».
+  const groups = visibleNavGroups(NAV_GROUPS, navInput).map((group, index) =>
+    index === 0 ? { ...group, items: [...primary, ...group.items] } : group,
+  );
 
   return (
     <MemoryRouter
@@ -188,12 +191,9 @@ export function Harness() {
     >
       <div className={`shell${authScreen ? ' shell--auth' : ''}`}>
         <header className="shell__header">
-          <MoreMenu
-            groups={groups}
-            title={t('appName')}
-            subtitle={t('tagline')}
-            initialOpen={openMenu}
-          />
+          <Link className="shell__brand" to="/">
+            {t('appName')}
+          </Link>
           <SyncPill
             state={syncState}
             pendingCount={syncParam === 'pending' ? 3 : 0}
@@ -259,7 +259,7 @@ export function Harness() {
           {screen === 'devices' ? <DeviceSetupDemo mode={params.get('mode') ?? ''} /> : null}
         </main>
 
-        {!authScreen ? <NavBar items={nav} groups={groups} label={t('navMainLabel')} /> : null}
+        {!authScreen ? <NavBar groups={groups} label={t('navMainLabel')} /> : null}
         <ToastHost />
       </div>
     </MemoryRouter>

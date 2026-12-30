@@ -219,7 +219,6 @@ export function PaymentSheet({
       <Field label={t('paymentAmount')} value={amount} onChange={setAmount} numeric />
       <Field label={t('paymentDate')} value={date} onChange={setDate} type="date" />
       <Field label={t('paymentNote')} value={note} onChange={setNote} maxLength={500} />
-      <p className="muted">{t('paymentOverpayHint')}</p>
       {problem ? (
         <p className="tag tag--warning" role="alert">
           {problem}

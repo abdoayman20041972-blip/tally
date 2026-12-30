@@ -10,7 +10,8 @@
 
 .screen-title {
   font-size: var(--text-screen-title);
-  font-weight: var(--weight-extrabold);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
 }
 
 .form {
@@ -86,11 +87,19 @@
   min-inline-size: var(--tap-min);
   min-block-size: var(--tap-min);
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--primary);
 }
 
 .icon-btn:disabled {
@@ -148,15 +157,25 @@
   font-size: var(--text-helper);
 }
 
+/* خانة سعر اليوم: ورقة بيضا على الكارت، والرقم هو البطل — والحلقة بتظهر على
+   الخانة كلها مش على الإدخال العريان جواها. */
 .price-row__input-wrap {
   display: flex;
   min-inline-size: 0;
   align-items: center;
   gap: var(--space-2);
   padding-inline: var(--space-3);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  background: var(--surface-alt);
+  background: var(--surface);
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.price-row__input-wrap:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .price-row__input-wrap:focus-within {

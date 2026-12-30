@@ -12,7 +12,6 @@ export function DeviceDataCard() {
   return (
     <section className="card">
       <h2 className="card__title">{t('settingsDeviceData')}</h2>
-      <p className="muted">{t('settingsDeviceDataHint')}</p>
       <LocalResetCard />
     </section>
   );

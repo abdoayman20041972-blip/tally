@@ -32,7 +32,6 @@ export function BackupCardView({ state }: { state: State }) {
   return (
     <section className="card">
       <h2 className="card__title">{t('backupCardTitle')}</h2>
-      <p className="muted">{t('backupCardIntro')}</p>
 
       {state.kind === 'loading' ? <p className="muted">{t('backupCardLoading')}</p> : null}
 

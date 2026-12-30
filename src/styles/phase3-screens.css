@@ -18,7 +18,7 @@
 
 .sale__title {
   margin: 0;
-  font-size: var(--font-lg);
+  font-size: var(--text-screen-title);
 }
 
 .sale__tabs {
@@ -32,18 +32,18 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 44px;
+  min-height: var(--tap-min);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text);
+  background: var(--surface);
+  color: var(--text);
   white-space: nowrap;
 }
 
 .sale__tab--active {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .sale__tab-seq {
@@ -51,8 +51,8 @@
 }
 
 .sale__tab-device {
-  font-size: var(--font-xs);
-  color: var(--color-text-muted);
+  font-size: var(--text-helper);
+  color: var(--text-muted);
 }
 
 .sale__body {
@@ -72,4 +72,38 @@
   .sale {
     padding-bottom: 0;
   }
+}
+
+/* مبدّل الوزن/المبلغ وأوضاع الدفع: مقسّم واحد على شكل حبة (نقل من
+   phase3-sale-entry.css عشان كل ملف يفضل تحت 300 سطر). */
+.sale__mode {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+}
+
+.sale__mode button,
+.pay__modes button,
+.invoices__filters button {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.sale__mode button.is-active,
+.pay__modes button.is-active,
+.invoices__filters button.is-active {
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-1);
 }

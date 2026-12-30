@@ -73,7 +73,7 @@ describe('علامة الكتابة والحساب مش نشط', () => {
 
   it('الوصف بيتقرا لقارئ الشاشة (النقطة لوحدها مش مفهومة)', () => {
     const html = render([FLAGGED]);
-    expect(html).toContain('aria-label="اتكتبت والحساب موقوف أو مشال"');
+    expect(html).toContain('aria-label="كُتب والحساب موقوف أو محذوف"');
     expect(html).toContain('role="img"');
   });
 

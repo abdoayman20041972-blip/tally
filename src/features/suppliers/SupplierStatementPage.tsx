@@ -122,7 +122,6 @@ function SupplierStatementPageInner() {
     <div className="page">
       <section className="card">
         <h1 className="card__title">{supplier.name}</h1>
-        <p className="muted">{t('statementIntro')}</p>
         <p className="customers__balance">
           {t('statementBalance')}: <MoneyText piastres={supplier.balance} strong />
         </p>

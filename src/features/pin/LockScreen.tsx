@@ -45,7 +45,6 @@ export function LockScreen({ gate }: { gate: PinGate }) {
   return (
     <section className="panel">
       <h1 className="panel__title">{t('pinLockTitle')}</h1>
-      <p className="muted">{t('pinLockHint')}</p>
       <form onSubmit={(event) => void submit(event)} noValidate>
         <Field
           label={t('pinLabel')}

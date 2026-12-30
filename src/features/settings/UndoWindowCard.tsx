@@ -42,7 +42,6 @@ export function UndoWindowCard() {
   return (
     <section className="card">
       <h2 className="card__title">{t('undoTitle')}</h2>
-      <p className="muted">{t('undoIntro')}</p>
       <Field
         label={t('undoMinutes')}
         value={text}
@@ -53,7 +52,6 @@ export function UndoWindowCard() {
           if (error) setError(null);
         }}
       />
-      <p className="muted">{t('undoHint')}</p>
       <Button onClick={() => void save()} loading={busy}>
         {t('undoSave')}
       </Button>

@@ -1,0 +1,262 @@
+/* مكوّنات أرقام وصفوف بتتكرر في أكتر من شاشة (30 ديسمبر).
+   ملف مستقل عشان الملفات التانية تفضل تحت حد الـ300 سطر. */
+
+/* ---------- رقم الشاشة الأول ---------- */
+
+/* كل شاشة ليها رقم واحد بيحكمها (إجمالي الشهر، صافي الهالك…): ليبل صغير فوق
+   ورقم كبير تحته. ده اللي بيمنع الشاشة تبقى قايمة أرقام متساوية. */
+.stat {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.stat__label {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+}
+
+.stat .money--strong {
+  font-size: var(--text-display);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+
+.stat .money__unit {
+  font-size: var(--text-helper);
+  color: var(--text-muted);
+}
+
+/* ---------- صف المصروف ---------- */
+
+.expenses__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.expenses__list {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.expense-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.expense-row__main {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.expense-row__category {
+  font-weight: var(--weight-semibold);
+}
+
+.expense-row__date {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.expense-row__note {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  overflow-wrap: anywhere;
+}
+
+.expense-row__side {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+}
+
+.expense-row__side .money--strong {
+  font-size: var(--text-card-title);
+}
+
+.expense-row__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--space-1);
+  padding-block-start: var(--space-1);
+  border-block-start: 1px solid var(--border);
+}
+
+/* ---------- صف الهالك ---------- */
+
+.waste__list {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.waste-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.waste-row__main {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.waste-row__name {
+  font-weight: var(--weight-semibold);
+}
+
+.waste-row__date {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.waste-row__side {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.waste-row__label {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+}
+
+/* الكمية هي الرقم المهم في الصف. */
+.waste-row__qty {
+  font-size: var(--text-money);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.waste-row__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--space-1);
+  padding-block-start: var(--space-1);
+  border-block-start: 1px solid var(--border);
+}
+
+/* ---------- صف المورد ---------- */
+
+.supplier-row {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.supplier-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.supplier-row__name {
+  color: var(--text);
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  text-decoration: none;
+}
+
+.supplier-row__name:hover {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+/* رصيد المورد هو الرقم اللي بيفتح الشاشة. */
+.supplier-row__balance {
+  display: grid;
+  gap: 2px;
+}
+
+.supplier-row__balance .money--strong {
+  font-size: var(--text-money);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+
+.supplier-row__paid {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.supplier-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-block-start: var(--space-1);
+  border-block-start: 1px solid var(--border);
+}
+
+/* ---------- سجل العمليات ---------- */
+
+/* الوقت عمود ثابت على الطرف، والنص بيلف — الصف بيفضل مقروء مهما طال الوصف. */
+.list__time {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- بطاقة المراجعة ---------- */
+
+.review-counter {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---------- الأصناف: السعر هو الرقم اللي بيتقري الأول ---------- */
+
+.product-row__price {
+  color: var(--text-strong);
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+
+/* عناوين شاشات التقارير على نفس شكل باقي الشاشات. */
+.screen-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.screen-title {
+  font-size: var(--text-screen-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+}

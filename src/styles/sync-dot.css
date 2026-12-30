@@ -1,18 +1,21 @@
-/* ---------- نقطة المزامنة (29 ديسمبر) ---------- */
+/* ---------- نقطة المزامنة (29 ديسمبر، مبسّطة 30 ديسمبر) ---------- */
 
+/**
+ * نقطة لوحدها: مفيش دايرة ولا حد ولا خلفية حوالين النقطة. مساحة الضغط 48px
+ * شفافة، والنقطة 10px في وسطها. الحالة من لون النقطة، والتفاصيل في
+ * `aria-label` و`title`.
+ */
 .sync-dot {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: var(--tap-min);
+  block-size: var(--tap-min);
   flex: none;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface-alt);
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
 
@@ -21,8 +24,8 @@
 }
 
 .sync-dot__dot {
-  inline-size: 12px;
-  block-size: 12px;
+  inline-size: 10px;
+  block-size: 10px;
   border-radius: var(--radius-pill);
   background: var(--text-muted);
 }
@@ -39,27 +42,24 @@
   background: var(--danger);
 }
 
-/* أثناء المزامنة: حلقة بتلف جانب النقطة. */
+/* أثناء المزامنة النقطة بتنبض — حركة على الحالة بس، مفيش حلقة بتلف حوالينها. */
 .sync-dot__spinner {
   position: absolute;
-  inset-block-start: 4px;
-  inset-inline-start: 4px;
   inline-size: 10px;
   block-size: 10px;
   border-radius: var(--radius-pill);
-  border: 2px solid var(--border);
-  border-block-start-color: var(--primary);
-  animation: sync-dot-spin 700ms linear infinite;
+  background: var(--warning);
+  animation: sync-dot-pulse 1200ms ease-in-out infinite;
 }
 
-@keyframes sync-dot-spin {
-  to {
-    transform: rotate(360deg);
+@keyframes sync-dot-pulse {
+  50% {
+    opacity: 0.35;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sync-dot__spinner {
-    animation-duration: 2s;
+    animation: none;
   }
 }

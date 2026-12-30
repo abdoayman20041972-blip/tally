@@ -38,20 +38,23 @@ export function SuppliersList({
         {rows.map((row) => {
           const state = balanceState(row.balance);
           return (
-            <li className="list__row list__row--wrap" key={row.id}>
-              <div className="list__body">
-                <Link className="link" to={`/suppliers/${row.id}`}>
+            <li className="supplier-row" key={row.id}>
+              <div className="supplier-row__head">
+                <Link className="supplier-row__name" to={`/suppliers/${row.id}`}>
                   {row.name}
                 </Link>
-                {row.active ? null : <span className="chip">{t('suppliersInactive')}</span>}
-                <div className="customers__tags">
-                  <MoneyText piastres={row.balance} suffix={t(balanceLabelKey(state))} />
-                  <span className="muted">
-                    {t('suppliersPaidNet')}: <MoneyText piastres={row.paidNet} />
-                  </span>
-                </div>
+                {row.active ? null : (
+                  <span className="tag tag--muted">{t('suppliersInactive')}</span>
+                )}
               </div>
-              <div className="row">
+              <div className="supplier-row__balance">
+                <span className="stat__label">{t(balanceLabelKey(state))}</span>
+                <MoneyText piastres={row.balance} strong />
+              </div>
+              <span className="supplier-row__paid">
+                {t('suppliersPaidNet')}: <MoneyText piastres={row.paidNet} />
+              </span>
+              <div className="supplier-row__actions">
                 <Link className="link" to={`/suppliers/${row.id}`}>
                   {t('suppliersStatement')}
                 </Link>

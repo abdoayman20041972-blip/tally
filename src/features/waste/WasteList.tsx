@@ -18,15 +18,19 @@ export interface WasteListProps {
 export function WasteList({ rows, nets, canManage, onCorrect }: WasteListProps) {
   return (
     <section className="card">
-      <ul className="list">
+      <ul className="waste__list">
         {rows.map((row) => (
-          <li className="list__row list__row--wrap" key={row.id}>
-            <div className="list__body">
-              <span>{row.productName}</span>
-              <span className="muted">{row.businessDate}</span>
-              {row.kind === 'correction' ? <span className="chip">{t('wasteCorrect')}</span> : null}
-              <span className="muted">
-                {t('wasteNet')}:{' '}
+          <li className="waste-row" key={row.id}>
+            <div className="waste-row__main">
+              <span className="waste-row__name">{row.productName}</span>
+              <span className="waste-row__date">{row.businessDate}</span>
+              {row.kind === 'correction' ? (
+                <span className="tag tag--muted">{t('wasteCorrect')}</span>
+              ) : null}
+            </div>
+            <div className="waste-row__side">
+              <span className="waste-row__label">{t('wasteNet')}</span>
+              <span className="waste-row__qty">
                 {row.unit === 'kg' ? (
                   <WeightText
                     grams={row.kind === 'waste' ? (nets.get(row.id) ?? row.qty) : row.qty}
@@ -40,9 +44,11 @@ export function WasteList({ rows, nets, canManage, onCorrect }: WasteListProps) 
               </span>
             </div>
             {canManage && row.kind === 'waste' ? (
-              <Button variant="ghost" onClick={() => onCorrect(row)}>
-                {t('wasteCorrect')}
-              </Button>
+              <div className="waste-row__actions">
+                <Button variant="ghost" onClick={() => onCorrect(row)}>
+                  {t('wasteCorrect')}
+                </Button>
+              </div>
             ) : null}
           </li>
         ))}

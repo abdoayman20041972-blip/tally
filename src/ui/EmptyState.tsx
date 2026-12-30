@@ -6,8 +6,13 @@ export interface EmptyStateProps {
   action?: ReactNode;
 }
 
-/** الحالة الفاضية (خطة 9.5): أيقونة بسيطة من الباليت + جملة واضحة + إجراء. */
-export function EmptyState({ title, hint, action }: EmptyStateProps) {
+/**
+ * الحالة الفاضية (خطة 9.5، مبسّطة 30 ديسمبر): أيقونة + عنوان + إجراء.
+ *
+ * الجملة التوضيحية تحت العنوان اتشالت بقرار المستخدم: «العنوان والزر يكفوا».
+ * الخاصية `hint` سايبة في النوع عشان نداءاتها القديمة ما تتكسرش، ومش بتترسم.
+ */
+export function EmptyState({ title, action }: EmptyStateProps) {
   return (
     <div className="empty-state">
       <svg className="empty-state__icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -15,7 +20,6 @@ export function EmptyState({ title, hint, action }: EmptyStateProps) {
         <path d="M14 24h20" className="empty-state__line" />
       </svg>
       <p className="empty-state__title">{title}</p>
-      {hint ? <p className="empty-state__hint">{hint}</p> : null}
       {action}
     </div>
   );

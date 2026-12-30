@@ -148,21 +148,19 @@ export function ReviewPage() {
 
   return (
     <div className="page">
-      <section className="card">
-        <h1 className="card__title">{t('reviewTitle')}</h1>
-        <p className="muted">{t('reviewIntro')}</p>
-        <div className="row" role="tablist">
-          <Chip active={tab === 'pending'} onClick={() => setTab('pending')}>
-            {t('reviewTabsPending')}
-          </Chip>
-          <Chip active={tab === 'decided'} onClick={() => setTab('decided')}>
-            {t('reviewTabsDecided')}
-          </Chip>
-        </div>
-        <p className="review-counter">
-          {items.length > 0 ? t('reviewCount', { count: items.length }) : t('reviewCountZero')}
-        </p>
-      </section>
+      <header className="page__head">
+        <h1 className="page__title">{t('reviewTitle')}</h1>
+        <span className="invoices__count">{items.length}</span>
+      </header>
+
+      <div className="invoices__filters" role="group" aria-label={t('reviewTitle')}>
+        <Chip active={tab === 'pending'} onClick={() => setTab('pending')}>
+          {t('reviewTabsPending')}
+        </Chip>
+        <Chip active={tab === 'decided'} onClick={() => setTab('decided')}>
+          {t('reviewTabsDecided')}
+        </Chip>
+      </div>
 
       {staleItems.length > 0 ? (
         <Banner tone="warning" title={t('reviewStaleTitle')}>
@@ -213,7 +211,6 @@ export function ReviewPage() {
           </>
         }
       >
-        <p className="muted">{t('reviewRejectHint')}</p>
         <Field label={t('reviewNoteOptional')} value={note} onChange={setNote} />
       </Dialog>
     </div>

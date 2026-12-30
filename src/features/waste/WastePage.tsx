@@ -143,26 +143,23 @@ function WastePageInner() {
 
   return (
     <div className="page">
-      <section className="card">
-        <h1 className="card__title">{t('wasteTitle')}</h1>
-        <p className="muted">{t('wasteIntro')}</p>
+      <header className="page__head">
+        <h1 className="page__title">{t('wasteTitle')}</h1>
         {canManage ? (
-          <div className="row">
-            <Button
-              onClick={() => {
-                setCorrecting(null);
-                setProductId('');
-                setQty('');
-                setNote('');
-                setProblem(null);
-                setFormOpen(true);
-              }}
-            >
-              {t('wasteAdd')}
-            </Button>
-          </div>
+          <Button
+            onClick={() => {
+              setCorrecting(null);
+              setProductId('');
+              setQty('');
+              setNote('');
+              setProblem(null);
+              setFormOpen(true);
+            }}
+          >
+            {t('wasteAdd')}
+          </Button>
         ) : null}
-      </section>
+      </header>
 
       {status === 'loading' ? <Loading rows={3} /> : null}
       {status === 'error' ? <ErrorState title={t('wasteLoadFailed')} onRetry={reload} /> : null}
@@ -216,9 +213,6 @@ function WastePageInner() {
           onChange={setQty}
           decimal
         />
-        {(correcting ? correcting.unit : selected?.unit) === 'kg' ? (
-          <p className="muted">{t('wasteQtyKgHint')}</p>
-        ) : null}
         <Field label={t('wasteNote')} value={note} onChange={setNote} maxLength={500} />
         {problem ? (
           <p className="tag tag--warning" role="alert">

@@ -38,19 +38,28 @@
   gap: var(--space-1);
   justify-items: start;
   min-block-size: var(--tap-sale);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--surface-alt);
+  background: var(--surface);
   color: var(--text);
   cursor: pointer;
   text-align: start;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+.tile:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
 }
 
 .tile--active {
   border-color: var(--primary);
   background: var(--primary-soft);
   color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 .tile__label {
@@ -82,9 +91,9 @@
   gap: var(--space-2);
   min-block-size: var(--tap-min);
   padding-inline: var(--space-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  background: var(--surface-alt);
+  background: var(--surface);
   color: var(--text);
   cursor: pointer;
   text-align: start;
@@ -113,7 +122,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
 }
 
 .select__option {
@@ -185,10 +194,10 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-start-start-radius: var(--radius-lg);
-  border-start-end-radius: var(--radius-lg);
+  border-start-start-radius: var(--radius-xl);
+  border-start-end-radius: var(--radius-xl);
   background: var(--surface);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
 }
 
 .sheet__handle {

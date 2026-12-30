@@ -70,7 +70,6 @@ export function AckPanel({
   return (
     <div className="card">
       <h2 className="card__title">{t('ackTitle')}</h2>
-      <p className="muted">{t('ackHint')}</p>
       <Field label={t('ackMonth')} type="month" value={ackMonth} onChange={setAckMonth} />
       {!valid ? <p className="banner banner--warning">{t('ackMonthMissing')}</p> : null}
       {blockedByCount ? <p className="banner banner--warning">{t('ackBlocked')}</p> : null}

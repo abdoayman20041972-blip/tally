@@ -31,7 +31,7 @@ export function InvoicesList({
     <div className="invoices">
       <header className="invoices__head">
         <h1 className="invoices__title">{t('invoicesTitle')}</h1>
-        <p className="invoices__intro">{t('invoicesIntro')}</p>
+        <span className="invoices__count">{rows.length}</span>
       </header>
 
       <input
@@ -61,21 +61,27 @@ export function InvoicesList({
         <ul className="invoices__list">
           {rows.map((sale) => (
             <li key={sale.id}>
+              {/* الصف كارت من سطرين: الرقم والتاريخ فوق، والإجمالي والحالة تحت —
+                  عشان العين تلقط الإجمالي قبل الرقم. */}
               <button type="button" className="invoices__row" onClick={() => onOpen(sale)}>
-                <span className="invoices__row-number">
-                  <bdi dir="ltr">{sale.receipt_no}</bdi>
+                <span className="invoices__row-main">
+                  <bdi className="invoices__row-number selectable" dir="ltr">
+                    {sale.receipt_no}
+                  </bdi>
+                  <span className="invoices__row-date">
+                    <bdi dir="ltr">{sale.business_date ?? sale.opened_date ?? '—'}</bdi>
+                  </span>
                 </span>
-                <span className="invoices__row-date">
-                  <bdi dir="ltr">{sale.business_date ?? sale.opened_date ?? '—'}</bdi>
+                <span className="invoices__row-side">
+                  <MoneyText piastres={sale.total} strong />
+                  <span className={`invoices__row-status invoices__row-status--${sale.status}`}>
+                    {sale.status === 'final'
+                      ? t('invoicesFinal')
+                      : sale.status === 'void'
+                        ? t('invoicesVoid')
+                        : t('invoicesOpen')}
+                  </span>
                 </span>
-                <span className={`invoices__row-status invoices__row-status--${sale.status}`}>
-                  {sale.status === 'final'
-                    ? t('invoicesFinal')
-                    : sale.status === 'void'
-                      ? t('invoicesVoid')
-                      : t('invoicesOpen')}
-                </span>
-                <MoneyText piastres={sale.total} />
               </button>
             </li>
           ))}

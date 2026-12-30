@@ -8,11 +8,12 @@ import { CustomersView } from '../features/customers/CustomersView';
 import { DeleteCustomerDialog } from '../features/customers/DeleteCustomerDialog';
 import { InvoicesList } from '../features/invoices/InvoicesList';
 import { OperationsSections } from '../features/operations/OperationsSections';
-import { ReviewList } from '../features/review/ReviewList';
+import { t } from '../i18n/ar';
 import { ReceiptView } from '../features/invoices/ReceiptView';
 import type { CustomerRow } from '../domain/customers';
-import type { ReviewItem } from '../domain/review-ops';
 import type { SaleLineRow, SaleRow } from '../data/repos/sales';
+
+export { ReviewDemo } from './harness-review';
 
 const noop = () => undefined;
 
@@ -159,6 +160,9 @@ const demoOperations = [
 export function OperationsDemo() {
   return (
     <div className="page">
+      <header className="page__head">
+        <h1 className="page__title">{t('operationsTitle')}</h1>
+      </header>
       <OperationsSections sections={demoOperations} />
     </div>
   );
@@ -212,39 +216,6 @@ export function CustomersDemo() {
         onConfirm={() => setDeleting(null)}
       />
     </>
-  );
-}
-
-const demoReview: ReviewItem[] = [
-  {
-    opId: 'op-1',
-    kind: 'void_collection',
-    reason: 'collection_already_void',
-    byName: 'محمود',
-    performedAt: '2026-12-27T09:15:00Z',
-    state: 'open',
-    note: null,
-    payload: { amount: 15000 },
-    before: { amount: 15000 },
-  },
-  {
-    opId: 'op-2',
-    kind: 'update_setting',
-    reason: 'owner_only',
-    byName: 'سيد',
-    performedAt: '2026-12-27T08:40:00Z',
-    state: 'stale',
-    note: null,
-    payload: { key: 'cashier_undo_minutes', value: 60 },
-    before: { key: 'cashier_undo_minutes', value: 1440 },
-  },
-];
-
-export function ReviewDemo() {
-  return (
-    <div className="page">
-      <ReviewList items={demoReview} onApprove={noop} onReject={noop} onResetBase={noop} />
-    </div>
   );
 }
 
