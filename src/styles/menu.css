@@ -172,3 +172,15 @@
   color: var(--primary);
   font-weight: var(--weight-semibold);
 }
+
+/* ---------- لابتوب: الشريط الجانبي بدل الشريط السفلي ---------- */
+
+@media (min-width: 1280px) {
+  .navbar__mobile {
+    display: none;
+  }
+
+  .navbar__side {
+    display: block;
+  }
+}

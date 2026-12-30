@@ -195,7 +195,6 @@ export function ProductsScreen({ source }: { source: ProductsSource }) {
 
       {status === 'ready' && !isEmpty ? (
         <>
-          <p className="muted">{t('productsSortHint')}</p>
           <ul className="product-list">
             {rows.map((product, index) => (
               <ProductRow
@@ -223,7 +222,6 @@ export function ProductsScreen({ source }: { source: ProductsSource }) {
       {pending.length > 0 ? (
         <section className="card pending-card">
           <h2 className="card__title">{t('productsPendingTitle')}</h2>
-          <p className="muted">{t('productsPendingHint')}</p>
           <ul className="list">
             {pending.map((item) => (
               <li className="list__row" key={item.opId}>

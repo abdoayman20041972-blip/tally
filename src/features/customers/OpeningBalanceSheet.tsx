@@ -95,7 +95,6 @@ export function OpeningBalanceSheet({
         </div>
       }
     >
-      <p className="muted">{t('openingHint')}</p>
       {alreadyRecorded ? (
         <p className="tag tag--warning">{t('openingExists')}</p>
       ) : (

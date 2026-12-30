@@ -70,7 +70,6 @@ export function DailySummaryScreen({ source }: { source: ReportsSource }) {
           <Kpi label={t('movementOut')} value={summary.movement.out} />
           <Kpi label={t('movementNet')} value={summary.movement.net} />
         </div>
-        <p className="muted">{t('dailyNetHint')}</p>
       </div>
     </section>
   );

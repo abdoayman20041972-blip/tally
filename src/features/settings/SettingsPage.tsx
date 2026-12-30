@@ -226,7 +226,6 @@ export function SettingsPage() {
 
       <section className="card">
         <h2 className="card__title">{t('settingsSignOut')}</h2>
-        <p className="muted">{t('settingsSignOutHint')}</p>
         {signOutError ? (
           <p className="tag tag--warning" role="alert">
             {signOutError}
@@ -241,7 +240,6 @@ export function SettingsPage() {
 
       <section className="card">
         <h2 className="card__title">{t('settingsOperations')}</h2>
-        <p className="muted">{t('settingsOperationsHint')}</p>
         <Link className="btn btn--secondary btn--md" to="/operations">
           <span>{t('settingsOperations')}</span>
         </Link>
@@ -250,7 +248,6 @@ export function SettingsPage() {
       {owner ? (
         <section className="card">
           <h2 className="card__title">{t('settingsPermissions')}</h2>
-          <p className="muted">{t('settingsPermissionsHint')}</p>
           <Link className="btn btn--secondary btn--md" to="/permissions">
             <span>{t('settingsPermissions')}</span>
           </Link>
@@ -269,7 +266,6 @@ export function SettingsPage() {
       {owner ? (
         <section className="card">
           <h2 className="card__title">{t('homeCashiers')}</h2>
-          <p className="muted">{t('homeCashiersHint')}</p>
           <Link className="btn btn--secondary btn--md" to="/cashiers">
             <span>{t('homeCashiers')}</span>
           </Link>

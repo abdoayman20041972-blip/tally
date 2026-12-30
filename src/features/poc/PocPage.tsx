@@ -240,7 +240,6 @@ export function PocPage() {
 
       <section className="card">
         <h2 className="card__title">{t('pocCounterTitle')}</h2>
-        <p className="muted">{t('pocCounterHint')}</p>
         <p>
           {t('pocCounterValue')}: <strong className="numeric">{counter}</strong>
         </p>

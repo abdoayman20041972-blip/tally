@@ -14,7 +14,6 @@ export function PinPrompt() {
   return (
     <section className="card">
       <h2 className="card__title">{t('pinPromptTitle')}</h2>
-      <p className="muted">{t('pinPromptHint')}</p>
       <div className="row">
         <Link className="btn btn--secondary btn--md" to="/settings">
           <span>{t('pinPromptCreate')}</span>

@@ -212,7 +212,6 @@ export function ReviewPage() {
           </>
         }
       >
-        <p className="muted">{t('reviewRejectHint')}</p>
         <Field label={t('reviewNoteOptional')} value={note} onChange={setNote} />
       </Dialog>
     </div>

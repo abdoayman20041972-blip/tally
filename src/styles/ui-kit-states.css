@@ -157,14 +157,6 @@
     border-block-start: none;
     border-inline-end: 1px solid var(--border);
   }
-
-  .navbar__mobile {
-    display: none;
-  }
-
-  .navbar__side {
-    display: block;
-  }
 }
 
 /* الزر الثانوي جوه لوحة تحذير: `--primary` على `--warning-soft` في الثيم

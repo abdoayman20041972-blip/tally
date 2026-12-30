@@ -45,7 +45,6 @@ export function DeviceSetupView({
           </p>
         ) : null}
         <Field label={t('deviceCode')} value={code} onChange={onCode} />
-        <p className="muted">{t('deviceCodeHint')}</p>
         <Field label={t('deviceName')} value={name} onChange={onName} />
         <p className="muted">
           {t('deviceSuggested')}: <bdi dir="ltr">{suggested}</bdi>

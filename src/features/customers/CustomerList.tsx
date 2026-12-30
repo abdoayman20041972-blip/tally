@@ -94,7 +94,6 @@ export function CustomerList({
             <span className="customers__tags">
               <span className="tag tag--warning">{t('customersPendingTitle')}</span>
             </span>
-            <p className="muted">{t('customersPendingHint')}</p>
           </div>
         </li>
       ))}

@@ -133,7 +133,6 @@ export function PurchaseEditSheet({
             numeric
             maxLength={12}
           />
-          <p className="muted">{t('purchaseRefundAmountHint')}</p>
         </>
       ) : null}
       {problem ? (

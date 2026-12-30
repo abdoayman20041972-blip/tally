@@ -215,9 +215,6 @@ function WastePageInner() {
           onChange={setQty}
           decimal
         />
-        {(correcting ? correcting.unit : selected?.unit) === 'kg' ? (
-          <p className="muted">{t('wasteQtyKgHint')}</p>
-        ) : null}
         <Field label={t('wasteNote')} value={note} onChange={setNote} maxLength={500} />
         {problem ? (
           <p className="tag tag--warning" role="alert">

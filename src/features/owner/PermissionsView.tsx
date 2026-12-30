@@ -71,10 +71,8 @@ export function PermissionsView({
       {/* صلاحية سجل العمليات: لكل كاشير لوحده، مش مفتاح عام على المحل. */}
       <section className="card">
         <h2 className="card__title">{t('permissionsLogAccessTitle')}</h2>
-        <p className="muted">{t('permissionsLogAccessHint')}</p>
         {/* النص اللي بيقول إن المنح بيفتح مبالغ المشتريات والمصروفات كمان — قرار
             عبده إن المنح شامل، ولازم يبان قبل ما يدوس (جولة موس، متوسط مانع-4). */}
-        <p className="muted">{t('permissionLogAccessMoneyHint')}</p>
         {members.length === 0 ? (
           <p className="muted">{t('permissionsLogAccessEmpty')}</p>
         ) : (

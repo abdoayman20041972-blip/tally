@@ -16,7 +16,6 @@ export function ContrastPanel() {
   return (
     <section className="card">
       <h2 className="card__title">{t('paletteTitle')}</h2>
-      <p className="muted">{t('paletteHint')}</p>
       <table className="table">
         <thead>
           <tr>

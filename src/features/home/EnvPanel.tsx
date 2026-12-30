@@ -24,7 +24,6 @@ export function EnvPanel() {
           <Status ok={Boolean(config.powerSyncUrl)} />
         </li>
       </ul>
-      <p className="muted">{t('envHint')}</p>
     </section>
   );
 }

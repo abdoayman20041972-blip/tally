@@ -74,7 +74,6 @@ export function ProductForm({ mode, initial, busy, error, onSubmit, onCancel }: 
           if (value === 'kg' || value === 'piece' || value === 'head') setUnit(value);
         }}
       />
-      {unit === 'head' ? <p className="muted">{t('unitHeadHint')}</p> : null}
       {mode === 'create' ? (
         <Field
           label={t('productsPriceOptional')}
@@ -86,7 +85,6 @@ export function ProductForm({ mode, initial, busy, error, onSubmit, onCancel }: 
           {...(problems.price ? { error: problems.price } : {})}
         />
       ) : null}
-      {mode === 'create' ? <p className="muted">{t('productsPriceHint')}</p> : null}
       {error ? <p className="field__error">{error}</p> : null}
       <div className="row">
         <Button type="submit" loading={busy}>

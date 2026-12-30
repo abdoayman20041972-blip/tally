@@ -33,7 +33,6 @@ export function AppearanceCard() {
   return (
     <section className="card">
       <h2 className="card__title">{t('settingsAppearance')}</h2>
-      <p className="muted">{t('settingsAppearanceHint')}</p>
       <h3 className="card__title card__title--spaced">{t('theme')}</h3>
       <div className="row">
         {themes.map((option) => (

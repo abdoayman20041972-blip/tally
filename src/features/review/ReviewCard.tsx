@@ -108,10 +108,6 @@ export function ReviewCard({
         </div>
       ) : null}
 
-      {item.state === 'stale' && onResetBase ? (
-        <p className="muted">{t('reviewStaleHint')}</p>
-      ) : null}
-
       {decided ? (
         <p className="muted">
           {t('reviewDecidedAt')}:{' '}

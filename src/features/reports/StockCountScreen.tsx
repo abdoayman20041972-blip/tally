@@ -279,7 +279,6 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
       >
         <p>{t('countReplaceBody', { month: monthLabel(month) })}</p>
         <Field label={t('countReplaceNote')} value={note} onChange={setNote} />
-        <p className="muted">{t('countReplaceNoteHint')}</p>
       </Dialog>
     </section>
   );

@@ -52,7 +52,6 @@ export function UndoWindowCard() {
           if (error) setError(null);
         }}
       />
-      <p className="muted">{t('undoHint')}</p>
       <Button onClick={() => void save()} loading={busy}>
         {t('undoSave')}
       </Button>

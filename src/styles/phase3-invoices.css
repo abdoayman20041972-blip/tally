@@ -33,30 +33,73 @@
   flex-direction: column;
 }
 
-.invoices__row {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr auto auto;
+/* الفواتير: صف كارت من سطرين — الرقم والتاريخ، وتحتهما الإجمالي والحالة. */
+.invoices__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--space-2);
-  align-items: center;
-  width: 100%;
-  min-height: 60px;
-  padding-block: var(--space-2);
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  background: transparent;
-  color: var(--text);
-  text-align: start;
 }
 
-.invoices__row-status {
-  font-size: var(--text-micro);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-wide);
-  padding: 3px var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--surface-alt);
+.invoices__count {
   color: var(--text-muted);
-  white-space: nowrap;
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.invoices__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: 68px;
+  margin-block-end: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.invoices__row:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-alt);
+}
+
+.invoices__row-main {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.invoices__row-number {
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+}
+
+.invoices__row-date {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.invoices__row-side {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.invoices__row-side .money--strong {
+  font-size: var(--text-card-title);
 }
 
 .invoices__row-status--open {
