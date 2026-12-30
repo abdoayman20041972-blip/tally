@@ -25,6 +25,7 @@ import './styles/blocks.css';
 import './styles/pay.css';
 import './styles/home-dashboard.css';
 import './styles/menu.css';
+import './styles/more.css';
 import './styles/sync-dot.css';
 
 initUiPrefs();

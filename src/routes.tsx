@@ -9,6 +9,7 @@ import { RequireOwner } from './features/auth/RequireOwner';
 import { PermissionsPage } from './features/owner/PermissionsPage';
 import { CashiersPage } from './features/owner/CashiersPage';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { MorePage } from './features/more/MorePage';
 import { OperationsPage } from './features/operations/OperationsPage';
 import { PricesPage } from './features/prices/PricesPage';
 import { ProductsPage } from './features/products/ProductsPage';
@@ -56,6 +57,14 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <HomePage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/more"
+        element={
+          <RequireSession>
+            <MorePage />
           </RequireSession>
         }
       />

@@ -1,0 +1,86 @@
+/* شاشة «المزيد»: بنود كبيرة بمسافات مريحة، والعناصر بتفتح تحت البند. */
+
+.more {
+  display: grid;
+  gap: var(--space-3);
+  /* القوايم الافتراضية بتحط padding على ناحية البداية، فكانت البطاقات بتزح
+     عن عنوان الصفحة. صفر padding = الحد الأيمن للبطاقة على الحد الأيمن للعنوان. */
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* البطاقات مش بعرض الشاشة: عرض أقل، ومصفوفة على ناحية اليمين (بداية السطر
+     في RTL) — طلب المستخدم، 30 ديسمبر 2026. */
+  max-inline-size: min(100%, 320px);
+}
+
+.more__item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+.more__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: 64px;
+  padding-inline: var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.more__head[data-open='true'] {
+  color: var(--primary);
+}
+
+.more__caret {
+  color: var(--text-muted);
+  font-size: 12px;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.more__head[data-open='true'] .more__caret {
+  transform: rotate(180deg);
+}
+
+.more__links {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--border);
+}
+
+.more__link {
+  display: flex;
+  align-items: center;
+  min-block-size: 52px;
+  padding-inline: var(--space-5);
+  color: var(--text);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.more__link + .more__link,
+.more__links li + li .more__link {
+  border-block-start: 1px solid var(--border);
+}
+
+.more__link:hover {
+  background: var(--surface-alt);
+  text-decoration: none;
+}
+
+.more__link.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+}
