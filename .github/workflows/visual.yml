@@ -67,6 +67,11 @@ jobs:
           VISUAL_URL: http://127.0.0.1:5178/visual.html
         run: node scripts/a11y-all.mjs
 
+      - name: Update banner click target
+        env:
+          VISUAL_URL: http://127.0.0.1:5178/visual.html
+        run: node scripts/test-update-banner.mjs "$RUNNER_TEMP/shots"
+
       # حتى لو الفحص فشل، اللقطات بتتاخد وتترفع: المطلوب تشوف الشاشة اللي وقعت،
       # مش تشوف رقم فشل بس.
       - name: Screenshots

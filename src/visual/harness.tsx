@@ -6,7 +6,7 @@
  * سيرفر ولا قاعدة ولا جلسة. الشكل والخط والثيم والـCSS كله من التطبيق نفسه.
  *
  * الاستخدام: /visual.html?screen=products|prices|suppliers|expenses&theme=light|dark
- *             &fail=1 و`&sheet=void` (بيفتح ورقة سبب الإلغاء لفحص الوصول).
+ *             &fail=1 و`&sheet=void` و`&update=1` لاختبار زر شريط التحديث.
  */
 import { useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -14,6 +14,7 @@ import { NavBar } from '../ui/NavBar';
 import { MoreMenu } from '../ui/MoreMenu';
 import { SyncPill, type SyncState } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
+import { Banner } from '../ui/Banner';
 import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { NAV_GROUPS, NAV_PRIMARY, visibleNav, visibleNavGroups } from '../app/nav-items';
@@ -135,6 +136,8 @@ export function Harness() {
   // `sheet=more` بيفتح ورقة «المزيد» عشان تتفحص وتتصور (تنقل 29 ديسمبر).
   // `menu=1` بيفتح قايمة اسم المحل عشان تتفحص وتتصور (29 ديسمبر).
   const openMenu = params.get('menu') === '1';
+  const updatePrompt = params.get('update') === '1';
+  const [updateApplied, setUpdateApplied] = useState(false);
   const online = useOnline();
   // `sync=` بيحقن حالة نقطة المزامنة عشان تصوير الحالات التلاتة.
   const syncParam = params.get('sync') ?? '';
@@ -196,6 +199,20 @@ export function Harness() {
             reviewCount={syncState === 'review' ? 2 : 0}
           />
         </header>
+
+        <div className="shell__notices">
+          {updatePrompt ? (
+            <Banner
+              tone="info"
+              title={t('updateReady')}
+              actionLabel={t('updateNow')}
+              onAction={() => setUpdateApplied(true)}
+            >
+              {t('appName')}
+            </Banner>
+          ) : null}
+          {updateApplied ? <p data-testid="update-applied">Update action received</p> : null}
+        </div>
 
         <main className="shell__main">
           {screen === 'products' ? (
