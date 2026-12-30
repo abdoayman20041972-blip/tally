@@ -32,24 +32,6 @@ export function NavBar({ groups, label }: NavBarProps) {
     <nav className="navbar" aria-label={label}>
       {/* ---------- موبايل: أربع مجموعات + قايمة تنسدل ---------- */}
       <div className="navbar__mobile">
-        {open ? (
-          <div className="navbar__panel" role="group" aria-label={open}>
-            {groups
-              .find((group) => group.title === open)
-              ?.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  className="navbar__panel-link"
-                  to={item.to}
-                  end={item.to === '/'}
-                  onClick={() => setOpen(null)}
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-          </div>
-        ) : null}
-
         <div className="navbar__row">
           {groups.map((group) => {
             const isOpen = open === group.title;
@@ -57,20 +39,39 @@ export function NavBar({ groups, label }: NavBarProps) {
               item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to),
             );
             return (
-              <button
-                key={group.title}
-                type="button"
-                className="navbar__group"
-                data-open={isOpen ? 'true' : undefined}
-                data-current={isCurrent ? 'true' : undefined}
-                aria-expanded={isOpen}
-                onClick={() => setOpen(isOpen ? null : group.title)}
-              >
-                <span className="navbar__group-label">{group.title}</span>
-                <span className="navbar__group-caret" aria-hidden="true">
-                  ▾
-                </span>
-              </button>
+              // القايمة بتترسم جوه المجموعة نفسها، فبتنسدل من زرارها مش من
+              // وسط الشاشة (ملاحظة المستخدم، 30 ديسمبر).
+              <div className="navbar__group-wrap" key={group.title}>
+                <button
+                  type="button"
+                  className="navbar__group"
+                  data-open={isOpen ? 'true' : undefined}
+                  data-current={isCurrent ? 'true' : undefined}
+                  aria-expanded={isOpen}
+                  onClick={() => setOpen(isOpen ? null : group.title)}
+                >
+                  <span className="navbar__group-label">{group.title}</span>
+                  <span className="navbar__group-caret" aria-hidden="true">
+                    ▾
+                  </span>
+                </button>
+
+                {isOpen ? (
+                  <div className="navbar__panel" role="group" aria-label={group.title}>
+                    {group.items.map((item) => (
+                      <NavLink
+                        key={item.to}
+                        className="navbar__panel-link"
+                        to={item.to}
+                        end={item.to === '/'}
+                        onClick={() => setOpen(null)}
+                      >
+                        {item.label}
+                      </NavLink>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             );
           })}
         </div>

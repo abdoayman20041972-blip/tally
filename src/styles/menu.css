@@ -37,6 +37,11 @@
   gap: var(--space-1);
 }
 
+.navbar__group-wrap {
+  position: relative;
+  min-inline-size: 0;
+}
+
 .navbar__group {
   display: inline-flex;
   align-items: center;
@@ -79,28 +84,39 @@
   color: var(--text);
 }
 
-/* القايمة بتطلع من الشريط نفسه لفوق. */
+/* قايمة قصيرة بتنسدل من الزرار نفسه لفوق — مش شيت بعرض الشاشة. */
 .navbar__panel {
   position: absolute;
-  inset-inline: 0;
-  inset-block-end: calc(100% + var(--space-2));
+  inset-inline-start: 0;
+  inset-block-end: calc(100% + var(--space-1));
+  z-index: 1;
   display: grid;
   gap: 2px;
-  padding: var(--space-2);
+  min-inline-size: 180px;
+  max-inline-size: min(260px, calc(100vw - var(--space-8)));
+  padding: var(--space-1);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-2);
+}
+
+/* آخر مجموعة على الطرف: القايمة تتفتح لجوه عشان ما تخرجش بره الشاشة. */
+.navbar__group-wrap:last-child .navbar__panel {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
 
 .navbar__panel-link {
   display: flex;
   align-items: center;
-  min-block-size: var(--tap-min);
+  min-block-size: 40px;
   padding-inline: var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   color: var(--text);
+  font-size: var(--text-helper);
   font-weight: var(--weight-medium);
+  white-space: nowrap;
   text-decoration: none;
 }
 
