@@ -158,9 +158,8 @@ body {
   z-index: 60;
   display: flex;
   align-items: center;
-  /* الأيقونة والاسم في النص، والنقطة على اليمين (قرار المستخدم، 30 ديسمبر
-     2026). الهامش على ناحية البداية بيدفع المحتوى المتمركز ناحية الشمال بنص
-     قيمته، فـ20% = زحزحة 10% من عرض الشاشة. */
+  /* الأيقونة والاسم في منتصف الشاشة بالظبط، والنقطة على اليمين (قرار
+     المستخدم، 30 ديسمبر 2026). */
   justify-content: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-4);
@@ -181,8 +180,6 @@ body {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  /* 20% هامش بداية = مركز مزحوط 10% ناحية الشمال عن منتصف الشاشة. */
-  margin-inline-start: 20%;
   color: var(--text);
   font-weight: var(--weight-extrabold);
   font-size: var(--text-screen-title);
