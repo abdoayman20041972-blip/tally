@@ -64,3 +64,9 @@
   min-inline-size: 0;
   justify-self: end;
 }
+
+/* القيم الطويلة (مفاتيح لاتينية) بتلف جوه خانتها بدل ما تطلع فوق اللي جنبها. */
+.compare__value {
+  overflow-wrap: anywhere;
+  text-align: end;
+}
