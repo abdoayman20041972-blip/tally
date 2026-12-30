@@ -11,14 +11,14 @@ import { peekSeq } from '../data/repos/receipt-counter';
 import { adjustedTotal, openingBalance } from '../data/repos/customer-ledger';
 import { businessDate } from '../domain/day-report';
 import { nextSeq } from '../domain/receipt';
-import { SaleError, type Context } from './sale-ops';
+import { SaleError, assertSaleDevice, type Context } from './sale-ops';
 
 /** نفس سياق العملية (محل/مستخدم/جهاز) — مصدره `sale-ops`. */
 async function context(): Promise<Context> {
   const [shopId, userId] = await Promise.all([currentShopId(), currentUserId()]);
   if (!shopId || !userId) throw new SaleError('no_session');
   const deviceCode = readDeviceCode();
-  if (deviceCode.startsWith('POC-')) throw new SaleError('device_not_sale');
+  assertSaleDevice(deviceCode);
   return { shopId, userId, deviceCode };
 }
 
