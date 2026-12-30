@@ -122,9 +122,30 @@ export function SettingsPage() {
 
   return (
     <div className="page">
-      <section className="card">
-        <h1 className="card__title">{t('settingsTitle')}</h1>
-      </section>
+      <header className="page__head">
+        <h1 className="page__title">{t('settingsTitle')}</h1>
+      </header>
+
+      {/* الإعدادات بتجمع كل حاجة (قرار المستخدم، 30 ديسمبر): أقسامها هنا،
+          ومعاها إعدادات الجهاز وسجل الأخطاء وعن النسخة كمداخل. */}
+      <nav className="settings__links" aria-label={t('settingsTitle')}>
+        <Link className="settings__link" to="/device">
+          {t('deviceTitle')}
+        </Link>
+        {owner ? (
+          <Link className="settings__link" to="/client-errors">
+            {t('navClientErrors')}
+          </Link>
+        ) : null}
+        {owner ? (
+          <Link className="settings__link" to="/permissions">
+            {t('settingsPermissions')}
+          </Link>
+        ) : null}
+        <Link className="settings__link" to="/about">
+          {t('navAbout')}
+        </Link>
+      </nav>
 
       {/* المظهر وحجم الخط (29 ديسمبر): اتنقلوا من الرئيسية لكارت في الإعدادات،
           نفس التفضيل المحفوظ على الجهاز. */}
