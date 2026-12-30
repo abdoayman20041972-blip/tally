@@ -3,6 +3,11 @@
 .more {
   display: grid;
   gap: var(--space-3);
+  /* القوايم الافتراضية بتحط padding على ناحية البداية، فكانت البطاقات بتزح
+     عن عنوان الصفحة. صفر padding = الحد الأيمن للبطاقة على الحد الأيمن للعنوان. */
+  margin: 0;
+  padding: 0;
+  list-style: none;
   /* البطاقات مش بعرض الشاشة: عرض أقل، ومصفوفة على ناحية اليمين (بداية السطر
      في RTL) — طلب المستخدم، 30 ديسمبر 2026. */
   max-inline-size: min(100%, 320px);
@@ -47,6 +52,9 @@
 
 .more__links {
   display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   border-block-start: 1px solid var(--border);
 }
 
