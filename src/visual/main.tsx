@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Harness } from './harness';
+import { saveDeviceCode } from '../data/repos/device';
 import '../theme/tokens.css';
 import '../styles/base.css';
 import '../styles/components.css';
@@ -21,6 +22,10 @@ import '../styles/pay.css';
 import '../styles/home-dashboard.css';
 import '../styles/menu.css';
 import '../styles/sync-dot.css';
+
+// المعرض بيعرض شاشة البيع كاملة، فلازم جهاز بيع مسجّل زي التطبيق الحقيقي —
+// من غير كده شاشة البيع بترجع لكارت «إعداد الجهاز» (حارس `hasSaleDevice`).
+saveDeviceCode('A1');
 
 const container = document.getElementById('visual-root');
 if (!container) throw new Error('visual-root missing');

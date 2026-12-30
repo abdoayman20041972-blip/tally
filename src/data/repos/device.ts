@@ -53,6 +53,26 @@ export function readInstallId(): string {
   return id;
 }
 
+/**
+ * هل على هذا الجهاز كود بيع مسجّل فعلًا؟
+ *
+ * سبب وجود الدالة (30 ديسمبر): `readDeviceCode` بتولّد كود `POC-` من نفسها لو
+ * مفيش كود محفوظ، وشاشة البيع والسيرفر بيرفضوا `POC-` (جهاز مرحلة 0/1). فجهاز
+ * المالك اللي ما كمّلش «إعداد الجهاز» كان بيدخل على البيع وياخد «الجهاز ليس
+ * جهاز بيع» من غير أي طريق للإصلاح. الشاشة بتسأل الدالة دي الأول وتودّيه
+ * لإعداد الجهاز بدل الرسالة الميتة.
+ */
+export function hasSaleDevice(): boolean {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return false;
+  }
+  if (!stored || !CODE.test(stored)) return false;
+  return !stored.startsWith('POC-');
+}
+
 export function readDeviceCode(): string {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
