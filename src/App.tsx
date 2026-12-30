@@ -63,9 +63,8 @@ function Shell() {
   // مجموعة «بيع وتحصيل» بدل ما يبقوا مداخل مسطّحة.
   const primary = visibleNav(NAV_PRIMARY, navInput);
   const visibleGroups = visibleNavGroups(NAV_GROUPS, navInput);
-  const groups = visibleGroups.map((group, index) =>
-    index === 0 ? { ...group, items: [...primary, ...group.items] } : group,
-  );
+  // الشريط السفلي بقى أربع شاشات + «المزيد»، فمفيش دمج للمداخل في أول قسم.
+  const groups = visibleGroups;
   // الشريط ما بيترسمش قبل ما الدور والصلاحيات تحسم: قبل كده كان بيرسم 6 مداخل
   // وبعدها 9 في نفس الفتحة (وميض في كل تحميل).
   const navReady = session !== 'checking' && (!signedIn || permissions.status !== 'loading');
@@ -130,10 +129,11 @@ function Shell() {
   return (
     <div className={`shell${authScreen ? ' shell--auth' : ''}`}>
       <header className="shell__header">
-        {/* الهيدر: الاسم بس، ونقطة المزامنة. مفيش وصف ولا قايمة من الاسم —
-            كل التنقل في الشريط السفلي. */}
+        {/* الهيدر: الأيقونة + اسم التطبيق + نقطة المزامنة، على سطر واحد مظبوط.
+            مفيش وصف ولا قايمة من الاسم — كل التنقل في الشريط السفلي. */}
         <Link className="shell__brand" to="/">
-          {t('appName')}
+          <img className="shell__logo" src="/icons/icon-192.png" alt="" width={28} height={28} />
+          <span className="shell__name">{t('appName')}</span>
         </Link>
         <SyncPill
           state={state}
@@ -159,7 +159,14 @@ function Shell() {
         <AppRoutes />
       </main>
 
-      {!authScreen && navReady ? <NavBar groups={groups} label={t('navMainLabel')} /> : null}
+      {!authScreen && navReady ? (
+        <NavBar
+          primary={primary}
+          groups={groups}
+          label={t('navMainLabel')}
+          moreLabel={t('navMore')}
+        />
+      ) : null}
       <ToastHost />
     </div>
   );

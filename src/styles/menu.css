@@ -24,7 +24,7 @@
   color: var(--primary);
 }
 
-/* ---------- الشريط السفلي: مجموعات ---------- */
+/* ---------- الشريط السفلي: أربع شاشات + «المزيد» ---------- */
 
 .navbar__mobile {
   position: relative;
@@ -33,20 +33,14 @@
 
 .navbar__row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
 }
 
-.navbar__group-wrap {
-  position: relative;
-  min-inline-size: 0;
-}
-
-.navbar__group {
+.navbar__item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
   min-block-size: var(--tap-min);
   padding-inline: var(--space-1);
   border: 0;
@@ -56,76 +50,98 @@
   font-size: var(--text-helper);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.navbar__group-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.navbar__item:hover {
+  text-decoration: none;
+  color: var(--text);
 }
 
-.navbar__group-caret {
-  font-size: 10px;
-  transition: transform var(--motion-fast) var(--ease-standard);
+.navbar__item.active {
+  color: var(--primary);
 }
 
-.navbar__group[data-open='true'] {
+.navbar__more-btn[data-open='true'] {
   background: var(--primary-soft);
   color: var(--primary);
 }
 
-.navbar__group[data-open='true'] .navbar__group-caret {
-  transform: rotate(180deg);
-}
-
-/* المجموعة اللي فيها الشاشة الحالية: خط أوضح، من غير خلفية. */
-.navbar__group[data-current='true'] {
-  color: var(--text);
-}
-
-/* قايمة قصيرة بتنسدل من الزرار نفسه لفوق — مش شيت بعرض الشاشة. */
-.navbar__panel {
+/* قايمة «المزيد»: بعرض الشريط، نازلة من الزرار لفوق، والخمس عناصر تحتها. */
+.navbar__more-panel {
   position: absolute;
-  inset-inline-start: 0;
+  inset-inline: 0;
   inset-block-end: calc(100% + var(--space-1));
-  z-index: 1;
-  display: grid;
-  gap: 2px;
-  min-inline-size: 180px;
-  max-inline-size: min(260px, calc(100vw - var(--space-8)));
-  padding: var(--space-1);
+  z-index: 2;
+  max-block-size: min(62vh, 520px);
+  overflow-y: auto;
+  padding: var(--space-2);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-2);
 }
 
-/* آخر مجموعة على الطرف: القايمة تتفتح لجوه عشان ما تخرجش بره الشاشة. */
-.navbar__group-wrap:last-child .navbar__panel {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
+.navbar__more-block + .navbar__more-block {
+  border-block-start: 1px solid var(--border);
 }
 
-.navbar__panel-link {
+.navbar__more-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.navbar__more-group[data-open='true'] {
+  color: var(--primary);
+}
+
+.navbar__more-caret {
+  color: var(--text-muted);
+  font-size: 11px;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.navbar__more-group[data-open='true'] .navbar__more-caret {
+  transform: rotate(180deg);
+}
+
+.navbar__more-items {
+  display: grid;
+  gap: 1px;
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-3);
+}
+
+.navbar__more-link {
   display: flex;
   align-items: center;
   min-block-size: 40px;
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--text-helper);
   font-weight: var(--weight-medium);
-  white-space: nowrap;
   text-decoration: none;
 }
 
-.navbar__panel-link:hover {
+.navbar__more-link:hover {
   background: var(--surface-alt);
   text-decoration: none;
 }
 
-.navbar__panel-link.active {
+.navbar__more-link.active {
   background: var(--primary-soft);
   color: var(--primary);
   font-weight: var(--weight-semibold);
@@ -183,4 +199,14 @@
   .navbar__side {
     display: block;
   }
+}
+
+/* الهيدر: الأيقونة والاسم على سطر واحد، والنقطة في الطرف التاني. */
+.shell__name {
+  line-height: var(--leading-snug);
+}
+
+.settings__actions {
+  display: flex;
+  justify-content: flex-start;
 }

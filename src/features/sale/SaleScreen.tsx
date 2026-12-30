@@ -8,7 +8,7 @@
  * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn`.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
@@ -32,7 +32,6 @@ import { SaleTabs } from './SaleTabs';
 import { SaleMobileBar } from './SaleMobileBar';
 import type { SaleSource } from './sale-source';
 import type { ProductRow } from '../../data/repos/products';
-import { hasSaleDevice } from '../../data/repos/device';
 import { qtyForAdd } from './sale-add-qty';
 import { useSaleRev } from './use-sale-rev';
 import { useSaleActions } from './use-sale-actions';
@@ -135,19 +134,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     if (!headProduct || locked || busy) return;
     await addLine(headProduct, 1);
   }, [addLine, busy, headProduct, locked]);
-
-  // جهاز بلا كود بيع: الطريق الوحيد إن المستخدم يسجّل جهازه، مش رسالة خطأ عند
-  // أول سطر. السبب في `hasSaleDevice`.
-  if (!hasSaleDevice()) {
-    return (
-      <section className="card">
-        <h1 className="card__title">{t('deviceTitle')}</h1>
-        <Link className="btn btn--primary" to="/device">
-          {t('deviceSave')}
-        </Link>
-      </section>
-    );
-  }
 
   if (status === 'loading') return <Loading rows={4} />;
   if (status === 'error') {

@@ -17,7 +17,6 @@ import { CustomersPage } from './features/customers/CustomersPage';
 import { SalePage } from './features/sale/SalePage';
 import { InvoicesPage } from './features/invoices/InvoicesPage';
 import { CashierDaySummary } from './features/sale/CashierDaySummary';
-import { DeviceSetupPage } from './features/device/DeviceSetupPage';
 import { SuppliersPage } from './features/suppliers/SuppliersPage';
 import { SupplierStatementPage } from './features/suppliers/SupplierStatementPage';
 import { ExpensesPage } from './features/expenses/ExpensesPage';
@@ -169,14 +168,6 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <CashierDaySummary />
-          </RequireSession>
-        }
-      />
-      <Route
-        path="/device"
-        element={
-          <RequireSession>
-            <DeviceSetupPage />
           </RequireSession>
         }
       />
