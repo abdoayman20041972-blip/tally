@@ -85,20 +85,31 @@ describe('البلاطة والطبقات', () => {
 });
 
 describe('التنقل والتنبيهات', () => {
-  it('الشريط السفلي أربع مجموعات، وكل مجموعة قايمتها تنسدل من نفس المكان', () => {
+  it('الشريط السفلي أربع شاشات + «المزيد»، والقايمة ما بتترسمش قبل الضغط', () => {
     const markup = html(
       createElement(
         MemoryRouter,
         null,
         createElement(NavBar, {
+          primary: [
+            { to: '/', label: 'الرئيسية' },
+            { to: '/sale', label: 'البيع' },
+            { to: '/invoices', label: 'الفواتير' },
+            { to: '/customers', label: 'العملاء' },
+          ],
           groups: [{ title: 'إدارة', items: [{ to: '/logs', label: 'سجل الأخطاء' }] }],
           label: 'التنقل',
+          moreLabel: 'المزيد',
         }),
       ),
     );
+    // خمس عناصر في الشريط: أربع روابط + «المزيد».
+    expect(markup.match(/class="navbar__item/g) ?? []).toHaveLength(5);
+    expect(markup).toContain('navbar__more-btn');
+    expect(markup).toContain('المزيد');
     // الزرار بيقول إنه بيفتح قايمة، والقايمة نفسها ما بتترسمش قبل الضغط.
     expect(markup).toContain('aria-expanded="false"');
-    expect(markup).not.toContain('navbar__panel');
+    expect(markup).not.toContain('navbar__more-panel');
     // الشريط الجانبي على اللابتوب بيعرض نفس المداخل مفرودة.
     expect(markup).toContain('navbar__side');
   });

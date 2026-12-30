@@ -54,6 +54,7 @@ export const ar = {
 
   updateReady: 'يتوفر تحديث جديد',
   updateNow: 'حدّث الآن',
+  refreshAction: 'تحديث',
   updateLater: 'لاحقًا',
 
   syncOnline: 'متصل · متزامن',

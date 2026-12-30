@@ -105,9 +105,6 @@ export const NAV_GROUPS: NavGroupSpec[] = [
     titleKey: 'navGroupAdmin',
     items: [
       { to: '/settings', labelKey: 'settingsTitle', visibility: { kind: 'session' } },
-      // إعداد الجهاز: متاح لكل دور — الكود بيدخل رقم الفاتورة، والمالك بيسجّل
-      // أجهزة المحل من هنا.
-      { to: '/device', labelKey: 'deviceTitle', visibility: { kind: 'session' } },
       // أخطاء الأجهزة (المرحلة 7ب): المالك بس، وفيها كمان سجل الأخطاء المحلي.
       { to: '/client-errors', labelKey: 'navClientErrors', visibility: { kind: 'owner' } },
       { to: '/about', labelKey: 'navAbout', visibility: { kind: 'owner' } },

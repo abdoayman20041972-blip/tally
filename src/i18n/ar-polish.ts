@@ -6,9 +6,9 @@ export const arPolish = {
   navGroupSales: 'المبيعات',
   navGroupStock: 'المخزون',
   navGroupReports: 'التقارير',
-  navGroupAdmin: 'الإدارة',
+  navGroupAdmin: 'الإعدادات',
   navDailyReport: 'تقرير اليوم',
-  navAbout: 'عن النسخة',
+  navAbout: 'عن التطبيق',
 
   aboutTitle: 'عن النسخة',
   aboutIntro:

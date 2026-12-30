@@ -136,6 +136,13 @@ textarea,
   -webkit-touch-callout: default;
 }
 
+/* مفيش سحب-للتحديث: السحب لتحت مابيعملش ريفرش للصفحة (طلب المستخدم، 30
+   ديسمبر). الريفresh بقى من زرار «تحديث» في الإعدادات. */
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+
 .shell {
   display: flex;
   flex-direction: column;

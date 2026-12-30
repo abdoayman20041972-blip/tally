@@ -73,7 +73,7 @@ describe('سلّم الطبقات', () => {
     expect(app).toMatch(/const authScreen = location\.pathname === '\/login'/);
     expect(app).toMatch(/!authScreen && navReady/);
     expect(harness).toMatch(/const authScreen = screen === 'login'/);
-    expect(harness).toMatch(/!authScreen \? <NavBar/);
+    expect(harness).toMatch(/!authScreen \? \(/);
     expect(base).toMatch(/\.shell--auth\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/s);
     expect(base).toMatch(
       /\.shell--auth \.shell__notices\s*\{[^}]*grid-column:\s*1;\s*grid-row:\s*2;/,
@@ -81,10 +81,11 @@ describe('سلّم الطبقات', () => {
   });
 });
 
-describe('قايمة اسم المحل بدل «المزيد» في الشريط', () => {
-  it('الشريط السفلي أربع مداخل ومفيش زرار «المزيد» جواه', () => {
+describe('الشريط السفلي: أربع شاشات + «المزيد»', () => {
+  it('أربع شاشات أساسية وزرار «المزيد» جوه الشريط', () => {
     const navBar = read('src/ui/NavBar.tsx');
-    expect(navBar).not.toContain('navbar__more');
+    // الزرار بياخد مكانه في نفس صف الشريط، ومفيش شيت من فوق.
+    expect(navBar).toContain('navbar__more-btn');
     expect(navBar).not.toContain('Sheet');
     const navItems = read('src/app/nav-items.ts');
     const primary = /NAV_PRIMARY: NavItemSpec\[\] = \[([\s\S]*?)\];/.exec(navItems)?.[1] ?? '';
@@ -92,15 +93,17 @@ describe('قايمة اسم المحل بدل «المزيد» في الشريط
     expect(targets).toEqual(['/', '/sale', '/invoices', '/customers']);
   });
 
-  it('الهيدر اسم التطبيق بس، والقوايم بتنسدل من الشريط السفلي نفسه', () => {
+  it('قايمة «المزيد» بعرض الشريط، وأقسامها بتتفتح جوه نفس القايمة', () => {
     const app = read('src/App.tsx');
     // مفيش قايمة من الاسم ولا وصف تحت الاسم في الهيدر.
     expect(app).not.toMatch(/MoreMenu/);
     expect(app).not.toMatch(/subtitle=\{t\('tagline'\)\}/);
     const navBar = read('src/ui/NavBar.tsx');
-    // القايمة جوه الشريط نفسه (accordion لفوق)، مش شيت.
-    expect(navBar).toMatch(/navbar__panel/);
+    // القايمة جوه الشريط نفسه: لوحة بعرض الشريط، مش شيت ومش كارت صغير.
+    expect(navBar).toMatch(/navbar__more-panel/);
     expect(navBar).toMatch(/aria-expanded=\{isOpen\}/);
+    // الرابع في الأقسام «الإعدادات» وفيه كل الإعدادات.
+    expect(read('src/i18n/ar-polish.ts')).toMatch(/navGroupAdmin: 'الإعدادات'/);
   });
 });
 

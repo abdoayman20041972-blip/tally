@@ -40,6 +40,7 @@ import { HomePage } from '../features/home/HomePage';
 import { AboutBuildPage } from '../features/home/AboutBuildPage';
 import { demoHomeCashierStats, demoHomeOwnerStats } from './harness-home';
 import { AppearanceCard } from '../features/settings/AppearanceCard';
+import { SettingsPage } from '../features/settings/SettingsPage';
 import { WasteDemo } from './harness-waste';
 import { PermissionsDemo } from './harness-permissions';
 import { DeviceSetupDemo } from './harness-device';
@@ -75,7 +76,8 @@ type Screen =
   | 'appearance'
   | 'waste'
   | 'permissions'
-  | 'devices';
+  | 'devices'
+  | 'settings';
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine !== false);
@@ -123,7 +125,8 @@ export function Harness() {
     requested === 'appearance' ||
     requested === 'waste' ||
     requested === 'permissions' ||
-    requested === 'devices'
+    requested === 'devices' ||
+    requested === 'settings'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -169,9 +172,7 @@ export function Harness() {
   const navInput = { signedIn: true, role: 'owner' as const, permissions: allOn };
   const primary = visibleNav(NAV_PRIMARY, navInput);
   // نفس تقسيم التطبيق: مداخل الشريط الأساسية جو مجموعة «بيع وتحصيل».
-  const groups = visibleNavGroups(NAV_GROUPS, navInput).map((group, index) =>
-    index === 0 ? { ...group, items: [...primary, ...group.items] } : group,
-  );
+  const groups = visibleNavGroups(NAV_GROUPS, navInput);
 
   return (
     <MemoryRouter
@@ -192,7 +193,8 @@ export function Harness() {
       <div className={`shell${authScreen ? ' shell--auth' : ''}`}>
         <header className="shell__header">
           <Link className="shell__brand" to="/">
-            {t('appName')}
+            <img className="shell__logo" src="/icons/icon-192.png" alt="" width={28} height={28} />
+            <span className="shell__name">{t('appName')}</span>
           </Link>
           <SyncPill
             state={syncState}
@@ -249,6 +251,7 @@ export function Harness() {
             <HomePage loadStats={demoHomeCashierStats} role="cashier" />
           ) : null}
           {screen === 'about' ? <AboutBuildPage /> : null}
+          {screen === 'settings' ? <SettingsPage /> : null}
           {screen === 'appearance' ? (
             <div className="page">
               <AppearanceCard />
@@ -259,7 +262,16 @@ export function Harness() {
           {screen === 'devices' ? <DeviceSetupDemo mode={params.get('mode') ?? ''} /> : null}
         </main>
 
-        {!authScreen ? <NavBar groups={groups} label={t('navMainLabel')} /> : null}
+        {!authScreen ? (
+          <NavBar
+            primary={primary}
+            groups={groups}
+            label={t('navMainLabel')}
+            moreLabel={t('navMore')}
+            defaultMoreOpen={params.get('more') === '1'}
+            {...(params.get('group') ? { defaultGroup: params.get('group') ?? '' } : {})}
+          />
+        ) : null}
         <ToastHost />
       </div>
     </MemoryRouter>

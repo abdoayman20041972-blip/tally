@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../ui/Button';
-import { RebindDeviceCard } from './RebindDeviceCard';
 import { Chip } from '../../ui/Chip';
 import { Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
@@ -128,10 +127,15 @@ export function SettingsPage() {
 
       {/* الإعدادات بتجمع كل حاجة (قرار المستخدم، 30 ديسمبر): أقسامها هنا،
           ومعاها إعدادات الجهاز وسجل الأخطاء وعن النسخة كمداخل. */}
+      {/* «تحديث» (طلب المستخدم، 30 ديسمبر): نفس اللي كان السحب-للتحديث بيعمله،
+          بزرار واضح بدل إيماءة مخفية. */}
+      <div className="settings__actions">
+        <Button variant="secondary" onClick={() => window.location.reload()}>
+          {t('refreshAction')}
+        </Button>
+      </div>
+
       <nav className="settings__links" aria-label={t('settingsTitle')}>
-        <Link className="settings__link" to="/device">
-          {t('deviceTitle')}
-        </Link>
         {owner ? (
           <Link className="settings__link" to="/client-errors">
             {t('navClientErrors')}
@@ -256,8 +260,6 @@ export function SettingsPage() {
 
       {/* 7ب (بند 5): آخر نسخة احتياطية — المالك بس، والقراءة بسياسة 0082. */}
       {owner ? <LastBackupCard /> : null}
-
-      {owner ? <RebindDeviceCard /> : null}
 
       {/* بيانات الجهاز (29 ديسمبر): المسح القسري وإعادة التحميل كارت عادي للمالك
           بعد ما اتشالت شاشة «تجربة المزامنة» من التنقل ومن الإعدادات. */}
