@@ -66,6 +66,19 @@ describe('سلّم الطبقات', () => {
     expect(harness).toMatch(/data-testid="update-applied"/);
     expect(harness).toMatch(/<div className="shell__notices">/);
   });
+
+  it('login gets a full-width notice row without an overlaying navbar on desktop', () => {
+    const app = read('src/App.tsx');
+    const harness = read('src/visual/harness.tsx');
+    expect(app).toMatch(/const authScreen = location\.pathname === '\/login'/);
+    expect(app).toMatch(/!authScreen && navReady/);
+    expect(harness).toMatch(/const authScreen = screen === 'login'/);
+    expect(harness).toMatch(/!authScreen \? <NavBar/);
+    expect(base).toMatch(/\.shell--auth\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/s);
+    expect(base).toMatch(
+      /\.shell--auth \.shell__notices\s*\{[^}]*grid-column:\s*1;\s*grid-row:\s*2;/,
+    );
+  });
 });
 
 describe('قايمة اسم المحل بدل «المزيد» في الشريط', () => {
