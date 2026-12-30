@@ -53,7 +53,7 @@ export const ar = {
   fontLarge: 'كبير',
 
   updateReady: 'يتوفر تحديث جديد',
-  updateNow: 'تحديث الآن',
+  updateNow: 'حدّث الآن',
   updateLater: 'لاحقًا',
 
   syncOnline: 'متصل · متزامن',
