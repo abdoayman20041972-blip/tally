@@ -25,7 +25,10 @@ async function verify(screen, width, height) {
       hitClass: typeof hit?.className === 'string' ? hit.className : '',
       buttonOwnsHit: hit === element || element.contains(hit),
       fullyInViewport:
-        rect.left >= 0 && rect.top >= 0 && rect.right <= document.documentElement.clientWidth && rect.bottom <= document.documentElement.clientHeight,
+        rect.left >= 0 &&
+        rect.top >= 0 &&
+        rect.right <= document.documentElement.clientWidth &&
+        rect.bottom <= document.documentElement.clientHeight,
     };
   });
   if (!target.fullyInViewport) {
