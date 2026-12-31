@@ -56,10 +56,15 @@
 }
 
 .tile--active {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
+  border-color: var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  box-shadow: inset 0 0 0 1px var(--gold-border);
+}
+
+.tile__check {
+  color: var(--gold-text);
+  font-weight: var(--weight-extrabold);
 }
 
 .tile__label {
@@ -138,13 +143,13 @@
 }
 
 .select__option--active {
-  background: var(--primary-soft);
-  color: var(--primary);
+  background: var(--gold-soft);
+  color: var(--gold-text);
   font-weight: var(--weight-semibold);
 }
 
 .select__option[aria-selected='true'] {
-  border-color: var(--primary);
+  border-color: var(--gold-border);
 }
 
 /* ---------- طبقات: ورقة وحوار ---------- */

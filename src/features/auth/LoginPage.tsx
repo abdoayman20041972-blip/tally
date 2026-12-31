@@ -59,6 +59,7 @@ export function LoginPage() {
 
   return (
     <section className="panel">
+      <img className="panel__logo" src="/icons/icon-512.png" alt="" width={96} height={96} />
       <h1 className="panel__title">{t('authTitle')}</h1>
       <p className="muted">{t('authSubtitle')}</p>
       <form onSubmit={(event) => void submit(event)} noValidate>

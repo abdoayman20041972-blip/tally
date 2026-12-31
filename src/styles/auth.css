@@ -16,7 +16,18 @@
   padding: var(--space-6);
   background: var(--surface);
   border: 1px solid var(--border);
+  /* «دفتر الذهب»: قاعدة ذهبية أعلى كارت الدخول. */
+  border-block-start-color: var(--gold);
   border-radius: var(--radius-lg);
+}
+
+/* «دفتر الذهب»: الشعار المعتمد أعلى فورم الدخول. */
+.panel__logo {
+  justify-self: center;
+  inline-size: 96px;
+  block-size: 96px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
 }
 
 .panel__title {

@@ -63,7 +63,11 @@ export function InvoicesList({
             <li key={sale.id}>
               {/* الصف كارت من سطرين: الرقم والتاريخ فوق، والإجمالي والحالة تحت —
                   عشان العين تلقط الإجمالي قبل الرقم. */}
-              <button type="button" className="invoices__row" onClick={() => onOpen(sale)}>
+              <button
+                type="button"
+                className={`invoices__row invoices__row--${sale.status}`}
+                onClick={() => onOpen(sale)}
+              >
                 <span className="invoices__row-main">
                   <bdi className="invoices__row-number selectable" dir="ltr">
                     {sale.receipt_no}

@@ -72,7 +72,8 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* «دفتر الذهب»: الصف المميّز بحد ذهبي وظل ذهبي خفيف. */
 .price-row--highlight {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--primary-soft);
+  border-color: var(--gold-border);
+  box-shadow: 0 0 0 2px var(--gold-soft);
 }

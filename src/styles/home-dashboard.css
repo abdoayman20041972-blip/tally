@@ -57,6 +57,8 @@
   padding: var(--space-3) var(--space-4);
   background: var(--surface);
   border: 1px solid var(--border);
+  /* «دفتر الذهب»: قاعدة ذهبية أعلى كل بطاقة. */
+  border-block-start-color: var(--gold);
   border-radius: var(--radius-lg);
   color: var(--text);
   text-decoration: none;
@@ -75,6 +77,9 @@
 .dash__grid > .dash__tile:first-child .dash__value {
   font-size: var(--text-display);
   color: var(--primary);
+  /* «دفتر الذهب»: الرقم الأول صنوبري مع خط ذهبي تحته. */
+  border-block-end: 1px solid var(--gold);
+  padding-block-end: var(--space-1);
 }
 
 a.dash__tile:hover {

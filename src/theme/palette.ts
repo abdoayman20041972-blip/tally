@@ -6,6 +6,11 @@
  * الرمادي الأزرق، وأكسنت واحد أخضر صنوبري غامق بدل الأزرق المتوسط. السبب:
  * التطبيق بيقعد مفتوح طول اليوم في محل، والأزرق البارد على رمادي بارد كان
  * بيخلي كل الشاشات شبه بعضها ومفيش هرمية غير «الغامق/العادي».
+ *
+ * جولة 31 ديسمبر («دفتر الذهب»): إضافة الذهب كتمييز بس — قواعد رفيعة وأرقام
+ * مميزة وحدّ عنصر مختار — مش فعل ولا نص عادي. الذهب الخام #C9A227 كنص على
+ * الكريمي 2.18:1 (يفشل 4.5:1)، فالنص الذهبي لازم يبقى --gold-text #7A6410
+ * (5.18:1). الأحمر للخطر والإشارة المرجعية بس.
  */
 export type ThemeName = 'light' | 'dark';
 
@@ -26,7 +31,11 @@ export type ColorToken =
   | 'success'
   | 'successSoft'
   | 'warning'
-  | 'warningSoft';
+  | 'warningSoft'
+  | 'gold'
+  | 'goldSoft'
+  | 'goldText'
+  | 'goldBorder';
 
 /** اسم متغير الـ CSS المقابل لكل رمز لون. */
 export const cssVarByToken: Record<ColorToken, string> = {
@@ -47,6 +56,10 @@ export const cssVarByToken: Record<ColorToken, string> = {
   successSoft: '--success-soft',
   warning: '--warning',
   warningSoft: '--warning-soft',
+  gold: '--gold',
+  goldSoft: '--gold-soft',
+  goldText: '--gold-text',
+  goldBorder: '--gold-border',
 };
 
 export const palette: Record<ThemeName, Record<ColorToken, string>> = {
@@ -68,6 +81,10 @@ export const palette: Record<ThemeName, Record<ColorToken, string>> = {
     successSoft: '#E5F3EA',
     warning: '#8A5300',
     warningSoft: '#FBEFDA',
+    gold: '#C9A227',
+    goldSoft: '#F7F0D8',
+    goldText: '#7A6410',
+    goldBorder: '#C9A227',
   },
   dark: {
     bg: '#14110D',
@@ -87,6 +104,10 @@ export const palette: Record<ThemeName, Record<ColorToken, string>> = {
     successSoft: '#12301F',
     warning: '#E9B45F',
     warningSoft: '#33260F',
+    gold: '#D9B84A',
+    goldSoft: '#2E2410',
+    goldText: '#D9B84A',
+    goldBorder: '#D9B84A',
   },
 };
 
@@ -94,5 +115,5 @@ export const palette: Record<ThemeName, Record<ColorToken, string>> = {
 export const iconColors = {
   background: palette.light.primary,
   mark: palette.light.onPrimary,
-  accent: palette.light.danger,
+  accent: palette.light.gold,
 } as const;

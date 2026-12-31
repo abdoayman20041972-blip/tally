@@ -9,6 +9,8 @@
   gap: var(--space-2);
   background: var(--surface);
   border: 1px solid var(--border);
+  /* «دفتر الذهب»: قاعدة ذهبية أعلى الكارت. */
+  border-block-start-color: var(--gold);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   gap: var(--space-3);
@@ -36,12 +38,18 @@
     border-color var(--motion-fast) var(--ease-standard);
 }
 
+/* «دفتر الذهب»: الشريحة المختارة ذهبية + ✓، مش لون بس. */
 .sale__chip--active {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
+  border-color: var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--gold-text);
   font-weight: var(--weight-semibold);
-  box-shadow: inset 0 0 0 1px var(--primary);
+  box-shadow: inset 0 0 0 1px var(--gold-border);
+}
+
+.sale__chip--active::before {
+  content: '✓';
+  font-weight: var(--weight-extrabold);
 }
 
 .sale__chip--head {
@@ -80,7 +88,10 @@
   letter-spacing: var(--tracking-tight);
   font-variant-numeric: tabular-nums;
   text-align: center;
-  color: var(--text);
+  /* «دفتر الذهب»: قيمة الإدخال صنوبرية مع خط ذهبي تحتها. */
+  color: var(--primary);
+  border-block-end: 1px solid var(--gold);
+  padding-block-end: var(--space-1);
 }
 
 .numpad {
@@ -231,7 +242,9 @@
   justify-content: space-between;
   gap: var(--space-2);
   min-height: var(--tap-min);
-  border-top: 1px solid var(--border-strong);
+  /* «دفتر الذهب»: الإجمالي صنوبري مع قاعدة ذهبية فوقه. */
+  border-top: 1px solid var(--gold);
+  color: var(--primary);
   padding-block-start: var(--space-3);
   font-size: var(--text-card-title);
   font-weight: var(--weight-bold);
@@ -251,7 +264,8 @@
   bottom: calc(64px + env(safe-area-inset-bottom));
   padding: var(--space-2) var(--space-3);
   background: var(--surface);
-  border-top: 1px solid var(--border);
+  /* «دفتر الذهب»: قاعدة ذهبية فوق شريط إتمام البيع الثابت. */
+  border-top: 1px solid var(--gold);
   box-shadow: var(--shadow-2);
   z-index: 40;
 }

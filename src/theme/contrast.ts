@@ -126,6 +126,27 @@ export const contrastPairs: ContrastPair[] = [
     background: 'surface',
     min: 4.5,
   },
+  {
+    id: 'gold-text-bg',
+    labelKey: 'contrastGoldTextBg',
+    foreground: 'goldText',
+    background: 'bg',
+    min: 4.5,
+  },
+  {
+    id: 'gold-text-surface',
+    labelKey: 'contrastGoldTextSurface',
+    foreground: 'goldText',
+    background: 'surface',
+    min: 4.5,
+  },
+  {
+    id: 'gold-text-gold-soft',
+    labelKey: 'contrastGoldTextGoldSoft',
+    foreground: 'goldText',
+    background: 'goldSoft',
+    min: 4.5,
+  },
 ];
 
 export interface ContrastResult extends ContrastPair {

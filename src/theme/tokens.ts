@@ -26,6 +26,10 @@ const tokenOrder: ColorToken[] = [
   'successSoft',
   'warning',
   'warningSoft',
+  'gold',
+  'goldSoft',
+  'goldText',
+  'goldBorder',
 ];
 
 function block(theme: ThemeName, selector: string): string {

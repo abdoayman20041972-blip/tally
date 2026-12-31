@@ -18,6 +18,10 @@
   --success-soft: #E5F3EA;
   --warning: #8A5300;
   --warning-soft: #FBEFDA;
+  --gold: #C9A227;
+  --gold-soft: #F7F0D8;
+  --gold-text: #7A6410;
+  --gold-border: #C9A227;
 }
 
 [data-theme="dark"] {
@@ -38,6 +42,10 @@
   --success-soft: #12301F;
   --warning: #E9B45F;
   --warning-soft: #33260F;
+  --gold: #D9B84A;
+  --gold-soft: #2E2410;
+  --gold-text: #D9B84A;
+  --gold-border: #D9B84A;
 }
 
 :root {

@@ -20,6 +20,12 @@ export function Tile({ label, hint, selected = false, disabled = false, onSelect
       disabled={disabled}
       onClick={onSelect}
     >
+      {/* «دفتر الذهب»: المختار باين بعلامة ✓ مش باللون بس. */}
+      {selected ? (
+        <span className="tile__check" aria-hidden="true">
+          ✓
+        </span>
+      ) : null}
       <span className="tile__label">{label}</span>
       {hint ? <span className="tile__hint">{hint}</span> : null}
     </button>

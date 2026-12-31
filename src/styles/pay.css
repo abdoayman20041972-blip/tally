@@ -10,9 +10,18 @@
   flex-wrap: wrap;
 }
 
+/* «دفتر الذهب»: إجمالي الدفع صنوبري مع قاعدة ذهبية فوقه. */
+.pay__total {
+  color: var(--primary);
+  font-weight: var(--weight-bold);
+  border-block-start: 1px solid var(--gold);
+  padding-block-start: var(--space-2);
+}
+
 .pay__modes,
 .invoices__filters {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--border);

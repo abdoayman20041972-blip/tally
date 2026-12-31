@@ -94,6 +94,9 @@ export const ar = {
   contrastPrimarySurface: 'الأساسي على البطاقة',
   contrastPrimarySoft: 'الأساسي على خلفيته الفاتحة',
   contrastOnPrimaryPress: 'نص الزر عند الضغط',
+  contrastGoldTextBg: 'الرقم الذهبي على خلفية الصفحة',
+  contrastGoldTextSurface: 'الرقم الذهبي على البطاقة',
+  contrastGoldTextGoldSoft: 'الرقم الذهبي على خلفيته الذهبية',
   contrastRatio: 'التباين',
   contrastPass: 'مقبول',
   contrastFail: 'ضعيف',
@@ -283,9 +286,7 @@ export const ar = {
   logsClearCancel: 'إلغاء',
   logsExport: 'تصدير JSON',
 } as const;
-
 export type Messages = typeof ar;
-
 /** نص بسيط بمعاملات: t('syncPending', { count: 3 }). */
 export function t(key: keyof Messages, params?: Record<string, string | number>): string {
   const raw = ar[key];
