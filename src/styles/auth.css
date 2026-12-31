@@ -1,0 +1,59 @@
+/* شاشة الدخول (المرحلة 1، بند 5).
+ *
+ * جولة 30 ديسمبر: `.panel` و`.panel__title` كانوا مستخدمين في `LoginPage` من غير
+ * أي قاعدة CSS في التطبيق كله، فشاشة الدخول كانت نص عايم على الصفحة بزرار صغير
+ * في النص. ده ملفها: كارت واحد في نص الشاشة، وحقول بعرض الكارت، وزرار الدخول
+ * بعرض الكارت، والخطأ في صندوق مقروء بدل وسم صغير.
+ */
+
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  inline-size: 100%;
+  max-inline-size: 420px;
+  margin-inline: auto;
+  margin-block: var(--space-6);
+  padding: var(--space-6);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.panel__title {
+  font-size: var(--text-screen-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* الفورم بتاع الدخول: حقول بعرض واحد ومسافة 16 بينها. */
+.panel form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* زرار الدخول هو الفعل الوحيد في الشاشة: عرض كامل، وارتفاع كبير. */
+.panel form .btn {
+  inline-size: 100%;
+  min-block-size: var(--tap-sale);
+  font-size: var(--text-card-title);
+}
+
+/* رسالة الخطأ: صندوق تحذير مقروء، مش وسم صغير جنب زرار. */
+.panel .tag--warning {
+  display: block;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+  text-align: start;
+}
+
+@media (min-width: 900px) {
+  .panel {
+    margin-block: 8vh;
+    padding: var(--space-8);
+  }
+}

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tally — نموذج شاشة البيع</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F1F4F8;
+      --surface: #FFFFFF;
+      --surface-alt: #E6EBF1;
+      --border: #C7D0DB;
+      --text: #1A2029;
+      --text-muted: #4E5A68;
+      --primary: #1F5FBF;
+      --primary-press: #174A95;
+      --primary-soft: #E3ECFA;
+      --on-primary: #FFFFFF;
+      --danger: #B02A2A;
+      --danger-soft: #FBE8E8;
+      --success: #176B3A;
+      --success-soft: #E4F5EC;
+      --warning: #8F5700;
+      --warning-soft: #FFF3DC;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0F141A;
+      --surface: #171E26;
+      --surface-alt: #202934;
+      --border: #2E3A48;
+      --text: #F0F4F8;
+      --text-muted: #9FAAB8;
+      --primary: #4D8AF0;
+      --primary-press: #3A73D4;
+      --primary-soft: #1A2C47;
+      --on-primary: #0F141A;
+      --danger: #F26D6D;
+      --danger-soft: #3B1B1B;
+      --success: #4CC38A;
+      --success-soft: #153124;
+      --warning: #F0B44C;
+      --warning-soft: #352811;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
+    /* Top Bar */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.1rem; }
+    .logo-box {
+      width: 32px; height: 32px; border-radius: 8px; background: var(--primary);
+      display: grid; place-items: center;
+    }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; flex: 1; padding-inline: 8px; }
+    .tab {
+      background: var(--surface-alt); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.875rem; font-weight: 600;
+      white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 6px;
+    }
+    .tab.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+    .sync-pill {
+      background: var(--success-soft); color: var(--success); border: 1px solid transparent;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .sync-pill.offline { background: var(--warning-soft); color: var(--warning); }
+    .icon-btn {
+      background: var(--surface-alt); border: 1px solid var(--border); color: var(--text);
+      height: 36px; padding-inline: 10px; border-radius: var(--radius-sm); cursor: pointer; font-weight: 600;
+    }
+
+    /* Main Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 16px;
+      padding: 16px;
+      flex: 1;
+      max-width: 1400px;
+      width: 100%;
+      margin-inline: auto;
+    }
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; padding: 12px; padding-bottom: 140px; }
+      .cart-panel { display: none; }
+    }
+
+    /* Chips */
+    .chips-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
+    .chip {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      height: 48px; padding-inline: 16px; border-radius: var(--radius-md); font-weight: 600;
+      white-space: nowrap; cursor: pointer; font-size: 0.95rem;
+    }
+    .chip.active { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+    .chip.slaughter { background: var(--warning-soft); color: var(--warning); border-color: var(--warning); }
+
+    /* Mode Switch */
+    .mode-switch {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: var(--surface-alt); padding: 4px; border-radius: var(--radius-md); margin-bottom: 12px;
+    }
+    .mode-btn {
+      height: 40px; border: none; border-radius: var(--radius-sm); background: transparent;
+      color: var(--text-muted); font-weight: 600; cursor: pointer;
+    }
+    .mode-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+
+    /* Display Card */
+    .display-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+      padding: 16px; text-align: center; margin-bottom: 12px;
+    }
+    .display-label { font-size: 0.9rem; color: var(--text-muted); font-weight: 600; }
+    .display-value { font-size: 3.25rem; font-weight: 800; line-height: 1.2; margin-block: 4px; }
+    .display-sub { font-size: 1rem; color: var(--primary); font-weight: 600; }
+
+    /* Numpad */
+    .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; direction: ltr; margin-bottom: 12px; }
+    .key {
+      height: 58px; background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      border-radius: var(--radius-md); font-size: 1.5rem; font-weight: 800; cursor: pointer;
+    }
+    .key:active { background: var(--surface-alt); }
+    .btn-primary {
+      width: 100%; height: 56px; background: var(--primary); color: var(--on-primary);
+      border: none; border-radius: var(--radius-md); font-size: 1.125rem; font-weight: 800; cursor: pointer;
+    }
+    .btn-primary:active { background: var(--primary-press); }
+
+    /* Cart Panel */
+    .cart-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+      display: flex; flex-direction: column; overflow: hidden; height: fit-content; max-height: calc(100vh - 96px);
+    }
+    .cart-header { padding: 14px 16px; border-bottom: 1px solid var(--border); font-weight: 800; display: flex; justify-content: space-between; }
+    .cart-lines { padding: 8px 16px; overflow-y: auto; flex: 1; }
+    .cart-line {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-block: 10px; border-bottom: 1px solid var(--border); gap: 8px;
+    }
+    .cart-line-title { font-weight: 600; }
+    .cart-line-sub { font-size: 0.85rem; color: var(--text-muted); }
+    .remove-btn {
+      background: var(--danger-soft); color: var(--danger); border: none;
+      width: 32px; height: 32px; border-radius: var(--radius-sm); cursor: pointer; font-weight: 800;
+    }
+    .cart-footer { padding: 16px; border-top: 1px solid var(--border); background: var(--surface); }
+    .total-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+    .total-num { font-size: 2.5rem; font-weight: 800; }
+
+    /* Mobile Bottom Summary */
+    .mobile-bar {
+      display: none; position: fixed; bottom: 0; inset-inline: 0;
+      background: var(--surface); border-top: 1px solid var(--border); padding: 12px 16px;
+      align-items: center; justify-content: space-between; gap: 12px; z-index: 20;
+    }
+    @media (max-width: 900px) { .mobile-bar { display: flex; } }
+
+    /* Payment Sheet */
+    .backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      align-items: flex-end; justify-content: center; z-index: 50;
+    }
+    .backdrop.open { display: flex; }
+    .sheet {
+      background: var(--surface); width: 100%; max-width: 520px; border-radius: 20px 20px 0 0;
+      padding: 20px; max-height: 90vh; overflow-y: auto;
+    }
+    .sheet-title { font-size: 1.25rem; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; }
+    .pay-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .pay-type {
+      height: 48px; border-radius: var(--radius-md); border: 1px solid var(--border);
+      background: var(--surface-alt); color: var(--text); font-weight: 600; cursor: pointer;
+    }
+    .pay-type.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+    .quick-cash { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .cash-chip {
+      height: 44px; padding-inline: 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer;
+    }
+    .alert-warning {
+      background: var(--warning-soft); color: var(--warning); padding: 10px 12px;
+      border-radius: var(--radius-md); font-weight: 600; font-size: 0.9rem; margin-bottom: 12px;
+    }
+    .field { width: 100%; height: 48px; padding-inline: 12px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem; margin-bottom: 12px; }
+  
+html{font-size:16px}body{display:block;padding-inline-start:220px}.num{unicode-bidi:isolate}
+nav{position:fixed;inset-block:0;inset-inline-start:0;width:220px;background:var(--surface);border-inline-end:1px solid var(--border);padding:8px;overflow:auto;z-index:30}
+nav button,.b{min-height:44px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:var(--radius-md);padding:4px 12px;font-weight:600;cursor:pointer;font-size:.95rem}
+nav button{width:100%;text-align:start;border:0;display:block}nav .on,.b.on{background:var(--primary-soft);color:var(--primary)}
+.b.p{background:var(--primary);color:var(--on-primary)}.b.d{color:var(--danger);background:var(--danger-soft)}
+#view{padding:12px;max-width:1200px;margin:auto}.topbar{position:static}.tabs{min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:6px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:10px 12px;margin-block:8px}
+.card>div:first-child{display:flex;justify-content:space-between;gap:8px;font-weight:800}small{color:var(--text-muted);display:block}
+.workspace{grid-template-columns:minmax(0,1fr) minmax(280px,380px);padding:0}.workspace>*{min-width:0}
+.sheet{max-height:92dvh}.sheet .field{display:block}#toast{position:fixed;bottom:84px;inset-inline:16px;margin:auto;max-width:420px;z-index:60}
+@media(min-width:900px){.backdrop{align-items:center}.sheet{border-radius:20px}}
+@media(max-width:1099px){.workspace{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:899px){body{padding:0 0 74px}nav{inset-block:auto 0;inset-inline:0;width:auto;display:flex;padding:4px;border-top:1px solid var(--border)}nav button{text-align:center;padding:2px;font-size:.8rem}.topbar .tabs{order:5;flex-basis:100%}}
+.cart-panel{display:flex;max-height:none}
+.chips-row .b{flex:none;white-space:nowrap;min-height:48px}.chips-row .on{background:var(--primary);color:var(--on-primary)}section>.b.p{width:100%;min-height:56px}
+.cart-footer .b.p{width:100%;min-height:56px}
+@media(max-width:899px){nav button{flex:1;min-width:0}.cart-panel{overflow:visible;margin-bottom:150px}.cart-footer{padding:8px 12px;position:fixed;inset-inline:0;bottom:56px;border-top:2px solid var(--primary);z-index:5}.cart-footer .total-num{font-size:1.6rem;display:inline-block;margin-inline:8px}}
+
+@media(max-width:899px){.cart-footer{display:flex;gap:6px;align-items:center}.cart-footer .total-row,.cart-footer .total-num{margin:0;white-space:nowrap}.cart-footer .b.p{width:auto;flex:1;min-height:48px}.cart-panel{margin-bottom:80px}
+.key{height:48px}.display-card{padding:6px;margin-bottom:8px}.display-value{font-size:2.5rem}.numpad{gap:6px;margin-bottom:6px}nav button{font-size:.72rem}.topbar{padding:4px 8px}.topbar .tabs{flex-wrap:nowrap}.tabs .b{flex:none}section>.b.p{min-height:48px}}
+</style></head><body><nav></nav><div id="view"></div><div class="backdrop" id="m"></div><div id="toast"></div><script>
+const $=s=>document.querySelector(s),P=v=>`<span class="num">${(v/100).toLocaleString('en',{maximumFractionDigits:2})}</span> ج`,R=v=>Math.floor((v+50)/100)*100,
+N=s=>+String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫','.')||0;
+let acts=[],owner=1,page='بيع',tab=0,mode='w',val='',sel=0,prod=[['صدور',20000],['فراخ كاملة',9550],['أوراك',11000],['هياكل',4500],['كبدة وقوانص',12000],['بانيه',22000]],
+cust=[['الحاج أمين','شارع السوق',85000,100000],['أم محمد','جنب المسجد',23000,null]],inv=[{n:1,l:[],note:'',t:'10:15'}],done=[],log=['فتح فاتورة 1'];
+const B=(t,f,c='')=>`<button class="b ${c}" onclick="acts[${acts.push(f)-1}]()">${t}</button>`;
+const card=(t,v,s,a='')=>`<div class="card"><div><span>${t}</span><span>${v}</span></div><small>${s}</small><div class="row">${a}</div></div>`;
+function toast(m,undo){const t=$('#toast');t.innerHTML=`<div class="card">${m} ${undo?B('تراجع',()=>{undo();t.innerHTML='';draw()}):''}</div>`;clearTimeout(t.x);t.x=setTimeout(()=>t.innerHTML='',3500);log.unshift(m)}
+function sheet(title,body){$('#m').innerHTML=`<div class="sheet"><div class="sheet-title">${title}${B('إغلاق',close_)}</div>${body}</div>`;$('#m').classList.add('open')}
+function close_(){$('#m').classList.remove('open')}
+function ask(t,f){sheet(t,`<div class="row">${B('تأكيد',()=>{close_();f();draw()},'d')}${B('رجوع',close_)}</div>`)}
+/* fields: "اسم" نص، "#اسم" رقم، "اسم:أ,ب" اختيار */
+function form(t,spec,ok){const v=spec.map(s=>s.includes(':')?s.split(':')[1].split(',')[0]:'');
+ sheet(t,spec.map((s,i)=>{const[k,o]=s.split(':');return o?`<small>${k}</small><div class="row">${o.split(',').map((x,j)=>B(x,()=>{v[i]=x;const r=$('#o'+i);[...r.children].forEach((c,n)=>c.classList.toggle('on',n==j))},j?'':'on')).join('')}</div>`.replace('class="row">',`class="row" id="o${i}">`)
+ :`<input class="field" id="f${i}" placeholder="${k.replace('#','')}" ${k[0]=='#'?'inputmode="decimal"':''}>`}).join('')+B('حفظ',()=>{spec.forEach((s,i)=>{if(!s.includes(':'))v[i]=$('#f'+i).value.trim()});
+ if(spec.some((s,i)=>s[0]=='#'&&!(N(v[i])>0)))return toast('اكتب رقم أكبر من صفر');close_();ok?ok(v):toast('اتحفظ: '+t);draw()},'p'))}
+const F=(t,...s)=>B(t,()=>form(t,s));
+const cur=()=>inv[tab],total=l=>l.reduce((a,x)=>a+x.t,0),line=x=>x.t=R(x.u?x.q*x.p:x.q*x.p/1000);
+function add(){const v=N(val),[n,p]=prod[sel];if(!(v>0))return toast('اكتب الوزن أو المبلغ');const x={n,p,q:mode=='w'?Math.round(v*1000):Math.round(v*100*1000/p)};line(x);cur().l.push(x);val='';draw()}
+function key(k){val=k=='⌫'?val.slice(0,-1):(k=='.'&&val.includes('.'))?val:val+k;draw()}
+function slaughter(){let x=cur().l.find(x=>x.u);x?x.q++:cur().l.push(x={n:'ذبح وتنضيف',p:1800,q:1,u:1});line(x);draw()}
+function newInv(){inv.push({n:Math.max(0,...inv.concat(done).map(i=>i.n))+1,l:[],note:'',t:new Date().toTimeString().slice(0,5)});tab=inv.length-1;draw()}
+function pay(type='نقدي',c=0){const t=total(cur().l);if(!t)return toast('الفاتورة فاضية');const C=cust[c];
+ sheet(`دفع ${P(t)}`,`<div class="row">${['نقدي','آجل','جزئي'].map(x=>B(x,()=>pay(x,c),x==type?'on':'')).join('')}</div>
+ ${type!='نقدي'?`<small>العميل</small><div class="row">${cust.map((x,i)=>B(x[0],()=>pay(type,i),i==c?'on':'')).join('')}${B('+ عميل',addCust)}</div><small>عليه ${P(C[2])}</small>`:''}
+ ${type=='جزئي'?'<input class="field" id="paid" inputmode="decimal" placeholder="المدفوع للفاتورة">':''}
+ ${type!='آجل'?`<div class="row">${[50,100,200,500].map(x=>B(x,()=>chg(x))).join('')}${B('مضبوط',()=>chg(type=='جزئي'?N($('#paid').value):t/100))}</div><input class="field" id="ten" inputmode="decimal" placeholder="المستلم" oninput="chg(this.value)"><h3 id="chg"></h3>`:''}
+ ${B('تأكيد البيع',()=>{const paid=type=='نقدي'?t:type=='آجل'?0:N($('#paid').value)*100;if(type=='جزئي'&&!(paid>0&&paid<t))return toast('المدفوع لازم أقل من الإجمالي');
+ const go=()=>{if(type!='نقدي')C[2]+=t-paid;const i=inv.splice(tab,1)[0];i.paid=paid;done.unshift(i);tab=0;if(!inv.length)newInv();draw();view(i)};
+ type!='نقدي'&&C[3]!=null&&C[2]+t-paid>C[3]?ask('هيعدي حد الدين. تكمل؟',go):(close_(),go())},'p')}`)}
+function chg(v){const e=$('#ten');e.value=v;const need=$('#paid')?N($('#paid').value):total(cur().l)/100,d=N(v)-need;$('#chg').textContent=d>=0?'الباقي: '+d+' ج':'ناقص: '+-d+' ج'}
+const lines=i=>i.l.map(x=>card(x.n,P(x.t),`<span class="num">${x.u?x.q:(x.q/1000).toFixed(3)}</span> ${x.u?'راس':'كجم'} × ${P(x.p)}`)).join('');
+function view(i){sheet('فاتورة '+i.n,`<small>A1 · ${i.t} ${i.void?'· ملغية':''}</small>${lines(i)}<h2>${P(total(i.l))}</h2><small>المدفوع ${P(i.paid)} · الآجل ${P(total(i.l)-i.paid)} ${i.note}</small><div class="row">${B('بيع جديد',()=>{close_();go('بيع')},'p')}${i.void?'':F('تعديل الفاتورة','الصنف:'+i.l.map(x=>x.n),'#الوزن أو العدد','#سعر الكيلو','سبب التعديل')+B('إلغاء الفاتورة',()=>ask('تلغي الفاتورة؟',()=>i.void=1),'d')}${owner?B('تاريخ التعديلات',()=>sheet('تاريخ التعديلات',card('النسخة الأصلية',P(total(i.l)),i.t))):''}</div>`)}
+function addCust(){form('عميل جديد',['اسم العميل','تليفون','ملاحظة'],v=>{if(v[0])cust.push([v[0],v[2],0,null])})}
+function custPage(c){sheet(c[0],`<small>${c[1]} · الحد ${c[3]==null?'بلا حد':P(c[3])}</small><h2>عليه ${P(c[2])}</h2><div class="row">${B('سداد',()=>form('سداد',['#المبلغ المسدد'],v=>{c[2]-=N(v[0])*100;toast('سداد من '+c[0])}),'p')}${F('كشف حساب','الفترة:الشهر ده,الشهر اللي فات,الكل')}${F('إلغاء تحصيل','التحصيل:آخر تحصيل','السبب')}${owner?F('مسامحة أو تعديل','النوع:خصم من الدين,زيادة','#المبلغ','السبب')+F('رصيد افتتاحي','#المبلغ')+F('حد الدين','#الحد'):''}</div>`)}
+const PERMS='بيع وفواتير مفتوحة,سداد,تعديل سعر الكيلو,أسعار اليوم,إلغاء فاتورة,تصحيح وزن,تصحيح سعر,إضافة وشيل صنف,تغيير العميل أو الدفع,إلغاء تحصيل,إضافة عميل,حد الدين,تاريخ التعديلات,الأصناف,الموردين والمشتريات,المصروفات,الجرد,ملخص اليوم الكامل,التقرير الشهري'.split(','),perm=PERMS.map((_,i)=>i<11);
+function pin(t='اكتب الـ PIN'){let p='';sheet(t,`<h1 id="dots" style="text-align:center">○○○○</h1><div class="numpad">${[1,2,3,4,5,6,7,8,9,'تخطي',0,'⌫'].map(k=>B(k,()=>{if(k=='تخطي')return close_();p=k=='⌫'?p.slice(0,-1):p+k;$('#dots').textContent='●'.repeat(p.length).padEnd(4,'○');if(p.length==4){close_();toast('تمام')}})).join('')}</div>${B('نسيت الـ PIN',login)}`)}
+function login(){form('تسجيل الدخول',['الإيميل','الباسورد'],()=>form('إعداد الجهاز',['اسم الجهاز','الكود:A2,A3'],()=>pin('عايز تعمل PIN؟')))}
+const S={
+'الفواتير':()=>['مفتوحة','تامة','ملغاة'].map(f=>`<h3>${f}</h3>`+(f=='مفتوحة'?inv.map((i,n)=>card('فاتورة '+i.n,P(total(i.l)),'A1 · '+i.t,B('فتح',()=>{tab=n;go('بيع')}))):done.filter(i=>!!i.void==(f=='ملغاة')).map(i=>card('فاتورة '+i.n,P(total(i.l)),'A1 · '+i.t,B('تفاصيل',()=>view(i))))).join('')).join(''),
+'العملاء':()=>B('+ عميل',addCust,'p')+[...cust].sort((a,b)=>b[2]-a[2]).map(c=>card(c[0],P(c[2]),c[1],B('فتح',()=>custPage(c)))).join(''),
+'الأسعار':()=>prod.map((p,i)=>`<div class="card">${p[0]}<input class="field" id="pr${i}" inputmode="decimal" value="${p[1]/100}"></div>`).join('')+B('حفظ الكل',()=>{prod.forEach((p,i)=>{const v=N($('#pr'+i).value);if(v>0)p[1]=Math.round(v*100)});toast('اتحفظت الأسعار')},'p'),
+'ملخص اليوم':()=>card('مبيعات اليوم',P(done.filter(i=>!i.void).reduce((a,i)=>a+total(i.l),0)),'')+card('الداخل النقدي',P(done.filter(i=>!i.void).reduce((a,i)=>a+i.paid,0)),'')+(owner?card('الخارج النقدي',P(0),'مشتريات · موردين · مصروفات · مرتجعات'):''),
+'التقرير الشهري':()=>F('اختيار الشهر','الشهر:ديسمبر,نوفمبر,أكتوبر')+['المبيعات','المشتريات','المصروفات','مخزون أول المدة'].map(x=>card(x,'—','')).join('')+card('صافي المكسب','غير مكتمل','جرد الشهر لم يُسجّل'),
+'الموردين':()=>F('+ مورد','الاسم','تليفون','ملاحظة')+card('مزرعة النور',P(400000),'علينا له',F('دفعة','#المبلغ')+F('كشف حساب','الفترة:الشهر ده,الكل')+F('تعديل الدين','#المبلغ','السبب')+F('رصيد افتتاحي','#المبلغ')+F('إلغاء دفعة','السبب')+B('إيقاف',()=>ask('توقف المورد؟',()=>toast('اتوقف')),'d')),
+'المشتريات':()=>B('+ شراء',()=>form('شراء',['المورد:مزرعة النور','التاريخ:النهارده,امبارح','#عدد الفراخ','#الوزن بالكيلو','#سعر الكيلو','المدفوع','ملاحظة'],v=>{const t=R(N(v[3])*N(v[4])*100);if(N(v[5])*100>t)toast('المدفوع أكبر من الشرا. الدين القديم من زر «دفعة»');else toast('شراء بـ '+t/100+' ج')}),'p')+card('مزرعة النور',P(600000),'امبارح',F('تعديل','#الوزن','#السعر','السبب')+B('إلغاء',()=>ask('تلغي الشرا؟',()=>toast('اتلغى')),'d')),
+'المصروفات':()=>F('+ مصروف','الفئة:إيجار,كهرباء,مية,يوميات,أخرى','#المبلغ','التاريخ:النهارده,امبارح','ملاحظة')+F('فلتر','الشهر:ديسمبر,نوفمبر')+card('كهرباء',P(35000),'',F('تعديل','#المبلغ')+B('إلغاء',()=>ask('تلغي المصروف؟',()=>toast('اتلغى')),'d')),
+'الجرد':()=>B('+ جرد',()=>form('جرد',['يخص شهر:ديسمبر,نوفمبر','#عدد الفراخ الحية','#وزنها','#قيمتها',...prod.flatMap(p=>['كمية '+p[0],'قيمة '+p[0]])]),'p'),
+'الهالك':()=>F('+ هالك','الصنف:'+prod.map(p=>p[0]),'#الكمية','ملاحظة')+'<small>توثيق بس، من غير أثر على الفلوس</small>',
+'الأصناف':()=>F('+ صنف','الاسم','الوحدة:كيلو,عدد,راس','#السعر')+prod.map((p,i)=>card(p[0],P(p[1]),'',F('تعديل','الاسم','#السعر')+B('↑',()=>{if(i){prod.splice(i-1,2,p,prod[i-1]);draw()}})+B('إيقاف',()=>ask('توقف الصنف؟',()=>toast('اتوقف')),'d'))).join(''),
+'المراجعة':()=>card('كاشير 1: إلغاء فاتورة','متأخر','قبل: 140 ج · بعد: ملغية',F('موافقة','ملاحظة القرار')+B('رفض',()=>ask('ترفض العملية؟',()=>toast('اترفضت')),'d')),
+'ملغية ومعدلة':()=>F('فلتر','النوع:ملغية,معدلة,سعر متغير,عدّت الحد','التاريخ:النهارده,امبارح,الأسبوع')+done.filter(i=>i.void).map(i=>card('فاتورة '+i.n,P(total(i.l)),'ملغية')).join(''),
+'السجل':()=>log.map(x=>card(x,'','')).join(''),
+'الإعدادات':()=>card('الشكل','','',B('فاتح / داكن',()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme=='dark'?'':'dark'})+B('حجم الخط',()=>form('حجم الخط',['الحجم:متوسط,صغير,كبير'],v=>document.documentElement.style.fontSize={صغير:'14px',متوسط:'16px',كبير:'18px'}[v[0]])))
++card('الأمان','','',B('PIN',()=>pin('PIN جديد'))+F('مدة القفل','الدقايق:5,15,30')+B('قفل الآن',()=>pin())+B('خروج',()=>ask('تسجل خروج؟',login),'d'))
++card('المزامنة والأخطاء','','',B('تفاصيل المزامنة',sync)+B('سجل الأخطاء',()=>sheet('سجل الأخطاء','<small>مفيش أخطاء</small>'+F('نسخ ومشاركة'))))
++(owner?card('المحل','','',F('بيانات المحل','اسم المحل','مدة تراجع الكاشير:يوم,يومين')+F('فئات المصروفات','فئة جديدة')+B('النسخ الاحتياطي',()=>sheet('النسخ الاحتياطي','<small>آخر نسخة: امبارح</small>'))+B('خروج من كل الأجهزة',()=>ask('تخرج من كل الأجهزة؟',login),'d'))
++card('الحسابات','','',F('+ كاشير','الاسم','الإيميل','باسورد مبدئي')+F('تغيير باسورد','باسورد جديد')+['إعادة ضبط PIN','إيقاف','تشغيل','شيل'].map(a=>B(a,()=>ask(a+' الحساب؟',()=>toast(a)))).join(''))
++card('صلاحيات الكاشير','','',PERMS.map((p,i)=>B((perm[i]?'✓ ':'✕ ')+p,()=>{perm[i]=!perm[i];draw()},perm[i]?'on':'')).join('')+B('رجّع الافتراضي',()=>{perm.forEach((_,i)=>perm[i]=i<11);draw()})):'')};
+function sync(){sheet('المزامنة',card('مستنية الرفع','2','')+card('مرفوضة','1','إلغاء بعد المهلة',F('نسخ'))+F('تصدير المعلق'))}
+function sale(){const[n,p]=prod[sel],v=N(val),c=cur();return `<div class="topbar"><b>Tally</b><div class="tabs">${inv.map((i,k)=>B(`${i.n} · ${i.t}`,()=>{tab=k;draw()},k==tab?'on':'')).join('')}${B('+ فاتورة',newInv)}${owner?F('استلام فاتورة','الفاتورة:فاتورة 2 من A2'):''}</div>${B('● متزامن',sync)}</div>
+<div class="workspace"><section><div class="chips-row">${prod.map((x,i)=>B(x[0]+' · '+x[1]/100,()=>{sel=i;val='';draw()},i==sel?'on':'')).join('')}</div><div class="row">${B('+1 ذبح',slaughter)}${B('هالك',()=>go('الهالك'))}${B('بالوزن',()=>{mode='w';val='';draw()},mode=='w'?'on':'')}${B('بالمبلغ',()=>{mode='a';val='';draw()},mode=='a'?'on':'')}</div>
+<div class="display-card"><div>${n}</div><div class="display-value"><span class="num">${val||0}</span> ${mode=='w'?'كجم':'ج'}</div><div class="display-sub">${mode=='w'?P(R(v*p)):`<span class="num">${(v*100/p).toFixed(3)}</span> كجم`}</div></div>
+<div class="numpad">${[1,2,3,4,5,6,7,8,9,'.',0,'⌫'].map(k=>`<button class="key" onclick="key('${k}')">${k}</button>`).join('')}</div>${B('إضافة (Enter)',add,'p')}</section>
+<aside class="cart-panel"><div class="cart-header">فاتورة ${c.n} · A1</div><div class="cart-lines">${c.l.map((x,i)=>card(x.n,P(x.t),`<span class="num">${x.u?x.q:(x.q/1000).toFixed(3)}</span> ${x.u?'راس':'كجم'} × ${P(x.p)}`,B('السعر',()=>form('سعر '+x.n,['#السعر'],v=>{x.p=Math.round(N(v[0])*100);line(x)}))+B('شيل',()=>{c.l.splice(i,1);toast('اتشال '+x.n,()=>c.l.splice(i,0,x));draw()},'d'))).join('')||'<small>ضيف أول صنف</small>'}</div>
+<div class="cart-footer">${B('ملاحظة'+(c.note?' ✓':''),()=>form('ملاحظة',['ملاحظة الفاتورة'],v=>c.note=v[0]))}${B('إلغاء',()=>ask('تلغي الفاتورة المفتوحة؟',()=>{const i=inv.splice(tab,1)[0];i.void=1;i.paid=0;done.unshift(i);tab=0;if(!inv.length)newInv()}),'d')}<div class="total-num">${P(total(c.l))}</div>${B('إتمام (F4)',()=>pay(),'p')}</div></aside></div>`}
+const OWN=['التقرير الشهري','الموردين','المشتريات','المصروفات','الجرد','الأصناف','المراجعة','ملغية ومعدلة'];
+function go(p){page=p;close_();draw()}
+function draw(){const all=['بيع',...Object.keys(S)].filter(x=>owner||!OWN.includes(x)),main=innerWidth<900?['بيع','الفواتير','العملاء',owner?'المشتريات':'الأسعار','المزيد']:all;
+ $('nav').innerHTML=main.map(x=>B(x,()=>x=='المزيد'?sheet('المزيد',`<div class="row">${all.filter(y=>!main.includes(y)).map(y=>B(y,()=>go(y))).join('')}</div>`):go(x),x==page?'on':'')).join('');
+ $('#view').innerHTML=page=='بيع'?sale():`<div class="row"><h2>${page}</h2>${page=='الإعدادات'?B(owner?'معاينة ككاشير':'معاينة كمالك',()=>{owner^=1;draw()}):''}</div>${S[page]()}`}
+onkeydown=e=>{if(page!='بيع'||$('#m.open')||e.target.matches('input'))return;if(/^[0-9.]$/.test(e.key))key(e.key);else if(e.key=='Backspace')key('⌫');else if(e.key=='Enter'){e.preventDefault();add()}else if(e.key=='F4'){e.preventDefault();pay()}};
+onresize=()=>{if(!$('#m.open'))draw()};draw();
+</script></body></html>

@@ -1,0 +1,115 @@
+/* مولّد آلياً من src/theme/palette.ts — ممنوع التعديل بالإيد. */
+:root,
+[data-theme="light"] {
+  --bg: #F6F3EC;
+  --surface: #FFFFFF;
+  --surface-alt: #EFEAE0;
+  --border: #DFD8CB;
+  --border-strong: #C4BAA8;
+  --text: #1A1713;
+  --text-muted: #675F53;
+  --primary: #17565A;
+  --primary-press: #0F4044;
+  --primary-soft: #E1EFEE;
+  --on-primary: #FFFFFF;
+  --danger: #A3271F;
+  --danger-soft: #FBEAE7;
+  --success: #1F6B45;
+  --success-soft: #E5F3EA;
+  --warning: #8A5300;
+  --warning-soft: #FBEFDA;
+}
+
+[data-theme="dark"] {
+  --bg: #14110D;
+  --surface: #1C1915;
+  --surface-alt: #272219;
+  --border: #3A332A;
+  --border-strong: #544B3E;
+  --text: #F4EFE6;
+  --text-muted: #B0A695;
+  --primary: #5FBDB2;
+  --primary-press: #7ACFC5;
+  --primary-soft: #102B2A;
+  --on-primary: #101410;
+  --danger: #F09184;
+  --danger-soft: #3A1D19;
+  --success: #6FCE93;
+  --success-soft: #12301F;
+  --warning: #E9B45F;
+  --warning-soft: #33260F;
+}
+
+:root {
+  /* ظل واحد للكروت، وظل واحد للطبقات (ورقة/حوار/قايمة) */
+  --shadow-1: 0 1px 1px rgba(26, 23, 19, 0.04), 0 1px 3px rgba(26, 23, 19, 0.05);
+  --shadow-2: 0 2px 6px rgba(26, 23, 19, 0.08), 0 12px 32px rgba(26, 23, 19, 0.12);
+  --shadow-dark-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-dark-2: 0 4px 12px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.45);
+  /* ---------- سلّم الخطوط ----------
+     ست درجات، مش أكتر: عنوان شاشة، عنوان كارت، نص، مساعد، صغير، ورقم كبير.
+     الأرقام الكبيرة (المبلغ في البيع، الإجمالي في الفاتورة) ليها توكنات لوحدها
+     عشان تكبر مع إعداد حجم الخط بدل ما تفضل px ثابتة. */
+  --font-size-root: 16px;
+  --text-display: 2.25rem;
+  --text-screen-title: 1.375rem;
+  --text-card-title: 1.0625rem;
+  --text-body: 1rem;
+  --text-helper: 0.875rem;
+  --text-micro: 0.75rem;
+  --text-money: 1.5rem;
+  --text-invoice-total: 2.25rem;
+  --text-sale-input: 3.25rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
+  --leading-tight: 1.15;
+  --leading-snug: 1.35;
+  --leading-body: 1.6;
+  --tracking-tight: -0.01em;
+  --tracking-wide: 0.02em;
+
+  /* ---------- المسافات ----------
+     شبكة 4px. الأسماء القديمة (space-1..8) زي ما هي عشان مفيش ملف يتكسر،
+     وزيادة 5 و10 و12 للمسافات اللي كانت بتتكتب بالإيد. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* ---------- أهداف اللمس ---------- */
+  --tap-min: 48px;
+  --tap-sale: 56px;
+  --tap-sale-lg: 64px;
+
+  /* ---------- الحواف ---------- */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 9999px;
+
+  /* ---------- الحركة ---------- */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0.6, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---------- حلقة الفوكس ---------- */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+}
+
+[data-theme="dark"] {
+  --shadow-1: var(--shadow-dark-1);
+  --shadow-2: var(--shadow-dark-2);
+}

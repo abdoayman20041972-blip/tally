@@ -1,0 +1,127 @@
+/**
+ * الهيدر والشريط السفلي (30 ديسمبر).
+ *
+ * الهيدر: اسم التطبيق + نقطة المزامنة بس. لا وصف ولا قايمة من الاسم — كل حاجة
+ * في الشريط السفلي.
+ * الشريط السفلي: أربع مجموعات، وكل مجموعة بتفتح قايمتها لفوق من نفس مكانها.
+ */
+
+/* ---------- الهيدر ---------- */
+
+.shell__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font-weight: var(--weight-extrabold);
+  letter-spacing: var(--tracking-tight);
+  text-decoration: none;
+}
+
+.shell__brand:hover {
+  text-decoration: none;
+  color: var(--primary);
+}
+
+/* ---------- الشريط السفلي: أربع شاشات + «المزيد» ---------- */
+
+.navbar__mobile {
+  position: relative;
+  inline-size: 100%;
+}
+
+.navbar__row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.navbar__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.navbar__item:hover {
+  text-decoration: none;
+  color: var(--text);
+}
+
+.navbar__item.active {
+  color: var(--primary);
+}
+
+/* ---------- لابتوب: الشريط الجانبي ---------- */
+
+.navbar__side {
+  display: none;
+}
+
+.navbar__side-group + .navbar__side-group {
+  margin-block-start: var(--space-4);
+}
+
+.navbar__side-title {
+  margin: 0 0 var(--space-1);
+  padding-inline: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+}
+
+.navbar__link {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.navbar__link:hover {
+  background: var(--surface-alt);
+  text-decoration: none;
+}
+
+.navbar__link.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---------- لابتوب: الشريط الجانبي بدل الشريط السفلي ---------- */
+
+@media (min-width: 1280px) {
+  .navbar__mobile {
+    display: none;
+  }
+
+  .navbar__side {
+    display: block;
+  }
+}
+
+/* الهيدر: الأيقونة والاسم على سطر واحد، والنقطة في الطرف التاني. */
+.shell__name {
+  line-height: var(--leading-snug);
+}
+
+.settings__actions {
+  display: flex;
+  justify-content: flex-start;
+}

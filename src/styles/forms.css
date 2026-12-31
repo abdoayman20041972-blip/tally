@@ -1,0 +1,70 @@
+/* الحقول: ليبل، إدخال، خطأ، ومفتاح اختياري. منفصلة عن components.css عشان
+   كل ملف يفضل تحت حد الـ300 سطر (tests/unit/rules.test.ts). */
+/* ---------- حقول ---------- */
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field__label {
+  font-size: var(--text-helper);
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+}
+
+/* الحقل ورقة بيضا على خلفية الكارت، مش رمادي على رمادي — عشان يبان مكان
+   الكتابة من أول نظرة على شاشة البيع السريعة. */
+.field__input {
+  min-height: var(--tap-min);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.field__input:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+
+.field__input:focus-visible {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.field__input:disabled {
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.field__input--numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+/* الحقل الغلط: الحد بلون الخطر، والرسالة تحته — مربوطين بـaria-describedby. */
+.field__input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.field__error {
+  color: var(--danger);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-medium);
+}
+
+/* مفتاح اختياري (إظهار الباسورد) — هدف لمس كامل زي باقي الحقول. */
+.field__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  font-size: var(--text-helper);
+  color: var(--text);
+}

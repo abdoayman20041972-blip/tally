@@ -1,0 +1,283 @@
+/* المرحلة 3: الفواتير والإيصال وملخص اليوم والتحصيل. */
+.invoices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.invoices__title,
+.receipt__title,
+.day__title {
+  margin: 0;
+  font-size: var(--text-screen-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.invoices__search {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.invoices__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* الفواتير: صف كارت من سطرين — الرقم والتاريخ، وتحتهما الإجمالي والحالة. */
+.invoices__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.invoices__count {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.invoices__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: 68px;
+  margin-block-end: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.invoices__row:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-alt);
+}
+
+.invoices__row-main {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.invoices__row-number {
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+}
+
+.invoices__row-date {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.invoices__row-side {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.invoices__row-side .money--strong {
+  font-size: var(--text-card-title);
+}
+
+.invoices__row-status--open {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.invoices__row-status--void {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.invoices__back {
+  align-self: flex-start;
+  min-height: var(--tap-min);
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+}
+
+.receipt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.receipt__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.receipt__number {
+  font-weight: 700;
+}
+
+.receipt__meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.receipt__meta div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.receipt__meta dt {
+  font-size: var(--text-helper);
+  color: var(--text-muted);
+}
+
+.receipt__meta dd {
+  margin: 0;
+}
+
+.receipt__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.receipt__lines li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.receipt__note {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.receipt__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ملخص اليوم: ورقة أرقام واحدة — كل رقم في خانة بيضا جوه الورقة. */
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.day__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.day__provisional {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+}
+
+.day__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.day__grid > div {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.day__grid dt {
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  color: var(--text-muted);
+}
+
+/* الرقم بياخد حجم الخانة، مش حجم «المبلغ القوي» الافتراضي. */
+.day__grid dd .money--strong {
+  font-size: inherit;
+}
+
+.day__grid dd .money__unit {
+  font-size: var(--text-helper);
+  color: var(--text-muted);
+}
+
+.day__grid dd {
+  margin: 0;
+  font-size: var(--text-money);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.day__extra {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.collect__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.collect__list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: var(--tap-min);
+  border-bottom: 1px solid var(--border);
+}
+
+.collect__void-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+}

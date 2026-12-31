@@ -1,0 +1,240 @@
+/* جداول وقوايم وحالات (خطة 9.5 و10.3) */
+/* ---------- جداول وقوايم ---------- */
+
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-helper);
+}
+
+.table th {
+  text-align: start;
+  padding: var(--space-2);
+  border-block-end: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  white-space: nowrap;
+}
+
+.table td {
+  text-align: start;
+  padding: var(--space-3) var(--space-2);
+  border-block-end: 1px solid var(--border);
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--border);
+}
+
+/* صف فيه 7 أزرار (زي العميل: تعديل/إيقاف/سداد/حد الدين/رصيد افتتاحي/كشف/حذف)
+   بيبقى مزدحم. في الصفوف: الفعل الأساسي بس هو اللي بخلفية، والباقي أزرار نصية. */
+.list__row .row .btn--secondary {
+  background: transparent;
+  border-color: transparent;
+  color: var(--primary);
+  padding-inline: var(--space-3);
+}
+
+.list__row .row .btn--secondary:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--border);
+}
+
+.list__row--wrap {
+  /* صف فيه صندوق جوه السطر (تأكيد/فورم): يلف بدل ما يزق نفسه بره الشاشة. */
+  flex-wrap: wrap;
+}
+
+/* تفاصيل الخطأ (stack) في «أخطاء الأجهزة»: نص طويل من غير فواصل — بيلف
+   جوه الصندوق بدل ما يوسّع الصفحة أفقيًا على الموبايل (مراجعة ميوز 7ب). */
+.list__details {
+  flex-basis: 100%;
+  min-inline-size: 0;
+}
+
+.list__stack {
+  margin-block: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 12rem;
+  overflow-y: auto;
+}
+
+.list__member {
+  /* نص الحساب هو اللي ياخد المساحة ويقصّر — الإيميل الطويل كان يوسّع الصف. */
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.list__body {
+  /* النص هو اللي ياخد المساحة: يقصّر/يلتف، مش الوقت. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.list__time {
+  /* الوقت في سطر واحد دايماً: «05:55 م» ما تتقسمش لسطرين على 390px. */
+  white-space: nowrap;
+  flex-shrink: 0;
+  /* النقطة الحمراء جنب التوقيت من ناحية الكلام، على نفس السطر. */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.list__inactive-dot {
+  /* علامة إن النص اتكتب والحساب مش نشط (0026). مش مربوطة بالنص العربي،
+     فمش بتاخد مساحة إضافية ولا بتتلوّن غير لما العلم يجي true من السيرفر. */
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  flex-shrink: 0;
+}
+
+.checklist {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-helper);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.tag--success {
+  background: var(--success-soft);
+  color: var(--success);
+  border-color: var(--success);
+}
+
+.tag--danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.tag--muted {
+  background: var(--bg);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.tag--warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+/* ---------- حالة فاضية ---------- */
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+}
+
+.empty-state__icon {
+  inline-size: 48px;
+  block-size: 48px;
+}
+
+.empty-state__frame {
+  fill: var(--surface-alt);
+  stroke: var(--border);
+  stroke-width: 2;
+}
+
+.empty-state__line {
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.empty-state__title {
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-semibold);
+}
+
+.empty-state__hint {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.link {
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- مداخل الإعدادات ---------- */
+
+/* الإعدادات بتجمع كل حاجة: المداخل صفوف بقايمة واحدة، مش كروت متفرقة. */
+.settings__links {
+  display: grid;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.settings__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-4);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  border-block-end: 1px solid var(--border);
+}
+
+.settings__link:last-child {
+  border-block-end: 0;
+}
+
+.settings__link:hover {
+  background: var(--surface-alt);
+  text-decoration: none;
+}
+
+/* سهم صغير على الطرف يقول إن الصف بيفتح شاشة. */
+.settings__link::after {
+  content: '‹';
+  color: var(--text-muted);
+  font-size: var(--text-card-title);
+}

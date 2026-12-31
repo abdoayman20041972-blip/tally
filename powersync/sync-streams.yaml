@@ -1,0 +1,184 @@
+# Tally sync streams — المراحل 1 و2 و3 (حسابات + أصناف وعملاء + بيع وتحصيل)
+# لغة Sync Streams بتدعم الفلترة بـsubqueries (`IN (SELECT ...)`) و`auth.user_id()`،
+# وده اللي مستخدم هنا. اللي مش مدعوم: `LIKE` و`EXISTS` — بنستخدم `IN (SELECT ...)`
+# بدالهم. الفلترة الكاملة حسب الدور (streams لكل صلاحية) لسه في بند 10 بعد الهوك.
+#
+# فلترة المحل (22 ديسمبر): النسخ المباشر (logical replication) مش بيطبق RLS،
+# فالعزل لازم يكون جوه الاستريم نفسه.
+# أنواع shop_id: كل الجداول هنا uuid — من غير CAST. الجدول الوحيد اللي نوعه text
+# هو poc_notes (استريم المرحلة 0) وده اللي بياخد CAST.
+config:
+  edition: 3
+
+streams:
+  # المرحلة 0 — بيتشال في آخر المرحلة 1 (بند 13).
+  poc:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM poc_notes WHERE shop_id IN (SELECT CAST(shop_id AS TEXT) FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  # المرحلة 1 — عضوية المحل والأجهزة والإعدادات والصلاحيات.
+  members:
+    auto_subscribe: true
+    queries:
+      # صف المستخدم نفسه بينزل حتى لو موقوف (member_active=false) عشان الواجهة تعرف
+      # تفرّق بين «موقوف» و«مشال» — نفس سلوك سياسة RLS في 0013 (مراجعة هليوم، عالي-7).
+      # والكاشير الممنوح صلاحية سجل العمليات بينزله كمان صفوف زمايله، عشان اسم
+      # القسم في الشاشة يبقى من `display_name` (0028).
+      - SELECT * FROM shop_members WHERE user_id = auth.user_id() OR (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND can_view_all_logs = true AND active = true AND removed_at IS NULL)))
+
+  # صف المحل نفسه: تقارير المرحلة ٦ بتقارن تاريخ الحركة بتاريخ إنشاء المحل
+  # (`report-dates.ts`). من غير الاستريم ده الجدول بيفضل فاضي على الجهاز،
+  # والمقارنة بتطلع NULL فتُستبعد كل الصفوف والتقرير يطلع أصفار. الصف الوحيد
+  # اللي بينزل هو محل العضوية النشطة.
+  shops:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM shops WHERE id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  devices:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM devices WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  settings:
+    auto_subscribe: true
+    queries:
+      # الكاشير: الإعدادات الأساسية بس؛ المالك: كل المفاتيح (مراجعة هليوم، عالي-6).
+      # (ع-٦) `cashier_undo_minutes` كان ناقص من قايمة مفاتيح الكاشير، فجهازه
+      # كان بيحسب النافذة بالافتراضي 1440 دايمًا: إعداد أضيق بيوري «مسموح»
+      # والسيرفر يرفض `past_window`، وأوسع بيحرم الكاشير ذاتيًا.
+      - SELECT * FROM settings WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ((key = 'shop_name' OR key = 'currency' OR key = 'receipt_footer' OR key = 'tax_rate' OR key = 'cashier_undo_minutes') OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+
+  cashier_permissions:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM cashier_permissions WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  # سجل العمليات (0028): الكاشير عملياته بس، والمالك أو الكاشير الممنوح بيشوف الكل.
+  # الشرط هنا هو نفسه اللي في سياسة op_log_select — نفس الصف ونفس الشرط، عشان
+  # جهاز الكاشير ما ينزّلش صفوف زمايله خالص لو مش ممنوح.
+  op_log:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM op_log WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ("by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND can_view_all_logs = true AND active = true AND removed_at IS NULL))
+
+  # المراجعة: عمليات المستخدم نفسه، أو كل عمليات المحل لو مالك.
+  review_queue:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM review_queue WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND ("by" = auth.user_id() OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+
+  # المرحلة ٢ — الأصناف والعملاء والدفتر للمحل، وسجل المراجعات للمالك بس.
+  # نفس شرط سياسات 0030 بالحرف: العضوية النشطة غير المشالة.
+  products:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM products WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  customers:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM customers WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  customer_ledger:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM customer_ledger WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  # entity_revisions: المالك بيشوف الكل، والكاشير بيشوف صفوفه هو — الشرط على
+  # معرّف الكيان نفسه (الكيان اللي هو عمله) أو على كاتب الصف، مش على المحل،
+  # ومربوط بصلاحية نوع الكيان. أنواع المراحل السابقة (عميل/صنف) مالك-بس.
+  entity_revisions:
+    auto_subscribe: true
+    queries:
+      # مرآة كاملة لسياسة 0064 (جولة موس، عالي-1): العضوية النشطة، وبعدها المالك
+      # أو (صف الكاتب/الكيان **وصلاحية منطقة نوع الكيان**). الاستريم كان لسه على
+      # الشرط القديم، والنسخ المباشر مش بيطبق RLS — فكاشير اتسحبت منه صلاحية
+      # المشتريات كان لسه بينزّل لقطات فيها أرصدة ومبالغ وأسباب إلغاء.
+      # أنواع المراحل السابقة (عميل/صنف) مالك-بس زي السياسة بالحرف.
+      - SELECT * FROM entity_revisions WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL) OR ((entity_type = 'purchase' AND shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_suppliers_purchases' AND allowed = true) AND entity_id IN (SELECT id FROM purchases WHERE created_by = auth.user_id() AND shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL))) OR (entity_type = 'supplier' AND shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_suppliers_purchases' AND allowed = true) AND entity_id IN (SELECT id FROM suppliers WHERE created_by = auth.user_id() AND shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL))) OR (entity_type = 'supplier_payment' AND shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_suppliers_purchases' AND allowed = true) AND entity_id IN (SELECT id FROM supplier_payments WHERE created_by = auth.user_id() AND shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL))) OR (entity_type = 'supplier_ledger' AND shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_suppliers_purchases' AND allowed = true) AND entity_id IN (SELECT id FROM supplier_ledger WHERE created_by = auth.user_id() AND shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL))) OR (entity_type = 'expense' AND shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_expenses' AND allowed = true) AND entity_id IN (SELECT id FROM expenses WHERE created_by = auth.user_id() AND shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL))) OR (entity_type = 'expense_category' AND shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_expenses' AND allowed = true) AND entity_id IN (SELECT id FROM expense_categories WHERE created_by = auth.user_id() AND shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL))) OR (entity_type = 'waste' AND shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_products' AND allowed = true) AND entity_id IN (SELECT id FROM waste_logs WHERE created_by = auth.user_id() AND shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)))))
+
+  # المرحلة ٣ — الفواتير والأسطر والدفعات وقرارات المراجعة.
+  # نفس شرط 0053 بالحرف: العضوية النشطة غير المشالة.
+  sales:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM sales WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  sale_lines:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM sale_lines WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  sale_payments:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM sale_payments WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  # قرارات المراجعة: كل عضو نشط، زي سياسة 0046 — الجهاز صاحب العملية لازم
+  # يوصله القرار عشان يفك الحجز أو يتراجع.
+  review_decisions:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM review_decisions WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL)
+
+  # ---------- المرحلة 5 — المشتريات والمصروفات والهالك ----------
+  # فرع المالك مكتوب صريح في كل استريم (مش معتمد على أسبقية `AND` قبل `OR`)،
+  # وحارس `tests/unit/phase5-streams.test.ts` بيفشل لو فرع ناقص أو الأقواس اتشالت.
+  # نفس شرط سياسات 0064 بالحرف: عضوية نشطة **و** الصلاحية ممنوحة للمحل.
+  # الكاشير غير الممنوح ما بينزلوش صف واحد من الجداول دي (بند 4، الخطر الأول).
+  suppliers:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM suppliers WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_suppliers_purchases' AND allowed = true) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+
+  purchases:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM purchases WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_suppliers_purchases' AND allowed = true) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+
+  supplier_payments:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM supplier_payments WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_suppliers_purchases' AND allowed = true) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+
+  supplier_ledger:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM supplier_ledger WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_suppliers_purchases' AND allowed = true) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+
+  expenses:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM expenses WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_expenses' AND allowed = true) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+
+  expense_categories:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM expense_categories WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_expenses' AND allowed = true) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+
+  # الهالك على manage_products (مفيش manage_waste — قرار مسجل في DECISIONS.md).
+  waste_logs:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM waste_logs WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND active = true AND removed_at IS NULL) AND (shop_id IN (SELECT shop_id FROM cashier_permissions WHERE action = 'manage_products' AND allowed = true) OR shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL))
+
+  # ---------- المرحلة 6: الجرد والإقرار (0070) ----------
+  # المالك بس: نفس شرط سياسة القراءة في 0070 (`is_shop_owner`). النسخ المباشر
+  # مش بيطبق RLS، فالفلتر لازم يكون جوه الاستريم — وإلا جرد المالك ينزل على
+  # جهاز الكاشير.
+  stock_counts:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM stock_counts WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL)
+
+  stock_count_lines:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM stock_count_lines WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL)
+
+  opening_zero_acks:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM opening_zero_acks WHERE shop_id IN (SELECT shop_id FROM shop_members WHERE user_id = auth.user_id() AND role = 'owner' AND active = true AND removed_at IS NULL)

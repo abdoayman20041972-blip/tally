@@ -1,0 +1,285 @@
+/* مكوّنات المرحلة 0. كل لون من متغيرات tokens.css (خطة 10.3). */
+
+/**
+ * جولة 30 ديسمبر: قاعدة الشكل — الكارت حافة رقيقة، والظل للطبقات بس.
+ * قبل كده كل كارت كان عليه حد + ظل، فالشاشة كلها بقت «صناديق عايمة» ومفيش
+ * فرق بين اللي فوق واللي تحت. دلوقتي: الورق الأبيض على خلفية دافية = كفاية.
+ */
+.page {
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 900px;
+  margin-inline: auto;
+}
+
+/* رأس الشاشة: عنوان + سطر مساعد، على سطر واحد مع أي إجراء على الطرف. */
+.page__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.page__title {
+  font-size: var(--text-screen-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* كارت عليه فعل أساسي في آخر سطر: المسافة قبله أوضح. */
+.card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block-start: var(--space-1);
+}
+
+.card__title {
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.card__title--spaced {
+  margin-block-start: var(--space-2);
+}
+
+/* سطر فوق العنوان بيقول إيه اللي جوه الكارت (تاريخ، حالة، عدد). */
+.card__eyebrow {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  text-align: end;
+}
+
+/* ---------- زر ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding-inline: var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn--lg {
+  min-height: var(--tap-sale);
+  padding-inline: var(--space-6);
+  font-size: var(--text-card-title);
+}
+
+.btn--block {
+  inline-size: 100%;
+}
+
+.btn--primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--primary-press);
+}
+
+.btn--secondary {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.btn--secondary:hover:not(:disabled) {
+  background: var(--surface-alt);
+}
+
+.btn--danger {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--primary);
+  padding-inline: var(--space-2);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* زر مشغول: النص بيفضل مكانه والدوّارة جنبه، فالعرض ما بينطش. */
+.btn[aria-busy='true'] {
+  cursor: progress;
+}
+
+.btn__spinner {
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: var(--radius-pill);
+  border: 2px solid currentColor;
+  border-block-start-color: transparent;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- شرائح ---------- */
+
+.chip {
+  min-height: var(--tap-min);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+.chip:hover:not(:disabled) {
+  background: var(--surface-alt);
+}
+
+/* الاختيار مش لون بس: حد أتخن + وزن خط + علامة، عشان يبان لضعيف تمييز الألوان. */
+.chip--active,
+.chip[aria-pressed='true'] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- بانر ---------- */
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) var(--space-4) 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.banner--warning {
+  background: var(--warning-soft);
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.banner--danger {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.banner--success {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.banner__body {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.banner__title {
+  font-weight: var(--weight-semibold);
+}
+
+.banner__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* ---------- صندوق جوه سطر (تأكيد/فورم) ---------- */
+
+/* عيب 23 ديسمبر: التأكيد كان عنصر جوه `.list__row` (flex بلا wrap)، فاتزنق
+   عمود بعرض كلمة وطلع الصف بره الشاشة على 390px. الصندوق هنا بياخد سطر كامل
+   تحت الصف اللي هو له (`.list__row--wrap`)، ونصه بيتلف سطرين/تلاتة على الأكثر. */
+.inline-panel {
+  flex-basis: 100%;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--warning);
+  background: var(--warning-soft);
+  color: var(--text);
+}
+
+.inline-panel__text {
+  /* مسافة واحدة قبل الكلمة الطويلة تحمي من التمدد بره الصندوق، مش تقطّع كل كلمة. */
+  overflow-wrap: break-word;
+}
+
+.inline-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
