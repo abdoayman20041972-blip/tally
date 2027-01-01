@@ -25,6 +25,7 @@ import './styles/sale-refine.css';
 import './styles/phase3-sale-extra.css';
 import './styles/phase3-ops-detail.css';
 import './styles/phase3-invoices.css';
+import './styles/statement.css';
 import './styles/blocks.css';
 import './styles/pay.css';
 import './styles/home-dashboard.css';

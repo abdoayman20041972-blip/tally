@@ -6,26 +6,117 @@ import { t } from '../i18n/ar';
 import { MoneyText } from '../ui/MoneyText';
 import { PageHead } from '../ui/PageHead';
 import { SupplierStatementLists } from '../features/suppliers/SupplierStatementLists';
-import { supplierBalance } from '../domain/suppliers';
+import { SupplierSummaryCard } from '../features/suppliers/SupplierSummaryCard';
+import {
+  paidNet,
+  supplierBalance,
+  type LedgerRow,
+  type PaymentRow,
+  type PurchaseRow,
+  type SupplierRow,
+} from '../domain/suppliers';
 import { demoExpenses, demoLedger, demoPayments, demoPurchases } from './fake-phase5';
 
 const noop = () => undefined;
+
+/** صفوف زيادة في اللقطة عشان الشاشة تبان بحركة حقيقية (شراء تاني، دفعة، وتعديل دين). */
+const extraPurchases: PurchaseRow[] = [
+  {
+    id: 'p3',
+    supplierId: 'a1000000-0000-4000-8000-000000000001',
+    supplierName: 'الجزار',
+    businessDate: '2026-12-24',
+    heads: 8,
+    netGrams: 96000,
+    pricePerKg: 12500,
+    total: 120000,
+    paid: 60000,
+    status: 'final',
+    rev: 0,
+    note: null,
+  },
+];
+
+const extraPayments: PaymentRow[] = [
+  {
+    id: 'y2',
+    supplierId: 'a1000000-0000-4000-8000-000000000001',
+    purchaseId: 'p3',
+    kind: 'payment',
+    direction: 'out',
+    amount: 60000,
+    businessDate: '2026-12-24',
+    note: null,
+    rev: 0,
+    createdBy: 'demo-cashier',
+    reversed: false,
+  },
+];
+
+const extraLedger: LedgerRow[] = [
+  {
+    id: 'l3',
+    amount: 120000,
+    reason: 'purchase_credit',
+    reasonText: null,
+    refId: 'p3',
+    businessDate: '2026-12-24',
+    note: null,
+  },
+  {
+    id: 'l4',
+    amount: -60000,
+    reason: 'payment',
+    reasonText: null,
+    refId: 'y2',
+    businessDate: '2026-12-24',
+    note: null,
+  },
+  {
+    id: 'l5',
+    amount: 5000,
+    reason: 'adjust',
+    reasonText: 'خصم فرق وزن',
+    refId: null,
+    businessDate: '2026-12-26',
+    note: null,
+  },
+];
+
+const demoStatementLedger = [...demoLedger, ...extraLedger];
+const demoStatementPurchases = [...demoPurchases, ...extraPurchases];
+const demoStatementPayments = [...demoPayments, ...extraPayments];
+
+const demoSupplier: SupplierRow = {
+  id: 'a1000000-0000-4000-8000-000000000001',
+  name: 'الجزار',
+  phone: null,
+  note: null,
+  active: true,
+  rev: 0,
+  balance: supplierBalance(demoStatementLedger),
+  paidNet: paidNet(demoStatementPayments),
+  lastActivity: '2026-12-26',
+};
 
 /** شاشة كشف حساب المورد (المرحلة 5) بنفس مكوّنات الصفحة الحقيقية. */
 export function SuppliersDemo({ openVoid }: { openVoid: boolean }) {
   return (
     <div className="page">
-      <section className="card">
-        <h1 className="card__title">{t('statementTitle')}</h1>
-        <p className="muted">{t('statementIntro')}</p>
-        <p className="customers__balance">
-          {t('statementBalance')}: <MoneyText piastres={supplierBalance(demoLedger)} strong />
-        </p>
-      </section>
+      <PageHead title={demoSupplier.name} />
+      <SupplierSummaryCard
+        supplier={demoSupplier}
+        canManage
+        isOwner
+        onPurchase={noop}
+        onPayment={noop}
+        onOpening={noop}
+        onAdjust={noop}
+      />
       <SupplierStatementLists
-        ledger={demoLedger}
-        purchases={demoPurchases}
-        payments={demoPayments}
+        ledger={demoStatementLedger}
+        purchases={demoStatementPurchases}
+        payments={demoStatementPayments}
         canManage
         userId="demo-cashier"
         isOwner={false}

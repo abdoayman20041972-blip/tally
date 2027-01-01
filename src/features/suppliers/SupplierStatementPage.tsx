@@ -7,11 +7,9 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
-import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { PageHead } from '../../ui/PageHead';
 import { usePermissions } from '../permissions/usePermissions';
@@ -36,6 +34,7 @@ import {
 import type { LedgerRow, PaymentRow, PurchaseRow, SupplierRow } from '../../domain/suppliers';
 import { AmountReasonSheet, PaymentSheet, PurchaseSheet } from './SupplierSheets';
 import { SupplierStatementLists } from './SupplierStatementLists';
+import { SupplierSummaryCard } from './SupplierSummaryCard';
 import { PaymentEditSheet, PurchaseEditSheet } from './SupplierEditSheets';
 
 function SupplierStatementPageInner() {
@@ -122,31 +121,15 @@ function SupplierStatementPageInner() {
   return (
     <div className="page">
       <PageHead title={supplier.name} />
-      <section className="card">
-        <p className="customers__balance">
-          {t('statementBalance')}: <MoneyText piastres={supplier.balance} strong />
-        </p>
-        <div className="row">
-          {canManage ? (
-            <>
-              <Button onClick={() => setSheet('purchase')}>{t('statementAddPurchase')}</Button>
-              <Button variant="ghost" onClick={() => setSheet('payment')}>
-                {t('statementAddPayment')}
-              </Button>
-            </>
-          ) : null}
-          {isOwner ? (
-            <>
-              <Button variant="ghost" onClick={() => setSheet('opening')}>
-                {t('statementOpeningBalance')}
-              </Button>
-              <Button variant="ghost" onClick={() => setSheet('adjust')}>
-                {t('statementAdjustDebt')}
-              </Button>
-            </>
-          ) : null}
-        </div>
-      </section>
+      <SupplierSummaryCard
+        supplier={supplier}
+        canManage={canManage}
+        isOwner={isOwner}
+        onPurchase={() => setSheet('purchase')}
+        onPayment={() => setSheet('payment')}
+        onOpening={() => setSheet('opening')}
+        onAdjust={() => setSheet('adjust')}
+      />
 
       <SupplierStatementLists
         ledger={ledger}
