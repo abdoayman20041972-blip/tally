@@ -38,8 +38,15 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_TIME__: JSON.stringify(BUILD_TIME),
-    // نسخة البناء الحقيقية: شا (7 حروف) من Cloudflare Pages، وإلا من git.
-    __COMMIT_SHA__: JSON.stringify(process.env['CF_PAGES_COMMIT_SHA'] ?? ''),
+    // نسخة البناء الحقيقية: شا الكوميت اللي اتبنى منه البندل. البناء بيحصل في
+    // GitHub Actions (`GITHUB_SHA` موجود في بيئة الـrunner)، ولو البناء على
+    // Cloudflare Pages نفسها بيبقى `CF_PAGES_COMMIT_SHA`.
+    __COMMIT_SHA__: JSON.stringify(
+      process.env['VITE_COMMIT_SHA'] ??
+        process.env['GITHUB_SHA'] ??
+        process.env['CF_PAGES_COMMIT_SHA'] ??
+        '',
+    ),
   },
   plugins: [
     react(),
