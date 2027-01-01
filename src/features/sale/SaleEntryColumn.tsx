@@ -10,6 +10,7 @@
  */
 import { useId } from 'react';
 import { Button } from '../../ui/Button';
+import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import type { ProductRow } from '../../data/repos/products';
 import { ProductPicker } from './ProductPicker';
@@ -36,6 +37,8 @@ export interface SaleEntryColumnProps {
   headProduct: ProductRow | null;
   /** الفاتورة المعروضة دلوقتي: تسلسلها ورقمها الكامل (مؤشر جنب الكمية). */
   currentInvoice: { no: string; full: string } | null;
+  /** تعديل السعر متاح؟ (`daily_prices`) — من غيره الخانة للعرض بس. */
+  canEditPrice: boolean;
   /** سعر الصنف المختار كنص في الخانة، وزر «إضافة السعر» بيظهر لما يتغيّر. */
   priceText: string;
   onPriceText: (text: string) => void;
@@ -59,6 +62,7 @@ export function SaleEntryColumn({
   locked,
   headProduct,
   currentInvoice,
+  canEditPrice,
   priceText,
   onPriceText,
   priceDirty,
@@ -177,23 +181,27 @@ export function SaleEntryColumn({
         <div className="sale__field">
           <span className="sale__label">{t('saleLinePrice')}</span>
           <div className="sale__price">
-            <input
-              className="sale__price-input"
-              value={priceText}
-              onChange={(event) => onPriceText(event.target.value)}
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0"
-              aria-label={t('saleLinePrice')}
-              disabled={disabled || !selected}
-            />
+            {canEditPrice ? (
+              <input
+                className="sale__price-input"
+                value={priceText}
+                onChange={(event) => onPriceText(event.target.value)}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0"
+                aria-label={t('saleLinePrice')}
+                disabled={disabled || !selected}
+              />
+            ) : (
+              <MoneyText piastres={selected?.price ?? 0} />
+            )}
             <span className="sale__unit">{selected ? unitLabel(selected.unit) : ''}</span>
           </div>
         </div>
       </div>
 
       <div className="sale__add-row">
-        {priceDirty ? (
+        {canEditPrice && priceDirty ? (
           <Button variant="secondary" onClick={onSavePrice} disabled={disabled}>
             {t('saleAddPrice')}
           </Button>

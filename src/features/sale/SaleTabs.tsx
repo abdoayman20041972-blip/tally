@@ -9,23 +9,12 @@ import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { businessDate } from '../../domain/day-report';
 import type { SaleRow } from '../../data/repos/sales';
+import { receiptDay, receiptSeq } from './receipt-label';
 
 export interface SaleTabsProps {
   sales: SaleRow[];
   activeId: string | null;
   onPick: (saleId: string) => void;
-}
-
-/** «0002» من رقم الفاتورة الكامل `{جهاز}-{YYMMDD}-{تسلسل}`. */
-export function receiptSeq(receiptNo: string): string {
-  return receiptNo.split('-').slice(-1)[0] ?? '';
-}
-
-/** «31/12» من تاريخ الفتح `YYYY-MM-DD`. */
-export function receiptDay(openedDate: string | null): string {
-  if (!openedDate) return '';
-  const [, month = '', day = ''] = openedDate.split('-');
-  return `${day}/${month}`;
 }
 
 export function SaleTabs({ sales, activeId, onPick }: SaleTabsProps) {
