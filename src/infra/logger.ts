@@ -3,6 +3,7 @@
  * التخزين localStorage في المرحلة 0؛ في المرحلة 2 بينتقل لجدول error_log المحلي.
  */
 import { limits } from './config';
+import { APP_VERSION, BUILD_TIME } from './version';
 
 export type LogLevel = 'error' | 'warn' | 'info';
 
@@ -13,6 +14,14 @@ export interface LogRow {
   area: string;
   message: string;
   stack: string;
+  /**
+   * إصدار التطبيق اللي حصل فيه الخطأ (1 يناير 2027). اختياري لأن الصفوف
+   * المسجّلة قبل ما نبدأ نتتبّع الإصدار مالهاش القيمة دي، والتصدير بيكتب معاها
+   * «قبل تتبّع الإصدار» بدل ما يخمّن.
+   */
+  version?: string;
+  /** وقت بناء الإصدار اللي حصل فيه الخطأ. */
+  build?: string;
 }
 
 const STORAGE_KEY = 'tally.error_log.v1';
@@ -139,7 +148,16 @@ export function setErrorSink(next: ErrorSink | null): void {
 
 export function log(level: LogLevel, area: string, error: unknown): LogRow {
   const { message, stack } = describe(error);
-  const row: LogRow = { id: newId(), at: new Date().toISOString(), level, area, message, stack };
+  const row: LogRow = {
+    id: newId(),
+    at: new Date().toISOString(),
+    level,
+    area,
+    message,
+    stack,
+    version: APP_VERSION,
+    build: BUILD_TIME,
+  };
   const rows = [row, ...readLog()].slice(0, limits.errorLogRows);
   writeLog(rows);
   if (level === 'error' && sink) {

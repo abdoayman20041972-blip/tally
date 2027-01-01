@@ -18,6 +18,7 @@ import { arPhase7 } from './ar-phase7';
 import { arPolish } from './ar-polish';
 import { arSaleSimple } from './ar-sale-simple';
 import { arUpdate } from './ar-update';
+import { arSettings } from './ar-settings';
 export const ar = {
   ...arPhase1,
   ...arPhase2,
@@ -32,6 +33,7 @@ export const ar = {
   ...arPolish,
   ...arSaleSimple,
   ...arUpdate,
+  ...arSettings,
   appName: 'Tally',
   tagline: 'بيع ومخزون وديون — يعمل دون اتصال',
   navHome: 'الرئيسية',
@@ -277,12 +279,6 @@ export const ar = {
   loading: 'جارٍ التحميل…',
   ownerChecking: 'جارٍ التحقق من صلاحيتك…',
   devOnly: 'للمطورين',
-  logsTitle: 'سجل الأخطاء',
-  logsEmpty: 'لا توجد أخطاء مسجّلة',
-  logsClear: 'حذف السجل',
-  logsClearConfirm: 'تأكيد الحذف',
-  logsClearCancel: 'إلغاء',
-  logsExport: 'تصدير JSON',
 } as const;
 export type Messages = typeof ar;
 /** نص بسيط بمعاملات: t('syncPending', { count: 3 }). */

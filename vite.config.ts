@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { palette } from './src/theme/palette';
 import { ar } from './src/i18n/ar';
 import { buildTokensCss } from './src/theme/tokens';
+import pkg from './package.json' with { type: 'json' };
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -30,7 +31,14 @@ function tokensPlugin() {
   };
 }
 
+/** إصدار التطبيق ووقت البناء: بيتحطوا في الكود عشان سجل الأخطاء يكتبهم. */
+const BUILD_TIME = new Date().toISOString();
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_TIME__: JSON.stringify(BUILD_TIME),
+  },
   plugins: [
     react(),
     tokensPlugin(),
