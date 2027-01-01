@@ -7,14 +7,28 @@
  */
 declare const __APP_VERSION__: string | undefined;
 declare const __BUILD_TIME__: string | undefined;
+declare const __COMMIT_SHA__: string | undefined;
 
 export const APP_VERSION: string =
   typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.0.0-dev';
 
 export const BUILD_TIME: string = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : '';
 
-/** «0.1.0» أو «0.1.0 · 2027-01-01» لو وقت البناء معروف. */
-export function versionLabel(version: string = APP_VERSION, build: string = BUILD_TIME): string {
+/** شا الكوميت اللي اتبنى منه البندل — بيتغيّر مع كل نشر. */
+export const APP_COMMIT: string =
+  typeof __COMMIT_SHA__ === 'string' && __COMMIT_SHA__ ? __COMMIT_SHA__.slice(0, 7) : '';
+
+/**
+ * «0.1.0 · a1b2c3d» — نسخة البناء الحقيقية: رقم الحزمة + شا الكوميت اللي
+ * اتبنى منه البندل، فبتتغيّر مع كل نشر (طلب المستخدم، 1 يناير 2027).
+ * لو الشا مش متاح (معرض/اختبارات) بيرجع تاريخ البناء، وإلا الرقم لوحده.
+ */
+export function versionLabel(
+  version: string = APP_VERSION,
+  build: string = BUILD_TIME,
+  commit: string = APP_COMMIT,
+): string {
+  if (commit) return `${version} · ${commit}`;
   const day = build.slice(0, 10);
   return day ? `${version} · ${day}` : version;
 }

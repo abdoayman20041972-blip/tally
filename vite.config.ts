@@ -38,6 +38,8 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_TIME__: JSON.stringify(BUILD_TIME),
+    // نسخة البناء الحقيقية: شا (7 حروف) من Cloudflare Pages، وإلا من git.
+    __COMMIT_SHA__: JSON.stringify(process.env['CF_PAGES_COMMIT_SHA'] ?? ''),
   },
   plugins: [
     react(),

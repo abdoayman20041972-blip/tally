@@ -4,7 +4,6 @@ import { AppRoutes } from './routes';
 import { Link } from 'react-router-dom';
 import { SyncPill } from './ui/SyncPill';
 import { resolveSyncState } from './ui/sync-state';
-import { Banner } from './ui/Banner';
 import { t } from './i18n/ar';
 import { isSyncConfigured } from './infra/config';
 import { useSyncStatus } from './features/poc/useSyncStatus';
@@ -21,30 +20,21 @@ import { NavBar } from './ui/NavBar';
 
 import { ToastHost } from './ui/Toast';
 import { setUpdateState } from './features/update/update-store';
+/**
+ * تسجيل الـservice worker ونشر حالة التحديث (طلب المستخدم، 1 يناير 2027):
+ * مفيش بانر ولا قايمة بتنزل لوحدها — الحالة بتظهر في صف التحديث جوه الإعدادات بس.
+ */
 function UpdatePrompt() {
   const {
-    needRefresh: [needRefresh, setNeedRefresh],
+    needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW();
 
-  // الإعدادات بتعرض الحالة دي في صف دايم، فبتتنشر هنا مرة واحدة.
   useEffect(() => {
     setUpdateState({ available: needRefresh, apply: () => void updateServiceWorker(true) });
   }, [needRefresh, updateServiceWorker]);
 
-  if (!needRefresh) return null;
-  return (
-    <Banner
-      tone="info"
-      title={t('updateReady')}
-      actionLabel={t('updateNow')}
-      onAction={() => void updateServiceWorker(true)}
-      secondaryLabel={t('updateLater')}
-      onSecondary={() => setNeedRefresh(false)}
-    >
-      {t('appName')}
-    </Banner>
-  );
+  return null;
 }
 
 function Shell() {

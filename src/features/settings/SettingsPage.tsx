@@ -8,15 +8,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { t } from '../../i18n/ar';
-import { APP_VERSION } from '../../infra/version';
+import { versionLabel } from '../../infra/version';
 import { PageHead } from '../../ui/PageHead';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
-import {
-  SETTINGS_SECTIONS,
-  visibleSettingsSections,
-  type SettingsSection,
-} from '../../domain/settings';
-import { SettingsTabs } from './SettingsTabs';
+import { visibleSettingsSections, type SettingsSection } from '../../domain/settings';
 import { NormalSettings } from './NormalSettings';
 import { OwnerSettings } from './OwnerSettings';
 
@@ -31,12 +26,12 @@ export function SettingsPage({ viewAs, initialTab }: SettingsPageProps = {}) {
   const [owner, setOwner] = useState(viewAs === 'owner');
   const [roleKnown, setRoleKnown] = useState(Boolean(viewAs));
   const [resetAt, setResetAt] = useState<string | null>(null);
-  // مدخل «إعدادات المالك» من «المزيد» بيوصل بـ`?tab=owner` (طلب المستخدم،
-  // 1 يناير 2027) — التبويبات جوه الشاشة زي ما هي.
+  // مدخلان في «المزيد» (طلب المستخدم، 1 يناير 2027): `/settings` بيفتح العادي،
+  // و`/settings?tab=owner` بيفتح المالك. مفيش تبويبات جوه الشاشة — المدخل نفسه
+  // هو اللي بيحدد القسم.
   const [params] = useSearchParams();
-  const [tab, setTab] = useState<SettingsSection>(
-    initialTab ?? (params.get('tab') === 'owner' ? 'owner' : 'normal'),
-  );
+  const wanted: SettingsSection =
+    initialTab ?? (params.get('tab') === 'owner' ? 'owner' : 'normal');
 
   useEffect(() => {
     if (viewAs) return;
@@ -51,21 +46,15 @@ export function SettingsPage({ viewAs, initialTab }: SettingsPageProps = {}) {
 
   const role = owner ? 'owner' : 'cashier';
   const allowed = visibleSettingsSections(roleKnown ? role : null);
-  const sections = SETTINGS_SECTIONS.filter((section) => allowed.includes(section.id));
-  const active: SettingsSection = allowed.includes(tab) ? tab : 'normal';
+  const active: SettingsSection = allowed.includes(wanted) ? wanted : 'normal';
 
   return (
     <div className="page settings">
       <PageHead title={t('settingsTitle')}>
         <span className="settings__version numeric">
-          {t('settingsVersionChip', { version: APP_VERSION })}
+          {t('settingsVersionChip', { version: versionLabel() })}
         </span>
       </PageHead>
-
-      {/* تبويب واحد مالوش معنى: القسم بيبان لوحده من غير شريط تبويبات. */}
-      {sections.length > 1 ? (
-        <SettingsTabs sections={sections} active={active} onChange={setTab} />
-      ) : null}
 
       {active === 'normal' ? (
         <NormalSettings role={role} roleKnown={roleKnown} resetAt={resetAt} owner={owner} />
