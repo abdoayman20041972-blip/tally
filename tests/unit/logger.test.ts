@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearLog, describe as describeError, readLog, logError } from '../../src/infra/logger';
 import { limits } from '../../src/infra/config';
+import { APP_VERSION } from '../../src/infra/version';
 
 describe('logger (خطة 13.2)', () => {
   beforeEach(() => {
@@ -14,6 +15,12 @@ describe('logger (خطة 13.2)', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.area).toBe('sale');
     expect(rows[0]?.message).toContain('boom');
+  });
+
+  it('بيكتب إصدار التطبيق مع كل صف (1 يناير 2027)', () => {
+    const row = logError('sale', new Error('boom'));
+    expect(row.version).toBe(APP_VERSION);
+    expect(readLog()[0]?.version).toBe(APP_VERSION);
   });
 
   it('بيمسح المفاتيح الحساسة من الكائنات', () => {

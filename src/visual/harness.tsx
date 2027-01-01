@@ -13,8 +13,7 @@ import { Link, MemoryRouter } from 'react-router-dom';
 import { NavBar } from '../ui/NavBar';
 import { SyncPill, type SyncState } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
-import { Banner } from '../ui/Banner';
-import { setUpdateState } from '../features/update/update-store';
+import { HarnessUpdate } from './harness-update';
 import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { NAV_GROUPS, NAV_PRIMARY, visibleNav, visibleNavGroups } from '../app/nav-items';
@@ -42,6 +41,7 @@ import { AboutBuildPage } from '../features/home/AboutBuildPage';
 import { demoHomeCashierStats, demoHomeOwnerStats } from './harness-home';
 import { AppearanceCard } from '../features/settings/AppearanceCard';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { LogsPage } from '../features/logs/LogsPage';
 import { MorePage } from '../features/more/MorePage';
 import { WasteDemo } from './harness-waste';
 import { PermissionsDemo } from './harness-permissions';
@@ -80,6 +80,7 @@ type Screen =
   | 'permissions'
   | 'devices'
   | 'settings'
+  | 'logs'
   | 'more';
 
 function useOnline(): boolean {
@@ -130,12 +131,17 @@ export function Harness() {
     requested === 'permissions' ||
     requested === 'devices' ||
     requested === 'settings' ||
+    requested === 'logs' ||
     requested === 'more'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
   const authScreen = screen === 'login';
   const fail = params.get('fail') === '1';
+  // `as=owner|cashier`: قسمَا الإعدادات بيتصوروا من غير جلب عضوية (1 يناير 2027).
+  const as = params.get('as');
+  const viewAs = as === 'owner' ? 'owner' : as === 'cashier' ? 'cashier' : undefined;
+  const tab = params.get('tab') === 'owner' ? 'owner' : undefined;
   const review = params.get('review') === '1';
   // `sheet=void` بيفتح ورقة سبب الإلغاء عشان فحص الوصول يشمل الحوارات كمان،
   // مش الشاشات الساكنة بس (الحوارات هي مكان أغلب مشاكل التركيز و aria).
@@ -145,11 +151,6 @@ export function Harness() {
   // قائمة «المزيد» اتشالت في التصميم الجديد، فمفيش `menu=1` هنا؛ اللي فضل من main
   // هو حقن حالة التحديث للقطة شاشة زر «حدّث الآن».
   const updatePrompt = params.get('update') === '1';
-  const [updateApplied, setUpdateApplied] = useState(false);
-  // صف التحديث في الإعدادات بيقرا نفس الحالة، فبنحقنها هنا للقطة الشاشة.
-  useEffect(() => {
-    setUpdateState({ available: updatePrompt, apply: () => setUpdateApplied(true) });
-  }, [updatePrompt]);
   const online = useOnline();
   // `sync=` بيحقن حالة نقطة المزامنة عشان تصوير الحالات التلاتة.
   const syncParam = params.get('sync') ?? '';
@@ -214,17 +215,7 @@ export function Harness() {
         </header>
 
         <div className="shell__notices">
-          {updatePrompt ? (
-            <Banner
-              tone="info"
-              title={t('updateReady')}
-              actionLabel={t('updateNow')}
-              onAction={() => setUpdateApplied(true)}
-            >
-              {t('appName')}
-            </Banner>
-          ) : null}
-          {updateApplied ? <p data-testid="update-applied">Update action received</p> : null}
+          <HarnessUpdate available={updatePrompt} />
         </div>
 
         <main className="shell__main">
@@ -266,7 +257,10 @@ export function Harness() {
             <HomePage loadStats={demoHomeCashierStats} role="cashier" />
           ) : null}
           {screen === 'about' ? <AboutBuildPage /> : null}
-          {screen === 'settings' ? <SettingsPage /> : null}
+          {screen === 'settings' ? (
+            <SettingsPage {...(viewAs ? { viewAs } : {})} {...(tab ? { initialTab: tab } : {})} />
+          ) : null}
+          {screen === 'logs' ? <LogsPage /> : null}
           {screen === 'more' ? (
             <MorePage
               groupsOverride={groups}

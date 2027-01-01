@@ -13,7 +13,7 @@ import { NAV_MORE } from '../../src/app/nav-items';
 const routes = fs.readFileSync('src/routes.tsx', 'utf8');
 const extra = fs.readFileSync('src/app/extra-routes.tsx', 'utf8');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
-const settings = fs.readFileSync('src/features/settings/SettingsPage.tsx', 'utf8');
+const settings = fs.readFileSync('src/features/settings/OwnerSettings.tsx', 'utf8');
 const nav = fs.readFileSync('src/app/nav-items.ts', 'utf8');
 const clientErrors = fs.readFileSync('src/features/logs/ClientErrorsScreen.tsx', 'utf8');
 
@@ -36,7 +36,8 @@ describe('«تجربة المزامنة»: مسار تطوير بس', () => {
 
   it('المسح القسري وإعادة التحميل بقوا كارت «بيانات الجهاز» للمالك', () => {
     expect(settings).toMatch(/import \{ DeviceDataCard \} from '\.\/DeviceDataCard';/);
-    expect(settings).toMatch(/\{owner \? <DeviceDataCard \/> : null\}/);
+    // القسم كله للمالك، فالكارت بيتحط من غير شرط جوه `OwnerSettings`.
+    expect(settings).toMatch(/<DeviceDataCard \/>/);
   });
 });
 

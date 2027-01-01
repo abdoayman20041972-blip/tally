@@ -1,0 +1,244 @@
+/* قسمان الإعدادات، وسجل الأخطاء، وصفحة «عن التطبيق» (1 يناير 2027).
+   كل لون من tokens.css، وكل الخصائص منطقية (RTL). الملف تحت 300 سطر. */
+
+/* ---------- رأس الشاشة: العنوان + شارة الإصدار ---------- */
+
+.settings__head {
+  align-items: center;
+}
+
+.settings__version {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* ---------- التبويبات ---------- */
+
+.settings__tabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-alt);
+}
+
+.settings__tab {
+  flex: 1 1 0;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.settings__tab:hover {
+  color: var(--text);
+}
+
+/* المختار: ورقة بيضاء على الخلفية الدافية، مع قاعدة ذهبية («دفتر الذهب»). */
+.settings__tab[data-active='true'] {
+  background: var(--surface);
+  border-color: var(--border);
+  border-block-end-color: var(--gold);
+  color: var(--primary);
+  box-shadow: var(--shadow-1);
+}
+
+.settings__tab:focus-visible {
+  outline: var(--focus-width) solid var(--primary);
+  outline-offset: var(--focus-offset);
+}
+
+/* ---------- اللوحة ---------- */
+
+.settings__panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.settings__intro {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  line-height: var(--leading-snug);
+}
+
+.settings__card {
+  margin: 0;
+}
+
+/* مداخل الإدارة: كروت قابلة للضغط، عمود على الموبايل وتلاتة على اللابتوب. */
+.settings__grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .settings__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.settings__link-card {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  padding: var(--space-4);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.settings__link-card:hover {
+  border-color: var(--border-strong);
+  text-decoration: none;
+}
+
+.settings__link-title {
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-semibold);
+}
+
+.settings__link-hint {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  line-height: var(--leading-snug);
+}
+
+/* ---------- حقائق قصيرة (عدد الأخطاء، آخر خطأ، الإصدار) ---------- */
+
+.settings__facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.settings__fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border);
+}
+
+.settings__fact dt {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.settings__fact dd {
+  margin: 0;
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+}
+
+.settings__actions {
+  flex-wrap: wrap;
+}
+
+/* ---------- سجل الأخطاء ---------- */
+
+.logs__row {
+  align-items: flex-start;
+}
+
+.logs__main {
+  overflow-wrap: anywhere;
+}
+
+.logs__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-micro);
+}
+
+/* ---------- «عن التطبيق» ---------- */
+
+.about__hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.about__logo {
+  border-radius: var(--radius-lg);
+  flex: none;
+}
+
+.about__identity {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.about__name {
+  margin: 0;
+  font-size: var(--text-screen-title);
+  font-weight: var(--weight-extrabold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.about__tagline {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.about__version {
+  margin: 0;
+  color: var(--gold-text);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-bold);
+}
+
+.about__intro {
+  margin: 0;
+  line-height: var(--leading-body);
+}
+
+.about__link {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.about__link:hover {
+  text-decoration: underline;
+}
+
+/* التفاصيل التقنية: مطوية، ومش أول حاجة تتشوف في الصفحة. */
+.about__tech {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-alt);
+}
+
+.about__tech-summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+}
+
+.about__tech[open] .about__tech-summary {
+  margin-block-end: var(--space-3);
+}

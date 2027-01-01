@@ -61,9 +61,13 @@ describe('سلّم الطبقات', () => {
 
   it('the visual harness can render and exercise the update action in the shell', () => {
     const harness = read('src/visual/harness.tsx');
+    // الشريط وحقن الحالة اتنقلوا لـ`harness-update.tsx` عشان `harness.tsx`
+    // يفضل تحت حد الـ300 سطر (اختبار القواعد).
+    const update = read('src/visual/harness-update.tsx');
     expect(harness).toMatch(/params\.get\('update'\) === '1'/);
-    expect(harness).toMatch(/onAction=\{\(\) => setUpdateApplied\(true\)\}/);
-    expect(harness).toMatch(/data-testid="update-applied"/);
+    expect(harness).toMatch(/<HarnessUpdate available=\{updatePrompt\} \/>/);
+    expect(update).toMatch(/onAction=\{\(\) => setApplied\(true\)\}/);
+    expect(update).toMatch(/data-testid="update-applied"/);
     expect(harness).toMatch(/<div className="shell__notices">/);
   });
 
@@ -114,7 +118,7 @@ describe('الشريط السفلي: أربع شاشات + «المزيد»', ()
 
 describe('المظهر وحجم الخط في الإعدادات', () => {
   it('الكارت في الإعدادات، ومش على الرئيسية', () => {
-    expect(read('src/features/settings/SettingsPage.tsx')).toMatch(/<AppearanceCard \/>/);
+    expect(read('src/features/settings/NormalSettings.tsx')).toMatch(/<AppearanceCard \/>/);
     const home = read('src/features/home/HomePage.tsx');
     expect(home).not.toMatch(/useUiPrefs/);
     expect(home).not.toMatch(/Chip/);
