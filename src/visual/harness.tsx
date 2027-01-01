@@ -13,8 +13,7 @@ import { Link, MemoryRouter } from 'react-router-dom';
 import { NavBar } from '../ui/NavBar';
 import { SyncPill, type SyncState } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
-import { Banner } from '../ui/Banner';
-import { setUpdateState } from '../features/update/update-store';
+import { HarnessUpdate } from './harness-update';
 import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { NAV_GROUPS, NAV_PRIMARY, visibleNav, visibleNavGroups } from '../app/nav-items';
@@ -152,11 +151,6 @@ export function Harness() {
   // قائمة «المزيد» اتشالت في التصميم الجديد، فمفيش `menu=1` هنا؛ اللي فضل من main
   // هو حقن حالة التحديث للقطة شاشة زر «حدّث الآن».
   const updatePrompt = params.get('update') === '1';
-  const [updateApplied, setUpdateApplied] = useState(false);
-  // صف التحديث في الإعدادات بيقرا نفس الحالة، فبنحقنها هنا للقطة الشاشة.
-  useEffect(() => {
-    setUpdateState({ available: updatePrompt, apply: () => setUpdateApplied(true) });
-  }, [updatePrompt]);
   const online = useOnline();
   // `sync=` بيحقن حالة نقطة المزامنة عشان تصوير الحالات التلاتة.
   const syncParam = params.get('sync') ?? '';
@@ -221,17 +215,7 @@ export function Harness() {
         </header>
 
         <div className="shell__notices">
-          {updatePrompt ? (
-            <Banner
-              tone="info"
-              title={t('updateReady')}
-              actionLabel={t('updateNow')}
-              onAction={() => setUpdateApplied(true)}
-            >
-              {t('appName')}
-            </Banner>
-          ) : null}
-          {updateApplied ? <p data-testid="update-applied">Update action received</p> : null}
+          <HarnessUpdate available={updatePrompt} />
         </div>
 
         <main className="shell__main">

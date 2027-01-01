@@ -4,12 +4,12 @@
  * مفيهاش أي إدارة للمحل ولا للحسابات، فبتظهر لكل من دخل.
  */
 import { Link } from 'react-router-dom';
-import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
 import type { PinRole } from '../../domain/pin';
 import { AppearanceCard } from './AppearanceCard';
 import { PinCard } from './PinCard';
 import { SignOutCard } from './SignOutCard';
+import { UpdateRow } from './UpdateRow';
 
 export interface NormalSettingsProps {
   role: PinRole;
@@ -35,12 +35,9 @@ export function NormalSettings({ role, roleKnown, resetAt, owner }: NormalSettin
       <section className="card settings__card">
         <h2 className="card__title">{t('settingsRefreshTitle')}</h2>
         <p className="muted">{t('settingsRefreshHint')}</p>
-        <div className="row">
-          {/* نفس اللي كان السحب-للتحديث بيعمله، بزرار واضح بدل إيماءة مخفية. */}
-          <Button variant="secondary" onClick={() => window.location.reload()}>
-            {t('refreshAction')}
-          </Button>
-        </div>
+        {/* صف التحديث الدايم (طلب المستخدم، 1 يناير 2027): الحالة و«تحديث الآن»
+            جنب بعض — بدل زر «تحديث» اللي كان بيعمل نفس الحاجة. */}
+        <UpdateRow />
       </section>
 
       <section className="card settings__card">
