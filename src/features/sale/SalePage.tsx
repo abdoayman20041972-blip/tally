@@ -1,6 +1,5 @@
 /** مسار /sale — الحارس (صلاحية sale_open) والشاشة (بند 6). */
 import { ScreenGate } from '../permissions/ScreenGate';
-import { usePermissions } from '../permissions/usePermissions';
 import { SaleScreen } from './SaleScreen';
 import { saleSource } from './sale-source';
 
@@ -10,13 +9,9 @@ import { saleSource } from './sale-source';
  * وترقيم الفواتير بس.
  */
 export function SalePage() {
-  // تعديل سعر الصنف من شاشة البيع عملية `set_prices`، ومسموحة لصاحب
-  // `daily_prices` بس (المالك دايمًا). غير كده الخانة للعرض والزر مش موجود.
-  const permissions = usePermissions();
-
   return (
     <ScreenGate permission="sale_open">
-      <SaleScreen source={saleSource} canEditPrice={permissions.can('daily_prices')} />
+      <SaleScreen source={saleSource} />
     </ScreenGate>
   );
 }

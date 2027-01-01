@@ -117,7 +117,7 @@ export function demoSaleSource(options: DemoSaleOptions = {}): SaleSource {
     addLine: noop,
     addFreeLine: noop,
     async freeItemNames() {
-      return ['كيس بلاستيك', 'توصيل'];
+      return [];
     },
     updateLine: noop,
     setCustomer: noop,
@@ -142,6 +142,5 @@ export function demoSaleSource(options: DemoSaleOptions = {}): SaleSource {
     collect: noop,
     adjust: noop,
     voidCollection: noop,
-    setPrice: noop,
   };
 }

@@ -184,28 +184,6 @@ export function useSaleActions(input: SaleActionsInput) {
     [nextRev, onFinished, reload, sale, setBusy, setMessage, source],
   );
 
-  /**
-   * تعديل سعر الصنف من شاشة البيع: بيتسجل عملية `set_prices` الموجودة، فسعر
-   * الكتالوج بيتغيّر لكل الأجهزة مش السطر بس (طلب المستخدم، 1 يناير 2027).
-   * `base_price` = السعر الحالي قبل التعديل، زي شاشة الأسعار.
-   */
-  const savePrice = useCallback(
-    async (productId: string, price: number, basePrice: number) => {
-      setBusy(true);
-      setMessage(null);
-      try {
-        await source.setPrice({ productId, price, basePrice });
-        await reload(saleId);
-        setMessage(t('salePriceSaved'));
-      } catch (error) {
-        setMessage(t(errorCodeKey(error)));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [reload, saleId, setBusy, setMessage, source],
-  );
-
   return {
     create,
     remove,
@@ -215,6 +193,5 @@ export function useSaleActions(input: SaleActionsInput) {
     finalize,
     attachCustomer,
     createCustomer,
-    savePrice,
   };
 }
