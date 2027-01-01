@@ -1,275 +1,71 @@
-/** شاشة الإعدادات (المرحلة 1، بند 7): الـPIN والقفل، ومدخل إدارة الكاشيرين للمالك. */
+/**
+ * شاشة الإعدادات (طلب المستخدم، 1 يناير 2027): قسمان واضحان بدل قايمة كروت
+ * طويلة — «الإعدادات العادية» لكل من دخل، و«إعدادات المالك» للمالك فقط.
+ *
+ * قسم المالك ما بيترسمش خالص لغير المالك (مش مخفي بالـCSS)، والتحقق النهائي
+ * على السيرفر زي باقي الشاشات الإدارية.
+ */
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Button } from '../../ui/Button';
-import { Chip } from '../../ui/Chip';
-import { Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
-import { currentUserId } from '../../app/auth-operations';
-import { signOutGuarded } from '../../app/sign-out';
+import { APP_VERSION } from '../../infra/version';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
 import {
-  clearPin,
-  readPin,
-  readIdleOverride,
-  savePin,
-  writeIdleOverride,
-} from '../../data/repos/pin';
-import {
-  DEFAULT_IDLE_MINUTES,
-  IDLE_OPTIONS,
-  pinsMatch,
-  validatePin,
-  type IdleMinutes,
-  type PinRole,
-} from '../../domain/pin';
-import { usePinGate } from '../pin/usePinGate';
-import { UndoWindowCard } from './UndoWindowCard';
-import { LastBackupCard } from './LastBackupCard';
-import { DeviceDataCard } from './DeviceDataCard';
-import { AppearanceCard } from './AppearanceCard';
-import { UpdateRow } from './UpdateRow';
-import { pinProblemKey } from '../pin/pin-text';
+  SETTINGS_SECTIONS,
+  visibleSettingsSections,
+  type SettingsSection,
+} from '../../domain/settings';
+import { SettingsTabs } from './SettingsTabs';
+import { NormalSettings } from './NormalSettings';
+import { OwnerSettings } from './OwnerSettings';
 
-export function SettingsPage() {
-  const gate = usePinGate();
-  const [owner, setOwner] = useState(false);
-  const [role, setRole] = useState<PinRole>('cashier');
-  const [pin, setPin] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [idle, setIdle] = useState<IdleMinutes>(
-    () => readIdleOverride() ?? readPin()?.idleMinutes ?? DEFAULT_IDLE_MINUTES,
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [roleKnown, setRoleKnown] = useState(false);
+export interface SettingsPageProps {
+  /** للمعرض البصري: الدور جاهز بدل جلب العضوية. */
+  viewAs?: 'owner' | 'cashier';
+  /** للمعرض البصري: يفتح قسم معيّن من غير ضغط. */
+  initialTab?: SettingsSection;
+}
+
+export function SettingsPage({ viewAs, initialTab }: SettingsPageProps = {}) {
+  const [owner, setOwner] = useState(viewAs === 'owner');
+  const [roleKnown, setRoleKnown] = useState(Boolean(viewAs));
   const [resetAt, setResetAt] = useState<string | null>(null);
-  const [signOutBusy, setSignOutBusy] = useState(false);
-  const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [tab, setTab] = useState<SettingsSection>(initialTab ?? 'normal');
 
   useEffect(() => {
+    if (viewAs) return;
     void lookupMyMembership().then((lookup) => {
       // فشل الجلب أو غياب الصف = الدور لسه مش معروف، والحفظ محجوب (مراجعة 9، 2.6).
       if (lookup.status !== 'ok') return;
       setOwner(isOwner(lookup.membership));
-      setRole(lookup.membership.role === 'owner' ? 'owner' : 'cashier');
       setResetAt(lookup.membership.pin_reset_at);
       setRoleKnown(true);
     });
-  }, []);
+  }, [viewAs]);
 
-  async function leave() {
-    setSignOutError(null);
-    setSignOutBusy(true);
-    try {
-      const outcome = await signOutGuarded();
-      if (outcome.status === 'blocked') setSignOutError(outcome.message);
-      if (outcome.status === 'failed') setSignOutError(t('pocSignOutFailed'));
-    } finally {
-      setSignOutBusy(false);
-    }
-  }
-
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
-    setNotice(null);
-    const check = validatePin(pin, role);
-    if (!check.ok) {
-      setError(t(pinProblemKey(check.reason)));
-      return;
-    }
-    if (!pinsMatch(pin, confirm)) {
-      setError(t('pinMismatch'));
-      return;
-    }
-    const userId = await currentUserId();
-    if (!userId) {
-      setError(t('pinNoSession'));
-      return;
-    }
-    setError(null);
-    setBusy(true);
-    try {
-      const written = await savePin(check.pin, idle, userId, resetAt);
-      gate.refresh();
-      // ما نقولش «اتحفظ» غير لما السجل يبقى موجود فعلًا (مراجعة 8، 2.6).
-      if (!written || !readPin()) {
-        setError(t('pinSaveFailed'));
-        return;
-      }
-      gate.markUnlocked();
-      setPin('');
-      setConfirm('');
-      setNotice(t('pinSaved'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function removePin() {
-    clearPin();
-    gate.refresh();
-    if (readPin()) {
-      setError(t('pinSaveFailed'));
-      return;
-    }
-    setPin('');
-    setConfirm('');
-    setError(null);
-    setNotice(t('pinRemoved'));
-  }
+  const role = owner ? 'owner' : 'cashier';
+  const allowed = visibleSettingsSections(roleKnown ? role : null);
+  const sections = SETTINGS_SECTIONS.filter((section) => allowed.includes(section.id));
+  const active: SettingsSection = allowed.includes(tab) ? tab : 'normal';
 
   return (
-    <div className="page">
-      <header className="page__head">
+    <div className="page settings">
+      <header className="page__head settings__head">
         <h1 className="page__title">{t('settingsTitle')}</h1>
+        <span className="settings__version numeric">
+          {t('settingsVersionChip', { version: APP_VERSION })}
+        </span>
       </header>
 
-      {/* الإعدادات بتجمع كل حاجة (قرار المستخدم، 30 ديسمبر): أقسامها هنا،
-          ومعاها إعدادات الجهاز وسجل الأخطاء وعن النسخة كمداخل. */}
-      {/* التحديث بقى صف دايم (طلب المستخدم، 1 يناير 2027): حالة + «تحديث الآن»،
-          فزر «تحديث» القديم اتشال — كان بيعمل نفس الحاجة وبقى تكرار. */}
-      <UpdateRow />
-
-      <nav className="settings__links" aria-label={t('settingsTitle')}>
-        {owner ? (
-          <Link className="settings__link" to="/client-errors">
-            {t('navClientErrors')}
-          </Link>
-        ) : null}
-        {owner ? (
-          <Link className="settings__link" to="/permissions">
-            {t('settingsPermissions')}
-          </Link>
-        ) : null}
-        <Link className="settings__link" to="/about">
-          {t('navAbout')}
-        </Link>
-      </nav>
-
-      {/* المظهر وحجم الخط (29 ديسمبر): اتنقلوا من الرئيسية لكارت في الإعدادات،
-          نفس التفضيل المحفوظ على الجهاز. */}
-      <AppearanceCard />
-
-      <section className="card">
-        <h2 className="card__title">{t('settingsPin')}</h2>
-        {owner ? <p className="muted">{t('pinOwnerHint')}</p> : null}
-
-        <h3 className="card__title card__title--spaced">{t('settingsIdle')}</h3>
-        <div className="row">
-          {IDLE_OPTIONS.map((option) => (
-            <Chip
-              key={option}
-              active={idle === option}
-              onClick={() => {
-                setIdle(option);
-                // المدة بتتحفظ فورًا حتى لو الـPIN موجود بالفعل.
-                writeIdleOverride(option);
-                if (gate.hasPin) gate.refresh();
-              }}
-            >
-              {t('settingsIdleOption', { minutes: option })}
-            </Chip>
-          ))}
-        </div>
-
-        <form onSubmit={(event) => void save(event)} noValidate>
-          <Field
-            label={t('pinLabel')}
-            type="password"
-            inputMode="numeric"
-            numeric
-            value={pin}
-            onChange={setPin}
-            autoComplete="off"
-          />
-          <Field
-            label={t('pinConfirm')}
-            type="password"
-            inputMode="numeric"
-            numeric
-            value={confirm}
-            onChange={setConfirm}
-            autoComplete="off"
-          />
-          {error ? (
-            <p className="tag tag--warning" role="alert">
-              {error}
-            </p>
-          ) : null}
-          {notice ? (
-            <p className="tag" role="status">
-              {notice}
-            </p>
-          ) : null}
-          <div className="row">
-            <Button type="submit" loading={busy} disabled={!roleKnown}>
-              {gate.hasPin ? t('pinChange') : t('pinCreate')}
-            </Button>
-            {gate.hasPin ? (
-              <Button variant="secondary" onClick={() => gate.lock()}>
-                {t('pinLockNow')}
-              </Button>
-            ) : null}
-            {gate.hasPin ? (
-              <Button variant="danger" onClick={removePin}>
-                {t('pinRemove')}
-              </Button>
-            ) : null}
-          </div>
-        </form>
-      </section>
-
-      {/* مهلة تراجع الكاشير (المرحلة 4، بند 4): المالك بس، والقيمة بتوصل كل
-          الأجهزة بالمزامنة لأنها حاكمة على سلوك الكاشير. */}
-      {owner ? <UndoWindowCard /> : null}
-
-      <section className="card">
-        <h2 className="card__title">{t('settingsSignOut')}</h2>
-        {signOutError ? (
-          <p className="tag tag--warning" role="alert">
-            {signOutError}
-          </p>
-        ) : null}
-        <div className="row">
-          <Button variant="secondary" loading={signOutBusy} onClick={() => void leave()}>
-            {t('settingsSignOutButton')}
-          </Button>
-        </div>
-      </section>
-
-      <section className="card">
-        <h2 className="card__title">{t('settingsOperations')}</h2>
-        <Link className="btn btn--secondary btn--md" to="/operations">
-          <span>{t('settingsOperations')}</span>
-        </Link>
-      </section>
-
-      {owner ? (
-        <section className="card">
-          <h2 className="card__title">{t('settingsPermissions')}</h2>
-          <Link className="btn btn--secondary btn--md" to="/permissions">
-            <span>{t('settingsPermissions')}</span>
-          </Link>
-        </section>
+      {/* تبويب واحد مالوش معنى: القسم بيبان لوحده من غير شريط تبويبات. */}
+      {sections.length > 1 ? (
+        <SettingsTabs sections={sections} active={active} onChange={setTab} />
       ) : null}
 
-      {/* 7ب (بند 5): آخر نسخة احتياطية — المالك بس، والقراءة بسياسة 0082. */}
-      {owner ? <LastBackupCard /> : null}
-
-      {/* بيانات الجهاز (29 ديسمبر): المسح القسري وإعادة التحميل كارت عادي للمالك
-          بعد ما اتشالت شاشة «تجربة المزامنة» من التنقل ومن الإعدادات. */}
-      {owner ? <DeviceDataCard /> : null}
-
-      {owner ? (
-        <section className="card">
-          <h2 className="card__title">{t('homeCashiers')}</h2>
-          <Link className="btn btn--secondary btn--md" to="/cashiers">
-            <span>{t('homeCashiers')}</span>
-          </Link>
-        </section>
-      ) : null}
+      {active === 'normal' ? (
+        <NormalSettings role={role} roleKnown={roleKnown} resetAt={resetAt} owner={owner} />
+      ) : (
+        <OwnerSettings />
+      )}
     </div>
   );
 }

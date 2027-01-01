@@ -114,7 +114,7 @@ describe('الشريط السفلي: أربع شاشات + «المزيد»', ()
 
 describe('المظهر وحجم الخط في الإعدادات', () => {
   it('الكارت في الإعدادات، ومش على الرئيسية', () => {
-    expect(read('src/features/settings/SettingsPage.tsx')).toMatch(/<AppearanceCard \/>/);
+    expect(read('src/features/settings/NormalSettings.tsx')).toMatch(/<AppearanceCard \/>/);
     const home = read('src/features/home/HomePage.tsx');
     expect(home).not.toMatch(/useUiPrefs/);
     expect(home).not.toMatch(/Chip/);

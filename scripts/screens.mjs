@@ -40,7 +40,11 @@ export const SCREENS = [
   { name: 'التقرير الشهري', harness: 'monthly' },
   { name: 'المراجعة', harness: 'review' },
   { name: 'سجل الأخطاء', harness: 'client-errors' },
-  { name: 'الإعدادات', harness: 'backup-card' },
+  // سجل الجهاز المحلي: صفوفه فيها التاريخ والإصدار (1 يناير 2027).
+  { name: 'سجل الأخطاء المحلي', harness: 'logs' },
+  // الإعدادات قسمين: العادي لكل من دخل، والمالك للمالك فقط (1 يناير 2027).
+  { name: 'الإعدادات — عادي', harness: 'settings', query: 'as=cashier' },
+  { name: 'الإعدادات — المالك', harness: 'settings', query: 'as=owner' },
   { name: 'المظهر وحجم الخط', harness: 'appearance' },
   { name: 'المستخدمين والصلاحيات', harness: 'permissions' },
   { name: 'الأجهزة', harness: 'devices' },

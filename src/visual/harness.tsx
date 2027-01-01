@@ -42,6 +42,7 @@ import { AboutBuildPage } from '../features/home/AboutBuildPage';
 import { demoHomeCashierStats, demoHomeOwnerStats } from './harness-home';
 import { AppearanceCard } from '../features/settings/AppearanceCard';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { LogsPage } from '../features/logs/LogsPage';
 import { MorePage } from '../features/more/MorePage';
 import { WasteDemo } from './harness-waste';
 import { PermissionsDemo } from './harness-permissions';
@@ -80,6 +81,7 @@ type Screen =
   | 'permissions'
   | 'devices'
   | 'settings'
+  | 'logs'
   | 'more';
 
 function useOnline(): boolean {
@@ -130,12 +132,17 @@ export function Harness() {
     requested === 'permissions' ||
     requested === 'devices' ||
     requested === 'settings' ||
+    requested === 'logs' ||
     requested === 'more'
       ? (requested as Screen)
       : 'products';
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
   const authScreen = screen === 'login';
   const fail = params.get('fail') === '1';
+  // `as=owner|cashier`: قسمَا الإعدادات بيتصوروا من غير جلب عضوية (1 يناير 2027).
+  const as = params.get('as');
+  const viewAs = as === 'owner' ? 'owner' : as === 'cashier' ? 'cashier' : undefined;
+  const tab = params.get('tab') === 'owner' ? 'owner' : undefined;
   const review = params.get('review') === '1';
   // `sheet=void` بيفتح ورقة سبب الإلغاء عشان فحص الوصول يشمل الحوارات كمان،
   // مش الشاشات الساكنة بس (الحوارات هي مكان أغلب مشاكل التركيز و aria).
@@ -266,7 +273,10 @@ export function Harness() {
             <HomePage loadStats={demoHomeCashierStats} role="cashier" />
           ) : null}
           {screen === 'about' ? <AboutBuildPage /> : null}
-          {screen === 'settings' ? <SettingsPage /> : null}
+          {screen === 'settings' ? (
+            <SettingsPage {...(viewAs ? { viewAs } : {})} {...(tab ? { initialTab: tab } : {})} />
+          ) : null}
+          {screen === 'logs' ? <LogsPage /> : null}
           {screen === 'more' ? (
             <MorePage
               groupsOverride={groups}
