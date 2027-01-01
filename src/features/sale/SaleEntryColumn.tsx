@@ -1,10 +1,10 @@
 /**
- * عمود الإدخال في شاشة البيع — الاتجاه 1 (1 يناير 2027): سطر واحد.
+ * عمود الإدخال في شاشة البيع: صنف بقايمة منسدلة، كمية بـ−/+، سعر والوحدة
+ * جوّاه، وزر «إضافة للفاتورة» جوه نفس مربع الحقول.
  *
- * حقل الصنف بقايمة منسدلة، والكمية بـ−/+ بأرقام كبيرة، والسعر في خانة والوحدة
- * كلمة صغيرة جوّاها، وزر «إضافة للفاتورة» جوه نفس الكارت. لوحة الأرقام وشريط
- * الشرائح اتشالوا من الشاشة (الكتابة من كيبورد الجهاز)، والعمليات نفسها ما
- * اتغيرتش: نفس `qtyForAdd` ونفس `addLine`.
+ * مفيش مبدّل «بالوزن/بالمبلغ» (قرار المستخدم، 1 يناير 2027): الوحدة بتيجي من
+ * الصنف نفسه (كجم/عدد/رأس)، والكمية هي اللي بتتكتب. مكان المبدّل بقى مؤشر
+ * الفاتورة الحالية («فاتورة 1»).
  *
  * عرض بس — الحالة والكتابة في `SaleScreen`.
  */
@@ -16,14 +16,10 @@ import type { ProductRow } from '../../data/repos/products';
 import { ProductPicker } from './ProductPicker';
 import { unitLabel } from './unit-label';
 
-export type SaleMode = 'weight' | 'amount';
-
 export interface SaleEntryColumnProps {
   products: ProductRow[];
   selected: ProductRow | null;
   onSelect: (product: ProductRow) => void;
-  mode: SaleMode;
-  onMode: (mode: SaleMode) => void;
   qtyText: string;
   onQtyText: (text: string) => void;
   onStep: (delta: number) => void;
@@ -33,14 +29,18 @@ export interface SaleEntryColumnProps {
   busy: boolean;
   locked: boolean;
   headProduct: ProductRow | null;
+  /** رقم الفاتورة المعروضة في اليوم — «فاتورة 1» مكان مبدّل الوزن/المبلغ. */
+  invoiceNo: string | null;
+  /** سبب منع الإضافة (سعر صفر أو رفض من السيرفر) — بيتعرض أحمر تحت الزرار. */
+  rejectText: string | null;
+  /** لما السبب يكون سعر ناقص: فتح شاشة الأسعار. */
+  onOpenPrices: (() => void) | null;
 }
 
 export function SaleEntryColumn({
   products,
   selected,
   onSelect,
-  mode,
-  onMode,
   qtyText,
   onQtyText,
   onStep,
@@ -49,33 +49,20 @@ export function SaleEntryColumn({
   busy,
   locked,
   headProduct,
+  invoiceNo,
+  rejectText,
+  onOpenPrices,
 }: SaleEntryColumnProps) {
   const disabled = busy || locked;
   const labelId = useId();
   const qtyLabelId = useId();
   const saleProducts = products.filter((product) => product.unit !== 'head');
-  const qtyLabel = mode === 'weight' ? t('saleLineQty') : t('saleAmountLabel');
 
   return (
     <section className="sale__entry" aria-label={t('saleProduct')}>
-      <div className="sale__mode" role="group" aria-label={t('saleEntryMode')}>
-        <button
-          type="button"
-          className={mode === 'weight' ? 'is-active' : ''}
-          aria-pressed={mode === 'weight'}
-          onClick={() => onMode('weight')}
-        >
-          {t('saleByWeight')}
-        </button>
-        <button
-          type="button"
-          className={mode === 'amount' ? 'is-active' : ''}
-          aria-pressed={mode === 'amount'}
-          onClick={() => onMode('amount')}
-        >
-          {t('saleByAmount')}
-        </button>
-      </div>
+      {invoiceNo ? (
+        <p className="sale__invoice-chip">{t('saleInvoiceNo', { no: invoiceNo })}</p>
+      ) : null}
 
       <div className="sale__field">
         <span className="sale__label" id={labelId}>
@@ -93,7 +80,6 @@ export function SaleEntryColumn({
               disabled={disabled}
             />
           )}
-          {/* مكان زر «صنف حرّ» (شغل تاني على نفس الشاشة): بيضاف هنا جانب الحقل. */}
           <div className="sale__product-actions">
             {headProduct ? (
               <button
@@ -110,61 +96,74 @@ export function SaleEntryColumn({
         </div>
       </div>
 
-      <div className="sale__fields">
-        <div className="sale__field">
-          <span className="sale__label" id={qtyLabelId}>
-            {qtyLabel}
-          </span>
-          <div className="sale__stepper">
-            <button
-              type="button"
-              className="sale__step"
-              onClick={() => onStep(-1)}
-              disabled={disabled}
-              aria-label={t('saleQtyLess')}
-            >
-              −
-            </button>
-            <input
-              className="sale__qty"
-              value={qtyText}
-              onChange={(event) => onQtyText(event.target.value)}
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0"
-              aria-labelledby={qtyLabelId}
-              disabled={disabled}
-            />
-            <button
-              type="button"
-              className="sale__step"
-              onClick={() => onStep(1)}
-              disabled={disabled}
-              aria-label={t('saleQtyMore')}
-            >
-              +
-            </button>
+      {/* مربع واحد: الكمية والسعر وجوّاه زر الإضافة (طلب المستخدم، 1 يناير 2027). */}
+      <div className="sale__entry-line">
+        <div className="sale__fields">
+          <div className="sale__field">
+            <span className="sale__label" id={qtyLabelId}>
+              {t('saleLineQty')}
+            </span>
+            <div className="sale__stepper">
+              <button
+                type="button"
+                className="sale__step"
+                onClick={() => onStep(-1)}
+                disabled={disabled}
+                aria-label={t('saleQtyLess')}
+              >
+                −
+              </button>
+              <input
+                className="sale__qty"
+                value={qtyText}
+                onChange={(event) => onQtyText(event.target.value)}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0"
+                aria-labelledby={qtyLabelId}
+                disabled={disabled}
+              />
+              <button
+                type="button"
+                className="sale__step"
+                onClick={() => onStep(1)}
+                disabled={disabled}
+                aria-label={t('saleQtyMore')}
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div className="sale__field">
+            <span className="sale__label">{t('saleLinePrice')}</span>
+            <div className="sale__price">
+              <MoneyText piastres={selected?.price ?? 0} />
+              <span className="sale__unit">{selected ? unitLabel(selected.unit) : ''}</span>
+            </div>
           </div>
         </div>
 
-        <div className="sale__field">
-          <span className="sale__label">{t('saleLinePrice')}</span>
-          <div className="sale__price">
-            <MoneyText piastres={selected?.price ?? 0} />
-            <span className="sale__unit">{selected ? unitLabel(selected.unit) : ''}</span>
+        <Button
+          className="sale__add"
+          onClick={onAdd}
+          disabled={disabled || !selected || rejectText !== null}
+          loading={busy}
+        >
+          {t('saleAddToInvoice')}
+        </Button>
+
+        {rejectText ? (
+          <div className="sale__reject" role="alert">
+            <span>{rejectText}</span>
+            {onOpenPrices ? (
+              <Button variant="secondary" onClick={onOpenPrices}>
+                {t('navPrices')}
+              </Button>
+            ) : null}
           </div>
-        </div>
+        ) : null}
       </div>
-
-      <Button
-        className="sale__add"
-        size="lg"
-        onClick={onAdd}
-        disabled={disabled || !selected}
-        loading={busy}
-      >
-        {t('saleAddToInvoice')}
-      </Button>
     </section>
   );
 }

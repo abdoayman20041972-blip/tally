@@ -1,0 +1,130 @@
+/* شاشة البيع — جولة المستخدم الثانية (1 يناير 2027).
+ *
+ * 1) مفيش مبدّل «بالوزن/بالمبلغ»: مكانه بقى مؤشر الفاتورة الحالية.
+ * 2) مربع واحد للكمية والسعر وزر «إضافة للفاتورة» جوّاه.
+ * 3) عنوان الفاتورة: رقم اليوم + اليوم/الشهر/السنة، والرقم المرجعي صغير تحته.
+ * 4) أحجام الأزرار: 52px للخانات و44px للشرائح — مش أقل من 44px.
+ *
+ * كل لون من tokens.css، وكل الخصائص منطقية (RTL)، والملف تحت 300 سطر.
+ */
+
+/* ---------- 1) مؤشر الفاتورة الحالية (مكان المبدّل) ---------- */
+
+.sale__invoice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-pill);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 2) مربع الحقول + زر الإضافة ---------- */
+
+.sale__entry-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-alt);
+}
+
+/* جوه المربع: خانات الحقول على سطح الكارت عشان تبان مستقلة عن المربع. */
+.sale__entry-line .sale__stepper,
+.sale__entry-line .sale__price {
+  background: var(--surface);
+}
+
+.sale__add {
+  inline-size: 100%;
+}
+
+/* ---------- 3) عنوان الفاتورة ---------- */
+
+.sale__invoice-date {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+}
+
+.sale__invoice-ref {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-wide);
+}
+
+/* ---------- 4) الأحجام ---------- */
+
+.picker__trigger,
+.sale__stepper,
+.sale__price,
+.sale__qty,
+.sale__head {
+  min-block-size: 52px;
+}
+
+.sale__stepper {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+}
+
+.sale__tab {
+  min-block-size: 44px;
+  padding-inline: var(--space-2);
+}
+
+/* الرقم المرجعي في صف الفاتورة وصفحة الإيصال (العرض المقروء فوقه). */
+.invoices__row-ref {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt__date {
+  color: var(--text);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+}
+
+.receipt__ref {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+/* رفض السيرفر بنص أحمر واضح تحت زر الإضافة — مش رسالة رمادية بتتبلع. */
+.sale__reject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+}
+
+/* الشريحة النشطة بقت هادية: التمييز الذهبي اتنقل جوه كارت الإدخال («فاتورة 1»)،
+   فالشريط فوق بيفضل للتنقّل بين الفاتورة الحالية واللي قبلها بس. */
+.sale__tab--active {
+  border-color: var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-weight: var(--weight-bold);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}

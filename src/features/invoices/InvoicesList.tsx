@@ -7,6 +7,7 @@
 import { EmptyState } from '../../ui/EmptyState';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
+import { receiptDateLabel, receiptDayNumber } from '../../domain/receipt-display';
 import type { SaleRow } from '../../data/repos/sales';
 import { INVOICE_FILTERS, type InvoiceFilter } from './invoice-filters';
 
@@ -69,12 +70,15 @@ export function InvoicesList({
                 onClick={() => onOpen(sale)}
               >
                 <span className="invoices__row-main">
-                  <bdi className="invoices__row-number selectable" dir="ltr">
+                  <span className="invoices__row-number">
+                    {t('saleInvoiceNo', { no: receiptDayNumber(sale.day_seq, sale.receipt_no) })}
+                  </span>
+                  <span className="invoices__row-date">
+                    {receiptDateLabel(sale.business_date ?? sale.opened_date)}
+                  </span>
+                  <bdi className="invoices__row-ref selectable" dir="ltr">
                     {sale.receipt_no}
                   </bdi>
-                  <span className="invoices__row-date">
-                    <bdi dir="ltr">{sale.business_date ?? sale.opened_date ?? '—'}</bdi>
-                  </span>
                 </span>
                 <span className="invoices__row-side">
                   <MoneyText piastres={sale.total} strong />

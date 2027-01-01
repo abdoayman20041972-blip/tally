@@ -2,6 +2,8 @@
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import type { SaleRow } from '../../data/repos/sales';
+import { visibleTabs } from './visible-tabs';
+import { receiptDayNumber } from '../../domain/receipt-display';
 
 export interface SaleTabsProps {
   sales: SaleRow[];
@@ -12,7 +14,7 @@ export interface SaleTabsProps {
 export function SaleTabs({ sales, activeId, onPick }: SaleTabsProps) {
   return (
     <div className="sale__tabs" role="tablist" aria-label={t('saleTitle')}>
-      {sales.map((row) => (
+      {visibleTabs(sales, activeId).map((row) => (
         <button
           key={row.id}
           type="button"
@@ -21,7 +23,9 @@ export function SaleTabs({ sales, activeId, onPick }: SaleTabsProps) {
           className={`sale__tab ${row.id === activeId ? 'sale__tab--active' : ''}`.trim()}
           onClick={() => onPick(row.id)}
         >
-          <span className="sale__tab-seq">{row.receipt_no.split('-').slice(-1)[0]}</span>
+          <span className="sale__tab-seq">
+            {t('saleInvoiceNo', { no: receiptDayNumber(row.day_seq, row.receipt_no) })}
+          </span>
           <span className="sale__tab-device">{row.owner_device_code}</span>
           <MoneyText piastres={row.total} />
         </button>

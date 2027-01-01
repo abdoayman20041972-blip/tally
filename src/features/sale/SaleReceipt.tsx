@@ -10,6 +10,8 @@ import { Button } from '../../ui/Button';
 import { MoneyText } from '../../ui/MoneyText';
 import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
+import { parseReceiptNo } from '../../domain/receipt';
+import { receiptDateLabel, receiptDayNumber } from '../../domain/receipt-display';
 import { formatMoney } from '../../domain/money';
 import { formatQty } from '../../domain/sale';
 import type { SaleLineRow } from '../../data/repos/sales';
@@ -36,6 +38,8 @@ function clock(at: Date): string {
 }
 
 export function SaleReceipt({ receipt, onClose, onNewSale }: SaleReceiptProps) {
+  // الرقم المخزّن `P56-270101-0001` بيتفكّ لتاريخ الفتح والتسلسل — مفيش تغيير في البيانات.
+  const receiptNo = receipt ? parseReceiptNo(receipt.receiptNo) : null;
   if (!receipt) return null;
   const due = receipt.total - receipt.paid;
   return (
@@ -54,6 +58,12 @@ export function SaleReceipt({ receipt, onClose, onNewSale }: SaleReceiptProps) {
     >
       <div className="receipt__head">
         <span className="receipt__no">
+          {receiptNo
+            ? t('saleInvoiceNo', { no: receiptDayNumber(null, receipt.receiptNo) })
+            : receipt.receiptNo}
+        </span>
+        <span className="receipt__date">{receiptDateLabel(receiptNo?.openedDate ?? null)}</span>
+        <span className="receipt__ref">
           <bdi dir="ltr">{receipt.receiptNo}</bdi>
         </span>
         <span className="receipt__meta">
