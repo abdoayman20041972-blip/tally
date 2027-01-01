@@ -46,6 +46,21 @@ export function overLimit(row: CustomerRow): boolean {
 }
 
 /**
+ * وسم الصف الواحد (تبسيط 1 يناير 2027): الصف بيعرض وسم واحد بس، والأهم
+ * بيكسب بالترتيب ده: محاولة بانتظار موافقة المالك (الحقل مقفول)، فتجاوز الحد،
+ * فمتوقف، فمدين بلا حد. عميل مسدَّد أو ليه رصيد دائن بلا مشاكل = بلا وسم.
+ */
+export type CustomerTag = 'locked' | 'over' | 'stopped' | 'noLimit';
+
+export function customerTag(row: CustomerRow, locked: boolean): CustomerTag | null {
+  if (locked) return 'locked';
+  if (overLimit(row)) return 'over';
+  if (!row.active) return 'stopped';
+  if (row.creditLimit === null && row.balance > 0) return 'noLimit';
+  return null;
+}
+
+/**
  * حالة زر «إلغاء الرصيد الافتاحي» في صف العميل.
  *
  * الإلغاء مسموح للمالك طول ما القيد الافتتاحي هو القيد الوحيد في الدفتر

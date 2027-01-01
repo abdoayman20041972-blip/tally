@@ -166,7 +166,9 @@ export const arPhase4 = {
   saleHistoryRev: 'نسخة',
   saleHistoryNoAccess: 'غير مسموح بعرض تاريخ الفواتير',
   saleHistoryEmpty: 'لا توجد تعديلات على هذه الفاتورة',
-  customerHistoryTitle: 'كشف العميل',
+  // تبسيط 1 يناير 2027: الفعل الواحد اسم واحد — الزرار وعنوان الورقة والمكوّن
+  // كلهم «كشف الحساب» (كان «كشف العميل»).
+  customerHistoryTitle: 'كشف الحساب',
   customerHistoryBalance: 'الرصيد',
   customerHistoryEmpty: 'لا توجد قيود',
   customerHistoryVoid: 'إلغاء تحصيل',

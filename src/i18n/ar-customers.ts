@@ -91,6 +91,23 @@ export const arCustomers = {
   openingCancelLockedHint:
     'لا يُحذف: على العميل قيود أخرى في الدفتر. التصحيح يكون بقيود تعديل من شاشة العميل.',
 
+  // تبسيط 1 يناير 2027: عدد العملاء جنب العنوان، ووسم الصف الواحد، وورقة
+  // كل الأفعال. العربي بيفرّق في العدد، فالنص ليه أربع حالات.
+  customersCountOne: 'عميل واحد',
+  customersCountTwo: 'عميلان',
+  customersCountFew: '{count} عملاء',
+  customersCountMany: '{count} عميل',
+  customerOwedNoLimit: 'مدين غير محدد',
+  customerMoreActionsFor: 'كل أفعال {name}',
+  customerActionsStatement: 'كشف الحساب',
+  customerActionsHistory: 'الحركات والقيود',
+  customerActionsData: 'بيانات العميل',
+  customerActionsEditNameNote: 'تعديل الاسم والملاحظة',
+  customerActionsBalance: 'الرصيد',
+  customerActionsLimit: 'حدّ الدين',
+  customerActionsOpening: 'رصيد افتتاحي',
+  customerActionsDelete: 'حذف العميل',
+
   customersPreviewOwner: 'شاشة المالك',
   customersPreviewCashier: 'شاشة الكاشير',
 

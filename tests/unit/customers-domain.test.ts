@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   balanceSide,
   creditLimitState,
+  customerTag,
   filterCustomers,
   matchesQuery,
   normalizeForSearch,
@@ -88,6 +89,34 @@ describe('الترتيب', () => {
   it('البحث والترتيب مع بعض', () => {
     const found = filterCustomers(rows, 'أ');
     expect(found.map((item) => item.id)).toEqual(['b']);
+  });
+});
+
+describe('وسم الصف الواحد (تبسيط 1 يناير 2027)', () => {
+  it('عميل عادي مسدَّد أو ليه ⇒ بلا وسم', () => {
+    expect(customerTag(row({ creditLimit: 50000, balance: 0 }), false)).toBeNull();
+    expect(customerTag(row({ creditLimit: 50000, balance: -5000 }), false)).toBeNull();
+  });
+
+  it('محاولة بانتظار موافقة المالك بتغلب أي وسم تاني', () => {
+    const over = row({ creditLimit: 1000, balance: 5000, active: false });
+    expect(customerTag(over, true)).toBe('locked');
+  });
+
+  it('تجاوز الحد قبل «متوقف»', () => {
+    const both = row({ creditLimit: 1000, balance: 5000, active: false });
+    expect(customerTag(both, false)).toBe('over');
+  });
+
+  it('المتوقف وسمه «متوقف»', () => {
+    expect(customerTag(row({ creditLimit: 1000, balance: 500, active: false }), false)).toBe(
+      'stopped',
+    );
+  });
+
+  it('عليه دين بلا حد ⇒ «مدين بلا حد»، واللي ليه بلا حد ⇒ بلا وسم', () => {
+    expect(customerTag(row({ creditLimit: null, balance: 700 }), false)).toBe('noLimit');
+    expect(customerTag(row({ creditLimit: null, balance: -700 }), false)).toBeNull();
   });
 });
 

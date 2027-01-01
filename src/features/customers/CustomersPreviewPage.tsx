@@ -2,13 +2,17 @@
  * معرض شاشة العملاء (زي `/ui`): بيرسم نفس مكوّن العرض ببيانات ثابتة ومن غير
  * جلسة، عشان الإثبات البصري على 390px و1280px في الثيمين — بما فيه الفرق بين
  * شاشة المالك (بيعدّل حد الدين) وشاشة الكاشير (بيشوفه بس).
+ *
+ * تبسيط 1 يناير 2027: المعرض بيفتح ورقة كل الأفعال كمان، عشان الفرق بين
+ * المالك والكاشير يبان في الورقة اللي بقى فيها الأفعال.
  */
 import { useState } from 'react';
 import { t } from '../../i18n/ar';
 import { Chip } from '../../ui/Chip';
-import type { CustomerRow } from '../../domain/customers';
+import { openingCancelState, type CustomerRow } from '../../domain/customers';
 import type { PendingCustomer } from '../../data/repos/customers';
 import { CustomersView } from './CustomersView';
+import { CustomerActionsSheet } from './CustomerActionsSheet';
 
 const FIXTURES: CustomerRow[] = [
   {
@@ -59,8 +63,11 @@ const PENDING: PendingCustomer[] = [
   },
 ];
 
+const noop = () => undefined;
+
 export function CustomersPreviewPage() {
   const [owner, setOwner] = useState(true);
+  const [actionsRow, setActionsRow] = useState<CustomerRow | null>(FIXTURES[0] ?? null);
 
   return (
     <div className="page">
@@ -79,36 +86,50 @@ export function CustomersPreviewPage() {
         rows={FIXTURES}
         pending={PENDING}
         lockedIds={['c2']}
-        openingDoneIds={['c1', 'c3']}
-        openingPendingIds={['c2']}
-        openingCancelIds={['c3']}
-        openingCancelPendingIds={[]}
+        total={FIXTURES.length + PENDING.length}
         query=""
         sort="owed"
         status="ready"
         canAdd
-        canEdit={owner}
-        canSetLimit={owner}
-        busyId={null}
-        onQueryChange={() => undefined}
-        onSortChange={() => undefined}
-        onAdd={() => undefined}
-        onHistory={() => undefined}
-        onForgive={null}
-        canDelete={owner}
-        deletableIds={owner ? ['c2', 'c4'] : []}
-        onDelete={() => undefined}
-        onRetry={() => undefined}
-        onEdit={() => undefined}
-        onToggle={() => undefined}
-        onCreditLimit={() => undefined}
-        onOpeningBalance={() => undefined}
-        onCancelOpeningBalance={() => undefined}
         canCollect
         canVoidCollection
-        onCollect={() => undefined}
-        canAdjust
-        onAdjust={() => undefined}
+        onQueryChange={noop}
+        onSortChange={noop}
+        onAdd={noop}
+        onRetry={noop}
+        onCollect={noop}
+        onHistory={noop}
+        onMore={(row) => setActionsRow(row)}
+      />
+      <CustomerActionsSheet
+        row={actionsRow}
+        locked={actionsRow?.id === 'c2'}
+        openingDone={actionsRow?.id === 'c1'}
+        openingPending={false}
+        cancelState={
+          actionsRow?.id === 'c3'
+            ? openingCancelState({ done: true, pending: false, cancellable: true })
+            : 'none'
+        }
+        deletable={actionsRow?.id === 'c2' || actionsRow?.id === 'c4'}
+        canEdit={owner}
+        canSetLimit={owner}
+        canCollect
+        canVoidCollection
+        canAdjust={owner}
+        canDelete={owner}
+        busyId={null}
+        onClose={() => setActionsRow(null)}
+        onEdit={noop}
+        onToggle={noop}
+        onCreditLimit={noop}
+        onOpeningBalance={noop}
+        onCancelOpeningBalance={noop}
+        onCollect={noop}
+        onAdjust={noop}
+        onHistory={noop}
+        onForgive={owner ? noop : null}
+        onDelete={noop}
       />
     </div>
   );
