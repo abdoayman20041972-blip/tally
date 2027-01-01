@@ -29,13 +29,13 @@ export function UpdateRow() {
 
   return (
     <div className="settings-update">
-      <div className="settings-update__text">
-        <span className="settings-update__title">{t('settingsRefreshTitle')}</span>
+      <span className="settings-update__title">{t('settingsRefreshTitle')}</span>
+      <span className="settings-update__line">
         <span className="settings-update__meta numeric">{versionLabel()}</span>
         <span className="settings-update__state">
           {available ? t('updateStatusAvailable') : t('updateStatusCurrent')}
         </span>
-      </div>
+      </span>
       <div className="settings-update__actions">
         <Button
           variant="secondary"
