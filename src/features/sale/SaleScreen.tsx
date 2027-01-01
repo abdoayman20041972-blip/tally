@@ -23,25 +23,26 @@ import { useSaleData } from './useSaleData';
 import { SaleEntryColumn, type SaleMode } from './SaleEntryColumn';
 import { SaleInvoiceColumn } from './SaleInvoiceColumn';
 import { SaleTabs } from './SaleTabs';
+import { receiptSeq } from './receipt-label';
 import { SaleBar } from './SaleBar';
 import type { SaleSource } from './sale-source';
-import type { ProductRow } from '../../data/repos/products';
 import { qtyForAdd } from './sale-add-qty';
-import { sanitizeQtyText, stepQty } from './qty-input';
 import { useSaleRev } from './use-sale-rev';
 import { useSaleActions } from './use-sale-actions';
 import { useUndoLine } from './use-undo-line';
 import { useAddLine } from './use-add-line';
 import { useAddFreeLine } from './use-add-free-line';
+import { useSaleDraft } from './use-sale-draft';
 import { useFreeItemSheet } from './use-free-item-sheet';
 import { SaleFreeItemOverlay } from './SaleFreeItemOverlay';
-
 export interface SaleScreenProps {
   source: SaleSource;
   onFinished?: (saleId: string) => void;
+  /** تعديل سعر الصنف من الشاشة: لازم `daily_prices` (المالك دايمًا). */
+  canEditPrice?: boolean;
 }
 
-export function SaleScreen({ source, onFinished }: SaleScreenProps) {
+export function SaleScreen({ source, onFinished, canEditPrice = false }: SaleScreenProps) {
   const data = useSaleData(source);
   const {
     status,
@@ -63,8 +64,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   // حالة الشاشة المحلية: الوضع، نص الكمية، الصنف، الرسالة، الأوراق.
   const [mode, setMode] = useState<SaleMode>('weight');
-  const [qtyText, setQtyText] = useState('');
-  const [selected, setSelected] = useState<ProductRow | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
@@ -83,8 +83,13 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   // الملاحظة بتتبع الفاتورة المعروضة (تبديل تبويب أو إعادة قراءة).
   useEffect(() => setNoteDraft(sale?.note ?? ''), [sale?.id, sale?.note]);
 
+  // الصنف المختار بيتقرا من القايمة نفسها، فبعد تعديل السعر السطر الجديد بياخد السعر الجديد.
+  const selected = products.find((product) => product.id === selectedId) ?? null;
+
   // العميل المربوط بالفاتورة المفتوحة (لو فيه): عمود الفاتورة بيعرض اسمه.
   const customer = customers.find((row) => row.id === sale?.customer_id) ?? null;
+  // الفاتورة المعروضة: رقمها بيتعرض جنب الكمية جوه كارت الإدخال (بدل ذهب الشرائح).
+  const currentInvoice = sale ? { no: receiptSeq(sale.receipt_no), full: sale.receipt_no } : null;
   const { nextRev, bumpRev } = useSaleRev(sale);
 
   const addLine = useAddLine({
@@ -127,24 +132,18 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     onFinished,
   });
 
+  const draft = useSaleDraft({ selected, canEditPrice, onSavePrice: actions.savePrice });
+
   const handleAdd = useCallback(async () => {
     if (!sale || !selected) return;
-    const picked = qtyForAdd(mode, qtyText, selected.unit as Unit, selected.price);
+    const picked = qtyForAdd(mode, draft.qtyText, selected.unit as Unit, selected.price);
     if (!picked.ok) {
       setMessage(t(picked.error));
       return;
     }
     await addLine(selected, picked.qty);
-    setQtyText('');
-  }, [addLine, mode, qtyText, sale, selected, setMessage]);
-
-  // −/+ في خانة الكمية: خطوة واحدة على النص اللي الكاشير كتبه (أو لمسه).
-  const handleStep = useCallback(
-    (delta: number) => {
-      setQtyText((current) => stepQty(current, delta, selected?.unit ?? 'kg'));
-    },
-    [selected],
-  );
+    draft.clearQty();
+  }, [addLine, draft, mode, sale, selected, setMessage]);
 
   // +1 ذبح: الصنف الجاهز بيتضاف بكمية 1 على طول بدل ما يتحدد ويستنى «إضافة».
   const handleAddHead = useCallback(async () => {
@@ -190,18 +189,24 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
           <SaleEntryColumn
             products={products}
             selected={selected}
-            onSelect={setSelected}
+            onSelect={(product) => setSelectedId(product.id)}
             mode={mode}
             onMode={setMode}
-            qtyText={qtyText}
-            onQtyText={(text) => setQtyText(sanitizeQtyText(text))}
-            onStep={handleStep}
+            qtyText={draft.qtyText}
+            onQtyText={draft.setQty}
+            onStep={draft.stepQty}
             onAdd={() => void handleAdd()}
             busy={busy}
             locked={locked}
             headProduct={headProduct}
             onAddHead={() => void handleAddHead()}
             onOpenFree={() => free.setOpen(true)}
+            currentInvoice={currentInvoice}
+            canEditPrice={canEditPrice}
+            priceText={draft.priceText}
+            onPriceText={draft.setPriceText}
+            priceDirty={draft.priceDirty}
+            onSavePrice={draft.savePrice}
           />
           <SaleInvoiceColumn
             lines={liveLines}

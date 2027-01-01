@@ -35,6 +35,15 @@ export interface SaleEntryColumnProps {
   busy: boolean;
   locked: boolean;
   headProduct: ProductRow | null;
+  /** الفاتورة المعروضة دلوقتي: تسلسلها ورقمها الكامل (مؤشر جنب الكمية). */
+  currentInvoice: { no: string; full: string } | null;
+  /** تعديل السعر متاح؟ (`daily_prices`) — من غيره الخانة للعرض بس. */
+  canEditPrice: boolean;
+  /** سعر الصنف المختار كنص في الخانة، وزر «إضافة السعر» بيظهر لما يتغيّر. */
+  priceText: string;
+  onPriceText: (text: string) => void;
+  priceDirty: boolean;
+  onSavePrice: () => void;
 }
 
 export function SaleEntryColumn({
@@ -52,6 +61,12 @@ export function SaleEntryColumn({
   busy,
   locked,
   headProduct,
+  currentInvoice,
+  canEditPrice,
+  priceText,
+  onPriceText,
+  priceDirty,
+  onSavePrice,
 }: SaleEntryColumnProps) {
   const disabled = busy || locked;
   const labelId = useId();
@@ -118,9 +133,19 @@ export function SaleEntryColumn({
 
       <div className="sale__fields">
         <div className="sale__field">
-          <span className="sale__label" id={qtyLabelId}>
-            {qtyLabel}
-          </span>
+          <div className="sale__label-row">
+            <span className="sale__label" id={qtyLabelId}>
+              {qtyLabel}
+            </span>
+            {currentInvoice ? (
+              <span className="sale__current" title={currentInvoice.full}>
+                {t('saleCurrentInvoice')}
+                <span className="sale__current-no" dir="ltr">
+                  {currentInvoice.no}
+                </span>
+              </span>
+            ) : null}
+          </div>
           <div className="sale__stepper">
             <button
               type="button"
@@ -156,21 +181,41 @@ export function SaleEntryColumn({
         <div className="sale__field">
           <span className="sale__label">{t('saleLinePrice')}</span>
           <div className="sale__price">
-            <MoneyText piastres={selected?.price ?? 0} />
+            {canEditPrice ? (
+              <input
+                className="sale__price-input"
+                value={priceText}
+                onChange={(event) => onPriceText(event.target.value)}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0"
+                aria-label={t('saleLinePrice')}
+                disabled={disabled || !selected}
+              />
+            ) : (
+              <MoneyText piastres={selected?.price ?? 0} />
+            )}
             <span className="sale__unit">{selected ? unitLabel(selected.unit) : ''}</span>
           </div>
         </div>
       </div>
 
-      <Button
-        className="sale__add"
-        size="lg"
-        onClick={onAdd}
-        disabled={disabled || !selected}
-        loading={busy}
-      >
-        {t('saleAddToInvoice')}
-      </Button>
+      <div className="sale__add-row">
+        {canEditPrice && priceDirty ? (
+          <Button variant="secondary" onClick={onSavePrice} disabled={disabled}>
+            {t('saleAddPrice')}
+          </Button>
+        ) : null}
+        <Button
+          className="sale__add"
+          size="lg"
+          onClick={onAdd}
+          disabled={disabled || !selected}
+          loading={busy}
+        >
+          {t('saleAddToInvoice')}
+        </Button>
+      </div>
     </section>
   );
 }

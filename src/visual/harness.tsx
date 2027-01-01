@@ -230,7 +230,11 @@ export function Harness() {
             <PricesScreen source={demoPricesSource({ failSave: fail })} />
           ) : null}
           {screen === 'sale' ? (
-            <SaleScreen source={demoSaleSource({ underReview: review })} />
+            <SaleScreen
+              source={demoSaleSource({ underReview: review })}
+              // ?price=0 = كاشير من غير daily_prices (الخانة للعرض والزر مش موجود).
+              canEditPrice={params.get('price') !== '0'}
+            />
           ) : null}
           {screen === 'day' ? <CashierDaySummary loadData={demoDay} /> : null}
           {screen === 'suppliers' ? <SuppliersDemo openVoid={openVoid} /> : null}

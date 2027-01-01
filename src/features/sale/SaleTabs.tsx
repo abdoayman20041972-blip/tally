@@ -1,7 +1,15 @@
-/** تبويبات الفواتير المفتوحة (بند 7): رقم اليوم · الجهاز · الإجمالي. */
+/** تبويبات الفواتير المفتوحة (بند 7): رقم اليوم · الجهاز · الإجمالي.
+ *
+ * التمييز الذهبي للفاتورة الحالية اتشال من هنا (طلب المستخدم، 1 يناير 2027):
+ * الشريحة النشطة بقت هادية، والتمييز بقى مؤشر صغير جوه كارت الإدخال.
+ * والتاريخ بيظهر على الشريحة لو الفاتورة مش من النهاردة — الترقيم يومي،
+ * ففاتورتين من يومين مختلفين بياخدوا نفس التسلسل وبيبانوا نفس الرقم.
+ */
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
+import { businessDate } from '../../domain/day-report';
 import type { SaleRow } from '../../data/repos/sales';
+import { receiptDay, receiptSeq } from './receipt-label';
 
 export interface SaleTabsProps {
   sales: SaleRow[];
@@ -10,6 +18,8 @@ export interface SaleTabsProps {
 }
 
 export function SaleTabs({ sales, activeId, onPick }: SaleTabsProps) {
+  const today = businessDate(new Date());
+
   return (
     <div className="sale__tabs" role="tablist" aria-label={t('saleTitle')}>
       {sales.map((row) => (
@@ -19,10 +29,14 @@ export function SaleTabs({ sales, activeId, onPick }: SaleTabsProps) {
           role="tab"
           aria-selected={row.id === activeId}
           className={`sale__tab ${row.id === activeId ? 'sale__tab--active' : ''}`.trim()}
+          title={row.receipt_no}
           onClick={() => onPick(row.id)}
         >
-          <span className="sale__tab-seq">{row.receipt_no.split('-').slice(-1)[0]}</span>
+          <span className="sale__tab-seq">{receiptSeq(row.receipt_no)}</span>
           <span className="sale__tab-device">{row.owner_device_code}</span>
+          {row.opened_date && row.opened_date !== today ? (
+            <span className="sale__tab-date">{receiptDay(row.opened_date)}</span>
+          ) : null}
           <MoneyText piastres={row.total} />
         </button>
       ))}

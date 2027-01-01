@@ -7,7 +7,7 @@
  */
 import { currentShopId } from '../../data/repos/op-log';
 import { currentUserId } from '../../data/repos/identity';
-import { listProducts, type ProductRow } from '../../data/repos/products';
+import { listProducts, savePrices, type ProductRow } from '../../data/repos/products';
 import { balance as ledgerBalance } from '../../data/repos/customer-ledger';
 import {
   getSale,
@@ -66,6 +66,8 @@ export interface SaleSource {
   collect(input: Parameters<typeof collectDebt>[0]): Promise<void>;
   adjust(input: Parameters<typeof adjustBalance>[0]): Promise<void>;
   voidCollection(input: Parameters<typeof voidCollection>[0]): Promise<void>;
+  /** تعديل سعر الصنف في الكتالوج (عملية `set_prices` الموجودة، مش عملية جديدة). */
+  setPrice(input: { productId: string; price: number; basePrice: number }): Promise<void>;
 }
 
 export const saleSource: SaleSource = {
@@ -112,4 +114,6 @@ export const saleSource: SaleSource = {
   collect: collectDebt,
   adjust: adjustBalance,
   voidCollection,
+  setPrice: (input) =>
+    savePrices([{ product_id: input.productId, price: input.price, base_price: input.basePrice }]),
 };
