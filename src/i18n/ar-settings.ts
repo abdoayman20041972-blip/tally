@@ -3,6 +3,8 @@
  * فصحى عملية زي باقي ملفات النصوص، ومفيش عامية.
  */
 export const arSettings = {
+  settingsSignOutNew: 'تسجيل الخروج',
+  settingsSignOutConfirm: 'هل تريد تسجيل الخروج من هذا الجهاز؟',
   settingsErrorsCount: '{count} أخطاء',
   settingsMinutesValue: '{count} دقيقة',
   settingsHoursValue: '{count} ساعة',
