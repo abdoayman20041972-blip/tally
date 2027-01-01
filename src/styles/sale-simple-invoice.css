@@ -1,0 +1,219 @@
+/* شاشة البيع — الاتجاه 1: كارت الفاتورة وجدول اللابتوب.
+ * مكمّل لـ`sale-simple.css` (كارت الإدخال والقايمة)؛ نفس القواعد: توكنز بس،
+ * خصائص منطقية، وأهداف لمس >= 48px. */
+
+/* ---------- الفاتورة ---------- */
+
+.sale__invoice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sale__invoice-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-bold);
+}
+
+.sale__invoice-title::after {
+  content: '';
+  inline-size: 3px;
+  block-size: 13px;
+  border-radius: var(--radius-xs);
+  background: var(--gold);
+}
+
+.sale__invoice-count {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+/* صف العميل: هدف لمس 48px وخلفية هادية. */
+.sale__customer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: var(--tap-min);
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.sale__customer-name {
+  font-weight: var(--weight-semibold);
+}
+
+.sale__customer-hint {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.sale__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* الموبايل: سطرين — الاسم والإجمالي فوق، والكمية والوحدة والسعر تحت. */
+.sale__line {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  grid-template-areas:
+    'name name name remove'
+    'qty unit price total';
+  align-items: baseline;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border);
+}
+
+.sale__line-name {
+  grid-area: name;
+  font-weight: var(--weight-semibold);
+}
+
+.sale__line-qty,
+.sale__line-unit,
+.sale__line-price {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  font-variant-numeric: tabular-nums;
+}
+
+.sale__line-qty {
+  grid-area: qty;
+}
+
+.sale__line-unit {
+  grid-area: unit;
+}
+
+.sale__line-price {
+  grid-area: price;
+}
+
+/* علامة الضرب بين الكمية والسعر على الموبايل بس (الجدول عنده عمود لوحده). */
+.sale__line-price::before {
+  content: '×';
+  margin-inline-end: var(--space-1);
+}
+
+.sale__line-total {
+  grid-area: total;
+  justify-self: end;
+  font-weight: var(--weight-bold);
+}
+
+.sale__line-remove {
+  grid-area: remove;
+  justify-self: end;
+  min-inline-size: var(--tap-min);
+  min-block-size: var(--tap-min);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--danger);
+  font-size: var(--text-card-title);
+  cursor: pointer;
+}
+
+.sale__line-remove:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+
+.sale__lines-head {
+  display: none;
+}
+
+.sale__note-input {
+  inline-size: 100%;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-helper);
+}
+
+.sale__invoice-foot {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* إلغاء الفاتورة فعل خطر: نص أحمر هادي، بعيد عن زر الإتمام. */
+.sale__invoice-foot .btn {
+  color: var(--danger);
+  font-size: var(--text-helper);
+}
+
+/* ---------- اللابتوب: جدول بخمسة أعمدة زي الموك-أب ---------- */
+
+@media (min-width: 1024px) {
+  .sale__body {
+    grid-template-columns: 35fr 65fr;
+    align-items: start;
+  }
+
+  .sale {
+    padding-block-end: 88px;
+  }
+
+  .sale__lines-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px 56px 96px 112px var(--tap-min);
+    gap: var(--space-2);
+    padding-block-end: var(--space-1);
+    border-block-end: 1px solid var(--gold);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-wide);
+  }
+
+  .sale__line {
+    grid-template-columns: minmax(0, 1fr) 72px 56px 96px 112px var(--tap-min);
+    grid-template-areas: none;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .sale__line-name,
+  .sale__line-qty,
+  .sale__line-unit,
+  .sale__line-price {
+    grid-area: auto;
+    font-size: var(--text-body);
+  }
+
+  .sale__line-name {
+    font-weight: var(--weight-medium);
+  }
+
+  .sale__line-price::before {
+    content: none;
+  }
+
+  .sale__line-total {
+    grid-area: auto;
+    justify-self: start;
+    font-size: var(--text-card-title);
+  }
+
+  .sale__line-remove {
+    grid-area: auto;
+  }
+}

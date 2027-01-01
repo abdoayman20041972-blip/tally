@@ -1,98 +1,49 @@
-/* المرحلة 3: بطاقة الإدخال ولوحة الأرقام وقايمة الأسطر. */
+/* المرحلة 3: بطاقة الإدخال وبطاقة الفاتورة والشريط السفلي.
+   من جولة «الاتجاه 1» (1 يناير 2027): شرائح الأصناف ولوحة الأرقام وبطاقة
+   الإدخال القديمة اتشالوا من الشاشة، والتفاصيل الجديدة في `sale-simple.css`.
+   مفاتيح لوحة الأرقام باقية هنا لأن `ui/Numpad.tsx` لسه في المكتبة. */
+
 .sale__entry,
 .sale__invoice {
   /* الأعمدة في شبكة، والعنصر بلا min-width:0 بياخد عرض المحتوى الأدنى
-     (لوحة الأرقام) فيمدد الشاشة 11px على 390. */
+     فيمدد الشاشة على 390. */
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border);
   /* «دفتر الذهب»: قاعدة ذهبية أعلى الكارت. */
   border-block-start-color: var(--gold);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
-  gap: var(--space-3);
 }
 
-.sale__strip {
-  display: flex;
-  gap: var(--space-1);
-  overflow-x: auto;
-  min-height: 48px;
-  align-items: center;
-}
-
-.sale__chip {
-  min-height: var(--tap-min);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-  transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    border-color var(--motion-fast) var(--ease-standard);
-}
-
-/* «دفتر الذهب»: الشريحة المختارة ذهبية + ✓، مش لون بس. */
-.sale__chip--active {
-  border-color: var(--gold-border);
-  background: var(--gold-soft);
-  color: var(--gold-text);
-  font-weight: var(--weight-semibold);
-  box-shadow: inset 0 0 0 1px var(--gold-border);
-}
-
-.sale__chip--active::before {
-  content: '✓';
-  font-weight: var(--weight-extrabold);
-}
-
-.sale__chip--head {
-  border-style: dashed;
-}
-
-.sale__strip-empty {
+.sale__strip-empty,
+.sale__lines-empty,
+.sale__locked,
+.sale__message {
+  margin: 0;
   color: var(--text-muted);
-  font-size: var(--text-body);
 }
 
-.sale__entry-card {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+.sale__locked {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--text);
+}
+
+.sale__undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
   background: var(--surface-alt);
 }
 
-.sale__entry-name {
-  font-weight: 700;
-}
-
-.sale__entry-label {
-  font-size: var(--text-helper);
-  color: var(--text-muted);
-}
-
-.sale__entry-value {
-  grid-column: 1 / -1;
-  font-size: var(--text-sale-input);
-  line-height: var(--leading-tight);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: var(--tracking-tight);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  /* «دفتر الذهب»: قيمة الإدخال صنوبرية مع خط ذهبي تحتها. */
-  color: var(--primary);
-  border-block-end: 1px solid var(--gold);
-  padding-block-end: var(--space-1);
-}
+/* ---------- لوحة الأرقام (مكتبة `ui/Numpad`) ---------- */
 
 .numpad {
   display: flex;
@@ -104,8 +55,7 @@
   display: none;
 }
 
-/* مفاتيح لوحة الأرقام أزرار حقيقية: سطح، حافة، وظل خفيف — قبل كده كانت
-   أرقام عايمة على نفس خلفية الكارت، فالكاشير ما كانش شايف فين يضغط. */
+/* مفاتيح لوحة الأرقام أزرار حقيقية: سطح، حافة، وظل خفيف. */
 .numpad__grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -152,132 +102,64 @@
   box-shadow: none;
 }
 
-.sale__lines {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.sale__line {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--tap-min);
-  padding-block: var(--space-2);
-  border-bottom: 1px solid var(--border);
-}
-
-.sale__line-name {
-  font-weight: 600;
-}
-
-.sale__line-qty {
-  color: var(--text-muted);
-  font-size: var(--text-body);
-}
-
-/* هدف لمس 48px (كان 36px — أصغر هدف في التطبيق، وفي أخطر شاشة). */
-.sale__line-remove {
-  min-inline-size: var(--tap-min);
-  min-block-size: var(--tap-min);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--danger);
-  font-size: var(--text-card-title);
-  cursor: pointer;
-}
-
-.sale__line-remove:hover {
-  background: var(--danger-soft);
-  border-color: var(--danger);
-}
-
-.sale__lines-empty,
-.sale__locked,
-.sale__message {
-  margin: 0;
-  color: var(--text-muted);
-}
-
-.sale__locked {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--warning-soft);
-  color: var(--text);
-}
-
-.sale__undo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--surface-alt);
-}
-
-.sale__note {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.sale__note textarea {
-  min-height: 64px;
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-
-.sale__total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-height: var(--tap-min);
-  /* «دفتر الذهب»: الإجمالي صنوبري مع قاعدة ذهبية فوقه. */
-  border-top: 1px solid var(--gold);
-  color: var(--primary);
-  padding-block-start: var(--space-3);
-  font-size: var(--text-card-title);
-  font-weight: var(--weight-bold);
-}
-
-.sale__actions {
-  display: flex;
-  gap: var(--space-2);
-  justify-content: space-between;
-}
+/* ---------- الشريط السفلي الثابت ---------- */
 
 .sale__bar {
   position: fixed;
   inset-inline: 0;
   /* فوق شريط التنقّل (z-index 30) ومرفوع بقده: الشريط ده هو مدخل إتمام البيع
      على الموبايل، وكان مدفون تحته (مراجعة جيمناي هليوم، حرج-4). */
-  bottom: calc(64px + env(safe-area-inset-bottom));
+  inset-block-end: calc(64px + env(safe-area-inset-bottom));
   padding: var(--space-2) var(--space-3);
   background: var(--surface);
   /* «دفتر الذهب»: قاعدة ذهبية فوق شريط إتمام البيع الثابت. */
-  border-top: 1px solid var(--gold);
+  border-block-start: 1px solid var(--gold);
   box-shadow: var(--shadow-2);
   z-index: 40;
 }
 
+.sale__bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-inline-size: 1120px;
+  margin-inline: auto;
+}
+
+.sale__bar-total {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.sale__bar-label {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+}
+
+/* الإجمالي صنوبري بخط ذهبي تحته — نفس قاعدة «الرقم الأول في الشاشة». */
+.sale__bar-value .money {
+  font-size: var(--text-invoice-total);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-tight);
+  color: var(--primary);
+  border-block-end: 1px solid var(--gold);
+  padding-block-end: 2px;
+}
+
 .sale__bar-button {
-  width: 100%;
-  min-height: var(--tap-sale);
-  border-radius: var(--radius-md);
-  border: 0;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: var(--text-card-title);
-  font-weight: var(--weight-bold);
-  cursor: pointer;
+  min-inline-size: 140px;
+}
+
+/* على اللابتوب شريط التنقّل بقى سايدبار 240px على اليمين، فالشريط بيقف على
+   أرض الشاشة جوّه عمود المحتوى بدل ما يغطي السايدبار. */
+@media (min-width: 1280px) {
+  .sale__bar {
+    inset-block-end: 0;
+    inset-inline-start: 240px;
+  }
 }
