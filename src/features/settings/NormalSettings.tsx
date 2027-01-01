@@ -1,14 +1,16 @@
 /**
- * «الإعدادات العادية» (طلب المستخدم، 1 يناير 2027): كل ما يخص التشغيل على
- * هذا الجهاز — المظهر، القفل، التحديث، سجل العمليات، والخروج من الحساب.
- * مفيهاش أي إدارة للمحل ولا للحسابات، فبتظهر لكل من دخل.
+ * «الإعدادات العادية» (طلب المستخدم، 1 يناير 2027): صفوف مضغوطة — عنوان وقيمة
+ * وسهم. أي إعداد محتاج إدخال بيفتح ورقة، والأفعال الخطيرة آخر القسم مفصولة.
  */
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
 import type { PinRole } from '../../domain/pin';
+import { useUiPrefs } from '../../app/ui-prefs';
 import { AppearanceCard } from './AppearanceCard';
 import { PinCard } from './PinCard';
 import { SignOutCard } from './SignOutCard';
+import { SettingsGroup, SettingsRow } from './SettingsRow';
 import { UpdateRow } from './UpdateRow';
 
 export interface NormalSettingsProps {
@@ -19,6 +21,13 @@ export interface NormalSettingsProps {
 }
 
 export function NormalSettings({ role, roleKnown, resetAt, owner }: NormalSettingsProps) {
+  const theme = useUiPrefs((state) => state.theme);
+  const fontSize = useUiPrefs((state) => state.fontSize);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
+
+  const appearance = `${t(theme === 'light' ? 'themeLight' : theme === 'dark' ? 'themeDark' : 'themeSystem')} · ${t(fontSize === 'small' ? 'fontSmall' : fontSize === 'large' ? 'fontLarge' : 'fontMedium')}`;
+
   return (
     <section
       className="settings__panel"
@@ -26,28 +35,36 @@ export function NormalSettings({ role, roleKnown, resetAt, owner }: NormalSettin
       role="tabpanel"
       aria-labelledby="settings-tab-normal"
     >
-      <p className="settings__intro">{t('settingsNormalIntro')}</p>
+      <SettingsGroup>
+        <SettingsRow
+          title={t('settingsAppearance')}
+          value={appearance}
+          onClick={() => setAppearanceOpen(true)}
+        />
+        <SettingsRow title={t('settingsPin')} onClick={() => setPinOpen(true)} />
+        <SettingsRow title={t('settingsOperations')} to="/operations" />
+      </SettingsGroup>
 
-      <AppearanceCard />
+      <SettingsGroup label={t('settingsRefreshTitle')}>
+        <div className="settings-row settings-row--static settings-row--stack">
+          <UpdateRow />
+        </div>
+      </SettingsGroup>
 
-      <PinCard role={role} roleKnown={roleKnown} resetAt={resetAt} owner={owner} />
+      <SettingsGroup label={t('settingsDangerZone')}>
+        <SignOutCard />
+      </SettingsGroup>
 
-      <section className="card settings__card">
-        <h2 className="card__title">{t('settingsRefreshTitle')}</h2>
-        {/* صف التحديث الدايم (طلب المستخدم، 1 يناير 2027): الحالة و«تحديث الآن»
-            جنب بعض — بدل زر «تحديث» اللي كان بيعمل نفس الحاجة. */}
-        <UpdateRow />
-      </section>
-
-      <section className="card settings__card">
-        <h2 className="card__title">{t('settingsOperations')}</h2>
-        <p className="muted">{t('settingsOperationsHint')}</p>
-        <Link className="btn btn--secondary btn--md" to="/operations">
-          <span>{t('settingsOperations')}</span>
-        </Link>
-      </section>
-
-      <SignOutCard />
+      <Sheet
+        open={appearanceOpen}
+        title={t('settingsAppearance')}
+        onClose={() => setAppearanceOpen(false)}
+      >
+        <AppearanceCard />
+      </Sheet>
+      <Sheet open={pinOpen} title={t('settingsPin')} onClose={() => setPinOpen(false)}>
+        <PinCard role={role} roleKnown={roleKnown} resetAt={resetAt} owner={owner} />
+      </Sheet>
     </section>
   );
 }

@@ -1,28 +1,31 @@
 /**
- * «إعدادات المالك» (طلب المستخدم، 1 يناير 2027): الصلاحيات، الحسابات، وأي
- * إضافة أو إدارة للمحل، وسجل الأخطاء، والنسخ الاحتياطي وبيانات الجهاز.
- * الشاشة ما بترسمش القسم ده أصلًا لغير المالك.
+ * «إعدادات المالك» (طلب المستخدم، 1 يناير 2027): صفوف مضغوطة زي إعدادات
+ * النظام — عنوان وقيمة وسهم، والأفعال الخطيرة آخر القسم مفصولة.
  */
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
+import { readLog } from '../../infra/logger';
+import { readUndoMinutes } from '../../data/repos/undo-window';
 import { DeviceDataCard } from './DeviceDataCard';
 import { ErrorLogCard } from './ErrorLogCard';
 import { LastBackupCard } from './LastBackupCard';
 import { UndoWindowCard } from './UndoWindowCard';
-
-interface LinkCard {
-  to: string;
-  titleKey: 'settingsPermissions' | 'settingsAccounts' | 'navAbout';
-  hintKey: 'settingsPermissionsHint' | 'settingsAccountsHint' | 'aboutIntro';
-}
-
-const LINKS: LinkCard[] = [
-  { to: '/permissions', titleKey: 'settingsPermissions', hintKey: 'settingsPermissionsHint' },
-  { to: '/cashiers', titleKey: 'settingsAccounts', hintKey: 'settingsAccountsHint' },
-  { to: '/about', titleKey: 'navAbout', hintKey: 'aboutIntro' },
-];
+import { SettingsGroup, SettingsRow } from './SettingsRow';
 
 export function OwnerSettings() {
+  const [errors, setErrors] = useState(0);
+  const [undo, setUndo] = useState<number | null>(null);
+  const [logsOpen, setLogsOpen] = useState(false);
+  const [undoOpen, setUndoOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [deviceOpen, setDeviceOpen] = useState(false);
+
+  useEffect(() => {
+    setErrors(readLog().length);
+    void readUndoMinutes().then(setUndo);
+  }, []);
+
   return (
     <section
       className="settings__panel"
@@ -30,28 +33,49 @@ export function OwnerSettings() {
       role="tabpanel"
       aria-labelledby="settings-tab-owner"
     >
-      <p className="settings__intro">{t('settingsOwnerIntro')}</p>
+      <SettingsGroup>
+        <SettingsRow title={t('settingsPermissions')} to="/permissions" />
+        <SettingsRow title={t('settingsAccounts')} to="/cashiers" />
+        <SettingsRow title={t('settingsOperations')} to="/operations" />
+        <SettingsRow title={t('navAbout')} to="/about" />
+      </SettingsGroup>
 
-      <div className="settings__grid">
-        {LINKS.map((link) => (
-          <Link className="card settings__link-card" key={link.to} to={link.to}>
-            <span className="settings__link-title">{t(link.titleKey)}</span>
-            <span className="settings__link-hint">{t(link.hintKey)}</span>
-          </Link>
-        ))}
-      </div>
+      <SettingsGroup>
+        <SettingsRow
+          title={t('errorLogTitle')}
+          value={t('settingsErrorsCount', { count: errors })}
+          onClick={() => setLogsOpen(true)}
+        />
+        <SettingsRow
+          title={t('undoTitle')}
+          value={
+            undo === null
+              ? ''
+              : undo % 60 === 0 && undo >= 60
+                ? t('settingsHoursValue', { count: undo / 60 })
+                : t('settingsMinutesValue', { count: undo })
+          }
+          onClick={() => setUndoOpen(true)}
+        />
+        <SettingsRow title={t('backupCardTitle')} onClick={() => setBackupOpen(true)} />
+      </SettingsGroup>
 
-      <ErrorLogCard />
+      <SettingsGroup label={t('settingsDangerZone')}>
+        <SettingsRow title={t('settingsDeviceData')} danger onClick={() => setDeviceOpen(true)} />
+      </SettingsGroup>
 
-      {/* مهلة تراجع الكاشير (المرحلة 4): حاكمة على سلوك الكاشير، فبتوصل كل
-          الأجهزة بالمزامنة. */}
-      <UndoWindowCard />
-
-      {/* 7ب (بند 5): آخر نسخة احتياطية — المالك بس، والقراءة بسياسة 0082. */}
-      <LastBackupCard />
-
-      {/* بيانات الجهاز: المسح القسري وإعادة التحميل. */}
-      <DeviceDataCard />
+      <Sheet open={logsOpen} title={t('errorLogTitle')} onClose={() => setLogsOpen(false)}>
+        <ErrorLogCard />
+      </Sheet>
+      <Sheet open={undoOpen} title={t('undoTitle')} onClose={() => setUndoOpen(false)}>
+        <UndoWindowCard />
+      </Sheet>
+      <Sheet open={backupOpen} title={t('backupCardTitle')} onClose={() => setBackupOpen(false)}>
+        <LastBackupCard />
+      </Sheet>
+      <Sheet open={deviceOpen} title={t('settingsDeviceData')} onClose={() => setDeviceOpen(false)}>
+        <DeviceDataCard />
+      </Sheet>
     </section>
   );
 }

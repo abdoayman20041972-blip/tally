@@ -30,6 +30,7 @@ import '../styles/menu.css';
 import '../styles/more.css';
 import '../styles/sync-dot.css';
 import '../styles/settings.css';
+import '../styles/settings-rows.css';
 
 // المعرض بيعرض شاشة البيع كاملة، فلازم جهاز بيع مسجّل زي التطبيق الحقيقي —
 // من غير كده شاشة البيع بترجع لكارت «إعداد الجهاز» (حارس `hasSaleDevice`).

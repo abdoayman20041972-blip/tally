@@ -104,7 +104,18 @@ export const NAV_GROUPS: NavGroupSpec[] = [
   {
     titleKey: 'navGroupAdmin',
     items: [
-      { to: '/settings', labelKey: 'settingsTitle', visibility: { kind: 'session' } },
+      // مدخلان بدل واحد (طلب المستخدم، 1 يناير 2027): العادي لكل من دخل،
+      // والملكي للمالك بس. التبويبات جوه الشاشة زي ما هي.
+      {
+        to: '/settings',
+        labelKey: 'settingsSectionNormal',
+        visibility: { kind: 'session' },
+      },
+      {
+        to: '/settings?tab=owner',
+        labelKey: 'settingsSectionOwner',
+        visibility: { kind: 'owner' },
+      },
       // إعداد الجهاز اتشال من القايمة (قرار المستخدم 30 ديسمبر 2026): الهوية
       // بالإيميل وكلمة السر، ومفيش تجهيز جهاز ولا كود بيمنع البيع.
       // «سجل الأخطاء» و«عن التطبيق» مكانهم جوه صفحة الإعدادات بس (قرار

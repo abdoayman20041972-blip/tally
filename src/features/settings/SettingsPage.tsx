@@ -6,6 +6,7 @@
  * على السيرفر زي باقي الشاشات الإدارية.
  */
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { t } from '../../i18n/ar';
 import { APP_VERSION } from '../../infra/version';
 import { PageHead } from '../../ui/PageHead';
@@ -30,7 +31,12 @@ export function SettingsPage({ viewAs, initialTab }: SettingsPageProps = {}) {
   const [owner, setOwner] = useState(viewAs === 'owner');
   const [roleKnown, setRoleKnown] = useState(Boolean(viewAs));
   const [resetAt, setResetAt] = useState<string | null>(null);
-  const [tab, setTab] = useState<SettingsSection>(initialTab ?? 'normal');
+  // مدخل «إعدادات المالك» من «المزيد» بيوصل بـ`?tab=owner` (طلب المستخدم،
+  // 1 يناير 2027) — التبويبات جوه الشاشة زي ما هي.
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<SettingsSection>(
+    initialTab ?? (params.get('tab') === 'owner' ? 'owner' : 'normal'),
+  );
 
   useEffect(() => {
     if (viewAs) return;

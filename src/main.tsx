@@ -33,6 +33,7 @@ import './styles/menu.css';
 import './styles/more.css';
 import './styles/sync-dot.css';
 import './styles/settings.css';
+import './styles/settings-rows.css';
 /* «دفتر الذهب»: طبقة التمييز الذهبي — آخر ملف عشان قواعده تكسب عند التساوي. */
 import './styles/ledger-gold.css';
 

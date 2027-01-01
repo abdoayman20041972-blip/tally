@@ -1,0 +1,86 @@
+/* صفوف الإعدادات المضغوطة (طلب المستخدم، 1 يناير 2027): صف = عنوان + قيمة +
+   سهم، مفصولة بخط شعري جوه مجموعة واحدة، والأفعال الخطيرة مجموعة لوحدها. */
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.settings-group__label {
+  margin: 0;
+  padding-inline: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.settings-group__rows {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--tap-min);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-block-end: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.settings-group__rows > .settings-row:last-child,
+.settings-group__rows > :last-child .settings-row {
+  border-block-end: 0;
+}
+
+.settings-row:hover {
+  background: var(--surface-alt);
+}
+
+.settings-row:focus-visible {
+  outline: var(--focus-width) solid var(--primary);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.settings-row__title {
+  flex: 1;
+  font-size: var(--text-body);
+}
+
+.settings-row__value {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.settings-row__chevron {
+  color: var(--text-muted);
+  font-size: var(--text-card-title);
+  line-height: 1;
+}
+
+.settings-row--danger .settings-row__title {
+  color: var(--danger);
+}
+
+.settings-row--static {
+  cursor: default;
+}
+
+/* صف التحديث: الحالة والزر جنب بعض في صف كامل العرض. */
+.settings-row--stack {
+  flex-wrap: wrap;
+}
+
+.settings__confirm-text {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-body);
+}
