@@ -187,8 +187,8 @@ body {
 }
 
 .shell__logo {
-  inline-size: 36px;
-  block-size: 36px;
+  inline-size: 28px;
+  block-size: 28px;
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-1);
 }
