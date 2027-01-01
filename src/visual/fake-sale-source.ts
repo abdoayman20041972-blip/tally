@@ -142,5 +142,6 @@ export function demoSaleSource(options: DemoSaleOptions = {}): SaleSource {
     collect: noop,
     adjust: noop,
     voidCollection: noop,
+    setPrice: noop,
   };
 }

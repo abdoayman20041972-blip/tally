@@ -1,0 +1,132 @@
+/* شاشة البيع — تعديلات ما بعد التجربة على التليفون (1 يناير 2027).
+ *
+ * 1) أزرار الشاشة أصغر بـ10% تقريبًا: ارتفاع أقل وحشوة أقل، مع مساحة لمس
+ *    مريحة (50px للأزرار الأساسية و44px للشرائح — مش أقل من 40px).
+ * 2) التمييز الذهبي للفاتورة الحالية اتشال من شريط الشرائح، وبقى مؤشر صغير
+ *    جنب حقل الكمية جوه كارت الإدخال («فاتورة 0002»).
+ *
+ * كل لون من tokens.css، وكل الخصائص منطقية (RTL)، والملف تحت 300 سطر.
+ */
+
+/* ---------- 1) أحجام أصغر ---------- */
+
+/* الأزرار الأساسية: 56 ← 50، والحشوة 24 ← 20. */
+.sale .btn--lg {
+  min-block-size: 50px;
+  padding-inline: var(--space-5);
+}
+
+/* شرائح الفواتير: 48 ← 44. */
+.sale__tab {
+  min-block-size: 44px;
+  padding-inline: var(--space-2);
+}
+
+/* مبدّل الوزن/المبلغ: 48 ← 44. */
+.sale__mode button {
+  min-block-size: 44px;
+  padding-inline: var(--space-3);
+}
+
+/* +1 ذبح جانب حقل الصنف: 56 ← 50. */
+.sale__head {
+  min-block-size: 50px;
+  padding-inline: var(--space-2);
+}
+
+/* خانة الصنف وخانة الكمية/السعر: 56 ← 50 (ماشية مع +1 ذبح في نفس الصف). */
+.picker__trigger,
+.sale__stepper,
+.sale__price,
+.sale__qty {
+  min-block-size: 50px;
+}
+
+/* مفاتيح −/+ في نفس ارتفاع الخانة، والعرض أقل شوية (48 ← 44). */
+.sale__stepper {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+}
+
+/* ---------- 2) الفاتورة الحالية ---------- */
+
+/* الشريحة النشطة بقت هادية (بدون ذهب): خلفية أفتح وحدّ أتخن ووزن خط —
+   الحالة مش لون بس، والتمييز الحقيقي بقى جوه كارت الإدخال. */
+.sale__tab--active {
+  border-color: var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-weight: var(--weight-bold);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+/* تاريخ الفتح على الشريحة اللي مش من النهاردة: فاتورتين من يومين مختلفين
+   بياخدوا نفس التسلسل (الترقيم يومي)، فكانوا بيبانوا نفس الرقم. */
+.sale__tab-date {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+/* صف ليبل الكمية + مؤشر الفاتورة الحالية. */
+.sale__label-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.sale__current {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  white-space: nowrap;
+}
+
+/* رقم الفاتورة نفسه: حبر غامق وأرقام ثابتة العرض. */
+.sale__current-no {
+  color: var(--text);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 3) سعر الصنف من شاشة البيع ---------- */
+
+/* خانة السعر بقت قابلة للكتابة: نفس حجم رقم السعر القديم، من غير حدود جوه
+   الخانة (الخانة نفسها هي الحد). */
+.sale__price-input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-money);
+  font-weight: var(--weight-extrabold);
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.sale__price-input::placeholder {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+
+/* زر «إضافة السعر» جانب «إضافة للفاتورة» — بيظهر بس لما السعر يتغيّر. */
+.sale__add-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sale__add-row .sale__add {
+  flex: 1;
+}

@@ -22,11 +22,11 @@ import { SaleReceipt, type ReceiptData } from './SaleReceipt';
 import { useSaleData } from './useSaleData';
 import { SaleEntryColumn, type SaleMode } from './SaleEntryColumn';
 import { SaleInvoiceColumn } from './SaleInvoiceColumn';
-import { SaleTabs } from './SaleTabs';
+import { SaleTabs, receiptSeq } from './SaleTabs';
 import { SaleBar } from './SaleBar';
 import type { SaleSource } from './sale-source';
-import type { ProductRow } from '../../data/repos/products';
 import { qtyForAdd } from './sale-add-qty';
+import { parseMoneyInput } from '../../domain/amount-input';
 import { sanitizeQtyText, stepQty } from './qty-input';
 import { useSaleRev } from './use-sale-rev';
 import { useSaleActions } from './use-sale-actions';
@@ -64,7 +64,8 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   // حالة الشاشة المحلية: الوضع، نص الكمية، الصنف، الرسالة، الأوراق.
   const [mode, setMode] = useState<SaleMode>('weight');
   const [qtyText, setQtyText] = useState('');
-  const [selected, setSelected] = useState<ProductRow | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [priceText, setPriceText] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
@@ -83,8 +84,23 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   // الملاحظة بتتبع الفاتورة المعروضة (تبديل تبويب أو إعادة قراءة).
   useEffect(() => setNoteDraft(sale?.note ?? ''), [sale?.id, sale?.note]);
 
+  // الصنف المختار بيتقرا من قايمة الأصناف نفسها: تعديل السعر بيعيد قراءتها،
+  // ولو مسكنا نسخة قديمة كان السطر الجديد هيتسجل بالسعر القديم.
+  const selected = products.find((product) => product.id === selectedId) ?? null;
+
+  // خانة السعر بتتبع الصنف المختار وسعره الحالي (بعد الحفظ السعر بيتحدّث).
+  useEffect(() => {
+    setPriceText(selected ? String(selected.price / 100) : '');
+  }, [selected?.id, selected?.price]);
+
+  // سعر مختلف عن سعر الكتالوج = زر «إضافة السعر» بيظهر.
+  const parsedPrice = parseMoneyInput(priceText);
+  const priceDirty = selected !== null && parsedPrice.ok && parsedPrice.piastres !== selected.price;
+
   // العميل المربوط بالفاتورة المفتوحة (لو فيه): عمود الفاتورة بيعرض اسمه.
   const customer = customers.find((row) => row.id === sale?.customer_id) ?? null;
+  // الفاتورة المعروضة: رقمها بيتعرض جنب الكمية جوه كارت الإدخال (بدل ذهب الشرائح).
+  const currentInvoice = sale ? { no: receiptSeq(sale.receipt_no), full: sale.receipt_no } : null;
   const { nextRev, bumpRev } = useSaleRev(sale);
 
   const addLine = useAddLine({
@@ -190,7 +206,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
           <SaleEntryColumn
             products={products}
             selected={selected}
-            onSelect={setSelected}
+            onSelect={(product) => setSelectedId(product.id)}
             mode={mode}
             onMode={setMode}
             qtyText={qtyText}
@@ -202,6 +218,14 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             headProduct={headProduct}
             onAddHead={() => void handleAddHead()}
             onOpenFree={() => free.setOpen(true)}
+            currentInvoice={currentInvoice}
+            priceText={priceText}
+            onPriceText={setPriceText}
+            priceDirty={priceDirty}
+            onSavePrice={() => {
+              if (!selected || !parsedPrice.ok) return;
+              void actions.savePrice(selected.id, parsedPrice.piastres, selected.price);
+            }}
           />
           <SaleInvoiceColumn
             lines={liveLines}
