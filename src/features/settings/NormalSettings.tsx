@@ -34,7 +34,6 @@ export function NormalSettings({ role, roleKnown, resetAt, owner }: NormalSettin
 
       <section className="card settings__card">
         <h2 className="card__title">{t('settingsRefreshTitle')}</h2>
-        <p className="muted">{t('settingsRefreshHint')}</p>
         {/* صف التحديث الدايم (طلب المستخدم، 1 يناير 2027): الحالة و«تحديث الآن»
             جنب بعض — بدل زر «تحديث» اللي كان بيعمل نفس الحاجة. */}
         <UpdateRow />
