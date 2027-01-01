@@ -8,6 +8,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { usePermissions } from '../permissions/usePermissions';
 import { ScreenGate } from '../permissions/ScreenGate';
 import { rejectionText } from '../../ui/rejection-text';
@@ -67,8 +68,8 @@ function SuppliersPageInner() {
 
   return (
     <div className="page">
+      <PageHead title={t('suppliersTitle')} />
       <section className="card">
-        <h1 className="card__title">{t('suppliersTitle')}</h1>
         <div className="row">
           {canManage ? (
             <Button

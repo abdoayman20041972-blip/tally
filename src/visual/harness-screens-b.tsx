@@ -9,8 +9,10 @@ import { CustomerActionsSheet } from '../features/customers/CustomerActionsSheet
 import { DeleteCustomerDialog } from '../features/customers/DeleteCustomerDialog';
 import { InvoicesList } from '../features/invoices/InvoicesList';
 import { OperationsSections } from '../features/operations/OperationsSections';
+import { PageHead } from '../ui/PageHead';
 import { t } from '../i18n/ar';
 import { ReceiptView } from '../features/invoices/ReceiptView';
+import { InvoiceDetail } from '../features/invoices/InvoiceDetail';
 import type { CustomerRow } from '../domain/customers';
 import type { SaleLineRow, SaleRow } from '../data/repos/sales';
 
@@ -161,9 +163,7 @@ const demoOperations = [
 export function OperationsDemo() {
   return (
     <div className="page">
-      <header className="page__head">
-        <h1 className="page__title">{t('operationsTitle')}</h1>
-      </header>
+      <PageHead title={t('operationsTitle')} />
       <OperationsSections sections={demoOperations} />
     </div>
   );
@@ -266,6 +266,20 @@ const demoLines: SaleLineRow[] = [
     removed_at: null,
   },
 ];
+
+/** تفاصيل الفاتورة: نفس مكوّن التطبيق، وزر الرجوع الموحّد فوقه. */
+export function InvoiceDetailDemo() {
+  return (
+    <InvoiceDetail
+      sale={demoSale}
+      lines={demoLines}
+      customerName="أحمد محمود"
+      canTakeOver
+      onBack={noop}
+      onTakeOver={noop}
+    />
+  );
+}
 
 export function ReceiptDemo() {
   return (

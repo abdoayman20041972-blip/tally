@@ -14,6 +14,7 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { Chip } from '../../ui/Chip';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { auditRows, saleIdByReceipt, type AuditRow } from '../../data/repos/sales';
 import { currentShopId } from '../../data/repos/op-log';
 import { usePermissions } from '../permissions/usePermissions';
@@ -70,8 +71,8 @@ export function AuditFlagsPage() {
 
   return (
     <div className="page">
+      <PageHead title={t('auditTitle')} />
       <section className="card">
-        <h1 className="card__title">{t('auditTitle')}</h1>
         <div className="row" role="tablist">
           {tabs.map((entry) => (
             <Chip key={entry.id} active={tab === entry.id} onClick={() => setTab(entry.id)}>

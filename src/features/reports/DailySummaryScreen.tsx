@@ -10,6 +10,7 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import type { DailySummary } from '../../domain/report';
 import { todayInCairo, type ReportsSource } from './reports-source';
 import { CompletenessBanner } from './CompletenessBanner';
@@ -44,9 +45,7 @@ export function DailySummaryScreen({ source }: { source: ReportsSource }) {
 
   return (
     <section className="page">
-      <div className="screen-head">
-        <h1 className="screen-title">{t('dailyTitle')}</h1>
-      </div>
+      <PageHead title={t('dailyTitle')} />
       <div className="card">
         <Field label={t('reportsDate')} type="date" value={date} onChange={setDate} />
       </div>

@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, MemoryRouter } from 'react-router-dom';
+import { SCREEN_PATH } from './screen-paths';
 import { NavBar } from '../ui/NavBar';
 import { SyncPill, type SyncState } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
@@ -26,6 +27,7 @@ import { demoPricesSource, demoProductsSource } from './fake-source';
 import { BackupCardDemo, ClientErrorsDemo } from './harness-phase7';
 import {
   CustomersDemo,
+  InvoiceDetailDemo,
   InvoicesDemo,
   OperationsDemo,
   ReceiptDemo,
@@ -65,6 +67,7 @@ type Screen =
   | 'stock-count'
   | 'statement'
   | 'invoices'
+  | 'invoice-detail'
   | 'operations'
   | 'collection'
   | 'adjust'
@@ -116,6 +119,7 @@ export function Harness() {
     requested === 'stock-count' ||
     requested === 'statement' ||
     requested === 'invoices' ||
+    requested === 'invoice-detail' ||
     requested === 'operations' ||
     requested === 'collection' ||
     requested === 'adjust' ||
@@ -184,23 +188,7 @@ export function Harness() {
   const groups = visibleNavGroups(NAV_GROUPS, navInput);
 
   return (
-    <MemoryRouter
-      initialEntries={[
-        screen === 'prices'
-          ? '/prices'
-          : screen === 'sale'
-            ? '/sale'
-            : screen === 'day'
-              ? '/day'
-              : screen === 'suppliers'
-                ? '/suppliers'
-                : screen === 'expenses'
-                  ? '/expenses'
-                  : screen === 'customers'
-                    ? '/customers'
-                    : '/products',
-      ]}
-    >
+    <MemoryRouter initialEntries={[SCREEN_PATH[screen] ?? '/products']}>
       <div className={`shell${authScreen ? ' shell--auth' : ''}`}>
         <header className="shell__header">
           <Link className="shell__brand" to="/">
@@ -245,6 +233,7 @@ export function Harness() {
           {screen === 'stock-count' ? <StockCountDemo /> : null}
           {screen === 'statement' ? <StatementDemo /> : null}
           {screen === 'invoices' ? <InvoicesDemo /> : null}
+          {screen === 'invoice-detail' ? <InvoiceDetailDemo /> : null}
           {screen === 'operations' ? <OperationsDemo /> : null}
           {screen === 'collection' ? <CollectDemo /> : null}
           {screen === 'adjust' ? <AdjustDemo /> : null}

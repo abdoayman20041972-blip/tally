@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { clearLog, readLog } from '../../infra/logger';
 import { formatDateTime } from '../../infra/version';
 import { downloadErrorLog } from '../../app/error-log-file';
@@ -17,10 +18,9 @@ export function LogsPage() {
 
   return (
     <div className="page">
+      <PageHead title={t('logsTitle')} />
       <section className="card">
-        <h1 className="card__title">{t('logsTitle')}</h1>
-        <p className="muted">{t('errorLogHint')}</p>
-        <div className="row settings__actions">
+        <div className="row">
           <Button
             variant="secondary"
             onClick={() =>

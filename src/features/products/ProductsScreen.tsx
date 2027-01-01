@@ -16,6 +16,7 @@ import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/toast-store';
 import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import {
   moveItem,
   nextSort,
@@ -150,10 +151,7 @@ export function ProductsScreen({ source }: { source: ProductsSource }) {
 
   return (
     <div className="page">
-      <div className="page__head">
-        <div>
-          <h1 className="page__title">{t('productsTitle')}</h1>
-        </div>
+      <PageHead title={t('productsTitle')}>
         <Button
           onClick={() => {
             setFormError(null);
@@ -163,7 +161,7 @@ export function ProductsScreen({ source }: { source: ProductsSource }) {
         >
           {t('productsAdd')}
         </Button>
-      </div>
+      </PageHead>
 
       {status === 'loading' ? <Loading rows={4} /> : null}
       {status === 'error' ? (

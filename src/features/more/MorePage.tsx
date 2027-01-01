@@ -11,6 +11,7 @@ import { NAV_GROUPS, visibleNavGroups, type NavGroupLink } from '../../app/nav-i
 import { usePermissions } from '../permissions/usePermissions';
 import { useSession } from '../auth/useSession';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 
 export interface MorePageProps {
   /** للمعرض بس: أقسام جاهزة بدل حساب الصلاحيات. */
@@ -33,9 +34,7 @@ export function MorePage({ groupsOverride, initialOpen }: MorePageProps = {}) {
 
   return (
     <div className="page">
-      <header className="page__head">
-        <h1 className="page__title">{t('navMore')}</h1>
-      </header>
+      <PageHead title={t('navMore')} />
 
       <ul className="more">
         {groups.map((group) => {

@@ -17,6 +17,7 @@ import { MoneyText } from '../../ui/MoneyText';
 import { showToast } from '../../ui/toast-store';
 import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { monthLabel } from '../../domain/report-copy';
 import {
   defaultCountMonth,
@@ -158,9 +159,7 @@ export function StockCountScreen({ source }: { source: ReportsSource }) {
 
   return (
     <section className="page">
-      <div className="screen-head">
-        <h1 className="screen-title">{t('countTitle')}</h1>
-      </div>
+      <PageHead title={t('countTitle')} />
       <div className="card">
         <Field label={t('reportsMonth')} type="month" value={month} onChange={setMonth} />
         <Field label={t('countDate')} type="date" value={countedAt} onChange={setCountedAt} />

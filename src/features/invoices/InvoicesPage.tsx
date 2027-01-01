@@ -4,14 +4,13 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loading } from '../../ui/Loading';
-import { t } from '../../i18n/ar';
 import { currentShopId } from '../../data/repos/op-log';
 import { listInvoices, listLines, type SaleLineRow, type SaleRow } from '../../data/repos/sales';
 import { listCustomers } from '../../data/repos/customers';
 import { takeOverSale } from '../../app/sale-ops';
 import { useNavigate } from 'react-router-dom';
 import { usePermissions } from '../permissions/usePermissions';
-import { ReceiptView } from './ReceiptView';
+import { InvoiceDetail } from './InvoiceDetail';
 import { InvoicesList } from './InvoicesList';
 import type { InvoiceFilter } from './invoice-filters';
 
@@ -63,27 +62,21 @@ export function InvoicesPage() {
   if (status === 'loading') return <Loading rows={4} />;
 
   if (selected) {
+    const sale = selected.sale;
     return (
-      <div className="invoices">
-        <button type="button" className="invoices__back" onClick={() => setSelected(null)}>
-          ← {t('invoicesTitle')}
-        </button>
-        <ReceiptView
-          sale={selected.sale}
-          lines={selected.lines}
-          canTakeOver={permissions.role === 'owner' && selected.sale.status === 'open'}
-          onTakeOver={async () => {
-            const sale = selected.sale;
-            await takeOverSale({ saleId: sale.id, baseRev: sale.rev });
-            setSelected(null);
-            await load();
-            navigate('/sale', { state: { takenOver: sale.receipt_no } });
-          }}
-          customerName={
-            selected.sale.customer_id ? (names.get(selected.sale.customer_id) ?? null) : null
-          }
-        />
-      </div>
+      <InvoiceDetail
+        sale={sale}
+        lines={selected.lines}
+        canTakeOver={permissions.role === 'owner' && sale.status === 'open'}
+        customerName={sale.customer_id ? (names.get(sale.customer_id) ?? null) : null}
+        onBack={() => setSelected(null)}
+        onTakeOver={async () => {
+          await takeOverSale({ saleId: sale.id, baseRev: sale.rev });
+          setSelected(null);
+          await load();
+          navigate('/sale', { state: { takenOver: sale.receipt_no } });
+        }}
+      />
     );
   }
 

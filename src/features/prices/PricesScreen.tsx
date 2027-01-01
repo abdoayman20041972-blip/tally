@@ -14,6 +14,7 @@ import { Loading } from '../../ui/Loading';
 import { showToast } from '../../ui/toast-store';
 import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { parsePrice, priceBatch, priceFieldValue, type PriceError } from '../../domain/prices';
 import type { ProductRow } from '../../data/repos/products';
 import { watchSyncChanges } from '../../data/repos/sync-watch';
@@ -158,11 +159,7 @@ export function PricesScreen({ source, highlightId = null }: PricesScreenProps) 
 
   return (
     <div className="page">
-      <div className="page__head">
-        <div>
-          <h1 className="page__title">{t('pricesTitle')}</h1>
-        </div>
-      </div>
+      <PageHead title={t('pricesTitle')} />
 
       {failure ? (
         <Banner

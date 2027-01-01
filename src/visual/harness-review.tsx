@@ -2,6 +2,7 @@
  * معرض شاشة مراجعة العمليات — نفس مكوّن الشاشة ببيانات وهمية.
  */
 import { t } from '../i18n/ar';
+import { PageHead } from '../ui/PageHead';
 import { Chip } from '../ui/Chip';
 import { ReviewList } from '../features/review/ReviewList';
 import type { ReviewItem } from '../domain/review-ops';
@@ -36,10 +37,9 @@ const demoReview: ReviewItem[] = [
 export function ReviewDemo() {
   return (
     <div className="page">
-      <header className="page__head">
-        <h1 className="page__title">{t('reviewTitle')}</h1>
+      <PageHead title={t('reviewTitle')}>
         <span className="invoices__count">{demoReview.length}</span>
-      </header>
+      </PageHead>
       <div className="invoices__filters" role="group" aria-label={t('reviewTitle')}>
         <Chip active onClick={noop}>
           {t('reviewTabsPending')}

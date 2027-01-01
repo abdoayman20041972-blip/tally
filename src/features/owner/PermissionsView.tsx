@@ -4,6 +4,7 @@
  * المكوّن ده بيرسم بس، فالمعرض البصري بيرسمه ببيانات ثابتة.
  */
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { isOwnerOnlyPermission } from '../../domain/permissions';
 import { permissionLabelKey } from './permission-text';
 import type { PermissionRow } from '../../data/repos/cashier-permissions';
@@ -28,8 +29,8 @@ export function PermissionsView({
 }: PermissionsViewProps) {
   return (
     <div className="page">
+      <PageHead title={t('permissionsTitle')} />
       <section className="card">
-        <h1 className="card__title">{t('permissionsTitle')}</h1>
         {error ? (
           <p className="tag tag--warning" role="alert">
             {error}

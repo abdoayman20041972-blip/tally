@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { currentLogViewer, listOperations } from '../../data/repos/op-log';
 import { groupOperations, type OperationSection } from '../../domain/op-log-group';
 import { OperationsSections } from './OperationsSections';
@@ -43,9 +44,7 @@ export function OperationsPage() {
 
   return (
     <div className="page">
-      <header className="page__head">
-        <h1 className="page__title">{t('operationsTitle')}</h1>
-      </header>
+      <PageHead title={t('operationsTitle')} />
       {error ? (
         <p className="tag tag--warning" role="alert">
           {error}
