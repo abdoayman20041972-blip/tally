@@ -7,21 +7,14 @@
  * الحساب في `domain/sale.ts`، والكتابة من `sale-source` (بوابة الكتابة)،
  * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn`.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
-import {
-  EMPTY_NUMPAD,
-  press,
-  reset,
-  type NumpadKey,
-  type NumpadState,
-} from '../../ui/numpad-state';
+import { EMPTY_NUMPAD, press, type NumpadKey, type NumpadState } from '../../ui/numpad-state';
 import { t } from '../../i18n/ar';
-import type { Unit } from '../../domain/sale';
 import { SalePayment } from './SalePayment';
 import { SaleCustomerPicker } from './SaleCustomerPicker';
 import { SaleReceipt, type ReceiptData } from './SaleReceipt';
@@ -32,12 +25,14 @@ import { SaleTabs } from './SaleTabs';
 import { SaleMobileBar } from './SaleMobileBar';
 import type { SaleSource } from './sale-source';
 import type { ProductRow } from '../../data/repos/products';
-import { qtyForAdd } from './sale-add-qty';
 import { useSaleRev } from './use-sale-rev';
 import { useSaleActions } from './use-sale-actions';
 import { useUndoLine } from './use-undo-line';
 import { useAddLine } from './use-add-line';
 import { useAddFreeLine } from './use-add-free-line';
+import { useFreeItemSheet } from './use-free-item-sheet';
+import { useNoteDraft, useTakenOverMessage } from './use-sale-screen-effects';
+import { useSaleAddHandlers } from './use-sale-add-handlers';
 import { SaleFreeItemSheet } from './SaleFreeItemSheet';
 
 export interface SaleScreenProps {
@@ -75,20 +70,12 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const [noteDraft, setNoteDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
-  const [freeOpen, setFreeOpen] = useState(false);
-  const [freeNames, setFreeNames] = useState<string[]>([]);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const location = useLocation();
   const { undo, show: showUndo, clear: clearUndo } = useUndoLine(saleId);
 
-  // رسالة الاستلام جاية مع التنقّل من شاشة الفواتير (مرة واحدة).
-  useEffect(() => {
-    const taken = (location.state as { takenOver?: string } | null)?.takenOver;
-    if (taken) setMessage(`${t('saleTakenOver')} ${taken}`);
-  }, [location.state]);
-
-  // الملاحظة بتتبع الفاتورة المعروضة (تبديل تبويب أو إعادة قراءة).
-  useEffect(() => setNoteDraft(sale?.note ?? ''), [sale?.id, sale?.note]);
+  useTakenOverMessage(location.state, setMessage, t('saleTakenOver'));
+  useNoteDraft(sale, setNoteDraft);
 
   // العميل المربوط بالفاتورة المفتوحة (لو فيه): عمود الفاتورة بيعرض اسمه.
   const customer = customers.find((row) => row.id === sale?.customer_id) ?? null;
@@ -115,17 +102,8 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     setMessage,
   });
 
-  // اقتراحات الورقة: آخر الأسماء الحرّة في المحل، وبتتقرا وقت الفتح بس.
-  useEffect(() => {
-    if (!freeOpen) return;
-    let live = true;
-    void source.freeItemNames().then((names) => {
-      if (live) setFreeNames(names);
-    });
-    return () => {
-      live = false;
-    };
-  }, [freeOpen, source]);
+  // ورقة «صنف حرّ» وحالتها في هوك لوحده.
+  const free = useFreeItemSheet(source);
 
   // الكتابة كلها في `useSaleActions`؛ الشاشة بتعرض وبتوصّل الأزرار بس.
   const actions = useSaleActions({
@@ -145,22 +123,20 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     onFinished,
   });
 
-  const handleAdd = useCallback(async () => {
-    if (!sale || !selected) return;
-    const picked = qtyForAdd(mode, numpad.text, selected.unit as Unit, selected.price);
-    if (!picked.ok) {
-      setMessage(t(picked.error));
-      return;
-    }
-    await addLine(selected, picked.qty);
-    setNumpad(reset());
-  }, [addLine, mode, numpad.text, sale, selected, setMessage]);
-
-  // +1 ذبح: الصنف الجاهز بيتضاف بكمية 1 على طول بدل ما يتحدد ويستنى لوحة الأرقام.
-  const handleAddHead = useCallback(async () => {
-    if (!headProduct || locked || busy) return;
-    await addLine(headProduct, 1);
-  }, [addLine, busy, headProduct, locked]);
+  // أزرار الإضافة (+1 للصنف الجاهز) في هوك لوحده.
+  const { handleAdd, handleAddHead } = useSaleAddHandlers({
+    mode,
+    numpad,
+    saleId,
+    selected,
+    headProduct,
+    locked,
+    busy,
+    addLine,
+    setMessage,
+    setNumpad,
+    text: t,
+  });
 
   if (status === 'loading') return <Loading rows={4} />;
   if (status === 'error') {
@@ -210,7 +186,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             locked={locked}
             headProduct={headProduct}
             onAddHead={() => void handleAddHead()}
-            onOpenFree={() => setFreeOpen(true)}
+            onOpenFree={() => free.setOpen(true)}
           />
           <SaleInvoiceColumn
             lines={liveLines}
@@ -279,13 +255,13 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
       ) : null}
 
       <SaleFreeItemSheet
-        open={freeOpen}
-        suggestions={freeNames}
+        open={free.open}
+        suggestions={free.names}
         busy={busy}
-        onClose={() => setFreeOpen(false)}
+        onClose={() => free.setOpen(false)}
         onAdd={async (input) => {
           const done = await addFree(input);
-          if (done) setFreeOpen(false);
+          if (done) free.setOpen(false);
           return done;
         }}
       />

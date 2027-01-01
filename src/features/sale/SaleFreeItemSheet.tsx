@@ -134,13 +134,7 @@ export function SaleFreeItemSheet({
         </div>
       </div>
       <Field label={t('saleFreeQty')} numeric value={qtyText} onChange={setQtyText} />
-      <Field
-        label={t('saleFreePrice')}
-        numeric
-        decimal
-        value={priceText}
-        onChange={setPriceText}
-      />
+      <Field label={t('saleFreePrice')} numeric decimal value={priceText} onChange={setPriceText} />
       {problem ? (
         <p className="field__error" role="alert">
           {problem}

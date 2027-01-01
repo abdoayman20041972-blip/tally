@@ -69,9 +69,7 @@ describe('سطر حرّ (0094)', () => {
   });
 
   it('السطر الحرّ مالوش سعر أصلي مختلف عن السعر', () => {
-    expect(
-      spec.payload({ ...base, free_name: 'كيس بلاستيك', original_price: 6000 }),
-    ).toBeNull();
+    expect(spec.payload({ ...base, free_name: 'كيس بلاستيك', original_price: 6000 })).toBeNull();
   });
 
   it('كمية أو سعر بره الحدود → مرفوض', () => {
