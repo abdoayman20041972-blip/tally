@@ -28,6 +28,7 @@ import { UndoWindowCard } from './UndoWindowCard';
 import { LastBackupCard } from './LastBackupCard';
 import { DeviceDataCard } from './DeviceDataCard';
 import { AppearanceCard } from './AppearanceCard';
+import { UpdateRow } from './UpdateRow';
 import { pinProblemKey } from '../pin/pin-text';
 
 export function SettingsPage() {
@@ -127,13 +128,9 @@ export function SettingsPage() {
 
       {/* الإعدادات بتجمع كل حاجة (قرار المستخدم، 30 ديسمبر): أقسامها هنا،
           ومعاها إعدادات الجهاز وسجل الأخطاء وعن النسخة كمداخل. */}
-      {/* «تحديث» (طلب المستخدم، 30 ديسمبر): نفس اللي كان السحب-للتحديث بيعمله،
-          بزرار واضح بدل إيماءة مخفية. */}
-      <div className="settings__actions">
-        <Button variant="secondary" onClick={() => window.location.reload()}>
-          {t('refreshAction')}
-        </Button>
-      </div>
+      {/* التحديث بقى صف دايم (طلب المستخدم، 1 يناير 2027): حالة + «تحديث الآن»،
+          فزر «تحديث» القديم اتشال — كان بيعمل نفس الحاجة وبقى تكرار. */}
+      <UpdateRow />
 
       <nav className="settings__links" aria-label={t('settingsTitle')}>
         {owner ? (

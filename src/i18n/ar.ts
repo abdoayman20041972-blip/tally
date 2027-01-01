@@ -17,6 +17,7 @@ import { arPhase4 } from './ar-phase4';
 import { arPhase7 } from './ar-phase7';
 import { arPolish } from './ar-polish';
 import { arSaleSimple } from './ar-sale-simple';
+import { arUpdate } from './ar-update';
 export const ar = {
   ...arPhase1,
   ...arPhase2,
@@ -30,6 +31,7 @@ export const ar = {
   ...arPhase7,
   ...arPolish,
   ...arSaleSimple,
+  ...arUpdate,
   appName: 'Tally',
   tagline: 'بيع ومخزون وديون — يعمل دون اتصال',
   navHome: 'الرئيسية',
@@ -53,10 +55,7 @@ export const ar = {
   fontMedium: 'متوسط',
   fontLarge: 'كبير',
 
-  updateReady: 'يتوفر تحديث جديد',
-  updateNow: 'حدّث الآن',
   refreshAction: 'تحديث',
-  updateLater: 'لاحقًا',
 
   syncOnline: 'متصل · متزامن',
   syncInProgress: 'جارٍ المزامنة',
