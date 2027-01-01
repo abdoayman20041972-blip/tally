@@ -128,15 +128,9 @@ export function SettingsPage() {
 
       {/* الإعدادات بتجمع كل حاجة (قرار المستخدم، 30 ديسمبر): أقسامها هنا،
           ومعاها إعدادات الجهاز وسجل الأخطاء وعن النسخة كمداخل. */}
-      {/* «تحديث» (طلب المستخدم، 30 ديسمبر): نفس اللي كان السحب-للتحديث بيعمله،
-          بزرار واضح بدل إيماءة مخفية. */}
+      {/* التحديث بقى صف دايم (طلب المستخدم، 1 يناير 2027): حالة + «تحديث الآن»،
+          فزر «تحديث» القديم اتشال — كان بيعمل نفس الحاجة وبقى تكرار. */}
       <UpdateRow />
-
-      <div className="settings__actions">
-        <Button variant="secondary" onClick={() => window.location.reload()}>
-          {t('refreshAction')}
-        </Button>
-      </div>
 
       <nav className="settings__links" aria-label={t('settingsTitle')}>
         {owner ? (
