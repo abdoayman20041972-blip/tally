@@ -37,6 +37,8 @@ import { useSaleRev } from './use-sale-rev';
 import { useSaleActions } from './use-sale-actions';
 import { useUndoLine } from './use-undo-line';
 import { useAddLine } from './use-add-line';
+import { useAddFreeLine } from './use-add-free-line';
+import { SaleFreeItemSheet } from './SaleFreeItemSheet';
 
 export interface SaleScreenProps {
   source: SaleSource;
@@ -73,6 +75,8 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const [noteDraft, setNoteDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
+  const [freeOpen, setFreeOpen] = useState(false);
+  const [freeNames, setFreeNames] = useState<string[]>([]);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const location = useLocation();
   const { undo, show: showUndo, clear: clearUndo } = useUndoLine(saleId);
@@ -99,6 +103,29 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     setBusy,
     setMessage,
   });
+
+  // الصنف الحرّ (0094): نفس مسار الإضافة، بالاسم بدل الصنف.
+  const addFree = useAddFreeLine({
+    source,
+    saleId,
+    nextRev,
+    bumpRev,
+    refreshLines,
+    setBusy,
+    setMessage,
+  });
+
+  // اقتراحات الورقة: آخر الأسماء الحرّة في المحل، وبتتقرا وقت الفتح بس.
+  useEffect(() => {
+    if (!freeOpen) return;
+    let live = true;
+    void source.freeItemNames().then((names) => {
+      if (live) setFreeNames(names);
+    });
+    return () => {
+      live = false;
+    };
+  }, [freeOpen, source]);
 
   // الكتابة كلها في `useSaleActions`؛ الشاشة بتعرض وبتوصّل الأزرار بس.
   const actions = useSaleActions({
@@ -183,6 +210,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             locked={locked}
             headProduct={headProduct}
             onAddHead={() => void handleAddHead()}
+            onOpenFree={() => setFreeOpen(true)}
           />
           <SaleInvoiceColumn
             lines={liveLines}
@@ -249,6 +277,18 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
           }}
         />
       ) : null}
+
+      <SaleFreeItemSheet
+        open={freeOpen}
+        suggestions={freeNames}
+        busy={busy}
+        onClose={() => setFreeOpen(false)}
+        onAdd={async (input) => {
+          const done = await addFree(input);
+          if (done) setFreeOpen(false);
+          return done;
+        }}
+      />
 
       <SaleCustomerPicker
         open={pickOpen}

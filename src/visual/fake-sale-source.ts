@@ -115,6 +115,10 @@ export function demoSaleSource(options: DemoSaleOptions = {}): SaleSource {
       return lines.map((line) => ({ ...line }));
     },
     addLine: noop,
+    addFreeLine: noop,
+    async freeItemNames() {
+      return ['كيس بلاستيك', 'توصيل'];
+    },
     updateLine: noop,
     setCustomer: noop,
     setNote: noop,

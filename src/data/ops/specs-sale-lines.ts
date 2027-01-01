@@ -1,7 +1,16 @@
 /** أنواع أسطر الفاتورة وفتحها وعميلها وملاحظتها والاستلام والإلغاء. */
 import type { OpSpec } from './types';
 import { num, text, updateRow } from './helpers';
-import { NOTE_MAX, piastres, PRICE_MAX, PRICE_MIN, RECEIPT_SHAPE, dateOk, unitOk } from './limits';
+import {
+  NAME_MAX,
+  NOTE_MAX,
+  piastres,
+  PRICE_MAX,
+  PRICE_MIN,
+  RECEIPT_SHAPE,
+  dateOk,
+  unitOk,
+} from './limits';
 import { lineTotal } from '../../domain/sale';
 import {
   BASE_REV_MAX,
@@ -91,29 +100,37 @@ const addSaleLine: OpSpec = {
     const lineId = text(values.line_id);
     const device = text(values.device_code);
     const productId = text(values.product_id);
+    // السطر الحرّ (0094): اسم بدل `product_id`، واحد بالظبط من الاتنين.
+    const freeName = (text(values.free_name) ?? '').trim();
     const unit = text(values.unit);
     const qty = num(values.qty);
     const price = num(values.price);
     const original = num(values.original_price);
     const baseRev = num(values.base_rev);
-    if (!saleId || !lineId || !device || !productId || !unit) return null;
+    if (!saleId || !lineId || !device || !unit) return null;
+    if (Boolean(productId) === Boolean(freeName)) return null;
+    if (freeName.length > NAME_MAX) return null;
     if (!SALE_DEVICE_SHAPE.test(device)) return null;
     if (qty === null || price === null || original === null || baseRev === null) return null;
     if (!unitOk(unit) || !qtyOkForUnit(unit, qty)) return null;
     if (!piastres(price, PRICE_MIN, PRICE_MAX)) return null;
     if (!piastres(original, PRICE_MIN, PRICE_MAX)) return null;
     if (!piastres(baseRev, 0, BASE_REV_MAX)) return null;
-    return {
+    // الحرّ مالوش سعر مرجعي على السيرفر: السعر الأصلي لازم يساوي السعر.
+    if (freeName && original !== price) return null;
+    const payload: Record<string, unknown> = {
       sale_id: saleId,
       line_id: lineId,
       device_code: device,
       base_rev: baseRev,
-      product_id: productId,
       qty,
       unit,
       price,
       original_price: original,
     };
+    if (productId) payload.product_id = productId;
+    else payload.name = freeName;
+    return payload;
   },
   targets: async (_tx, values) => [
     { table: 'sale_lines', id: text(values.line_id) ?? '' },
@@ -131,7 +148,7 @@ const addSaleLine: OpSpec = {
       id: lineId,
       shop_id: text(values.shop_id),
       sale_id: saleId,
-      product_id: text(values.product_id),
+      product_id: text(values.product_id) ?? null,
       name_snapshot: name,
       unit,
       qty,

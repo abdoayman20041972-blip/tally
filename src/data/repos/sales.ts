@@ -132,6 +132,23 @@ export async function listLines(saleId: string): Promise<SaleLineRow[]> {
   );
 }
 
+/**
+ * آخر أسماء الأسطر الحرّة في المحل (0094): اقتراحات ورقة «صنف حرّ».
+ * السطر الحرّ = `product_id` فاضي، فالاسم المخزَّن هو المفتاح.
+ */
+export async function listFreeItemNames(shopId: string, limit = 10): Promise<string[]> {
+  const rows = await getDb().getAll<{ name_snapshot: string }>(
+    `SELECT name_snapshot, MAX(created_at) AS last_at
+     FROM sale_lines
+     WHERE shop_id = ? AND product_id IS NULL
+     GROUP BY name_snapshot
+     ORDER BY last_at DESC
+     LIMIT ?`,
+    [shopId, limit],
+  );
+  return rows.map((row) => row.name_snapshot);
+}
+
 export async function listPayments(saleId: string): Promise<SalePaymentRow[]> {
   return getDb().getAll<SalePaymentRow>(
     'SELECT id, sale_id, amount, kind, business_date FROM sale_payments WHERE sale_id = ?',

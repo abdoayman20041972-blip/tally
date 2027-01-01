@@ -104,6 +104,37 @@ export async function addLine(input: {
   });
 }
 
+/**
+ * سطر حرّ (0094): حاجة مش مسجّلة في الأصناف. الاسم من الكاشير، ومفيش صنف
+ * مرجعي ولا سعر أصلي — فالسعر الأصلي = السعر، والسطر بيتخزن بـ`product_id`
+ * فاضي. الإيصال والتقارير بيقروا `name_snapshot` زي أي سطر تاني.
+ */
+export async function addFreeLine(input: {
+  saleId: string;
+  name: string;
+  unit: 'kg' | 'piece' | 'head';
+  qty: number;
+  price: number;
+  baseRev: number;
+}): Promise<void> {
+  const { shopId, userId, deviceCode } = await context();
+  const name = input.name.trim();
+  await submitOp('add_sale_line', {
+    sale_id: input.saleId,
+    line_id: crypto.randomUUID(),
+    device_code: deviceCode,
+    base_rev: input.baseRev,
+    free_name: name,
+    qty: input.qty,
+    unit: input.unit,
+    price: input.price,
+    original_price: input.price,
+    shop_id: shopId,
+    user_id: userId,
+    name_snapshot: name,
+  });
+}
+
 export async function updateLine(input: {
   saleId: string;
   lineId: string;

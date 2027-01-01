@@ -11,6 +11,7 @@ import { listProducts, type ProductRow } from '../../data/repos/products';
 import { balance as ledgerBalance } from '../../data/repos/customer-ledger';
 import {
   getSale,
+  listFreeItemNames,
   listLines,
   listOpenSales,
   listSalesUnderReview,
@@ -25,6 +26,7 @@ import {
 } from '../../data/repos/customers';
 import type { CustomerRow } from '../../domain/customers';
 import {
+  addFreeLine,
   addLine,
   finalizeSale,
   openNewSale,
@@ -35,6 +37,7 @@ import {
   voidOpenSale,
 } from '../../app/sale-ops';
 import { adjustBalance, collectDebt, voidCollection } from '../../app/collect-ops';
+import { FREE_NAME_SUGGESTIONS } from '../../domain/sale';
 
 export interface SaleSource {
   listProducts(): Promise<ProductRow[]>;
@@ -44,6 +47,10 @@ export interface SaleSource {
   get(saleId: string): Promise<SaleRow | null>;
   lines(saleId: string): Promise<SaleLineRow[]>;
   addLine(input: Parameters<typeof addLine>[0]): Promise<void>;
+  /** سطر حرّ (0094): اسم من الكاشير بدل صنف مسجّل. */
+  addFreeLine(input: Parameters<typeof addFreeLine>[0]): Promise<void>;
+  /** آخر أسماء الأسطر الحرّة في المحل (اقتراحات الورقة). */
+  freeItemNames(): Promise<string[]>;
   updateLine(input: Parameters<typeof updateLine>[0]): Promise<void>;
   setCustomer(input: Parameters<typeof setSaleCustomer>[0]): Promise<void>;
   setNote(input: Parameters<typeof setSaleNote>[0]): Promise<void>;
@@ -82,6 +89,12 @@ export const saleSource: SaleSource = {
   get: getSale,
   lines: listLines,
   addLine,
+  addFreeLine,
+  async freeItemNames() {
+    const shopId = await currentShopId();
+    if (!shopId) return [];
+    return listFreeItemNames(shopId, FREE_NAME_SUGGESTIONS);
+  },
   updateLine,
   setCustomer: setSaleCustomer,
   setNote: setSaleNote,
