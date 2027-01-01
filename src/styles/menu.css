@@ -127,3 +127,28 @@
   display: flex;
   justify-content: flex-start;
 }
+
+/* صف التحديث في الإعدادات (طلب المستخدم، 1 يناير 2027): الحالة و«تحديث الآن»
+   جنب بعض ودايمين — الحالة شكلها زرار لكن مش هدف ضغط. */
+.settings__update {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings__update-state {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.settings__update-state.is-new {
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+}

@@ -14,6 +14,7 @@ import { NavBar } from '../ui/NavBar';
 import { SyncPill, type SyncState } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
 import { Banner } from '../ui/Banner';
+import { setUpdateState } from '../features/update/update-store';
 import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { NAV_GROUPS, NAV_PRIMARY, visibleNav, visibleNavGroups } from '../app/nav-items';
@@ -145,6 +146,10 @@ export function Harness() {
   // هو حقن حالة التحديث للقطة شاشة زر «حدّث الآن».
   const updatePrompt = params.get('update') === '1';
   const [updateApplied, setUpdateApplied] = useState(false);
+  // صف التحديث في الإعدادات بيقرا نفس الحالة، فبنحقنها هنا للقطة الشاشة.
+  useEffect(() => {
+    setUpdateState({ available: updatePrompt, apply: () => setUpdateApplied(true) });
+  }, [updatePrompt]);
   const online = useOnline();
   // `sync=` بيحقن حالة نقطة المزامنة عشان تصوير الحالات التلاتة.
   const syncParam = params.get('sync') ?? '';

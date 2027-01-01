@@ -28,6 +28,7 @@ import { UndoWindowCard } from './UndoWindowCard';
 import { LastBackupCard } from './LastBackupCard';
 import { DeviceDataCard } from './DeviceDataCard';
 import { AppearanceCard } from './AppearanceCard';
+import { UpdateRow } from './UpdateRow';
 import { pinProblemKey } from '../pin/pin-text';
 
 export function SettingsPage() {
@@ -129,6 +130,8 @@ export function SettingsPage() {
           ومعاها إعدادات الجهاز وسجل الأخطاء وعن النسخة كمداخل. */}
       {/* «تحديث» (طلب المستخدم، 30 ديسمبر): نفس اللي كان السحب-للتحديث بيعمله،
           بزرار واضح بدل إيماءة مخفية. */}
+      <UpdateRow />
+
       <div className="settings__actions">
         <Button variant="secondary" onClick={() => window.location.reload()}>
           {t('refreshAction')}

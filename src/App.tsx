@@ -20,11 +20,17 @@ import { NAV_GROUPS, NAV_PRIMARY, visibleNav, visibleNavGroups } from './app/nav
 import { NavBar } from './ui/NavBar';
 
 import { ToastHost } from './ui/Toast';
+import { setUpdateState } from './features/update/update-store';
 function UpdatePrompt() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW();
+
+  // الإعدادات بتعرض الحالة دي في صف دايم، فبتتنشر هنا مرة واحدة.
+  useEffect(() => {
+    setUpdateState({ available: needRefresh, apply: () => void updateServiceWorker(true) });
+  }, [needRefresh, updateServiceWorker]);
 
   if (!needRefresh) return null;
   return (
