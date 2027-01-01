@@ -53,7 +53,9 @@ describe('سلّم الطبقات', () => {
   it('the update and schema notices occupy the content column, not the sidebar auto-placement slot', () => {
     const app = read('src/App.tsx');
     expect(app).toMatch(/<div className="shell__notices">[\s\S]*<UpdatePrompt \/>/);
-    expect(app).toMatch(/onAction=\{\(\) => void updateServiceWorker\(true\)\}/);
+    // مفيش بانر تحديث بينزل لوحده (طلب المستخدم، 1 يناير 2027): الحالة كلها في
+    // صف الإعدادات، والشل بيسجّل الـSW وينشر الحالة بس.
+    expect(app).toMatch(/setUpdateState\(\{ available: needRefresh/);
     expect(base).toMatch(/grid-template-rows:\s*auto auto minmax\(0, 1fr\)/);
     expect(base).toMatch(/\.shell__notices\s*\{[^}]*grid-column:\s*2;\s*grid-row:\s*2;/);
     expect(base).toMatch(/\.shell__main\s*\{\s*grid-column:\s*2;\s*grid-row:\s*3;/);
@@ -66,7 +68,7 @@ describe('سلّم الطبقات', () => {
     const update = read('src/visual/harness-update.tsx');
     expect(harness).toMatch(/params\.get\('update'\) === '1'/);
     expect(harness).toMatch(/<HarnessUpdate available=\{updatePrompt\} \/>/);
-    expect(update).toMatch(/onAction=\{\(\) => setApplied\(true\)\}/);
+    expect(update).toMatch(/setUpdateState\(\{ available, apply: \(\) => setApplied\(true\) \}\)/);
     expect(update).toMatch(/data-testid="update-applied"/);
     expect(harness).toMatch(/<div className="shell__notices">/);
   });

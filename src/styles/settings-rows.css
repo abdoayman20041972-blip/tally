@@ -84,3 +84,41 @@
   margin: 0 0 var(--space-4);
   font-size: var(--text-body);
 }
+
+/* صف التحديث الدايم: النسخة والحالة على اليمين، الأزرار على الشمال. */
+.settings-update {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.settings-update__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.settings-update__title {
+  font-size: var(--text-body);
+}
+
+.settings-update__meta {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  white-space: nowrap;
+}
+
+.settings-update__state {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.settings-update__actions {
+  display: flex;
+  gap: var(--space-2);
+}

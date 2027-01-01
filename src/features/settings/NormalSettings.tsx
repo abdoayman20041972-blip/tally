@@ -45,11 +45,8 @@ export function NormalSettings({ role, roleKnown, resetAt, owner }: NormalSettin
         <SettingsRow title={t('settingsOperations')} to="/operations" />
       </SettingsGroup>
 
-      <SettingsGroup label={t('settingsRefreshTitle')}>
-        <div className="settings-row settings-row--static settings-row--stack">
-          <UpdateRow />
-        </div>
-      </SettingsGroup>
+      {/* صف التحديث: كارت مستقل بعرض القسم، فيه النسخة والحالة والأزرار. */}
+      <UpdateRow />
 
       <SettingsGroup label={t('settingsDangerZone')}>
         <SignOutCard />

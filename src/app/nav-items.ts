@@ -68,11 +68,8 @@ export const NAV_GROUPS: NavGroupSpec[] = [
     titleKey: 'navGroupStock',
     items: [
       { to: '/products', labelKey: 'navProducts', visibility: { kind: 'owner' } },
-      {
-        to: '/prices',
-        labelKey: 'navPrices',
-        visibility: { kind: 'permission', permission: 'daily_prices' },
-      },
+      // «الأسعار» اتشالت من التنقل (طلب المستخدم، 1 يناير 2027): تعديل السعر
+      // هيبقى جوه الأصناف وجوه شاشة البيع، مش تبويب لوحده.
       {
         to: '/suppliers',
         labelKey: 'navSuppliers',

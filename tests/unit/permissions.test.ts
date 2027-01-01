@@ -8,11 +8,6 @@ const cashierAll = {
   role: 'cashier' as const,
   permissions: { daily_prices: true, manage_products: false },
 };
-const cashierNoPrices = {
-  signedIn: true,
-  role: 'cashier' as const,
-  permissions: { daily_prices: false },
-};
 
 describe('قرار الصلاحية', () => {
   it('المالك عنده كل حاجة من غير ما يقرا المفاتيح', () => {
@@ -46,17 +41,25 @@ describe('مداخل التنقل', () => {
     expect(products && isVisible(products, cashierAll)).toBe(false);
   });
 
-  it('«الأسعار» حسب daily_prices (بند 13 المؤجل)', () => {
-    expect(prices && isVisible(prices, owner)).toBe(true);
-    expect(prices && isVisible(prices, cashierAll)).toBe(true);
-    expect(prices && isVisible(prices, cashierNoPrices)).toBe(false);
+  it('«الأسعار» مش مدخل تنقل (طلب المستخدم، 1 يناير 2027)', () => {
+    // تعديل السعر بقى جوه الأصناف وجوه شاشة البيع، فمفيش تبويب «الأسعار».
+    expect(prices).toBeUndefined();
+    expect(NAV_MORE.map((item) => item.to)).not.toContain('/prices');
   });
 
   it('قفل الصلاحية بيشيل المدخل من الشريط كله', () => {
-    const before = visibleNav(NAV_MORE, cashierAll).map((item) => item.to);
-    const after = visibleNav(NAV_MORE, cashierNoPrices).map((item) => item.to);
-    expect(before).toContain('/prices');
-    expect(after).not.toContain('/prices');
+    // مدخل محكوم بصلاحية: بيظهر لما الصلاحية موجودة، ويختفي لما تتقفل.
+    const gated = {
+      to: '/suppliers',
+      labelKey: 'navSuppliers',
+      visibility: { kind: 'permission', permission: 'manage_suppliers_purchases' },
+    } as const;
+    const withPermission = {
+      ...cashierAll,
+      permissions: { ...cashierAll.permissions, manage_suppliers_purchases: true },
+    };
+    expect(visibleNav([gated], withPermission).map((item) => item.to)).toContain('/suppliers');
+    expect(visibleNav([gated], cashierAll).map((item) => item.to)).not.toContain('/suppliers');
   });
 
   it('من غير جلسة مفيش أي مدخل', () => {

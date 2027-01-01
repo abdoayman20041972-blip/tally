@@ -1,23 +1,64 @@
 /**
- * صف التحديث في الإعدادات (طلب المستخدم، 1 يناير 2027): الحالة ظاهرة دايمًا
- * جنب «تحديث الآن» — مش زرار بيظهر بس لما فيه تحديث. الحالة بتتقرا من
- * `update-store` اللي شريط التحديث بيغذّيه.
+ * صف التحديث في الإعدادات (طلب المستخدم، 1 يناير 2027): صف **دايم** فيه نسخة
+ * البناء والحالة وزر «ريلود»، و«تحديث الآن» بيظهر بس لما فيه نسخة جديدة فعلًا.
+ * مفيش أي بانر أو قايمة بتظهر لوحدها بره الشاشة.
  */
+import { useEffect, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
+import { versionLabel } from '../../infra/version';
+import { applyUpdate, checkForUpdate } from '../../infra/update-check';
 import { useUpdateState } from '../update/update-store';
 
 export function UpdateRow() {
-  const { available, apply } = useUpdateState();
+  const { available: workerReady, apply } = useUpdateState();
+  const [bundleReady, setBundleReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void checkForUpdate().then((result) => {
+      if (alive) setBundleReady(result.available);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const available = workerReady || bundleReady;
 
   return (
-    <div className="settings__update">
-      <span className={`settings__update-state ${available ? 'is-new' : ''}`.trim()}>
-        {available ? t('updateStatusAvailable') : t('updateStatusCurrent')}
+    <div className="settings-update">
+      <span className="settings-update__title">{t('settingsRefreshTitle')}</span>
+      <span className="settings-update__line">
+        <span className="settings-update__meta numeric">{versionLabel()}</span>
+        <span className="settings-update__state">
+          {available ? t('updateStatusAvailable') : t('updateStatusCurrent')}
+        </span>
       </span>
-      <Button variant="secondary" onClick={apply} disabled={!available}>
-        {t('updateNowAction')}
-      </Button>
+      <div className="settings-update__actions">
+        <Button
+          variant="secondary"
+          loading={busy}
+          onClick={() => {
+            setBusy(true);
+            void applyUpdate();
+          }}
+        >
+          {t('updateReload')}
+        </Button>
+        {available ? (
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (workerReady) apply();
+              else void applyUpdate();
+            }}
+          >
+            {t('updateNowAction')}
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

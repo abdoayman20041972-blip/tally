@@ -1,10 +1,8 @@
 /**
- * شريط التحديث في المعرض: نفس مكوّنات التطبيق، وبيحقن الحالة في
- * `update-store` عشان صف التحديث في الإعدادات يتلقط في الحالتين.
+ * المعرض: بيحقن حالة التحديث في `update-store` عشان صف التحديث في الإعدادات
+ * يتلقط في الحالتين. مفيش بانر — التطبيق نفسه مبقالوش بانر (1 يناير 2027).
  */
 import { useEffect, useState } from 'react';
-import { Banner } from '../ui/Banner';
-import { t } from '../i18n/ar';
 import { setUpdateState } from '../features/update/update-store';
 
 export function HarnessUpdate({ available }: { available: boolean }) {
@@ -14,19 +12,5 @@ export function HarnessUpdate({ available }: { available: boolean }) {
     setUpdateState({ available, apply: () => setApplied(true) });
   }, [available]);
 
-  return (
-    <>
-      {available ? (
-        <Banner
-          tone="info"
-          title={t('updateReady')}
-          actionLabel={t('updateNow')}
-          onAction={() => setApplied(true)}
-        >
-          {t('appName')}
-        </Banner>
-      ) : null}
-      {applied ? <p data-testid="update-applied">Update action received</p> : null}
-    </>
-  );
+  return applied ? <p data-testid="update-applied">Update action received</p> : null;
 }
