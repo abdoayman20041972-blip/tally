@@ -1,5 +1,7 @@
+import { arPhase3Review } from './ar-phase3-review';
+
 /** نصوص المرحلة 3: البيع والتحصيل (بند 6–11). */
-export const arPhase3 = {
+const arPhase3Base = {
   navSale: 'البيع',
   navInvoices: 'الفواتير',
   navDay: 'يومي',
@@ -21,6 +23,24 @@ export const arPhase3 = {
   saleEntryLabel: 'الكمية',
   saleAddLine: 'إضافة',
   saleAddHead: '+1 ذبح',
+  saleFreeItem: 'صنف حرّ',
+  saleFreeItemTitle: 'صنف حرّ',
+  saleFreeItemHint:
+    'بيع حاجة غير مسجّلة في الأصناف. الاسم هو ما يظهر في الإيصال والتقارير، ولا يُضاف صنف دائم.',
+  saleFreeName: 'الاسم',
+  saleFreeNamePlaceholder: 'مثال: كيس بلاستيك',
+  saleFreeNameRequired: 'اكتب اسم الصنف.',
+  saleFreeNameLong: 'الاسم أطول من 80 حرفًا.',
+  saleFreeSuggestions: 'آخر الأسماء المستخدمة',
+  saleFreeUnit: 'الوحدة',
+  saleFreeUnitKg: 'كجم',
+  saleFreeUnitPiece: 'قطعة',
+  saleFreeUnitHead: 'رأس',
+  saleFreeQty: 'الكمية',
+  saleFreePrice: 'السعر (ج)',
+  saleFreeQtyBad: 'كمية غير صحيحة.',
+  saleFreePriceBad: 'سعر غير صحيح.',
+  saleFreeAdd: 'أضف السطر',
   salePickHead: 'اختر صنف الذبح',
   saleNumpad: 'لوحة الأرقام',
   numpadBack: 'حذف رقم',
@@ -271,15 +291,7 @@ export const arPhase3 = {
   reviewFieldProductName: 'الصنف',
   reviewFieldDeviceCode: 'الجهاز',
   reviewFieldBusinessDate: 'تاريخ العمل',
-  reviewFieldPerformedAt: 'وقت التنفيذ',
-  reviewFieldReason: 'السبب',
-  reviewFieldCustomerName: 'العميل',
-  reviewReasonBusinessDateSkew:
-    'تاريخ العمل مختلف عن تاريخ التنفيذ بأكثر من يوم — راجع التاريخين قبل الموافقة.',
-  reviewReasonPriceDrift: 'السعر المستخدم بعيد عن سعر الخادم — راجع السعرين قبل الموافقة.',
-  reviewReasonVoidWindowExpired: 'انتهت نافذة الإلغاء (30 يومًا) — الموافقة تلغي التحصيل رغم ذلك.',
-  reviewReasonTakeOverRequest:
-    'طلب كاشير استلام فاتورة عضو آخر — الموافقة تنقل الفاتورة إلى جهازه، والرفض يتركها كما هي.',
-  reviewReasonRowChangedReviewAgain:
-    'تغيّرت الفاتورة بعد عرضها (الاستلام الذي وافقت عليه) — راجع الأرقام الجديدة ووافق مرة أخرى.',
 } as const;
+
+/** نصوص المراجعة جزء من نفس الرسائل، في ملف تاني عشان حد الـ300 سطر. */
+export const arPhase3 = { ...arPhase3Base, ...arPhase3Review } as const;

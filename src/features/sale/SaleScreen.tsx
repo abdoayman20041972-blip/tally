@@ -32,6 +32,9 @@ import { useSaleRev } from './use-sale-rev';
 import { useSaleActions } from './use-sale-actions';
 import { useUndoLine } from './use-undo-line';
 import { useAddLine } from './use-add-line';
+import { useAddFreeLine } from './use-add-free-line';
+import { useFreeItemSheet } from './use-free-item-sheet';
+import { SaleFreeItemOverlay } from './SaleFreeItemOverlay';
 
 export interface SaleScreenProps {
   source: SaleSource;
@@ -93,6 +96,18 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     setBusy,
     setMessage,
   });
+
+  // الصنف الحرّ (0094): نفس مسار الإضافة بالاسم بدل الصنف، وورقته في هوك لوحده.
+  const addFree = useAddFreeLine({
+    source,
+    saleId,
+    nextRev,
+    bumpRev,
+    refreshLines,
+    setBusy,
+    setMessage,
+  });
+  const free = useFreeItemSheet(source);
 
   // الكتابة كلها في `useSaleActions`؛ الشاشة بتعرض وبتوصّل الأزرار بس.
   const actions = useSaleActions({
@@ -186,6 +201,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             locked={locked}
             headProduct={headProduct}
             onAddHead={() => void handleAddHead()}
+            onOpenFree={() => free.setOpen(true)}
           />
           <SaleInvoiceColumn
             lines={liveLines}
@@ -243,6 +259,8 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
           }}
         />
       ) : null}
+
+      <SaleFreeItemOverlay sheet={free} busy={busy} addFree={addFree} />
 
       <SaleCustomerPicker
         open={pickOpen}

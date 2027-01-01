@@ -30,6 +30,8 @@ export interface SaleEntryColumnProps {
   onAdd: () => void;
   /** +1 ذبح: بيضيف سطر بكمية 1 للصنف الجاهز بدل ما يختاره بس. */
   onAddHead: () => void;
+  /** «صنف حرّ» (0094): بيفتح ورقة الاسم والوحدة والسعر — مش بيغيّر الشاشة. */
+  onOpenFree: () => void;
   busy: boolean;
   locked: boolean;
   headProduct: ProductRow | null;
@@ -46,6 +48,7 @@ export function SaleEntryColumn({
   onStep,
   onAdd,
   onAddHead,
+  onOpenFree,
   busy,
   locked,
   headProduct,
@@ -106,6 +109,9 @@ export function SaleEntryColumn({
                 {t('saleAddHead')}
               </button>
             ) : null}
+            <button type="button" className="sale__free" onClick={onOpenFree} disabled={disabled}>
+              {t('saleFreeItem')}
+            </button>
           </div>
         </div>
       </div>

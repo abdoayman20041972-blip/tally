@@ -114,6 +114,9 @@ export function formatQty(unit: Unit, qty: number): string {
   return `${kilos}.${String(rest).padStart(3, '0')}`;
 }
 
+/** عدد أسماء الأسطر الحرّة المقترحة في ورقة «صنف حرّ» (0094). */
+export const FREE_NAME_SUGGESTIONS = 10;
+
 /** مفاتيح بصمة الأسطر: `line_id|qty|price|removed` مرتبة بـline_id. */
 export function digestPayload(lines: SaleLineInput[]): string {
   return [...lines]
