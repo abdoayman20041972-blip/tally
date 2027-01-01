@@ -4,7 +4,8 @@
  *   npx vite --port 5178 &
  *   node scripts/screenshot-sale.mjs /tmp/shots-sale
  *
- * بيلتقط 390px و1280px في الثيم الفاتح، وقفل المراجعة (ع-6) على 390.
+ * بيلتقط 390px و1280px في الثيم الفاتح، والقايمة المنسدلة مفتوحة، وقفل
+ * المراجعة (ع-6) على 390.
  */
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import fs from 'node:fs';
 const OUT = process.argv[2] ?? '/tmp/shots-sale';
 fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env['VISUAL_URL'] ?? 'http://127.0.0.1:5178/visual.html';
-const exe = '/usr/bin/google-chrome';
+const exe = process.env['CHROME_PATH'] ?? '/usr/bin/google-chrome';
 
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
 
@@ -32,14 +33,20 @@ async function shot(name, query, width, height, fn) {
   await context.close();
 }
 
+/** القايمة المنسدلة مفتوحة: حالة «اختيار الصنف» في الموك-أب. */
+async function openPicker(page) {
+  await page.locator('.picker__trigger').click();
+  await page.waitForTimeout(300);
+}
+
 await shot('sale-390-light', '?screen=sale&theme=light', 390, 844);
+await shot('sale-390-picker', '?screen=sale&theme=light', 390, 844, openPicker);
 await shot('sale-1280-light', '?screen=sale&theme=light', 1280, 800);
+await shot('sale-1280-picker', '?screen=sale&theme=light', 1280, 800, openPicker);
 await shot('sale-390-locked', '?screen=sale&theme=light&review=1', 390, 844, async (page) => {
-  await page.locator('.sale__bar-button').click({ force: true });
-  await page.waitForTimeout(400);
   const status = await page.locator('.sale__message').first().innerText();
   const disabled = await page
-    .getByRole('button', { name: 'إتمام' })
+    .locator('.sale__bar-button')
     .isDisabled()
     .catch(() => 'n/a');
   console.log('  lock message:', status, '| finish disabled:', disabled);

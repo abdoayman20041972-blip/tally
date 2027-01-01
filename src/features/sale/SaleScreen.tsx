@@ -1,11 +1,12 @@
 /**
  * شاشة البيع (المرحلة 3، بند 6): الحالة والكتابة، والتكوين من الخطة.
  *
- * على 1280: عمود إدخال + عمود فاتورة. على 390: نفس العمودين متراكمين، وشريط
- * ملخص ثابت تحت بيفتح ورقة فيها الأسطر والملاحظة والدفع.
+ * الاتجاه 1 (1 يناير 2027): كارت إدخال واحد بسطر واحد (صنف بقايمة، كمية بـ−/+،
+ * سعر، إضافة للفاتورة)، وكارت فاتورة، وشريط سفلي ثابت فيه الإجمالي والإتمام —
+ * على 390 و1280. نفس العمليات ونفس الكتابة، بس الشاشة أبسط.
  *
  * الحساب في `domain/sale.ts`، والكتابة من `sale-source` (بوابة الكتابة)،
- * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn`.
+ * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn` و`SaleBar`.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -13,13 +14,6 @@ import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
-import {
-  EMPTY_NUMPAD,
-  press,
-  reset,
-  type NumpadKey,
-  type NumpadState,
-} from '../../ui/numpad-state';
 import { t } from '../../i18n/ar';
 import type { Unit } from '../../domain/sale';
 import { SalePayment } from './SalePayment';
@@ -29,10 +23,11 @@ import { useSaleData } from './useSaleData';
 import { SaleEntryColumn, type SaleMode } from './SaleEntryColumn';
 import { SaleInvoiceColumn } from './SaleInvoiceColumn';
 import { SaleTabs } from './SaleTabs';
-import { SaleMobileBar } from './SaleMobileBar';
+import { SaleBar } from './SaleBar';
 import type { SaleSource } from './sale-source';
 import type { ProductRow } from '../../data/repos/products';
 import { qtyForAdd } from './sale-add-qty';
+import { sanitizeQtyText, stepQty } from './qty-input';
 import { useSaleRev } from './use-sale-rev';
 import { useSaleActions } from './use-sale-actions';
 import { useUndoLine } from './use-undo-line';
@@ -63,13 +58,12 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     headProduct,
   } = data;
 
-  // حالة الشاشة المحلية: الوضع، لوحة الأرقام، الصنف، الرسالة، الأوراق.
+  // حالة الشاشة المحلية: الوضع، نص الكمية، الصنف، الرسالة، الأوراق.
   const [mode, setMode] = useState<SaleMode>('weight');
-  const [numpad, setNumpad] = useState<NumpadState>(EMPTY_NUMPAD);
+  const [qtyText, setQtyText] = useState('');
   const [selected, setSelected] = useState<ProductRow | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [payOpen, setPayOpen] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
@@ -120,16 +114,24 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   const handleAdd = useCallback(async () => {
     if (!sale || !selected) return;
-    const picked = qtyForAdd(mode, numpad.text, selected.unit as Unit, selected.price);
+    const picked = qtyForAdd(mode, qtyText, selected.unit as Unit, selected.price);
     if (!picked.ok) {
       setMessage(t(picked.error));
       return;
     }
     await addLine(selected, picked.qty);
-    setNumpad(reset());
-  }, [addLine, mode, numpad.text, sale, selected, setMessage]);
+    setQtyText('');
+  }, [addLine, mode, qtyText, sale, selected, setMessage]);
 
-  // +1 ذبح: الصنف الجاهز بيتضاف بكمية 1 على طول بدل ما يتحدد ويستنى لوحة الأرقام.
+  // −/+ في خانة الكمية: خطوة واحدة على النص اللي الكاشير كتبه (أو لمسه).
+  const handleStep = useCallback(
+    (delta: number) => {
+      setQtyText((current) => stepQty(current, delta, selected?.unit ?? 'kg'));
+    },
+    [selected],
+  );
+
+  // +1 ذبح: الصنف الجاهز بيتضاف بكمية 1 على طول بدل ما يتحدد ويستنى «إضافة».
   const handleAddHead = useCallback(async () => {
     if (!headProduct || locked || busy) return;
     await addLine(headProduct, 1);
@@ -176,8 +178,9 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             onSelect={setSelected}
             mode={mode}
             onMode={setMode}
-            numpad={numpad}
-            onPress={(key: NumpadKey) => setNumpad((state) => press(state, key))}
+            qtyText={qtyText}
+            onQtyText={(text) => setQtyText(sanitizeQtyText(text))}
+            onStep={handleStep}
             onAdd={() => void handleAdd()}
             busy={busy}
             locked={locked}
@@ -196,23 +199,15 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             note={noteDraft}
             onNote={setNoteDraft}
             onSaveNote={() => void actions.saveNote()}
-            total={total}
             onVoid={() => void actions.voidSale()}
-            onPay={() => setPayOpen(true)}
           />
         </div>
       )}
 
-      <SaleMobileBar
+      <SaleBar
         count={liveLines.length}
         total={total}
-        open={sheetOpen}
-        onOpen={() => setSheetOpen(true)}
-        onClose={() => setSheetOpen(false)}
-        lines={liveLines}
-        note={noteDraft}
-        onNote={setNoteDraft}
-        onSaveNote={() => void actions.saveNote()}
+        busy={busy}
         onPay={() => setPayOpen(true)}
         locked={locked}
       />
@@ -242,7 +237,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
               { paidCash: input.paidCash, customer: input.customer },
               () => {
                 setPayOpen(false);
-                setSheetOpen(false);
               },
             );
             if (done && snapshot) setReceipt(snapshot);

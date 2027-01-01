@@ -16,6 +16,7 @@ import { arPhase5 } from './ar-phase5';
 import { arPhase4 } from './ar-phase4';
 import { arPhase7 } from './ar-phase7';
 import { arPolish } from './ar-polish';
+import { arSaleSimple } from './ar-sale-simple';
 export const ar = {
   ...arPhase1,
   ...arPhase2,
@@ -28,9 +29,9 @@ export const ar = {
   ...arPhase6,
   ...arPhase7,
   ...arPolish,
+  ...arSaleSimple,
   appName: 'Tally',
   tagline: 'بيع ومخزون وديون — يعمل دون اتصال',
-
   navHome: 'الرئيسية',
   navPoc: 'تجربة المزامنة',
   navMore: 'المزيد',
@@ -269,7 +270,6 @@ export const ar = {
   pocLog: 'آخر الأحداث',
   pocHasSynced: 'نزلت بيانات من الخادم',
   pocLastSync: 'آخر مزامنة',
-
   errorTitle: 'حدثت مشكلة',
   errorRetry: 'إعادة المحاولة',
   errorCopy: 'نسخ تفاصيل الخطأ',
@@ -277,7 +277,6 @@ export const ar = {
   errorOffline: 'تحتاج هذه الخطوة إلى إنترنت.',
   loading: 'جارٍ التحميل…',
   ownerChecking: 'جارٍ التحقق من صلاحيتك…',
-
   devOnly: 'للمطورين',
   logsTitle: 'سجل الأخطاء',
   logsEmpty: 'لا توجد أخطاء مسجّلة',
