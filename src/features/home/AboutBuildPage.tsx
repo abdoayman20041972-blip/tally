@@ -9,6 +9,7 @@
  */
 import { t } from '../../i18n/ar';
 import { APP_VERSION, BUILD_TIME, formatDateTime, versionLabel } from '../../infra/version';
+import { PageHead } from '../../ui/PageHead';
 import { ContrastPanel } from './ContrastPanel';
 import { EnvPanel } from './EnvPanel';
 import { InstallCard } from './InstallCard';
@@ -18,6 +19,7 @@ const WEB_URL = 'https://tally-eg.pages.dev';
 export function AboutBuildPage() {
   return (
     <div className="page about">
+      <PageHead title={t('aboutTitle')} />
       <section className="card about__hero">
         <img className="about__logo" src="/icons/icon-192.png" alt="" width={64} height={64} />
         <div className="about__identity">
@@ -28,7 +30,6 @@ export function AboutBuildPage() {
       </section>
 
       <section className="card settings__card">
-        <h2 className="card__title">{t('aboutTitle')}</h2>
         <p className="about__intro">{t('aboutIntro')}</p>
         <dl className="settings__facts">
           <div className="settings__fact">

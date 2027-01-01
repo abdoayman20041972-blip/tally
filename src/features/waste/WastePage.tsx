@@ -14,6 +14,7 @@ import { Select } from '../../ui/Select';
 import { Sheet } from '../../ui/Sheet';
 import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { currentShopId } from '../../data/repos/op-log';
 import { listProducts, type ProductRow } from '../../data/repos/products';
@@ -143,8 +144,7 @@ function WastePageInner() {
 
   return (
     <div className="page">
-      <header className="page__head">
-        <h1 className="page__title">{t('wasteTitle')}</h1>
+      <PageHead title={t('wasteTitle')}>
         {canManage ? (
           <Button
             onClick={() => {
@@ -159,7 +159,7 @@ function WastePageInner() {
             {t('wasteAdd')}
           </Button>
         ) : null}
-      </header>
+      </PageHead>
 
       {status === 'loading' ? <Loading rows={3} /> : null}
       {status === 'error' ? <ErrorState title={t('wasteLoadFailed')} onRetry={reload} /> : null}

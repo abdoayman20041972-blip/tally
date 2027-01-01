@@ -17,6 +17,7 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { showToast } from '../../ui/toast-store';
 import { ar, t, type Messages } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { parseMoneyInput } from '../../domain/amount-input';
 import { canEdit, surplusFor } from '../../domain/edit';
 import { customerBalance } from '../../data/repos/sales';
@@ -144,8 +145,8 @@ export function EditSalePage() {
 
   return (
     <div className="page">
+      <PageHead title={t('editTitle')} />
       <section className="card card--edit">
-        <h1 className="card__title">{t('editTitle')}</h1>
         <p className="banner banner--warning">
           {t('editBanner', { receipt: edit.sale.sale.receipt_no })}
         </p>
@@ -223,9 +224,6 @@ export function EditSalePage() {
             loading={edit.busy}
           >
             {t('editSave')}
-          </Button>
-          <Button variant="ghost" onClick={() => history.back()}>
-            {t('editCancel')}
           </Button>
         </div>
         {edit.missing.length > 0 ? (

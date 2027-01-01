@@ -4,6 +4,7 @@
  */
 import { t } from '../i18n/ar';
 import { MoneyText } from '../ui/MoneyText';
+import { PageHead } from '../ui/PageHead';
 import { SupplierStatementLists } from '../features/suppliers/SupplierStatementLists';
 import { supplierBalance } from '../domain/suppliers';
 import { demoExpenses, demoLedger, demoPayments, demoPurchases } from './fake-phase5';
@@ -49,8 +50,8 @@ export function ExpensesDemo() {
     .reduce((sum, row) => sum + row.amount, 0);
   return (
     <div className="page">
+      <PageHead title={t('expensesTitle')} />
       <section className="card">
-        <h1 className="card__title">{t('expensesTitle')}</h1>
         <p className="customers__balance">
           {t('expensesTotal')}: <MoneyText piastres={total} strong />
         </p>

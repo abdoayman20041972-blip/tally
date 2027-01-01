@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n/ar';
 import { APP_VERSION } from '../../infra/version';
+import { PageHead } from '../../ui/PageHead';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
 import {
   SETTINGS_SECTIONS,
@@ -49,12 +50,11 @@ export function SettingsPage({ viewAs, initialTab }: SettingsPageProps = {}) {
 
   return (
     <div className="page settings">
-      <header className="page__head settings__head">
-        <h1 className="page__title">{t('settingsTitle')}</h1>
+      <PageHead title={t('settingsTitle')}>
         <span className="settings__version numeric">
           {t('settingsVersionChip', { version: APP_VERSION })}
         </span>
-      </header>
+      </PageHead>
 
       {/* تبويب واحد مالوش معنى: القسم بيبان لوحده من غير شريط تبويبات. */}
       {sections.length > 1 ? (

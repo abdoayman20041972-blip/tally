@@ -10,6 +10,7 @@ import { Field } from '../../ui/Field';
 import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { usePermissions } from '../permissions/usePermissions';
 import { ScreenGate } from '../permissions/ScreenGate';
 import { VoidReasonSheet } from '../suppliers/VoidReasonSheet';
@@ -65,10 +66,9 @@ function ExpensesPageInner() {
 
   return (
     <div className="page">
-      <header className="page__head">
-        <h1 className="page__title">{t('expensesTitle')}</h1>
+      <PageHead title={t('expensesTitle')}>
         {canManage ? <Button onClick={() => setFormOpen(true)}>{t('expensesAdd')}</Button> : null}
-      </header>
+      </PageHead>
 
       {/* إجمالي الشهر هو رقم الشاشة الأول، وتحته اختيار الشهر والفئات. */}
       <section className="card">

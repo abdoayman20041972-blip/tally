@@ -11,6 +11,7 @@ import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { Select } from '../../ui/Select';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { formatMoney } from '../../domain/money';
 import type { Statement, StatementKind } from '../../domain/statement';
 import { monthEnd, monthStart } from '../../domain/stock';
@@ -87,9 +88,7 @@ export function StatementSheet({ source }: { source: ReportsSource }) {
 
   return (
     <section className="page">
-      <div className="screen-head">
-        <h1 className="screen-title">{t('stmtTitle')}</h1>
-      </div>
+      <PageHead title={t('stmtTitle')} />
       <div className="card">
         <Select
           label={t('stmtCustomer')}

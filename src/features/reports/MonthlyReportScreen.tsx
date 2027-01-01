@@ -10,6 +10,7 @@ import { Field } from '../../ui/Field';
 import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import {
   amountOrDash,
   cairoDateTime,
@@ -69,9 +70,7 @@ export function MonthlyReportScreen({ source }: { source: ReportsSource }) {
 
   return (
     <section className="page">
-      <div className="screen-head">
-        <h1 className="screen-title">{t('monthlyTitle')}</h1>
-      </div>
+      <PageHead title={t('monthlyTitle')} />
       <div className="card">
         <Field label={t('reportsMonth')} type="month" value={month} onChange={setMonth} />
         <p className="muted">{monthLabel(report.month)}</p>

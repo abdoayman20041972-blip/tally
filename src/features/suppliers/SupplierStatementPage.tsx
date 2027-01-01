@@ -13,6 +13,7 @@ import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { usePermissions } from '../permissions/usePermissions';
 import { ScreenGate } from '../permissions/ScreenGate';
 import { watchSyncChanges } from '../../data/repos/sync-watch';
@@ -120,8 +121,8 @@ function SupplierStatementPageInner() {
 
   return (
     <div className="page">
+      <PageHead title={supplier.name} />
       <section className="card">
-        <h1 className="card__title">{supplier.name}</h1>
         <p className="customers__balance">
           {t('statementBalance')}: <MoneyText piastres={supplier.balance} strong />
         </p>

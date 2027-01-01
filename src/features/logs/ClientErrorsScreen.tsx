@@ -9,6 +9,7 @@ import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { Loading } from '../../ui/Loading';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import type { ClientErrorRow } from '../../data/repos/client-errors';
 
 export type ClientErrorsView =
@@ -38,8 +39,8 @@ export function ClientErrorsScreen({
   const [confirmDelete, setConfirmDelete] = useState(false);
   return (
     <div className="page">
+      <PageHead title={t('ceTitle')} />
       <section className="card">
-        <h1 className="card__title">{t('ceTitle')}</h1>
         {state.kind === 'ok' ? (
           <p className="muted">
             {t('ceCounts', {

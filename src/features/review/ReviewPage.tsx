@@ -20,6 +20,7 @@ import { Field } from '../../ui/Field';
 import { Loading } from '../../ui/Loading';
 import { showToast } from '../../ui/toast-store';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { currentShopId } from '../../data/repos/op-log';
 import {
   decideReview,
@@ -148,10 +149,9 @@ export function ReviewPage() {
 
   return (
     <div className="page">
-      <header className="page__head">
-        <h1 className="page__title">{t('reviewTitle')}</h1>
+      <PageHead title={t('reviewTitle')}>
         <span className="invoices__count">{items.length}</span>
-      </header>
+      </PageHead>
 
       <div className="invoices__filters" role="group" aria-label={t('reviewTitle')}>
         <Chip active={tab === 'pending'} onClick={() => setTab('pending')}>

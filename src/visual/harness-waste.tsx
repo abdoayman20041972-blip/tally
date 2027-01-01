@@ -4,6 +4,8 @@
  */
 import { WasteList } from '../features/waste/WasteList';
 import { netByOrigin, type WasteRow } from '../data/repos/waste';
+import { PageHead } from '../ui/PageHead';
+import { t } from '../i18n/ar';
 
 const noop = () => undefined;
 
@@ -49,8 +51,8 @@ const demoWaste: WasteRow[] = [
 export function WasteDemo() {
   return (
     <div className="page">
+      <PageHead title={t('wasteTitle')} />
       <section className="card">
-        <h1 className="card__title">الهالك</h1>
         <p className="muted">الصافي بعد التصحيح، والتصحيح للمالك.</p>
       </section>
       <WasteList rows={demoWaste} nets={netByOrigin(demoWaste)} canManage onCorrect={noop} />

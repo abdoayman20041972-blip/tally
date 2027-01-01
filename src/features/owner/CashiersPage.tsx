@@ -5,6 +5,7 @@ import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { EmailField, Field } from '../../ui/Field';
 import { t } from '../../i18n/ar';
+import { PageHead } from '../../ui/PageHead';
 import { SecretCard, type Secret } from './SecretCard';
 import { CashiersList } from './CashiersList';
 import { PasswordFields } from './PasswordFields';
@@ -194,8 +195,8 @@ export function CashiersPage() {
     // السر بيتعرض هنا كمان: لو إعادة التحميل بعد الإنشاء فشلت، الباسورد ما يضيعش.
     return (
       <div className="page">
+        <PageHead title={t('cashiersTitle')} />
         <section className="card">
-          <h1 className="card__title">{t('cashiersTitle')}</h1>
           <Banner tone="danger" actionLabel={t('cashiersRetry')} onAction={() => void load()}>
             {error ?? t('cashiersNetwork')}
           </Banner>
@@ -209,8 +210,8 @@ export function CashiersPage() {
 
   return (
     <div className="page">
+      <PageHead title={t('cashiersTitle')} />
       <section className="card">
-        <h1 className="card__title">{t('cashiersTitle')}</h1>
         {error ? (
           <Banner tone="danger" actionLabel={t('cashiersRetry')} onAction={() => void load()}>
             {error}
