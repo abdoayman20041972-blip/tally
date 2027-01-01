@@ -190,7 +190,9 @@ export function Harness() {
                 ? '/suppliers'
                 : screen === 'expenses'
                   ? '/expenses'
-                  : '/products',
+                  : screen === 'customers'
+                    ? '/customers'
+                    : '/products',
       ]}
     >
       <div className={`shell${authScreen ? ' shell--auth' : ''}`}>
