@@ -89,16 +89,20 @@ export function useSaleData(source: SaleSource) {
   const refreshLines = useCallback(
     async (id: string) => {
       const gen = ++genRef.current;
-      const [row, lineRows, reject] = await Promise.all([
-        source.get(id),
-        source.lines(id),
-        lastRejectReason(id),
-      ]);
+      const [row, lineRows] = await Promise.all([source.get(id), source.lines(id)]);
       // رد قديم (تبديل فاتورة، أو قراءة أقدم وصلت بعد أحدث) ما يكتبش فوق الحالة.
       if (gen !== genRef.current || id !== saleIdRef.current) return;
       setSale(row);
       setLines(lineRows);
-      setRejectReason(reject);
+      // سبب الرفض قراءة ثانوية: ما تستناش الأسطر تظهر ولا تسيب الشاشة `busy`.
+      // لو فشلت، السطر بيتحدّث عادي والسبب يبقى غير معروف — مش العكس.
+      lastRejectReason(id)
+        .then((reason) => {
+          if (gen === genRef.current && id === saleIdRef.current) setRejectReason(reason);
+        })
+        .catch(() => {
+          if (gen === genRef.current && id === saleIdRef.current) setRejectReason(null);
+        });
     },
     [source],
   );
