@@ -1,19 +1,108 @@
-/* شاشة العملاء (بند 8): أدوات البحث والترتيب، ووسوم الصف. مفيش ألوان هنا —
-   كله من الباليت، وكل الخصائص منطقية عشان RTL. */
+/* شاشة العملاء (بند 8) — تبسيط 1 يناير 2027: رأس فيه العنوان والعدد والإضافة،
+   بحث واحد وشرائح ترتيب، وكارت لكل عميل فيه اسمه ورصيده ووسم واحد وفعل واحد.
+   باقي الأفعال في ورقة `.actions-sheet`.
+   مفيش ألوان هنا — كله من الباليت، وكل الخصائص منطقية عشان RTL. */
 
-.customers__tools {
+.customers {
   display: grid;
-  gap: var(--space-3);
-  margin-block: var(--space-3);
+  gap: var(--space-2);
 }
 
+/* ---------- الرأس: العنوان، العدد، والإضافة ---------- */
+
+.customers__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.customers__title {
+  margin: 0;
+  font-size: var(--text-screen-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.customers__count {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* الإضافة في آخر سطر الرأس (يسار الشاشة في RTL). */
+.customers__head .btn {
+  margin-inline-start: auto;
+}
+
+/* ---------- البحث والترتيب ---------- */
+
+.customers__search {
+  min-height: var(--tap-min);
+  inline-size: 100%;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.customers__sort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- كارت العميل ---------- */
+
+.customers__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* على الشاشة العريضة الكروت جنب بعض بدل كارت بعرض 900px وفيه فراغ. */
 @media (min-width: 900px) {
-  .customers__tools {
-    grid-template-columns: 2fr 1fr;
-    align-items: end;
+  .customers__list {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
   }
 }
 
+.customer-card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* الاسم في البداية والوسم الوحيد في النهاية. */
+.customer-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.customer-card__name {
+  min-inline-size: 0;
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  overflow-wrap: anywhere;
+}
+
+.customer-card__note {
+  margin: 0;
+  font-size: var(--text-micro);
+}
+
+/* الرصيد: الرقم اللي العين تلقطه، «عليه/له» صغيرة قبله. */
 .customers__balance {
   margin: 0;
   display: flex;
@@ -22,83 +111,114 @@
   gap: var(--space-2);
 }
 
-/* «دفتر الذهب»: الرصيد المميز ذهبي غامق على خلفية ذهبية خفيفة. */
+/* «دفتر الذهب»: الرصيد المميز ذهبي غامق على خلفية ذهبية خفيفة. الرقم والوحدة
+   على سطر واحد دايماً — «ج» كانت بتنزل تحت الرقم على 390px. */
 .customers__balance .money {
   color: var(--gold-text);
   background: var(--gold-soft);
   border-radius: var(--radius-sm);
   padding: var(--space-1) var(--space-2);
   font-weight: var(--weight-bold);
+  white-space: nowrap;
 }
 
-.customers__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-block-start: var(--space-2);
-}
-
-/* ---------- صف العميل كارت (30 ديسمبر) ---------- */
-
-/* العميل صف كارت: الاسم فوق، والرصيد هو الرقم اللي العين تلقطه، والوسوم
-   والأفعال تحته. قبل كده كان صف أفقي طويل بيتقسم على سطرين ويبقى مزدحم. */
-.customer-row {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  margin-block-end: var(--space-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-
-.customer-row .list__member {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.customer-row .list__member strong {
-  font-size: var(--text-card-title);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tight);
-}
-
-/* الرصيد: رقم كبير، ولونه بيقول هو علينا ولا لنا. */
-.customer-row .customers__balance {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
+.customer-card .customers__balance {
   font-size: var(--text-money);
   font-weight: var(--weight-extrabold);
   letter-spacing: var(--tracking-tight);
 }
 
-.customer-row .customers__balance .muted {
+.customer-card .customers__balance .muted {
   font-size: var(--text-helper);
   font-weight: var(--weight-medium);
 }
 
-/* لو الصف جوه كارت (زي شاشة العملاء): يفصل بين الصفوف خط رفيع بدل حافة تانية. */
-.card .customer-row {
-  border: 0;
-  border-radius: 0;
-  padding-inline: 0;
-  margin-block-end: 0;
-  border-block-end: 1px solid var(--border);
+/* ---------- الفعل الأساسي + «⋮» ---------- */
+
+.customer-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
 }
 
-.card .customer-row:last-child {
-  border-block-end: 0;
+.customer-card__more {
+  flex: none;
+  inline-size: var(--tap-min);
+  block-size: var(--tap-min);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-card-title);
+  line-height: 1;
+  cursor: pointer;
 }
 
-.customer-row .row {
-  gap: var(--space-1);
-  padding-block-start: var(--space-1);
-  border-block-start: 1px solid var(--border);
+.customer-card__more:hover {
+  background: var(--surface-alt);
 }
 
-/* «دفتر الذهب»: رصيد المورّد المعروض مع الوسوم ذهبي غامق. */
-.customers__tags .money {
+/* ---------- ورقة كل الأفعال ---------- */
+
+.actions-sheet__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.actions-sheet__summary .money {
   color: var(--gold-text);
   font-weight: var(--weight-bold);
+}
+
+/* كل قسم مفصول بقاعدة ذهبية رفيعة زي باقي الشاشات. */
+.actions-sheet__section {
+  border-block-start: 1px solid var(--gold);
+  padding-block-start: var(--space-2);
+}
+
+.actions-sheet__title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+}
+
+.actions-sheet__item {
+  inline-size: 100%;
+  justify-content: flex-start;
+  padding-inline: 0;
+  border-radius: 0;
+  border-block-end: 1px solid var(--border);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+/* النص في البداية والقيمة في النهاية على نفس السطر. */
+.actions-sheet__item > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+}
+
+.actions-sheet__value {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.actions-sheet__item--danger {
+  color: var(--danger);
+}
+
+.actions-sheet__hint {
+  margin: 0;
+  font-size: var(--text-micro);
 }

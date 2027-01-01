@@ -22,6 +22,8 @@ export const SCREENS = [
   { name: 'قايمة الفواتير', harness: 'invoices' },
   { name: 'تفاصيل فاتورة', harness: 'receipt' },
   { name: 'العملاء', harness: 'customers' },
+  // ورقة كل الأفعال (تبسيط 1 يناير 2027): ليها لقطة لوحدها عشان تتفحص بـaxe كمان.
+  { name: 'العملاء — كل الأفعال', harness: 'customers', query: 'actions=1' },
   { name: 'كشف حساب', harness: 'statement' },
   { name: 'التحصيل', harness: 'collection' },
   { name: 'تصحيح رصيد', harness: 'adjust' },

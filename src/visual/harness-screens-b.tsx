@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { CustomersView } from '../features/customers/CustomersView';
+import { CustomerActionsSheet } from '../features/customers/CustomerActionsSheet';
 import { DeleteCustomerDialog } from '../features/customers/DeleteCustomerDialog';
 import { InvoicesList } from '../features/invoices/InvoicesList';
 import { OperationsSections } from '../features/operations/OperationsSections';
@@ -172,42 +173,58 @@ export function CustomersDemo() {
   // الحذف في المعرض بيفتح التحذير الحقيقي: اللقطة المطلوبة هي الزرار وتحته
   // التحذير، وبدون حالة هنا الورقة ما كانتش هتفتح أبدًا.
   const [deleting, setDeleting] = useState<CustomerRow | null>(null);
+  // ورقة كل الأفعال بتتفتح بـ`?actions=1` عشان ليها لقطة لوحدها.
+  const [actions, setActions] = useState<CustomerRow | null>(() =>
+    new URLSearchParams(window.location.search).get('actions') === '1'
+      ? (demoCustomers[2] ?? null)
+      : null,
+  );
   return (
     <>
       <CustomersView
         rows={demoCustomers}
         pending={[]}
         lockedIds={['c1']}
-        openingDoneIds={[]}
-        openingPendingIds={[]}
-        openingCancelIds={[]}
-        openingCancelPendingIds={[]}
+        total={demoCustomers.length}
         query=""
         sort="name"
         status="ready"
         canAdd
-        canEdit
-        canSetLimit
-        busyId={null}
+        canCollect
+        canVoidCollection
         onQueryChange={noop}
         onSortChange={noop}
         onAdd={noop}
         onRetry={noop}
+        onCollect={noop}
+        onHistory={noop}
+        onMore={(row) => setActions(row)}
+      />
+      <CustomerActionsSheet
+        row={actions}
+        locked={actions?.id === 'c1'}
+        openingDone={actions?.id === 'c3'}
+        openingPending={false}
+        cancelState={actions?.id === 'c1' ? 'ready' : 'none'}
+        deletable={actions?.id === 'c2'}
+        canEdit
+        canSetLimit
+        canCollect
+        canVoidCollection
+        canAdjust
+        canDelete
+        busyId={null}
+        onClose={() => setActions(null)}
         onEdit={noop}
         onToggle={noop}
         onCreditLimit={noop}
         onOpeningBalance={noop}
         onCancelOpeningBalance={noop}
-        canCollect
-        canVoidCollection
         onCollect={noop}
-        canAdjust
         onAdjust={noop}
         onHistory={noop}
         onForgive={noop}
-        canDelete
-        deletableIds={['c2', 'c4']}
-        onDelete={(row) => setDeleting(row)}
+        onDelete={noop}
       />
       <DeleteCustomerDialog
         name={deleting?.name ?? null}

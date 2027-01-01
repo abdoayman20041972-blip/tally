@@ -2,35 +2,37 @@
  * شاشة العملاء (المرحلة 2، بند 8). القراءة من القاعدة المحلية، والكتابة كلها
  * من بوابة الكتابة: الإضافة بـ`add_customer`، والتعديل والإيقاف وحد الدين
  * والرصيد الافتتاحي للمالك بس. السيرفر بيفرض نفس القاعدة (0031 و0034).
+ *
+ * تبسيط 1 يناير 2027: الصف فيه فعل أساسي واحد وزر «⋮» بيفتح ورقة كل الأفعال
+ * (`CustomerActionsSheet`). كل المعالجات تحت زي ما هي — الورقة بتنادي نفس
+ * الدوال، فمفيش منطق اتغير ومفيش صلاحية اتغيرت.
  */
 import { useMemo, useState } from 'react';
 import { runWithBusy } from './run-with-busy';
 import { Navigate } from 'react-router-dom';
-import { Dialog } from '../../ui/Dialog';
 import { Loading } from '../../ui/Loading';
-import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
 import { toastStore } from '../../ui/toast-store';
 import { usePermissions } from '../permissions/usePermissions';
 import {
-  balanceSide,
   filterCustomers,
+  openingCancelState,
   type CustomerRow,
   type SortMode,
 } from '../../domain/customers';
-import { formatMoney } from '../../domain/money';
-import { balanceSideText } from './customer-text';
 import { deleteCustomer, setCreditLimit, setCustomerActive } from '../../data/repos/customers';
 import { cancelOpeningBalance, recordOpeningBalance } from '../../data/repos/customer-opening';
+import { openingBalance } from '../../data/repos/customer-ledger';
 import { CustomersView } from './CustomersView';
+import { CustomerActionsSheet } from './CustomerActionsSheet';
 import { CollectSheet } from './CollectSheet';
 import { AdjustSheet } from './AdjustSheet';
-import { openingBalance } from '../../data/repos/customer-ledger';
 import { CustomerHistorySheets } from './CustomerHistorySheets';
 import { CustomerForm, type CustomerFormValues } from './CustomerForm';
 import { saveCustomerForm } from './save-customer-form';
 import { CreditLimitSheet } from './CreditLimitSheet';
 import { DeleteCustomerDialog } from './DeleteCustomerDialog';
+import { CancelOpeningDialog, StopCustomerDialog } from './CustomerConfirmDialogs';
 import { OpeningBalanceSheet, type OpeningBalanceValues } from './OpeningBalanceSheet';
 import { useCustomers } from './useCustomers';
 
@@ -54,6 +56,8 @@ export function CustomersPage() {
   const [collectRow, setCollectRow] = useState<CustomerRow | null>(null);
   const [adjustRow, setAdjustRow] = useState<CustomerRow | null>(null);
   const [openingAmount, setOpeningAmount] = useState<number | null>(null);
+  // ورقة كل الأفعال (تبسيط 1 يناير 2027).
+  const [actionsRow, setActionsRow] = useState<CustomerRow | null>(null);
   const cancelTargets = data.openingCancelTargets;
 
   const rows = useMemo(() => filterCustomers(data.rows, query, sort), [data.rows, query, sort]);
@@ -69,23 +73,27 @@ export function CustomersPage() {
   const run = (key: string, work: () => Promise<unknown>, done: string) =>
     runWithBusy(key, work, done, setBusyId, data.reload);
 
+  const actionCancelState = actionsRow
+    ? openingCancelState({
+        done: data.openingDoneIds.includes(actionsRow.id),
+        pending: data.openingCancelPendingIds.includes(actionsRow.id),
+        cancellable: cancelTargets.some((target) => target.customerId === actionsRow.id),
+      })
+    : 'none';
+
   return (
     <>
       <CustomersView
         rows={rows}
         pending={data.pending}
         lockedIds={data.lockedIds}
-        openingDoneIds={data.openingDoneIds}
-        openingPendingIds={data.openingPendingIds}
-        openingCancelIds={cancelTargets.map((target) => target.customerId)}
-        openingCancelPendingIds={data.openingCancelPendingIds}
+        total={data.rows.length + data.pending.length}
         query={query}
         sort={sort}
         status={data.status}
         canAdd={canAdd}
-        canEdit={isOwner}
-        canSetLimit={isOwner}
-        busyId={busyId}
+        canCollect={permissions.can('collect_debt')}
+        canVoidCollection={permissions.can('void_collection')}
         onQueryChange={setQuery}
         onSortChange={setSort}
         onAdd={() => {
@@ -93,6 +101,27 @@ export function CustomersPage() {
           setFormOpen(true);
         }}
         onRetry={data.reload}
+        onCollect={(row) => setCollectRow(row)}
+        onHistory={(row) => setHistoryRow(row)}
+        onMore={(row) => setActionsRow(row)}
+      />
+
+      {/* ورقة كل الأفعال: نفس معالجات الصفحة، بصلاحياتها زي ما هي. */}
+      <CustomerActionsSheet
+        row={actionsRow}
+        locked={actionsRow !== null && data.lockedIds.includes(actionsRow.id)}
+        openingDone={actionsRow !== null && data.openingDoneIds.includes(actionsRow.id)}
+        openingPending={actionsRow !== null && data.openingPendingIds.includes(actionsRow.id)}
+        cancelState={actionCancelState}
+        deletable={actionsRow !== null && data.deletableIds.includes(actionsRow.id)}
+        canEdit={isOwner}
+        canSetLimit={isOwner}
+        canCollect={permissions.can('collect_debt')}
+        canVoidCollection={permissions.can('void_collection')}
+        canAdjust={isOwner}
+        canDelete={isOwner}
+        busyId={busyId}
+        onClose={() => setActionsRow(null)}
         onEdit={(row) => {
           setEditing(row);
           setFormOpen(true);
@@ -101,10 +130,7 @@ export function CustomersPage() {
         onCreditLimit={(row) => setLimitRow(row)}
         onOpeningBalance={(row) => setOpeningRow(row)}
         onCancelOpeningBalance={(row) => setCancelling(row)}
-        canCollect={permissions.can('collect_debt')}
-        canVoidCollection={permissions.can('void_collection')}
         onCollect={(row) => setCollectRow(row)}
-        canAdjust={isOwner}
         onAdjust={(row) => {
           void openingBalance(row.id).then((entry) => {
             setOpeningAmount(entry?.amount ?? null);
@@ -113,8 +139,6 @@ export function CustomersPage() {
         }}
         onHistory={(row) => setHistoryRow(row)}
         onForgive={isOwner ? (row) => setForgiveRow(row) : null}
-        canDelete={isOwner}
-        deletableIds={data.deletableIds}
         onDelete={(row) => setDeleting(row)}
       />
 
@@ -154,37 +178,17 @@ export function CustomersPage() {
         }}
       />
 
-      <Dialog
-        open={stopping !== null}
-        title={stopping?.active === false ? t('customerResumeTitle') : t('customerStopTitle')}
+      <StopCustomerDialog
+        row={stopping}
         onClose={() => setStopping(null)}
-        actions={
-          <div className="row">
-            <Button
-              variant={stopping?.active === false ? 'primary' : 'danger'}
-              onClick={() => {
-                const row = stopping;
-                setStopping(null);
-                if (!row) return;
-                void run(
-                  `toggle-${row.id}`,
-                  () => setCustomerActive(row.id, !row.active),
-                  row.active ? t('customerStoppedToast') : t('customerResumedToast'),
-                );
-              }}
-            >
-              {stopping?.active === false ? t('customerResumeConfirm') : t('customerStopConfirm')}
-            </Button>
-            <Button variant="ghost" onClick={() => setStopping(null)}>
-              {t('customerCancel')}
-            </Button>
-          </div>
-        }
-      >
-        <p className="muted">
-          {stopping?.active === false ? t('customerResumeBody') : t('customerStopBody')}
-        </p>
-      </Dialog>
+        onConfirm={(row) => {
+          void run(
+            `toggle-${row.id}`,
+            () => setCustomerActive(row.id, !row.active),
+            row.active ? t('customerStoppedToast') : t('customerResumedToast'),
+          );
+        }}
+      />
 
       <DeleteCustomerDialog
         name={deleting?.name ?? null}
@@ -217,45 +221,19 @@ export function CustomersPage() {
         }}
       />
 
-      {/* إلغاء الرصيد الافتتاحي: مسح للقيد عشان يتكتب من جديد صح. التأكيد
-          بيقول الحقيقة — مسح مش قيد تصحيح — والشرط (مفيش قيود تانية) مكتوب. */}
-      <Dialog
-        open={cancelling !== null}
-        title={t('openingCancelTitle')}
+      <CancelOpeningDialog
+        row={cancelling}
         onClose={() => setCancelling(null)}
-        actions={
-          <div className="row">
-            <Button
-              variant="danger"
-              onClick={() => {
-                const row = cancelling;
-                setCancelling(null);
-                if (!row) return;
-                const target = cancelTargets.find((item) => item.customerId === row.id);
-                if (!target) return;
-                void run(
-                  `opening-cancel-${row.id}`,
-                  () => cancelOpeningBalance(target),
-                  t('openingCancelQueued'),
-                );
-              }}
-            >
-              {t('openingCancelConfirm')}
-            </Button>
-            <Button variant="ghost" onClick={() => setCancelling(null)}>
-              {t('customerCancel')}
-            </Button>
-          </div>
-        }
-      >
-        <p className="muted">
-          {t('openingCancelBody', {
-            name: cancelling?.name ?? '',
-            amount: formatMoney(Math.abs(cancelling?.balance ?? 0)),
-            side: balanceSideText(balanceSide(cancelling?.balance ?? 0)),
-          })}
-        </p>
-      </Dialog>
+        onConfirm={(row) => {
+          const target = cancelTargets.find((item) => item.customerId === row.id);
+          if (!target) return;
+          void run(
+            `opening-cancel-${row.id}`,
+            () => cancelOpeningBalance(target),
+            t('openingCancelQueued'),
+          );
+        }}
+      />
 
       <OpeningBalanceSheet
         open={openingRow !== null}
@@ -280,6 +258,7 @@ export function CustomersPage() {
           );
         }}
       />
+
       <CustomerHistorySheets
         historyRow={historyRow}
         forgiveRow={forgiveRow}
