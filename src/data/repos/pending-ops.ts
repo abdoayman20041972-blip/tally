@@ -10,6 +10,8 @@
  * فالعلامة مجرد اختصار (لو ضاعت، أول دورة رفع بتلاقي الصفوف).
  */
 
+import { getDb } from '../db';
+
 const FLAG_KEY = 'tally.pending_ops.v1';
 
 /**
@@ -251,3 +253,20 @@ export async function bumpAttempt(
 }
 
 export { hasOpForTarget, listOpsByKind, listReviewOps, listReviewTargets } from './queue-review';
+
+/**
+ * آخر رفض على الفاتورة دي (`last_error` لأحدث عملية مرفوضة).
+ *
+ * الشاشة كانت بتسكت لما السيرفر يرفض `add_sale_line`: الصف المحلي بيترجع
+ * بـ`reconcileOp` والسطر بيختفي من غير كلمة، فالمستخدم يحس إن التطبيق «مش
+ * شغال». الاستعلام ده بيرجّع سبب الرفض عشان يظهر له بنص واضح.
+ */
+export async function lastRejectReason(saleId: string): Promise<string | null> {
+  const rows = await getDb().getAll<{ last_error: string | null }>(
+    `SELECT last_error FROM pending_ops
+     WHERE status = 'rejected' AND json_extract(payload, '$.sale_id') = ?
+     ORDER BY performed_at DESC LIMIT 1`,
+    [saleId],
+  );
+  return rows[0]?.last_error ?? null;
+}

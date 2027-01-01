@@ -230,7 +230,12 @@ export function Harness() {
             <PricesScreen source={demoPricesSource({ failSave: fail })} />
           ) : null}
           {screen === 'sale' ? (
-            <SaleScreen source={demoSaleSource({ underReview: review })} />
+            <SaleScreen
+              source={demoSaleSource({
+                underReview: review,
+                zeroPrices: params.get('zeroprice') === '1',
+              })}
+            />
           ) : null}
           {screen === 'day' ? <CashierDaySummary loadData={demoDay} /> : null}
           {screen === 'suppliers' ? <SuppliersDemo openVoid={openVoid} /> : null}

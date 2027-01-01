@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { watchReviewQueue } from '../../data/repos/review-queue';
+import { lastRejectReason } from '../../data/repos/pending-ops';
 import { saleTotals } from '../../domain/sale';
 import type { CustomerRow } from '../../domain/customers';
 import type { PendingCustomer } from '../../data/repos/customers';
@@ -29,6 +30,8 @@ export function useSaleData(source: SaleSource) {
   const [sale, setSale] = useState<SaleRow | null>(null);
   const [lines, setLines] = useState<SaleLineRow[]>([]);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
+  // سبب آخر رفض من السيرفر على الفاتورة دي — بيتعرض للمستخدم بنص واضح.
+  const [rejectReason, setRejectReason] = useState<string | null>(null);
   const [pendingCustomers, setPendingCustomers] = useState<PendingCustomer[]>([]);
 
   // جيل القراءة: كل قراءة بتاخد رقمًا، والرد اللي مش بتاع آخر جيل بيتجاهل
@@ -91,6 +94,15 @@ export function useSaleData(source: SaleSource) {
       if (gen !== genRef.current || id !== saleIdRef.current) return;
       setSale(row);
       setLines(lineRows);
+      // سبب الرفض قراءة ثانوية: ما تستناش الأسطر تظهر ولا تسيب الشاشة `busy`.
+      // لو فشلت، السطر بيتحدّث عادي والسبب يبقى غير معروف — مش العكس.
+      lastRejectReason(id)
+        .then((reason) => {
+          if (gen === genRef.current && id === saleIdRef.current) setRejectReason(reason);
+        })
+        .catch(() => {
+          if (gen === genRef.current && id === saleIdRef.current) setRejectReason(null);
+        });
     },
     [source],
   );
@@ -163,5 +175,6 @@ export function useSaleData(source: SaleSource) {
     total,
     locked,
     headProduct,
+    rejectReason,
   };
 }

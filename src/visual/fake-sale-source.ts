@@ -88,6 +88,8 @@ const demoCustomers: CustomerRow[] = [
 export interface DemoSaleOptions {
   /** قفل المراجعة: العملية مستنية قرار المالك (ع-6). */
   underReview?: boolean;
+  /** أصناف بسعر صفر — الحالة اللي وقفت البيع عند المستخدم (1 يناير 2027). */
+  zeroPrices?: boolean;
 }
 
 export function demoSaleSource(options: DemoSaleOptions = {}): SaleSource {
@@ -97,7 +99,9 @@ export function demoSaleSource(options: DemoSaleOptions = {}): SaleSource {
 
   return {
     async listProducts() {
-      return demoProducts.filter((row) => row.active).map((row) => ({ ...row }));
+      return demoProducts
+        .filter((row) => row.active)
+        .map((row) => ({ ...row, price: options.zeroPrices ? 0 : row.price }));
     },
     async listOpen() {
       return [{ ...sale }];

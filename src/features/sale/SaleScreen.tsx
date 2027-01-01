@@ -9,7 +9,7 @@
  * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn` و`SaleBar`.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
@@ -20,13 +20,15 @@ import { SalePayment } from './SalePayment';
 import { SaleCustomerPicker } from './SaleCustomerPicker';
 import { SaleReceipt, type ReceiptData } from './SaleReceipt';
 import { useSaleData } from './useSaleData';
-import { SaleEntryColumn, type SaleMode } from './SaleEntryColumn';
+import { SaleEntryColumn } from './SaleEntryColumn';
 import { SaleInvoiceColumn } from './SaleInvoiceColumn';
 import { SaleTabs } from './SaleTabs';
 import { SaleBar } from './SaleBar';
 import type { SaleSource } from './sale-source';
 import type { ProductRow } from '../../data/repos/products';
 import { qtyForAdd } from './sale-add-qty';
+import { useBlockedReason } from './use-blocked-reason';
+import { receiptDateLabel, receiptDayNumber } from '../../domain/receipt-display';
 import { sanitizeQtyText, stepQty } from './qty-input';
 import { useSaleRev } from './use-sale-rev';
 import { useSaleActions } from './use-sale-actions';
@@ -56,10 +58,10 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     total,
     locked,
     headProduct,
+    rejectReason,
   } = data;
 
   // حالة الشاشة المحلية: الوضع، نص الكمية، الصنف، الرسالة، الأوراق.
-  const [mode, setMode] = useState<SaleMode>('weight');
   const [qtyText, setQtyText] = useState('');
   const [selected, setSelected] = useState<ProductRow | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -69,6 +71,7 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const [pickOpen, setPickOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const location = useLocation();
+  const navigate = useNavigate();
   const { undo, show: showUndo, clear: clearUndo } = useUndoLine(saleId);
 
   // رسالة الاستلام جاية مع التنقّل من شاشة الفواتير (مرة واحدة).
@@ -82,6 +85,11 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   // العميل المربوط بالفاتورة المفتوحة (لو فيه): عمود الفاتورة بيعرض اسمه.
   const customer = customers.find((row) => row.id === sale?.customer_id) ?? null;
+  // «فاتورة 1»: رقم اليوم من غير أصفار، والعرض بس — الرقم المخزّن ما بيتغيّرش.
+  const invoiceNo = sale ? receiptDayNumber(sale.day_seq, sale.receipt_no) : null;
+  const invoiceDate = receiptDateLabel(sale?.opened_date ?? null);
+
+  const blocked = useBlockedReason(selected, rejectReason);
   const { nextRev, bumpRev } = useSaleRev(sale);
 
   const addLine = useAddLine({
@@ -114,14 +122,14 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
 
   const handleAdd = useCallback(async () => {
     if (!sale || !selected) return;
-    const picked = qtyForAdd(mode, qtyText, selected.unit as Unit, selected.price);
+    const picked = qtyForAdd('weight', qtyText, selected.unit as Unit, selected.price);
     if (!picked.ok) {
       setMessage(t(picked.error));
       return;
     }
     await addLine(selected, picked.qty);
     setQtyText('');
-  }, [addLine, mode, qtyText, sale, selected, setMessage]);
+  }, [addLine, qtyText, sale, selected, setMessage]);
 
   // −/+ في خانة الكمية: خطوة واحدة على النص اللي الكاشير كتبه (أو لمسه).
   const handleStep = useCallback(
@@ -160,6 +168,21 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
         </Button>
       </header>
 
+      {/* العميل اختياري وتحت «+ فاتورة» مباشرة: من غير اختيار الفاتورة تكمّل عادي. */}
+      {saleId ? (
+        <button
+          type="button"
+          className="sale__customer"
+          onClick={() => setPickOpen(true)}
+          disabled={busy || locked}
+        >
+          <span className="sale__customer-name">
+            {customer ? customer.name : t('saleNoCustomer')}
+          </span>
+          <span className="sale__customer-hint">{t('salePickCustomer')}</span>
+        </button>
+      ) : null}
+
       <SaleTabs sales={openSales} activeId={saleId} onPick={pickSale} />
 
       {message || locked ? (
@@ -176,8 +199,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             products={products}
             selected={selected}
             onSelect={setSelected}
-            mode={mode}
-            onMode={setMode}
             qtyText={qtyText}
             onQtyText={(text) => setQtyText(sanitizeQtyText(text))}
             onStep={handleStep}
@@ -186,14 +207,18 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             locked={locked}
             headProduct={headProduct}
             onAddHead={() => void handleAddHead()}
+            invoiceNo={invoiceNo}
+            rejectText={blocked.text}
+            onOpenPrices={blocked.noPrice ? () => navigate('/prices') : null}
           />
           <SaleInvoiceColumn
             lines={liveLines}
+            invoiceNo={invoiceNo}
+            invoiceDate={invoiceDate}
+            invoiceRef={sale?.receipt_no ?? ''}
             locked={locked}
             busy={busy}
             undo={undo}
-            customer={customer}
-            onPickCustomer={() => setPickOpen(true)}
             onRemove={(line) => void actions.remove(line)}
             onUndo={() => void actions.undoLine()}
             note={noteDraft}

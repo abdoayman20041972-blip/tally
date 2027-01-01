@@ -14,13 +14,15 @@ import { t } from '../../i18n/ar';
 import { formatMoney } from '../../domain/money';
 import { formatQty } from '../../domain/sale';
 import type { SaleLineRow } from '../../data/repos/sales';
-import type { CustomerRow } from '../../domain/customers';
 import { unitLabel } from './unit-label';
 
 export interface SaleInvoiceColumnProps {
   lines: SaleLineRow[];
-  customer: CustomerRow | null;
-  onPickCustomer: () => void;
+  /** رقم الفاتورة في اليوم «1» وتاريخ فتحها مقروء «الجمعة 1 يناير 2027». */
+  invoiceNo: string | null;
+  invoiceDate: string;
+  /** الرقم المرجعي الكامل `P56-270101-0001` — بيتعرض صغير تحت العنوان. */
+  invoiceRef: string;
   locked: boolean;
   busy: boolean;
   undo: { lineId: string; name: string } | null;
@@ -42,8 +44,9 @@ function itemsLabel(count: number): string {
 
 export function SaleInvoiceColumn({
   lines,
-  customer,
-  onPickCustomer,
+  invoiceNo,
+  invoiceDate,
+  invoiceRef,
   locked,
   busy,
   undo,
@@ -62,23 +65,21 @@ export function SaleInvoiceColumn({
   return (
     <section className="sale__invoice" aria-label={t('saleInvoice')}>
       <header className="sale__invoice-head">
-        <h2 className="sale__invoice-title">{t('saleInvoice')}</h2>
+        <h2 className="sale__invoice-title">
+          {invoiceNo ? t('saleInvoiceNo', { no: invoiceNo }) : t('saleInvoice')}
+        </h2>
         <span className="sale__invoice-count">{itemsLabel(lines.length)}</span>
       </header>
 
-      {locked ? <p className="sale__locked">{t('saleLockedHint')}</p> : null}
+      {/* اليوم/الشهر/السنة ورقم اليوم مقروئين، والرقم المخزّن صغير تحتهم. */}
+      {invoiceDate ? <p className="sale__invoice-date">{invoiceDate}</p> : null}
+      {invoiceRef ? (
+        <p className="sale__invoice-ref">
+          <bdi dir="ltr">{invoiceRef}</bdi>
+        </p>
+      ) : null}
 
-      <button
-        type="button"
-        className="sale__customer"
-        onClick={onPickCustomer}
-        disabled={busy || locked}
-      >
-        <span className="sale__customer-name">
-          {customer ? customer.name : t('saleNoCustomer')}
-        </span>
-        <span className="sale__customer-hint">{t('salePickCustomer')}</span>
-      </button>
+      {locked ? <p className="sale__locked">{t('saleLockedHint')}</p> : null}
 
       {lines.length === 0 ? (
         <p className="sale__lines-empty">{t('saleLinesEmpty')}</p>
