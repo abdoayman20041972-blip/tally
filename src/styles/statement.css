@@ -1,0 +1,102 @@
+/* ---------- كشف حساب المورد (تبسيط 1 يناير 2027) ---------- */
+
+.statement {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* المستحق: رقم واحد كبير، ولونه بيفرّق بين «علينا» و«لينا». */
+.statement__hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.statement__label {
+  color: var(--text-muted);
+  font-size: var(--text-card-title);
+}
+
+.statement__amount {
+  font-size: var(--text-money);
+}
+
+.statement__hero--due .statement__amount {
+  color: var(--danger);
+}
+
+.statement__hero--credit .statement__amount {
+  color: var(--success);
+}
+
+/* صافي المدفوع وآخر حركة: رقمين صغيرين جنب بعض. */
+.statement__figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border);
+}
+
+.statement__figures dt {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.statement__figures dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.statement__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* «⋮» نفس زرار أفعال العميل: 48px، ووراه ورقة فيها رصيد افتتاحي وتعديل الدين. */
+.statement__more,
+.statement__row-more {
+  flex: none;
+  inline-size: var(--tap-min);
+  block-size: var(--tap-min);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-card-title);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.statement__more:hover,
+.statement__row-more:hover {
+  background: var(--surface-alt);
+}
+
+.statement__row-more {
+  border-color: var(--border);
+}
+
+/* صف الحركة: عنوان واضح وسطر تاريخ تحته، والمبلغ على الطرف. */
+.statement__row-title {
+  font-weight: var(--weight-semibold);
+}
+
+.statement__row-meta {
+  display: block;
+  font-size: var(--text-helper);
+}
+
+/* المبلغ فوق والفعل تحته في عمود على الطرف، فالصف ما يتزحمش على الموبايل. */
+.statement__row-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}

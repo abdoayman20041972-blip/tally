@@ -1,10 +1,18 @@
 /**
- * أقسام كشف حساب المورد (بند 6): الدفتر، المشتريات، والدفعات.
- * مفصولة عن الصفحة عشان الصفحة تفضل تحت 300 سطر (قاعدة الريبو).
+ * كشف حساب المورد (بند 6، تبسيط 1 يناير 2027).
+ *
+ * قبل: تلات كروت مركومة (الدفتر + المشتريات + الدفعات) وكل صف فيه زرارين
+ * مكشوفين — الصفحة كانت ١٥٠٠px على الموبايل وأغلبها أزرار.
+ * بعد: تاب واحد ظاهر في المرة، وكل صف فيه فعل واحد («⋮») بيفتح ورقة فيها
+ * تعديل/إلغاء. الصفوف نفسها ونفس شروط الأزرار (`canReversePayment` وغيره) —
+ * مفيش منطق اتغيّر، ده ترتيب عرض بس.
  */
+import { useState } from 'react';
 import { Button } from '../../ui/Button';
-import { VoidReasonSheet } from './VoidReasonSheet';
+import { Chip } from '../../ui/Chip';
 import { MoneyText } from '../../ui/MoneyText';
+import { Sheet } from '../../ui/Sheet';
+import { VoidReasonSheet } from './VoidReasonSheet';
 import { t, type Messages } from '../../i18n/ar';
 import {
   canReversePayment,
@@ -30,6 +38,11 @@ const REASON_KEYS: Record<string, keyof Messages> = {
   adjust: 'ledgerReasonAdjust',
   opening_balance: 'ledgerReasonOpening',
 };
+
+type Tab = 'ledger' | 'purchases' | 'payments';
+
+/** الصف اللي اتفتحت خياراته، أو null والورقة مقفولة. */
+type OpenActions = { kind: 'purchase'; row: PurchaseRow } | { kind: 'payment'; row: PaymentRow };
 
 export interface SupplierStatementListsProps {
   ledger: LedgerRow[];
@@ -74,96 +87,157 @@ export function SupplierStatementLists(props: SupplierStatementListsProps) {
     onEditPayment,
   } = props;
 
+  const [tab, setTab] = useState<Tab>('ledger');
+  const [open, setOpen] = useState<OpenActions | null>(null);
+  const empty = <p className="muted">{t('statementEmpty')}</p>;
+
   return (
     <>
-      <section className="card">
-        <h2 className="card__title">{t('statementLedger')}</h2>
-        {ledger.length === 0 ? (
-          <p className="muted">{t('statementEmpty')}</p>
-        ) : (
-          <ul className="list">
-            {ledger.map((row) => (
-              <li className="list__row list__row--wrap" key={row.id}>
-                <div className="list__body">
-                  <span>
-                    {t(REASON_KEYS[row.reason] ?? 'ledgerReasonAdjust')} · {row.businessDate}
-                  </span>
-                  {row.reasonText ? <span className="muted">{row.reasonText}</span> : null}
-                </div>
-                <MoneyText piastres={row.amount} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <div className="invoices__filters" role="group" aria-label={t('statementTitle')}>
+        <Chip active={tab === 'ledger'} onClick={() => setTab('ledger')}>
+          {t('statementMovements')} ({ledger.length})
+        </Chip>
+        <Chip active={tab === 'purchases'} onClick={() => setTab('purchases')}>
+          {t('statementPurchases')} ({purchases.length})
+        </Chip>
+        <Chip active={tab === 'payments'} onClick={() => setTab('payments')}>
+          {t('statementPayments')} ({payments.length})
+        </Chip>
+      </div>
 
       <section className="card">
-        <h2 className="card__title">{t('statementPurchases')}</h2>
-        {purchases.length === 0 ? (
-          <p className="muted">{t('statementEmpty')}</p>
-        ) : (
-          <ul className="list">
-            {purchases.map((row) => (
-              <li className="list__row list__row--wrap" key={row.id}>
-                <div className="list__body">
-                  {/* التاريخ والمدفوع في سطر واحد بفاصل: من غير الفاصل بيلزقوا
-                      في بعض في RTL («2026-12-20المدفوع كاش»). */}
-                  <span>
-                    {row.businessDate} · {t('purchasePaid')}: <MoneyText piastres={row.paid} />
-                  </span>
-                  {row.status === 'void' ? (
-                    <span className="chip">{t('purchaseVoided')}</span>
-                  ) : null}
-                </div>
-                <MoneyText piastres={row.total} strong />
-                {canManage && row.status === 'final' ? (
-                  <>
-                    <Button variant="ghost" onClick={() => onEditPurchase(row)}>
-                      {t('purchaseEdit')}
-                    </Button>
-                    <Button variant="ghost" onClick={() => setVoidingPurchase(row)}>
-                      {t('statementVoidPurchase')}
-                    </Button>
-                  </>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
+        {tab === 'ledger' ? (
+          ledger.length === 0 ? (
+            empty
+          ) : (
+            <ul className="list">
+              {ledger.map((row) => (
+                <li className="list__row" key={row.id}>
+                  <div className="list__body">
+                    <span className="statement__row-title">
+                      {t(REASON_KEYS[row.reason] ?? 'ledgerReasonAdjust')}
+                    </span>
+                    <span className="muted statement__row-meta">
+                      {row.businessDate}
+                      {row.reasonText ? ` · ${row.reasonText}` : ''}
+                    </span>
+                  </div>
+                  <MoneyText piastres={row.amount} strong />
+                </li>
+              ))}
+            </ul>
+          )
+        ) : null}
+
+        {tab === 'purchases' ? (
+          purchases.length === 0 ? (
+            empty
+          ) : (
+            <ul className="list">
+              {purchases.map((row) => (
+                <li className="list__row" key={row.id}>
+                  <div className="list__body">
+                    <span className="statement__row-title">
+                      {row.status === 'void' ? t('purchaseVoided') : t('statementPurchaseRow')}
+                    </span>
+                    {/* التاريخ والمدفوع في سطر واحد بفاصل: من غير الفاصل بيلزقوا
+                        في بعض في RTL («2026-12-20المدفوع كاش»). */}
+                    <span className="muted statement__row-meta">{row.businessDate}</span>
+                    {row.paid > 0 ? (
+                      <span className="muted statement__row-meta">
+                        {t('purchasePaid')}: <MoneyText piastres={row.paid} />
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="statement__row-side">
+                    <MoneyText piastres={row.total} strong />
+                    {canManage && row.status === 'final' ? (
+                      <button
+                        type="button"
+                        className="statement__row-more"
+                        aria-label={t('statementRowOptions')}
+                        aria-haspopup="dialog"
+                        onClick={() => setOpen({ kind: 'purchase', row })}
+                      >
+                        <span aria-hidden="true">⋮</span>
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : null}
+
+        {tab === 'payments' ? (
+          payments.length === 0 ? (
+            empty
+          ) : (
+            <ul className="list">
+              {payments.map((row) => (
+                <li className="list__row" key={row.id}>
+                  <div className="list__body">
+                    <span className="statement__row-title">
+                      {t(REASON_KEYS[row.kind] ?? 'ledgerReasonPayment')}
+                    </span>
+                    <span className="muted statement__row-meta">{row.businessDate}</span>
+                  </div>
+                  <div className="statement__row-side">
+                    <MoneyText
+                      piastres={row.direction === 'out' ? row.amount : -row.amount}
+                      strong
+                    />
+                    {/* الأزرار على الدفعات الأصلية بس: صفوف الرجوع (`in`) والدفعات
+                      الملغية بيرفضها السيرفر بـ`not_reversible`/`already_voided`،
+                      والكاشير ما بيعدّلش صفوف غيره (متوسط-8). */}
+                    {canManage && canReversePayment(row, userId, isOwner) ? (
+                      <button
+                        type="button"
+                        className="statement__row-more"
+                        aria-label={t('statementRowOptions')}
+                        aria-haspopup="dialog"
+                        onClick={() => setOpen({ kind: 'payment', row })}
+                      >
+                        <span aria-hidden="true">⋮</span>
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : null}
       </section>
 
-      <section className="card">
-        <h2 className="card__title">{t('statementPayments')}</h2>
-        {payments.length === 0 ? (
-          <p className="muted">{t('statementEmpty')}</p>
-        ) : (
-          <ul className="list">
-            {payments.map((row) => (
-              <li className="list__row list__row--wrap" key={row.id}>
-                <div className="list__body">
-                  <span>
-                    {row.businessDate} · {t(REASON_KEYS[row.kind] ?? 'ledgerReasonPayment')}
-                  </span>
-                </div>
-                <MoneyText piastres={row.direction === 'out' ? row.amount : -row.amount} />
-                {/* الأزرار على الدفعات الأصلية بس: صفوف الرجوع (`in`) والدفعات
-                    الملغية بيرفضها السيرفر بـ`not_reversible`/`already_voided`،
-                    والكاشير ما بيعدّلش صفوف غيره (متوسط-8). */}
-                {canManage && canReversePayment(row, userId, isOwner) ? (
-                  <>
-                    <Button variant="ghost" onClick={() => onEditPayment(row)}>
-                      {t('paymentEdit')}
-                    </Button>
-                    <Button variant="ghost" onClick={() => setVoidingPayment(row)}>
-                      {t('paymentVoid')}
-                    </Button>
-                  </>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Sheet open={open !== null} title={t('statementRowOptions')} onClose={() => setOpen(null)}>
+        <section className="actions-sheet__section">
+          <Button
+            variant="ghost"
+            className="actions-sheet__item"
+            disabled={busy}
+            onClick={() => {
+              if (open?.kind === 'purchase') onEditPurchase(open.row);
+              if (open?.kind === 'payment') onEditPayment(open.row);
+              setOpen(null);
+            }}
+          >
+            {open?.kind === 'payment' ? t('paymentEdit') : t('purchaseEdit')}
+          </Button>
+          <Button
+            variant="danger"
+            className="actions-sheet__item"
+            disabled={busy}
+            onClick={() => {
+              if (open?.kind === 'purchase') setVoidingPurchase(open.row);
+              if (open?.kind === 'payment') setVoidingPayment(open.row);
+              setOpen(null);
+            }}
+          >
+            {open?.kind === 'payment' ? t('paymentVoid') : t('statementVoidPurchase')}
+          </Button>
+        </section>
+      </Sheet>
+
       <VoidReasonSheet
         open={voidingPurchase !== null}
         busy={busy}
