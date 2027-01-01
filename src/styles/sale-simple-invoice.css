@@ -168,10 +168,6 @@
     align-items: start;
   }
 
-  .sale {
-    padding-block-end: 88px;
-  }
-
   .sale__lines-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 72px 56px 96px 112px var(--tap-min);
