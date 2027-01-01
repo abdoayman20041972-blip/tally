@@ -68,16 +68,27 @@ export function DailySummaryScreen({ source }: { source: ReportsSource }) {
         <div className="product-list">
           <Kpi label={t('movementIn')} value={summary.movement.in} />
           <Kpi label={t('movementOut')} value={summary.movement.out} />
-          <Kpi label={t('movementNet')} value={summary.movement.net} />
+          <Kpi label={t('movementNet')} value={summary.movement.net} net />
         </div>
       </div>
     </section>
   );
 }
 
-function Kpi({ label, value, hint }: { label: string; value: number; hint?: string }) {
+function Kpi({
+  label,
+  value,
+  hint,
+  net = false,
+}: {
+  label: string;
+  value: number;
+  hint?: string;
+  /** «دفتر الذهب»: صف الصافي صنوبري مع خط ذهبي. */
+  net?: boolean;
+}) {
   return (
-    <div className="product-row">
+    <div className={`product-row${net ? ' product-row--net' : ''}`}>
       <span>{label}</span>
       <span>
         <MoneyText piastres={value} />

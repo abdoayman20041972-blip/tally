@@ -13,6 +13,7 @@ export function AboutBuildPage() {
   return (
     <div className="page">
       <section className="card">
+        <img className="panel__logo" src="/icons/icon-512.png" alt="" width={96} height={96} />
         <h1 className="card__title">{t('aboutTitle')}</h1>
       </section>
 

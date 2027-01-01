@@ -17,6 +17,8 @@ export function Chip({ active = false, onClick, children, ariaLabel }: ChipProps
       aria-label={ariaLabel}
       onClick={onClick}
     >
+      {/* «دفتر الذهب»: المختار باين بعلامة ✓ مش باللون بس. */}
+      {active ? <span aria-hidden="true">✓</span> : null}
       {children}
     </button>
   );

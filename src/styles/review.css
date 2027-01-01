@@ -3,6 +3,8 @@
 .review-counter {
   font-weight: var(--weight-semibold);
   font-size: var(--text-card-title);
+  /* «دفتر الذهب»: عدد المعلّقة صنوبري. */
+  color: var(--primary);
 }
 
 .review-card__head {
@@ -11,6 +13,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  /* «دفتر الذهب»: عنوان القسم تحته قاعدة ذهبية. */
+  border-block-end: 1px solid var(--gold);
+  padding-block-end: var(--space-2);
 }
 
 .review-card__meta {

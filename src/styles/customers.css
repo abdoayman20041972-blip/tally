@@ -22,6 +22,15 @@
   gap: var(--space-2);
 }
 
+/* «دفتر الذهب»: الرصيد المميز ذهبي غامق على خلفية ذهبية خفيفة. */
+.customers__balance .money {
+  color: var(--gold-text);
+  background: var(--gold-soft);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  font-weight: var(--weight-bold);
+}
+
 .customers__tags {
   display: flex;
   flex-wrap: wrap;
@@ -86,4 +95,10 @@
   gap: var(--space-1);
   padding-block-start: var(--space-1);
   border-block-start: 1px solid var(--border);
+}
+
+/* «دفتر الذهب»: رصيد المورّد المعروض مع الوسوم ذهبي غامق. */
+.customers__tags .money {
+  color: var(--gold-text);
+  font-weight: var(--weight-bold);
 }

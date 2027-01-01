@@ -42,8 +42,11 @@
 }
 
 .sale__tab--active {
-  border-color: var(--primary);
-  background: var(--primary-soft);
+  border-color: var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 0 0 1px var(--gold-border);
 }
 
 .sale__tab-seq {
@@ -78,6 +81,7 @@
    phase3-sale-entry.css عشان كل ملف يفضل تحت 300 سطر). */
 .sale__mode {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 2px;
   align-self: flex-start;
@@ -99,11 +103,30 @@
   cursor: pointer;
 }
 
+/* «دفتر الذهب»: المختار ذهبي + وزن أثقل + علامة ✓، مش لون بس. */
 .sale__mode button.is-active,
 .pay__modes button.is-active,
 .invoices__filters button.is-active {
-  background: var(--surface);
-  color: var(--primary);
-  font-weight: var(--weight-semibold);
-  box-shadow: var(--shadow-1);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-weight: var(--weight-bold);
+  box-shadow: inset 0 0 0 1px var(--gold-border);
+}
+
+.sale__mode button.is-active::before,
+.pay__modes button.is-active::before,
+.invoices__filters button.is-active::before {
+  content: '✓';
+  font-weight: var(--weight-extrabold);
+  margin-inline-end: var(--space-1);
+}
+
+/* على الشاشات الضيقة (320px) تقلّ حشوة أزرار المجمّعات عشان الزر المختار
+   بعلامة ✓ ما يوسّعش الصف برّه الشاشة — والالتفاف فوق ضمان إضافي. */
+@media (max-width: 360px) {
+  .sale__mode button,
+  .pay__modes button,
+  .invoices__filters button {
+    padding: 0 var(--space-2);
+  }
 }

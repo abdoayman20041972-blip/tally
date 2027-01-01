@@ -127,6 +127,8 @@
   padding: var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border);
+  /* «دفتر الذهب»: الإيصال ورقة دفتر بقاعدة ذهبية فوقها. */
+  border-block-start-color: var(--gold);
   border-radius: var(--radius-lg);
 }
 
@@ -224,7 +226,16 @@
   padding: var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border);
+  /* «دفتر الذهب»: فاصل ذهبي أعلى كل خانة رقم. */
+  border-block-start-color: var(--gold);
   border-radius: var(--radius-md);
+}
+
+/* «دفتر الذهب»: رقم المبيعات (الأول) صنوبري مع خط ذهبي تحته. */
+.day__grid > div:first-child dd {
+  color: var(--primary);
+  border-block-end: 1px solid var(--gold);
+  padding-block-end: var(--space-1);
 }
 
 .day__grid dt {

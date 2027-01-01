@@ -1,0 +1,103 @@
+/* «دفتر الذهب» (31 ديسمبر 2026 — اختيار Abdo).
+ *
+ * طبقة واحدة فوق نظام «ورق وحبر»: الذهب تمييز مش فعل — قاعدة رفيعة 1px،
+ * وأرقام مميزة، وحدّ عنصر مختار مع علامة ✓. الفعل الأساسي يفضل صنوبري.
+ * الملف ده مستورد آخر ملف CSS في main.tsx عشان قواعده تكسب عند التساوي.
+ * كل لون من توكنز tokens.css (palette.ts)، وكل الخصائص منطقية (RTL).
+ * الملف لازم يفضل تحت 300 سطر (اختبار rules.test.ts).
+ */
+
+/* ---------- الكروت: قاعدة ذهبية 1px أعلى كل كارت رئيسي ---------- */
+
+.card {
+  border-block-start-color: var(--gold);
+}
+
+/* ---------- أدوات ---------- */
+
+/* فاصل ذهبي 1px بين مجموعات الأرقام والأقسام. */
+.gold-rule {
+  border: 0;
+  border-block-start: 1px solid var(--gold);
+  margin: var(--space-2) 0;
+}
+
+/* الرقم الأول في الشاشة: صنوبري مع خط ذهبي تحته. */
+.hero-number {
+  color: var(--primary);
+  font-weight: var(--weight-extrabold);
+  border-block-end: 1px solid var(--gold);
+  padding-block-end: var(--space-1);
+}
+
+/* رقم مميز بالذهب: نص ذهبي غامق على خلفية ذهبية خفيفة (5.18:1 على الكريمي). */
+.money--gold {
+  color: var(--gold-text);
+  background: var(--gold-soft);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+}
+
+/* ---------- الاختيار: ذهبي + ✓، مش لون بس ---------- */
+
+.chip--active,
+.chip[aria-pressed='true'] {
+  background: var(--gold-soft);
+  border-color: var(--gold-border);
+  color: var(--gold-text);
+  box-shadow: inset 0 0 0 1px var(--gold-border);
+}
+
+/* ---------- الأصناف والأسعار ---------- */
+
+/* قاعدة ذهبية أعلى كل صف. */
+.product-row {
+  border-block-start-color: var(--gold);
+}
+
+/* سعر الصنف ذهبي غامق. */
+.product-row__meta .money {
+  color: var(--gold-text);
+  font-weight: var(--weight-bold);
+}
+
+/* صف الصافي في ملخص اليوم صنوبري مع خط ذهبي تحته. */
+.product-row--net .money {
+  color: var(--primary);
+  font-weight: var(--weight-extrabold);
+  border-block-end: 1px solid var(--gold);
+}
+
+/* قاعدة ذهبية أعلى كل صف سعر. */
+.price-row {
+  border-block-start-color: var(--gold);
+}
+
+/* السعر القديم المعروض ذهبي غامق. */
+.price-row__old .money {
+  color: var(--gold-text);
+  font-weight: var(--weight-bold);
+}
+
+/* ---------- الهيدر المركزي وصفحة «المزيد» (إعادة تطبيق على main bfbdd2c) ---------- */
+
+/* اسم التطبيق في الهيدر المركزي بخط ذهبي تحته. */
+.shell__name {
+  border-block-end: 1px solid var(--gold);
+  padding-block-end: 2px;
+}
+
+/* عنوان كل قسم في صفحة «المزيد» فوقه فاصل ذهبي. */
+.more__head {
+  border-block-start: 1px solid var(--gold);
+}
+
+/* «دفتر الذهب»: الفاتورة المفتوحة ليها قاعدة ذهبية على جهة البداية ورقم أثقل. */
+.invoices__row--open {
+  border-inline-start: 2px solid var(--gold);
+  padding-inline-start: var(--space-2);
+}
+
+.invoices__row--open .invoices__row-number {
+  font-weight: var(--weight-extrabold);
+}
