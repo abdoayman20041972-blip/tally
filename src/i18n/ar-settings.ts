@@ -3,6 +3,10 @@
  * فصحى عملية زي باقي ملفات النصوص، ومفيش عامية.
  */
 export const arSettings = {
+  settingsErrorsCount: '{count} أخطاء',
+  settingsMinutesValue: '{count} دقيقة',
+  settingsHoursValue: '{count} ساعة',
+  settingsDangerZone: 'أفعال خطيرة',
   settingsSectionsLabel: 'أقسام الإعدادات',
   settingsSectionNormal: 'الإعدادات العادية',
   settingsSectionNormalHint: 'المظهر وقفل الجهاز والحساب — إعدادات هذا الجهاز.',

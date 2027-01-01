@@ -23,7 +23,6 @@ export function SignOutCard() {
   return (
     <section className="card settings__card">
       <h2 className="card__title">{t('settingsSignOut')}</h2>
-      <p className="muted">{t('settingsSignOutHint')}</p>
       {error ? (
         <p className="tag tag--warning" role="alert">
           {error}
