@@ -16,11 +16,13 @@ export interface SaleBarProps {
   onPay: () => void;
   /** قفل المراجعة: العملية مستنية قرار المالك، فالفاتورة ما تتقفلش من هنا (ع-6). */
   locked: boolean;
+  /** الشريط مختفي لأن المستخدم بينزل بالسكرول (2 يناير 2027). */
+  hidden?: boolean;
 }
 
-export function SaleBar({ total, count, busy, onPay, locked }: SaleBarProps) {
+export function SaleBar({ total, count, busy, onPay, locked, hidden = false }: SaleBarProps) {
   return (
-    <div className="sale__bar">
+    <div className={hidden ? 'sale__bar sale__bar--hidden' : 'sale__bar'}>
       <div className="sale__bar-inner">
         <div className="sale__bar-total">
           <span className="sale__bar-label">{t('saleTotal')}</span>

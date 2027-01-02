@@ -111,13 +111,32 @@
   inset-inline: 0;
   /* فوق شريط التنقّل (z-index 30) ومرفوع بقده: الشريط ده هو مدخل إتمام البيع
      على الموبايل، وكان مدفون تحته (مراجعة جيمناي هليوم، حرج-4). */
-  inset-block-end: calc(64px + env(safe-area-inset-bottom));
+  inset-block-end: calc(77px + env(safe-area-inset-bottom));
   padding: var(--space-2) var(--space-3);
   background: var(--surface);
   /* «دفتر الذهب»: قاعدة ذهبية فوق شريط إتمام البيع الثابت. */
   border-block-start: 1px solid var(--gold);
   box-shadow: var(--shadow-2);
   z-index: 40;
+  /* الشريط بيتحرك ناعم مع اتجاه السكرول بدل ما يقفز (2 يناير 2027). */
+  transition: transform 180ms ease;
+}
+
+/* مخفي: بينزل تحت حافة الشاشة بمقدار طوله + المسافة اللي هو مرفوع بيها فوق
+   شريط التنقّل (77px)، وإلا يفضل باين فوق شريط التنقّل لأنه z-index أعلى.
+   الفوكس جواه بيرجّعه ظاهر — ما ينفعش يختفي وعليه تركيز. */
+.sale__bar--hidden {
+  transform: translateY(calc(100% + 77px + env(safe-area-inset-bottom)));
+}
+
+.sale__bar:focus-within {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sale__bar {
+    transition: none;
+  }
 }
 
 .sale__bar-inner {
