@@ -20,6 +20,7 @@ import { rejectionText } from '../../ui/rejection-text';
 import { t } from '../../i18n/ar';
 import { priceEdit, priceFieldValue } from '../../domain/prices';
 import type { ProductRow } from '../../data/repos/products';
+import { unitLabel } from '../sale/unit-label';
 import { priceErrorText } from './price-error-text';
 
 export interface PriceEditSheetProps {
@@ -88,13 +89,16 @@ export function PriceEditSheet({ product, save, onClose, onSaved }: PriceEditShe
         <p className="price-edit__current">
           <span className="muted">{t('pricesOld')}</span>{' '}
           {product.price > 0 ? (
-            <MoneyText piastres={product.price} />
+            <>
+              <MoneyText piastres={product.price} />
+              <span className="price-edit__unit">/ {unitLabel(product.unit)}</span>
+            </>
           ) : (
             <span className="muted">{t('pricesNoOld')}</span>
           )}
         </p>
         <Field
-          label={t('priceEditField')}
+          label={t('priceEditField', { unit: unitLabel(product.unit) })}
           value={value}
           numeric
           decimal

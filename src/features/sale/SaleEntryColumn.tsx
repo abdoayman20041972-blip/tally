@@ -97,53 +97,16 @@ export function SaleEntryColumn({
             ) : null}
           </div>
         </div>
-      </div>
 
-      {/* مربع واحد: الكمية والسعر وجوّاه زر الإضافة (طلب المستخدم، 1 يناير 2027). */}
-      <div className="sale__entry-line">
-        <div className="sale__fields">
-          <div className="sale__field">
-            <span className="sale__label" id={qtyLabelId}>
-              {t('saleLineQty')}
+        {/* سعر الصنف المختار وتعديله جنبه على طول: «سعر الكيلو 130 ج — تعديل»
+            عشان الوحدة تبان واضحة والسعر ما يبانش سعر قطعة (طلب المستخدم،
+            2 يناير 2027). */}
+        {selected ? (
+          <div className="sale__price-line">
+            <span className="sale__price-line-label">
+              {t('salePricePerUnit', { unit: unitLabel(selected.unit) })}
             </span>
-            <div className="sale__stepper">
-              <button
-                type="button"
-                className="sale__step"
-                onClick={() => onStep(-1)}
-                disabled={disabled}
-                aria-label={t('saleQtyLess')}
-              >
-                −
-              </button>
-              <input
-                className="sale__qty"
-                value={qtyText}
-                onChange={(event) => onQtyText(event.target.value)}
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="0"
-                aria-labelledby={qtyLabelId}
-                disabled={disabled}
-              />
-              <button
-                type="button"
-                className="sale__step"
-                onClick={() => onStep(1)}
-                disabled={disabled}
-                aria-label={t('saleQtyMore')}
-              >
-                +
-              </button>
-            </div>
-          </div>
-
-          <div className="sale__field">
-            <span className="sale__label">{t('saleLinePrice')}</span>
-            <div className="sale__price">
-              <MoneyText piastres={selected?.price ?? 0} />
-              <span className="sale__unit">{selected ? unitLabel(selected.unit) : ''}</span>
-            </div>
+            <MoneyText piastres={selected.price} />
             {onEditPrice ? (
               <button
                 type="button"
@@ -157,6 +120,46 @@ export function SaleEntryColumn({
                 {t('priceEditAction')}
               </button>
             ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {/* مربع واحد: الكمية وجوّاه زر الإضافة. السعر وتعديله فوق جنب الصنف
+          المختار (طلب المستخدم، 2 يناير 2027). */}
+      <div className="sale__entry-line">
+        <div className="sale__field">
+          <span className="sale__label" id={qtyLabelId}>
+            {t('saleQtyWithUnit', { unit: unitLabel(selected?.unit ?? 'kg') })}
+          </span>
+          <div className="sale__stepper">
+            <button
+              type="button"
+              className="sale__step"
+              onClick={() => onStep(-1)}
+              disabled={disabled}
+              aria-label={t('saleQtyLess')}
+            >
+              −
+            </button>
+            <input
+              className="sale__qty"
+              value={qtyText}
+              onChange={(event) => onQtyText(event.target.value)}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              aria-labelledby={qtyLabelId}
+              disabled={disabled}
+            />
+            <button
+              type="button"
+              className="sale__step"
+              onClick={() => onStep(1)}
+              disabled={disabled}
+              aria-label={t('saleQtyMore')}
+            >
+              +
+            </button>
           </div>
         </div>
 
