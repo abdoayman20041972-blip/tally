@@ -13,7 +13,7 @@ import { t } from '../../i18n/ar';
 import { parseReceiptNo } from '../../domain/receipt';
 import { receiptDateLabel, receiptDayNumber } from '../../domain/receipt-display';
 import { formatMoney } from '../../domain/money';
-import { formatQty } from '../../domain/sale';
+import { formatQtyUnit } from '../../domain/sale';
 import type { SaleLineRow } from '../../data/repos/sales';
 
 export interface ReceiptData {
@@ -78,7 +78,7 @@ export function SaleReceipt({ receipt, onClose, onNewSale }: SaleReceiptProps) {
             <span>{line.name_snapshot}</span>
             <span className="receipt__line-qty">
               <bdi dir="ltr">
-                {formatQty(line.unit, line.qty)} × {formatMoney(line.price_snapshot)}
+                {formatQtyUnit(line.unit, line.qty)} × {formatMoney(line.price_snapshot)}
               </bdi>
             </span>
             <MoneyText piastres={line.line_total} />

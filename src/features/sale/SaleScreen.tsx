@@ -237,6 +237,7 @@ export function SaleScreen({ source, onFinished, canEditPrice = true }: SaleScre
           sale={sale}
           total={total}
           customers={customers}
+          onCreateCustomer={actions.createCustomer}
           onClose={() => setPayOpen(false)}
           onConfirm={async (input) => {
             // الإيصال بيتبنى من حالة الشاشة قبل الإتمام: الفاتورة بتخرج من

@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatQty,
+  formatQtyUnit,
   gramsForAmount,
   lineTotal,
   linesCount,
@@ -102,9 +103,11 @@ describe('قراءة الكمية', () => {
   });
 
   it('عرض الكمية بثلاث كسور للكيلو', () => {
-    expect(formatQty('kg', 1250)).toBe('1.25 كجم');
-    expect(formatQty('kg', 2000)).toBe('2 كجم');
-    expect(formatQty('kg', 10000)).toBe('10 كجم');
+    expect(formatQty('kg', 1250)).toBe('1.25');
+    expect(formatQty('kg', 2000)).toBe('2');
+    expect(formatQty('kg', 10000)).toBe('10');
+    expect(formatQtyUnit('kg', 2000)).toBe('2 كجم');
+    expect(formatQtyUnit('kg', 4500)).toBe('4.5 كجم');
     expect(formatQty('piece', 3)).toBe('3');
   });
 });

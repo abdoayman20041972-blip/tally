@@ -31,6 +31,8 @@ export interface PaymentSheetProps {
   customers: CustomerRow[];
   onClose: () => void;
   onConfirm: (result: PaymentResult) => Promise<void>;
+  /** إضافة عميل من نفس الورقة (طلب المستخدم، 1 يناير 2027): الاسم بس إجباري. */
+  onCreateCustomer?: (input: { name: string; phone: string | null }) => Promise<string | null>;
 }
 
 export function PaymentSheet({
@@ -40,6 +42,7 @@ export function PaymentSheet({
   customers,
   onClose,
   onConfirm,
+  onCreateCustomer,
 }: PaymentSheetProps) {
   const [mode, setMode] = useState<PayMode>('cash');
   const [paidText, setPaidText] = useState('');
@@ -47,6 +50,11 @@ export function PaymentSheet({
   const [customerId, setCustomerId] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // إضافة عميل سريع من الورقة نفسها: الاسم بس إجباري، والتليفون اختياري.
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -186,14 +194,55 @@ export function PaymentSheet({
         />
       ) : null}
 
-      {mode !== 'cash' ? (
-        <Select
-          label={t('payCustomer')}
-          value={customerId || null}
-          placeholder={t('saleNoCustomer')}
-          options={customers.map((row) => ({ value: row.id, label: row.name }))}
-          onChange={setCustomerId}
-        />
+      <Select
+        label={t('payCustomer')}
+        value={customerId || null}
+        placeholder={t('saleNoCustomer')}
+        options={customers.map((row) => ({ value: row.id, label: row.name }))}
+        onChange={setCustomerId}
+      />
+
+      {onCreateCustomer ? (
+        adding ? (
+          <div className="pay__new-customer">
+            <Field label={t('customerName')} value={newName} onChange={setNewName} />
+            <Field
+              label={t('customerPhoneLabel')}
+              value={newPhone}
+              onChange={setNewPhone}
+              inputMode="tel"
+            />
+            <div className="row">
+              <Button
+                loading={creating}
+                disabled={!newName.trim()}
+                onClick={() => {
+                  setCreating(true);
+                  void onCreateCustomer({
+                    name: newName.trim(),
+                    phone: newPhone.trim() || null,
+                  }).then((id) => {
+                    setCreating(false);
+                    if (!id) return;
+                    setCustomerId(id);
+                    setAdding(false);
+                    setNewName('');
+                    setNewPhone('');
+                  });
+                }}
+              >
+                {t('customerSave')}
+              </Button>
+              <Button variant="secondary" onClick={() => setAdding(false)}>
+                {t('logsClearCancel')}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="secondary" onClick={() => setAdding(true)}>
+            {t('payAddCustomer')}
+          </Button>
+        )
       ) : null}
 
       {split ? (
