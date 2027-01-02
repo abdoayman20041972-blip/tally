@@ -102,7 +102,9 @@ describe('قراءة الكمية', () => {
   });
 
   it('عرض الكمية بثلاث كسور للكيلو', () => {
-    expect(formatQty('kg', 1250)).toBe('1.250');
+    expect(formatQty('kg', 1250)).toBe('1.25 كجم');
+    expect(formatQty('kg', 2000)).toBe('2 كجم');
+    expect(formatQty('kg', 10000)).toBe('10 كجم');
     expect(formatQty('piece', 3)).toBe('3');
   });
 });
