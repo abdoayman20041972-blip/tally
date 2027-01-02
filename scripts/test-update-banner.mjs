@@ -1,3 +1,10 @@
+/**
+ * فحص زر التحديث الحقيقي (2 يناير 2027): البانر اتشال من التطبيق في 1 يناير
+ * والتحديث بقى صف في «الإعدادات العامة». الاختبار القديم كان بيدور على زرار
+ * البانر «حدّث الآن» فبقى يفشل كل مرة. دلوقتي بيفتح الإعدادات، يستنى زرار
+ * «تحديث الآن» في صف التحديث، يتأكد إنه جوه الشاشة ومش مغطى، يكليكه، ويتأكد
+ * إن فعل التحديث اتنفذ من غير ما الصفحة تتنقل.
+ */
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,11 +15,14 @@ fs.mkdirSync(outDir, { recursive: true });
 const executablePath = process.env['CHROME_PATH'] ?? chromium.executablePath();
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 
-async function verify(screen, width, height) {
+async function verify(width, height, theme) {
   const page = await browser.newPage({ viewport: { width, height }, locale: 'ar-EG' });
-  await page.goto(`${base}?screen=${screen}&theme=light&update=1`, { waitUntil: 'load' });
-  const button = page.getByRole('button', { name: 'حدّث الآن' });
+  await page.goto(`${base}?screen=settings&theme=${theme}&update=1`, { waitUntil: 'load' });
+  const button = page.getByRole('button', { name: 'تحديث الآن' });
   await button.waitFor({ state: 'visible' });
+  // المستخدم بيوصل للصف بالسكرول؛ بعد السكرول لازم الزرار يبقى باين كامل ومش
+  // تحت الشريط السفلي الثابت.
+  await button.scrollIntoViewIfNeeded();
   const target = await button.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
@@ -32,53 +42,42 @@ async function verify(screen, width, height) {
     };
   });
   if (!target.fullyInViewport) {
-    throw new Error(`${screen} ${width}px: update button is outside the viewport`);
+    throw new Error(`settings ${width}px ${theme}: update button is outside the viewport`);
   }
   if (!target.buttonOwnsHit) {
     throw new Error(
-      `${screen} ${width}px: center of update button is hit by ${target.hitTag}.${target.hitClass}`,
+      `settings ${width}px ${theme}: center of update button is hit by ${target.hitTag}.${target.hitClass}`,
     );
   }
 
-  if (screen === 'login') {
-    await page.screenshot({ path: path.join(outDir, `update-banner-login-${width}.png`) });
-  } else if (screen === 'customers' && width === 1280) {
-    await page.screenshot({ path: path.join(outDir, 'update-banner-clickable.png') });
-  }
+  await page.screenshot({
+    path: path.join(outDir, `update-row-${width}-${theme}.png`),
+  });
 
   const beforeUrl = page.url();
   await button.click();
   await page.getByTestId('update-applied').waitFor({ state: 'visible' });
   if (page.url() !== beforeUrl) {
     throw new Error(
-      `${screen} ${width}px: click navigated away instead of invoking the update action`,
+      `settings ${width}px ${theme}: click navigated away instead of invoking the update action`,
     );
   }
   console.log(
-    `${screen} ${width}px: hit target is update button; update action fired; URL unchanged`,
+    `settings ${width}px ${theme}: hit target is update button; update action fired; URL unchanged`,
   );
   await page.close();
 }
 
 try {
-  for (const screen of [
-    'customers',
-    'products',
-    'prices',
-    'sale',
-    'suppliers',
-    'expenses',
-    'about',
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 800],
   ]) {
-    await verify(screen, 1280, 800);
+    for (const theme of ['light', 'dark']) {
+      await verify(width, height, theme);
+    }
   }
-  await verify('customers', 390, 844);
-  await verify('login', 1280, 800);
-  await verify('login', 390, 844);
 } finally {
   await browser.close();
 }
-console.log(`screenshot: ${path.join(outDir, 'update-banner-clickable.png')}`);
-console.log(
-  `login screenshots: ${path.join(outDir, 'update-banner-login-1280.png')}, ${path.join(outDir, 'update-banner-login-390.png')}`,
-);
+console.log(`screenshot: ${path.join(outDir, 'update-row-390-light.png')}`);
