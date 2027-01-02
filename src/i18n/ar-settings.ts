@@ -11,7 +11,7 @@ export const arSettings = {
   settingsHoursValue: '{count} ساعة',
   settingsDangerZone: 'أفعال خطيرة',
   settingsSectionsLabel: 'أقسام الإعدادات',
-  settingsSectionNormal: 'الإعدادات العادية',
+  settingsSectionNormal: 'الإعدادات العامة',
   settingsSectionNormalHint: 'المظهر وقفل الجهاز والحساب — إعدادات هذا الجهاز.',
   settingsSectionOwner: 'إعدادات المالك',
   settingsSectionOwnerHint: 'الصلاحيات والحسابات والنسخ الاحتياطي — تظهر للمالك فقط.',

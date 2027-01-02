@@ -242,3 +242,11 @@
 .about__tech[open] .about__tech-summary {
   margin-block-end: var(--space-3);
 }
+
+/* النسخة تحت خالص في نص الشاشة (طلب المستخدم، 1 يناير 2027). */
+.settings__version-footer {
+  margin: var(--space-6) 0 var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  text-align: center;
+}

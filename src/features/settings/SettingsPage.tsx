@@ -1,6 +1,6 @@
 /**
  * شاشة الإعدادات (طلب المستخدم، 1 يناير 2027): قسمان واضحان بدل قايمة كروت
- * طويلة — «الإعدادات العادية» لكل من دخل، و«إعدادات المالك» للمالك فقط.
+ * طويلة — «الإعدادات العامة» لكل من دخل، و«إعدادات المالك» للمالك فقط.
  *
  * قسم المالك ما بيترسمش خالص لغير المالك (مش مخفي بالـCSS)، والتحقق النهائي
  * على السيرفر زي باقي الشاشات الإدارية.
@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { t } from '../../i18n/ar';
-import { versionLabel } from '../../infra/version';
+import { APP_VERSION } from '../../infra/version';
 import { PageHead } from '../../ui/PageHead';
 import { isOwner, lookupMyMembership } from '../../data/repos/membership';
 import { visibleSettingsSections, type SettingsSection } from '../../domain/settings';
@@ -50,17 +50,19 @@ export function SettingsPage({ viewAs, initialTab }: SettingsPageProps = {}) {
 
   return (
     <div className="page settings">
-      <PageHead title={t('settingsTitle')}>
-        <span className="settings__version numeric">
-          {t('settingsVersionChip', { version: versionLabel() })}
-        </span>
-      </PageHead>
+      <PageHead title={t('settingsTitle')} />
 
       {active === 'normal' ? (
         <NormalSettings role={role} roleKnown={roleKnown} resetAt={resetAt} owner={owner} />
       ) : (
         <OwnerSettings />
       )}
+
+      {/* النسخة تحت خالص في النص (طلب المستخدم، 1 يناير 2027): «الإصدار 1.0.2»
+          بس — من غير شا ولا شريط جنب العنوان. */}
+      <p className="settings__version-footer numeric">
+        {t('settingsVersionChip', { version: APP_VERSION })}
+      </p>
     </div>
   );
 }
