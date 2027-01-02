@@ -108,11 +108,18 @@ export function parseQtyInput(raw: string, unit: Unit): QtyParse {
 /** نص الكمية للعرض: كيلو بثلاث كسور (1.250)، والعدد صحيح. */
 export function formatQty(unit: Unit, qty: number): string {
   if (unit !== 'kg') return String(qty);
+  // الوزن بالكيلو بأرقام عادية ومن غير أصفار زيادة: «2 كجم»، «4.5 كجم»،
+  // «10 كجم» (طلب المستخدم، 1 يناير 2027). من غير `toFixed` (خطة 4.3).
   const grams = Math.trunc(qty);
   const kilos = Math.trunc(grams / 1000);
   const rest = grams % 1000;
-  return `${kilos}.${String(rest).padStart(3, '0')}`;
+  if (rest === 0) return `${kilos} ${UNIT_KG_LABEL}`;
+  const fraction = String(rest).padStart(3, '0').replace(/0+$/, '');
+  return `${kilos}.${fraction} ${UNIT_KG_LABEL}`;
 }
+
+/** علامة الكيلو في الكميات: «2 كجم» (طلب المستخدم، 1 يناير 2027). */
+export const UNIT_KG_LABEL = 'كجم';
 
 /** عدد أسماء الأسطر الحرّة المقترحة في ورقة «صنف حرّ» (0094). */
 export const FREE_NAME_SUGGESTIONS = 10;

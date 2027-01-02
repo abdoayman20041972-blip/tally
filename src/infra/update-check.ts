@@ -38,8 +38,13 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
 }
 
 /**
- * التحديث الفعلي: يطلب من الـservice worker نسخة جديدة، يمسح الكاشات القديمة،
- * وبعدين يعيد التحميل بعنوان جديد عشان ما يجيبش الـHTML من الكاش.
+ * التحديث الفعلي: يطلب من الـservice worker نسخة جديدة، يخلّي الـworker المستني
+ * ياخد مكان القديم، وبعدين `location.reload()` **على نفس العنوان**.
+ *
+ * 1 يناير 2027 (عطل حقيقي): النسخة الأولى كانت بتمسح كل الـcaches وتعمل
+ * `location.replace` بعنوان فيه `?v=<timestamp>`. مسح الـprecache بتاع
+ * الـservice worker ساب التنقّل من غير أي أصل، فالصفحة طلعت `ERR_FAILED`.
+ * مفيش مسح كاش ولا تغيير عنوان بقى: الـSW هو اللي بيجيب الجديد.
  */
 export async function applyUpdate(): Promise<void> {
   try {
@@ -50,25 +55,15 @@ export async function applyUpdate(): Promise<void> {
           try {
             await registration.update();
           } catch {
-            // فشل التحديث مش بيمنع الـreload — الكاش بيتمسح في السطر اللي بعده.
+            // فشل الطلب مش بيمنع الـreload — الـSW بيرجع للمخزّن لو النت وقع.
           }
+          registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
         }),
       );
     }
   } catch {
-    // تجاهل: الـreload لسه بيجيب آخر HTML.
+    // تجاهل: الـreload لسه بيجيب آخر HTML من الشبكة.
   }
 
-  try {
-    if ('caches' in window) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map((key) => caches.delete(key)));
-    }
-  } catch {
-    // تجاهل: بعض المتصفحات بتمنع الوصول للكاش في وضع معيّن.
-  }
-
-  const url = new URL(window.location.href);
-  url.searchParams.set('v', String(Date.now()));
-  window.location.replace(url.toString());
+  window.location.reload();
 }
