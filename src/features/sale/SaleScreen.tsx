@@ -8,14 +8,14 @@
  * الحساب في `domain/sale.ts`، والكتابة من `sale-source` (بوابة الكتابة)،
  * والعرض في `SaleEntryColumn` و`SaleInvoiceColumn` و`SaleBar`.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
 import { Loading } from '../../ui/Loading';
 import { t } from '../../i18n/ar';
-import type { Unit } from '../../domain/sale';
+import { PriceEditSheet } from '../prices/PriceEditSheet';
 import { SalePayment } from './SalePayment';
 import { SaleCustomerPicker } from './SaleCustomerPicker';
 import { SaleReceipt, type ReceiptData } from './SaleReceipt';
@@ -26,21 +26,24 @@ import { SaleTabs } from './SaleTabs';
 import { SaleBar } from './SaleBar';
 import type { SaleSource } from './sale-source';
 import type { ProductRow } from '../../data/repos/products';
-import { qtyForAdd } from './sale-add-qty';
 import { useBlockedReason } from './use-blocked-reason';
 import { receiptDateLabel, receiptDayNumber } from '../../domain/receipt-display';
-import { sanitizeQtyText, stepQty } from './qty-input';
+import { sanitizeQtyText } from './qty-input';
 import { useSaleRev } from './use-sale-rev';
 import { useSaleActions } from './use-sale-actions';
 import { useUndoLine } from './use-undo-line';
 import { useAddLine } from './use-add-line';
+import { useSaleEntry } from './use-sale-entry';
+import { usePriceEdit } from './use-price-edit';
 
 export interface SaleScreenProps {
   source: SaleSource;
   onFinished?: (saleId: string) => void;
+  /** تعديل السعر من الشاشة محكوم بصلاحية `daily_prices` زي شاشة الأسعار. */
+  canEditPrice?: boolean;
 }
 
-export function SaleScreen({ source, onFinished }: SaleScreenProps) {
+export function SaleScreen({ source, onFinished, canEditPrice = true }: SaleScreenProps) {
   const data = useSaleData(source);
   const {
     status,
@@ -71,7 +74,6 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const [pickOpen, setPickOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const location = useLocation();
-  const navigate = useNavigate();
   const { undo, show: showUndo, clear: clearUndo } = useUndoLine(saleId);
 
   // رسالة الاستلام جاية مع التنقّل من شاشة الفواتير (مرة واحدة).
@@ -90,6 +92,9 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
   const invoiceDate = receiptDateLabel(sale?.opened_date ?? null);
 
   const blocked = useBlockedReason(selected, rejectReason);
+  // ورقة السعر: بتتفتح من خانة السعر أو من رسالة «السعر صفر»، والشاشة تفضل زي
+  // ما هي تحتها (طلب المستخدم، 2 يناير 2027).
+  const priceEdit = usePriceEdit({ source, saleId, reload, setSelected });
   const { nextRev, bumpRev } = useSaleRev(sale);
 
   const addLine = useAddLine({
@@ -120,30 +125,18 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
     onFinished,
   });
 
-  const handleAdd = useCallback(async () => {
-    if (!sale || !selected) return;
-    const picked = qtyForAdd('weight', qtyText, selected.unit as Unit, selected.price);
-    if (!picked.ok) {
-      setMessage(t(picked.error));
-      return;
-    }
-    await addLine(selected, picked.qty);
-    setQtyText('');
-  }, [addLine, qtyText, sale, selected, setMessage]);
-
-  // −/+ في خانة الكمية: خطوة واحدة على النص اللي الكاشير كتبه (أو لمسه).
-  const handleStep = useCallback(
-    (delta: number) => {
-      setQtyText((current) => stepQty(current, delta, selected?.unit ?? 'kg'));
-    },
-    [selected],
-  );
-
-  // +1 ذبح: الصنف الجاهز بيتضاف بكمية 1 على طول بدل ما يتحدد ويستنى «إضافة».
-  const handleAddHead = useCallback(async () => {
-    if (!headProduct || locked || busy) return;
-    await addLine(headProduct, 1);
-  }, [addLine, busy, headProduct, locked]);
+  // أفعال خانة الإدخال (إضافة، خطوة كمية، +1 ذبح) في `useSaleEntry`.
+  const entry = useSaleEntry({
+    saleOpen: sale !== null,
+    selected,
+    qtyText,
+    setQtyText,
+    setMessage,
+    addLine,
+    busy,
+    locked,
+    headProduct,
+  });
 
   if (status === 'loading') return <Loading rows={4} />;
   if (status === 'error') {
@@ -201,15 +194,16 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
             onSelect={setSelected}
             qtyText={qtyText}
             onQtyText={(text) => setQtyText(sanitizeQtyText(text))}
-            onStep={handleStep}
-            onAdd={() => void handleAdd()}
+            onStep={entry.step}
+            onAdd={() => void entry.add()}
             busy={busy}
             locked={locked}
             headProduct={headProduct}
-            onAddHead={() => void handleAddHead()}
+            onAddHead={() => void entry.addHead()}
             invoiceNo={invoiceNo}
             rejectText={blocked.text}
-            onOpenPrices={blocked.noPrice ? () => navigate('/prices') : null}
+            onFixPrice={blocked.noPrice ? () => priceEdit.open(selected) : null}
+            onEditPrice={canEditPrice ? () => priceEdit.open(selected) : null}
           />
           <SaleInvoiceColumn
             lines={liveLines}
@@ -268,6 +262,8 @@ export function SaleScreen({ source, onFinished }: SaleScreenProps) {
           }}
         />
       ) : null}
+
+      <PriceEditSheet {...priceEdit.sheet} />
 
       <SaleCustomerPicker
         open={pickOpen}

@@ -149,3 +149,20 @@ export function priceBatch(drafts: PriceDraft[]): PriceBatch {
   const failed = Object.keys(errors).length > 0;
   return { items: failed ? [] : items, errors };
 }
+
+/**
+ * تعديل سعر صنف واحد (2 يناير 2027): نفس تحويل الشاشة ونفس عقد `set_prices`،
+ * بس لصف واحد. بيرجّع «مفيش تغيير» لما الرقم يطلع زي السعر الحالي بالظبط،
+ * عشان ما نبعتش عملية فاضية تتحسب تعارض على السيرفر.
+ */
+export type PriceEdit =
+  | { kind: 'noop' }
+  | { kind: 'error'; error: PriceError }
+  | { kind: 'save'; item: { product_id: string; price: number; base_price: number } };
+
+export function priceEdit(productId: string, base: number, raw: string): PriceEdit {
+  const parsed = parsePrice(raw);
+  if (!parsed.ok) return { kind: 'error', error: parsed.error ?? 'shape' };
+  if (parsed.piastres === base) return { kind: 'noop' };
+  return { kind: 'save', item: { product_id: productId, price: parsed.piastres, base_price: base } };
+}

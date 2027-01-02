@@ -50,6 +50,12 @@ export function demoProductsSource(_options: DemoOptions = {}): ProductsSource {
       const order = new Map(items.map((item) => [item.product_id, item.sort]));
       rows = rows.map((row) => ({ ...row, sort: order.get(row.id) ?? row.sort }));
     },
+    async savePrice(items) {
+      // في المعرض السعر بيتغيّر على الصفوف الوهمية بس، عشان الصف يبان بسعره
+      // الجديد بعد الحفظ من غير سيرفر.
+      const prices = new Map(items.map((item) => [item.product_id, item.price]));
+      rows = rows.map((row) => ({ ...row, price: prices.get(row.id) ?? row.price }));
+    },
   };
 }
 

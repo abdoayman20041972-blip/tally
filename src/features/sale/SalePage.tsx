@@ -2,6 +2,7 @@
 import { ScreenGate } from '../permissions/ScreenGate';
 import { SaleScreen } from './SaleScreen';
 import { saleSource } from './sale-source';
+import { usePermissions } from '../permissions/usePermissions';
 
 /**
  * مفيش بوابة جهاز قبل البيع: الهوية بالإيميل وكلمة السر (قرار المستخدم
@@ -9,9 +10,12 @@ import { saleSource } from './sale-source';
  * وترقيم الفواتير بس.
  */
 export function SalePage() {
+  // تعديل السعر من الشاشة نفس صلاحية شاشة الأسعار (`daily_prices`): الكاشير
+  // من غيرها ما يشوفش الزر، والبوابة والسيرفر بيرفضوا العملية أصلًا.
+  const permissions = usePermissions();
   return (
     <ScreenGate permission="sale_open">
-      <SaleScreen source={saleSource} />
+      <SaleScreen source={saleSource} canEditPrice={permissions.can('daily_prices')} />
     </ScreenGate>
   );
 }

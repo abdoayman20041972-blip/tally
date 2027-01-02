@@ -11,6 +11,7 @@ import {
   listPendingProductCreates,
   listProducts,
   reorderProducts,
+  savePrices,
   setProductActive,
   updateProduct,
   type PendingProduct,
@@ -41,6 +42,8 @@ export interface ProductsSource {
   update(input: ProductUpdateInput): Promise<void>;
   setActive(productId: string, active: boolean): Promise<void>;
   reorder(items: { product_id: string; sort: number }[]): Promise<void>;
+  /** سعر صنف واحد (2 يناير 2027): نفس عملية `set_prices` بتاعة شاشة الأسعار. */
+  savePrice(items: { product_id: string; price: number; base_price: number }[]): Promise<void>;
 }
 
 /** النسخة الحقيقية: القاعدة المحلية + بوابة الكتابة. */
@@ -59,4 +62,5 @@ export const productsSource: ProductsSource = {
   },
   setActive: setProductActive,
   reorder: reorderProducts,
+  savePrice: savePrices,
 };

@@ -103,6 +103,9 @@ export function demoSaleSource(options: DemoSaleOptions = {}): SaleSource {
         .filter((row) => row.active)
         .map((row) => ({ ...row, price: options.zeroPrices ? 0 : row.price }));
     },
+    async savePrice() {
+      /* المعرض بياخد نفس مسار الحفظ من غير كتابة: السعر بيتحدّث في الشاشة. */
+    },
     async listOpen() {
       return [{ ...sale }];
     },
