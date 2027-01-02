@@ -1,0 +1,77 @@
+/**
+ * تعديل سعر صنف واحد (2 يناير 2027): زر السعر في صف الأصناف، وزر «تعديل السعر»
+ * تحت خانة السعر في شاشة البيع، ومحتوى ورقة السعر.
+ *
+ * الملف منفصل عشان `phase2-screens.css` و`sale-simple.css` كانوا على حد
+ * الـ300 سطر (اختبار rules.test.ts).
+ */
+
+/* السعر نفسه زر: الرقم بيفضل هو اللي بيتقري الأول، والكلمة الصغيرة جنبه
+   بتقول إنه بيتلمس. */
+.product-row__price--edit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.product-row__price--edit:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.product-row__price-hint {
+  color: var(--accent);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* «تعديل السعر» تحت خانة السعر في البيع: صغير بس هدفه 44px. */
+.sale__price-edit {
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-helper);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.sale__price-edit:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* ورقة السعر: اسم الصنف فوق، والسعر الحالي تحته، والخانة الجديدة. */
+.price-edit__product {
+  margin: 0;
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-bold);
+  color: var(--text-strong);
+}
+
+.price-edit__current {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+}
+
+.price-edit__current .money {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}

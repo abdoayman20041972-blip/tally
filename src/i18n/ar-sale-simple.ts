@@ -16,7 +16,7 @@ export const arSaleSimple = {
   saleEntryMode: 'طريقة الإدخال',
   saleCurrentInvoice: 'فاتورة',
   saleInvoiceNo: 'فاتورة {no}',
-  saleErrNoPrice: 'سعر «{name}» صفر. حدّد سعره من شاشة الأسعار أولًا، ثم أضف السطر.',
+  saleErrNoPrice: 'سعر «{name}» صفر. اضغط «إضافة السعر» لتحديده من هنا، ثم أضف السطر.',
   saleAddPrice: 'إضافة السعر',
   salePriceSaved: 'حُفظ سعر الصنف في الكتالوج',
   saleItemsOne: 'صنف واحد',

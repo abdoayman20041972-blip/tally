@@ -18,6 +18,8 @@ export interface ProductRowProps {
   busy: boolean;
   onMove: (direction: 'up' | 'down') => void;
   onEdit: () => void;
+  /** فتح ورقة السعر: السعر نفسه هو الزر (طلب المستخدم، 2 يناير 2027). */
+  onEditPrice: () => void;
   onToggleActive: () => void;
 }
 
@@ -35,6 +37,7 @@ export function ProductRow({
   busy,
   onMove,
   onEdit,
+  onEditPrice,
   onToggleActive,
 }: ProductRowProps) {
   return (
@@ -62,13 +65,22 @@ export function ProductRow({
 
       <div className="product-row__main">
         <span className="product-row__name">{product.name}</span>
-        <span className="product-row__price">
+        <button
+          type="button"
+          className="product-row__price product-row__price--edit"
+          aria-label={t('priceEditOpenLabel', { name: product.name })}
+          disabled={busy || locked}
+          onClick={onEditPrice}
+        >
           {product.price > 0 ? (
             <MoneyText piastres={product.price} />
           ) : (
             <span className="muted">{t('pricesNoOld')}</span>
           )}
-        </span>
+          <span className="product-row__price-hint" aria-hidden="true">
+            {t('priceEditAction')}
+          </span>
+        </button>
         <span className="product-row__meta">
           <span className="tag">{unitLabel(product.unit)}</span>
           {product.active ? null : <span className="tag tag--muted">{t('productsStopped')}</span>}

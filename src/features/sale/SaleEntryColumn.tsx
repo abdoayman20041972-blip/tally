@@ -33,8 +33,10 @@ export interface SaleEntryColumnProps {
   invoiceNo: string | null;
   /** سبب منع الإضافة (سعر صفر أو رفض من السيرفر) — بيتعرض أحمر تحت الزرار. */
   rejectText: string | null;
-  /** لما السبب يكون سعر ناقص: فتح شاشة الأسعار. */
-  onOpenPrices: (() => void) | null;
+  /** لما السبب يكون سعر ناقص: فتح ورقة السعر للصنف المختار. */
+  onFixPrice: (() => void) | null;
+  /** تعديل سعر الصنف المختار من غير الخروج من الشاشة (2 يناير 2027). */
+  onEditPrice: (() => void) | null;
 }
 
 export function SaleEntryColumn({
@@ -51,7 +53,8 @@ export function SaleEntryColumn({
   headProduct,
   invoiceNo,
   rejectText,
-  onOpenPrices,
+  onFixPrice,
+  onEditPrice,
 }: SaleEntryColumnProps) {
   const disabled = busy || locked;
   const labelId = useId();
@@ -141,6 +144,19 @@ export function SaleEntryColumn({
               <MoneyText piastres={selected?.price ?? 0} />
               <span className="sale__unit">{selected ? unitLabel(selected.unit) : ''}</span>
             </div>
+            {onEditPrice ? (
+              <button
+                type="button"
+                className="sale__price-edit"
+                onClick={onEditPrice}
+                disabled={disabled || !selected}
+                aria-label={
+                  selected ? t('priceEditOpenLabel', { name: selected.name }) : t('saleLinePrice')
+                }
+              >
+                {t('priceEditAction')}
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -156,9 +172,9 @@ export function SaleEntryColumn({
         {rejectText ? (
           <div className="sale__reject" role="alert">
             <span>{rejectText}</span>
-            {onOpenPrices ? (
-              <Button variant="secondary" onClick={onOpenPrices}>
-                {t('navPrices')}
+            {onFixPrice ? (
+              <Button variant="secondary" onClick={onFixPrice}>
+                {t('saleAddPrice')}
               </Button>
             ) : null}
           </div>

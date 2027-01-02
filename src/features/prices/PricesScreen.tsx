@@ -19,17 +19,10 @@ import { parsePrice, priceBatch, priceFieldValue, type PriceError } from '../../
 import type { ProductRow } from '../../data/repos/products';
 import { watchSyncChanges } from '../../data/repos/sync-watch';
 import { PriceRow } from './PriceRow';
+import { priceErrorText } from './price-error-text';
 import type { PricesSource } from './prices-source';
 
 type Status = 'loading' | 'ready' | 'error';
-
-function priceErrorText(error: PriceError): string {
-  if (error === 'empty') return t('pricesErrorEmpty');
-  if (error === 'ambiguous') return t('pricesErrorAmbiguous');
-  if (error === 'shape') return t('pricesErrorShape');
-  if (error === 'min') return t('pricesErrorMin');
-  return t('pricesErrorMax');
-}
 
 /** حالة النت للعرض بس: الحفظ نفسه بيشتغل أوفلاين ويتسجل في الطابور. */
 function useOnline(): boolean {

@@ -42,6 +42,14 @@ export const arPhase2Screens = {
   productsFormNew: 'صنف جديد',
   productsFormEdit: 'تعديل صنف',
 
+  // ورقة تعديل سعر صنف واحد (2 يناير 2027) — بتتفتح من الأصناف ومن البيع.
+  priceEditTitle: 'سعر الصنف',
+  priceEditField: 'السعر بالجنيه',
+  priceEditSave: 'حفظ السعر',
+  priceEditSaved: 'حُفظ السعر — بانتظار الرفع',
+  priceEditAction: 'تعديل السعر',
+  priceEditOpenLabel: 'تعديل سعر {name}',
+
   pricesTitle: 'أسعار اليوم',
   pricesIntro: 'حقل كبير لكل صنف، والسعر السابق بجانبه. ما لا تغيّره يبقى كما هو.',
   pricesOld: 'قبل',

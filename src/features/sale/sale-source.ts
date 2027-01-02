@@ -7,7 +7,7 @@
  */
 import { currentShopId } from '../../data/repos/op-log';
 import { currentUserId } from '../../data/repos/identity';
-import { listProducts, type ProductRow } from '../../data/repos/products';
+import { listProducts, savePrices, type ProductRow } from '../../data/repos/products';
 import { balance as ledgerBalance } from '../../data/repos/customer-ledger';
 import {
   getSale,
@@ -41,6 +41,8 @@ import { FREE_NAME_SUGGESTIONS } from '../../domain/sale';
 
 export interface SaleSource {
   listProducts(): Promise<ProductRow[]>;
+  /** سعر صنف من شاشة البيع نفسها (2 يناير 2027) — نفس عملية `set_prices`. */
+  savePrice(items: { product_id: string; price: number; base_price: number }[]): Promise<void>;
   listOpen(): Promise<SaleRow[]>;
   listUnderReview(): Promise<string[]>;
   create(): Promise<{ saleId: string; receiptNo: string }>;
@@ -85,6 +87,7 @@ export const saleSource: SaleSource = {
     if (!shopId) return [];
     return listSalesUnderReview(shopId);
   },
+  savePrice: savePrices,
   create: openNewSale,
   get: getSale,
   lines: listLines,

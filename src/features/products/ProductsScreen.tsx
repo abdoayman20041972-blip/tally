@@ -26,6 +26,7 @@ import {
   toUnit,
 } from '../../domain/products';
 import type { PendingProduct, ProductRow as ProductRowData } from '../../data/repos/products';
+import { PriceEditSheet } from '../prices/PriceEditSheet';
 import { ProductForm, type ProductFormValues } from './ProductForm';
 import { ProductRow } from './ProductRow';
 import type { ProductsSource } from './products-source';
@@ -41,6 +42,8 @@ export function ProductsScreen({ source }: { source: ProductsSource }) {
   const [locked, setLocked] = useState<string[]>([]);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [stopping, setStopping] = useState<ProductRowData | null>(null);
+  // ورقة السعر: صنف واحد في المرة، وبتتفتح من السعر نفسه في الصف.
+  const [pricing, setPricing] = useState<ProductRowData | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -207,6 +210,7 @@ export function ProductsScreen({ source }: { source: ProductsSource }) {
                   setFormError(null);
                   setSheet({ mode: 'edit', product });
                 }}
+                onEditPrice={() => setPricing(product)}
                 onToggleActive={() => {
                   if (product.active) setStopping(product);
                   else void setActive(product, true);
@@ -229,6 +233,18 @@ export function ProductsScreen({ source }: { source: ProductsSource }) {
           </ul>
         </section>
       ) : null}
+
+      <PriceEditSheet
+        product={pricing}
+        save={source.savePrice}
+        onClose={() => setPricing(null)}
+        onSaved={(productId, price) => {
+          setRows((current) =>
+            current.map((row) => (row.id === productId ? { ...row, price } : row)),
+          );
+          void load();
+        }}
+      />
 
       <Sheet
         open={sheet !== null}
