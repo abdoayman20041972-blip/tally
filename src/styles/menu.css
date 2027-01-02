@@ -40,15 +40,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* +10% (طلب المستخدم، 2 يناير 2027): ارتفاع الهدف والنص بنفس النسبة،
+  /* +10% مرتين (طلب المستخدم، 2 يناير 2027): ارتفاع الهدف والنص بنفس النسبة،
      من غير ما يزحم الشاشة — الصف لسه 5 خانات على عمود واحد. */
-  min-block-size: calc(var(--tap-min) * 1.1);
+  min-block-size: calc(var(--tap-min) * 1.21);
   padding-inline: var(--space-1);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-muted);
-  font-size: calc(var(--text-helper) * 1.1);
+  font-size: calc(var(--text-helper) * 1.21);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
   text-decoration: none;

@@ -205,9 +205,9 @@ body {
 .shell__main {
   flex: 1;
   padding: var(--space-4);
-  /* ارتفاع الشريط السفلي (كبر 10% في 2 يناير 2027) + مساحة الأمان في
-     الموبايلات اللي فيها notch */
-  padding-block-end: calc(70px + var(--space-6) + env(safe-area-inset-bottom));
+  /* ارتفاع الشريط السفلي (كبر 10% مرتين = 77px في 2 يناير 2027) + مساحة
+     الأمان في الموبايلات اللي فيها notch */
+  padding-block-end: calc(77px + var(--space-6) + env(safe-area-inset-bottom));
 }
 
 /* ---------- لابتوب ---------- */
