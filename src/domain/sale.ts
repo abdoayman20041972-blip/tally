@@ -108,14 +108,14 @@ export function parseQtyInput(raw: string, unit: Unit): QtyParse {
 /** نص الكمية للعرض: كيلو بثلاث كسور (1.250)، والعدد صحيح. */
 export function formatQty(unit: Unit, qty: number): string {
   if (unit !== 'kg') return String(qty);
-  // الوزن بالكيلو وبأرقام عادية: «2 كجم»، «4.5 كجم»، «10 كجم» — من غير أصفار
-  // زيادة (طلب المستخدم، 1 يناير 2027).
+  // الوزن بالكيلو بأرقام عادية ومن غير أصفار زيادة: «2 كجم»، «4.5 كجم»،
+  // «10 كجم» (طلب المستخدم، 1 يناير 2027). من غير `toFixed` (خطة 4.3).
   const grams = Math.trunc(qty);
-  const kilos = (grams / 1000)
-    .toFixed(3)
-    .replace(/\.0+$/, '')
-    .replace(/(\.\d*[1-9])0+$/, '$1');
-  return `${kilos} ${UNIT_KG_LABEL}`;
+  const kilos = Math.trunc(grams / 1000);
+  const rest = grams % 1000;
+  if (rest === 0) return `${kilos} ${UNIT_KG_LABEL}`;
+  const fraction = String(rest).padStart(3, '0').replace(/0+$/, '');
+  return `${kilos}.${fraction} ${UNIT_KG_LABEL}`;
 }
 
 /** علامة الكيلو في الكميات: «2 كجم» (طلب المستخدم، 1 يناير 2027). */
