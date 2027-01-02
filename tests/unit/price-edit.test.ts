@@ -76,9 +76,13 @@ describe('حفظ سعر صنف واحد من البوابة', () => {
     const db = fakeDb(store());
     const edit = priceEdit('p1', 12000, '100000000');
     expect(edit.kind).toBe('error');
-    await expect(submitOp('set_prices', { items: [{ product_id: 'p1', price: 0, base_price: 12000 }] }, { db })).rejects.toThrow(
-      'bad-values',
-    );
+    await expect(
+      submitOp(
+        'set_prices',
+        { items: [{ product_id: 'p1', price: 0, base_price: 12000 }] },
+        { db },
+      ),
+    ).rejects.toThrow('bad-values');
     expect(db.store.pending_ops ?? []).toHaveLength(0);
   });
 });

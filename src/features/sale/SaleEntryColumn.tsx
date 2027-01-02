@@ -151,9 +151,7 @@ export function SaleEntryColumn({
                 onClick={onEditPrice}
                 disabled={disabled || !selected}
                 aria-label={
-                  selected
-                    ? t('priceEditOpenLabel', { name: selected.name })
-                    : t('saleLinePrice')
+                  selected ? t('priceEditOpenLabel', { name: selected.name }) : t('saleLinePrice')
                 }
               >
                 {t('priceEditAction')}

@@ -24,8 +24,17 @@ export interface SaleEntryInput {
 }
 
 export function useSaleEntry(input: SaleEntryInput) {
-  const { saleOpen, selected, qtyText, setQtyText, setMessage, addLine, busy, locked, headProduct } =
-    input;
+  const {
+    saleOpen,
+    selected,
+    qtyText,
+    setQtyText,
+    setMessage,
+    addLine,
+    busy,
+    locked,
+    headProduct,
+  } = input;
 
   const add = useCallback(async () => {
     if (!saleOpen || !selected) return;

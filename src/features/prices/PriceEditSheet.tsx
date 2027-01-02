@@ -39,11 +39,13 @@ export function PriceEditSheet({ product, save, onClose, onSaved }: PriceEditShe
 
   // كل فتح = خانة جديدة من سعر الصنف الحالي (ونفس الحالة لو السعر اتغيّر
   // بالمزامنة والورقة مفتوحة).
+  const productId = product?.id ?? null;
+  const productPrice = product?.price ?? null;
   useEffect(() => {
-    setValue(product ? priceFieldValue(product.price) : '');
+    setValue(productPrice === null ? '' : priceFieldValue(productPrice));
     setError(null);
     setSaving(false);
-  }, [product?.id, product?.price]);
+  }, [productId, productPrice]);
 
   if (!product) return null;
 

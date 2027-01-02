@@ -164,5 +164,8 @@ export function priceEdit(productId: string, base: number, raw: string): PriceEd
   const parsed = parsePrice(raw);
   if (!parsed.ok) return { kind: 'error', error: parsed.error ?? 'shape' };
   if (parsed.piastres === base) return { kind: 'noop' };
-  return { kind: 'save', item: { product_id: productId, price: parsed.piastres, base_price: base } };
+  return {
+    kind: 'save',
+    item: { product_id: productId, price: parsed.piastres, base_price: base },
+  };
 }
