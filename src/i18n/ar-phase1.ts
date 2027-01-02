@@ -13,6 +13,7 @@ export const arPhase1 = {
   cashiersEmail: 'بريد الكاشير الإلكتروني',
   cashiersName: 'الاسم الظاهر في التطبيق',
   cashiersAdd: 'إضافة كاشير',
+  cashiersMoreActionsFor: 'كل أفعال {name}',
   cashiersSetPassword: 'كلمة مرور جديدة',
   cashiersDisable: 'إيقاف',
   cashiersEnable: 'تشغيل',
