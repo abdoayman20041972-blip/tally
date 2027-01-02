@@ -6,7 +6,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { t } from '../../i18n/ar';
-import { versionLabel } from '../../infra/version';
 import { applyUpdate, checkForUpdate } from '../../infra/update-check';
 import { useUpdateState } from '../update/update-store';
 
@@ -31,7 +30,6 @@ export function UpdateRow() {
     <div className="settings-update">
       <span className="settings-update__title">{t('settingsRefreshTitle')}</span>
       <span className="settings-update__line">
-        <span className="settings-update__meta numeric">{versionLabel()}</span>
         <span className="settings-update__state">
           {available ? t('updateStatusAvailable') : t('updateStatusCurrent')}
         </span>
