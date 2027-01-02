@@ -73,7 +73,10 @@ export function ProductRow({
           onClick={onEditPrice}
         >
           {product.price > 0 ? (
-            <MoneyText piastres={product.price} />
+            <>
+              <MoneyText piastres={product.price} />
+              <span className="product-row__price-unit">/ {unitLabel(product.unit)}</span>
+            </>
           ) : (
             <span className="muted">{t('pricesNoOld')}</span>
           )}
@@ -82,7 +85,8 @@ export function ProductRow({
           </span>
         </button>
         <span className="product-row__meta">
-          <span className="tag">{unitLabel(product.unit)}</span>
+          {/* الوحدة بقت جنب السعر نفسه («130 ج / كيلو»)، فالتاج هنا بقى للحالة
+              بس — من غير تكرار (طلب المستخدم، 2 يناير 2027). */}
           {product.active ? null : <span className="tag tag--muted">{t('productsStopped')}</span>}
           {locked ? <span className="tag tag--warning">{t('productsReviewLocked')}</span> : null}
         </span>

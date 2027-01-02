@@ -16,6 +16,10 @@ export const arSaleSimple = {
   saleEntryMode: 'طريقة الإدخال',
   saleCurrentInvoice: 'فاتورة',
   saleInvoiceNo: 'فاتورة {no}',
+  // الوحدة في كل مكان بيتعرض أو بيتعدل فيه السعر (طلب المستخدم، 2 يناير 2027):
+  // «فرخة كاملة» بتتباع بالكيلو، فالسعر لازم يتقري سعر كيلو مش سعر قطعة.
+  salePricePerUnit: 'سعر {unit}',
+  saleQtyWithUnit: 'الكمية ({unit})',
   saleErrNoPrice: 'سعر «{name}» صفر. اضغط «إضافة السعر» لتحديده من هنا، ثم أضف السطر.',
   saleAddPrice: 'إضافة السعر',
   salePriceSaved: 'حُفظ سعر الصنف في الكتالوج',
