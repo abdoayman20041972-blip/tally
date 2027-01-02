@@ -37,6 +37,43 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
   }
 }
 
+/** عدد محاولات التأكد من إن أصول البناء الجديد متاحة، والمهلة بينهم. */
+const ASSET_ATTEMPTS = 6;
+const ASSET_WAIT_MS = 700;
+
+/**
+ * الأصول الجديدة متاحة فعلًا؟ (2 يناير 2027: عطل حقيقي)
+ *
+ * المستخدم فتح التطبيق في نفس لحظة تبديل الديبلوي، فالـ`index.html` الجديد طلب
+ * ملف ستايل لسه ما وصلش لحافة الشبكة → 404 → صفحة من غير أي CSS. الـreload
+ * نفسه كان سليم؛ اللي ناقص إن حد يتأكد إن الأصول بترد قبل ما نعيد التحميل.
+ *
+ * بنقرا `index.html` من غير كاش، ونجرّب نجيب ملفات البناء (CSS والـJS) اللي
+ * بيطلبها. لو مش متاحة، بنستنى ونعيد المحاولة قبل أي `reload`.
+ */
+export async function assetsReady(): Promise<boolean> {
+  for (let attempt = 0; attempt < ASSET_ATTEMPTS; attempt += 1) {
+    try {
+      const page = await fetch(`/index.html?ts=${Date.now()}`, { cache: 'no-store' });
+      if (page.ok) {
+        const html = await page.text();
+        const urls = [...html.matchAll(/assets\/index-[A-Za-z0-9_-]+\.(?:css|js)/g)].map(
+          (match) => `/${match[0]}`,
+        );
+        if (urls.length === 0) return true; // مفيش أصول في الصفحة: مفيش حاجة نستناها.
+        const answers = await Promise.all(
+          urls.map((url) => fetch(url, { cache: 'reload' }).then((r) => r.ok)),
+        );
+        if (answers.every(Boolean)) return true;
+      }
+    } catch {
+      // شبكة واقعة: نحاول تاني، وبعد المحاولات بنعمل reload برضه.
+    }
+    await new Promise((resolve) => setTimeout(resolve, ASSET_WAIT_MS));
+  }
+  return false;
+}
+
 /**
  * التحديث الفعلي: يطلب من الـservice worker نسخة جديدة، يخلّي الـworker المستني
  * ياخد مكان القديم، وبعدين `location.reload()` **على نفس العنوان**.
@@ -45,8 +82,12 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
  * `location.replace` بعنوان فيه `?v=<timestamp>`. مسح الـprecache بتاع
  * الـservice worker ساب التنقّل من غير أي أصل، فالصفحة طلعت `ERR_FAILED`.
  * مفيش مسح كاش ولا تغيير عنوان بقى: الـSW هو اللي بيجيب الجديد.
+ *
+ * `true` لو الصفحة اتعملها reload وأصولها كانت جاهزة، و`false` لو الأصول لسه
+ * مش جاهزة بعد كل المحاولات — الـreload بيحصل برضه، بس بنبلّغ عشان اللي
+ * بينده يعرف.
  */
-export async function applyUpdate(): Promise<void> {
+export async function applyUpdate(): Promise<boolean> {
   try {
     if ('serviceWorker' in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations();
@@ -65,5 +106,7 @@ export async function applyUpdate(): Promise<void> {
     // تجاهل: الـreload لسه بيجيب آخر HTML من الشبكة.
   }
 
+  const ready = await assetsReady();
   window.location.reload();
+  return ready;
 }

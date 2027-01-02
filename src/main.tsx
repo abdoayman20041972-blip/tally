@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { initUiPrefs } from './app/ui-prefs';
 import { logError } from './infra/logger';
+import { installStyleGuard } from './infra/style-guard';
 import { startClientErrorUpload } from './data/client-errors-boot';
 import { requestPersistentStorage } from './infra/storage';
 import './theme/tokens.css';
@@ -38,6 +39,8 @@ import './styles/settings-rows.css';
 /* «دفتر الذهب»: طبقة التمييز الذهبي — آخر ملف عشان قواعده تكسب عند التساوي. */
 import './styles/ledger-gold.css';
 
+// حارس الستايل قبل أي حاجة: صفحة من غير CSS تتصلّح لوحدها (2 يناير 2027).
+installStyleGuard();
 initUiPrefs();
 // تخزين دائم: من غير كده المتصفح ممكن يمسح بيانات أوفلاين تحت ضغط المساحة.
 void requestPersistentStorage();

@@ -20,6 +20,7 @@ import { NavBar } from './ui/NavBar';
 
 import { ToastHost } from './ui/Toast';
 import { setUpdateState } from './features/update/update-store';
+import { assetsReady } from './infra/update-check';
 /**
  * تسجيل الـservice worker ونشر حالة التحديث (طلب المستخدم، 1 يناير 2027):
  * مفيش بانر ولا قايمة بتنزل لوحدها — الحالة بتظهر في صف التحديث جوه الإعدادات بس.
@@ -31,7 +32,15 @@ function UpdatePrompt() {
   } = useRegisterSW();
 
   useEffect(() => {
-    setUpdateState({ available: needRefresh, apply: () => void updateServiceWorker(true) });
+    setUpdateState({
+      available: needRefresh,
+      // مش بنعمل reload غير لما أصول البناء الجديد ترد فعلًا (2 يناير 2027).
+      apply: () => {
+        void assetsReady().then((ready) => {
+          if (ready) void updateServiceWorker(true);
+        });
+      },
+    });
   }, [needRefresh, updateServiceWorker]);
 
   return null;
