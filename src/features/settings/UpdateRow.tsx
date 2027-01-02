@@ -40,7 +40,9 @@ export function UpdateRow() {
           loading={busy}
           onClick={() => {
             setBusy(true);
-            void applyUpdate();
+            void applyUpdate().then((reloaded) => {
+              if (!reloaded) setBusy(false);
+            });
           }}
         >
           {t('updateReload')}
@@ -48,9 +50,16 @@ export function UpdateRow() {
         {available ? (
           <Button
             variant="primary"
+            loading={busy}
             onClick={() => {
-              if (workerReady) apply();
-              else void applyUpdate();
+              setBusy(true);
+              if (workerReady) {
+                apply();
+                return;
+              }
+              void applyUpdate().then((reloaded) => {
+                if (!reloaded) setBusy(false);
+              });
             }}
           >
             {t('updateNowAction')}

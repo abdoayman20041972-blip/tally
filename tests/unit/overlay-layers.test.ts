@@ -55,7 +55,9 @@ describe('سلّم الطبقات', () => {
     expect(app).toMatch(/<div className="shell__notices">[\s\S]*<UpdatePrompt \/>/);
     // مفيش بانر تحديث بينزل لوحده (طلب المستخدم، 1 يناير 2027): الحالة كلها في
     // صف الإعدادات، والشل بيسجّل الـSW وينشر الحالة بس.
-    expect(app).toMatch(/setUpdateState\(\{ available: needRefresh/);
+    // 2 يناير 2027: الحالة بقت بتتنشر بحارس أصول قبل أي reload، فالكود اتقسّم
+    // على أكتر من سطر — الشرط هو إن `needRefresh` هو اللي بيحدد الإتاحة.
+    expect(app).toMatch(/setUpdateState\(\{\s*available: needRefresh/);
     expect(base).toMatch(/grid-template-rows:\s*auto auto minmax\(0, 1fr\)/);
     expect(base).toMatch(/\.shell__notices\s*\{[^}]*grid-column:\s*2;\s*grid-row:\s*2;/);
     expect(base).toMatch(/\.shell__main\s*\{\s*grid-column:\s*2;\s*grid-row:\s*3;/);

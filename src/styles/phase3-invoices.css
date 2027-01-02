@@ -151,8 +151,11 @@
   color: var(--text-muted);
 }
 
+/* اسم العميل والقيم: ارتفاع سطر كفاية ومن غير أي خط تحت النص (2 يناير 2027). */
 .receipt__meta dd {
   margin: 0;
+  line-height: var(--leading-snug);
+  text-decoration: none;
 }
 
 .receipt__lines {
