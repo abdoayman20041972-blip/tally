@@ -15,6 +15,7 @@ import { NavBar } from '../ui/NavBar';
 import { SyncPill, type SyncState } from '../ui/SyncPill';
 import { ToastHost } from '../ui/Toast';
 import { HarnessUpdate } from './harness-update';
+import { CashiersDemo } from './harness-cashiers';
 import { t } from '../i18n/ar';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { NAV_GROUPS, NAV_PRIMARY, visibleNav, visibleNavGroups } from '../app/nav-items';
@@ -81,6 +82,7 @@ type Screen =
   | 'appearance'
   | 'waste'
   | 'permissions'
+  | 'cashiers'
   | 'devices'
   | 'settings'
   | 'logs'
@@ -133,6 +135,7 @@ export function Harness() {
     requested === 'appearance' ||
     requested === 'waste' ||
     requested === 'permissions' ||
+    requested === 'cashiers' ||
     requested === 'devices' ||
     requested === 'settings' ||
     requested === 'logs' ||
@@ -263,6 +266,7 @@ export function Harness() {
           ) : null}
           {screen === 'waste' ? <WasteDemo /> : null}
           {screen === 'permissions' ? <PermissionsDemo /> : null}
+          {screen === 'cashiers' ? <CashiersDemo /> : null}
           {screen === 'devices' ? <DeviceSetupDemo mode={params.get('mode') ?? ''} /> : null}
         </main>
 

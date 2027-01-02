@@ -1,0 +1,22 @@
+/**
+ * قايمة الحسابات (2 يناير 2027): زرار «⋮» اللي بيفتح ورقة أفعال الحساب، بدل
+ * صف أزرار ظاهر لكل مستخدم.
+ */
+
+.users__more {
+  flex: none;
+  inline-size: var(--tap-min);
+  block-size: var(--tap-min);
+  margin-inline-start: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-card-title);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.users__more:hover {
+  background: var(--surface-alt);
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Confirm } from '../../ui/Confirm';
+import { Sheet } from '../../ui/Sheet';
 import { t } from '../../i18n/ar';
 import type { ManagedMember } from '../../app/manage-accounts';
 import { memberTagKey } from './cashiers';
@@ -31,6 +32,8 @@ export function CashiersList({
 }: CashiersListProps) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [passwordId, setPasswordId] = useState<string | null>(null);
+  // ورقة أفعال الحساب (2 يناير 2027): الصف بقى اسم وحالة و«⋮» بس.
+  const [menuId, setMenuId] = useState<string | null>(null);
   const draft = usePasswordDraft();
 
   function openPassword(member: ManagedMember) {
@@ -56,46 +59,25 @@ export function CashiersList({
   return (
     <ul className="list">
       {members.map((member) => (
-        <li key={member.id} className="list__row list__row--wrap">
-          <div className="list__member">
-            <strong>{member.display_name}</strong>
-            <p className="muted">{member.email}</p>
-            <span className="tag">{t(memberTagKey(member))}</span>
+        <li key={member.id} className="list__row list__row--wrap users__row">
+          <div className="list__member users__member">
+            <div className="users__identity">
+              <strong className="users__name">{member.display_name}</strong>
+              <span className="tag">{t(memberTagKey(member))}</span>
+            </div>
+            <p className="muted users__email">{member.email}</p>
           </div>
-          <div className="row">
-            {member.role === 'cashier' ? (
-              <Button
-                variant="secondary"
-                loading={busy === `password-${member.id}`}
-                onClick={() => openPassword(member)}
-              >
-                {t('cashiersSetPassword')}
-              </Button>
-            ) : null}
-            {member.role === 'cashier' ? (
-              <Button
-                variant="ghost"
-                loading={busy === `reset-pin-${member.id}`}
-                onClick={() => onResetPin(member)}
-              >
-                {t('cashiersResetPin', { name: member.display_name })}
-              </Button>
-            ) : null}
-            {member.role === 'cashier' ? (
-              <Button
-                variant="ghost"
-                loading={busy === `toggle-${member.id}`}
-                onClick={() => onToggle(member)}
-              >
-                {member.status === 'active' ? t('cashiersDisable') : t('cashiersEnable')}
-              </Button>
-            ) : null}
-            {member.role === 'cashier' ? (
-              <Button variant="danger" onClick={() => setConfirmingId(member.id)}>
-                {t('cashiersRemove')}
-              </Button>
-            ) : null}
-          </div>
+          {member.role === 'cashier' ? (
+            <button
+              type="button"
+              className="users__more"
+              aria-label={t('cashiersMoreActionsFor', { name: member.display_name })}
+              aria-haspopup="dialog"
+              onClick={() => setMenuId(member.id)}
+            >
+              <span aria-hidden="true">⋮</span>
+            </button>
+          ) : null}
           {confirmingId === member.id ? (
             <Confirm
               busy={busy === `remove-${member.id}`}
@@ -112,6 +94,57 @@ export function CashiersList({
               {t('cashiersRemoveConfirm', { name: member.display_name })}
             </Confirm>
           ) : null}
+          <Sheet
+            open={menuId === member.id}
+            title={member.display_name}
+            onClose={() => setMenuId(null)}
+          >
+            <section className="actions-sheet__section">
+              <Button
+                variant="ghost"
+                className="actions-sheet__item"
+                loading={busy === `password-${member.id}`}
+                onClick={() => {
+                  setMenuId(null);
+                  openPassword(member);
+                }}
+              >
+                {t('cashiersSetPassword')}
+              </Button>
+              <Button
+                variant="ghost"
+                className="actions-sheet__item"
+                loading={busy === `reset-pin-${member.id}`}
+                onClick={() => {
+                  setMenuId(null);
+                  onResetPin(member);
+                }}
+              >
+                {t('cashiersResetPin', { name: member.display_name })}
+              </Button>
+              <Button
+                variant="ghost"
+                className="actions-sheet__item"
+                loading={busy === `toggle-${member.id}`}
+                onClick={() => {
+                  setMenuId(null);
+                  onToggle(member);
+                }}
+              >
+                {member.status === 'active' ? t('cashiersDisable') : t('cashiersEnable')}
+              </Button>
+              <Button
+                variant="ghost"
+                className="actions-sheet__item actions-sheet__item--danger"
+                onClick={() => {
+                  setMenuId(null);
+                  setConfirmingId(member.id);
+                }}
+              >
+                {t('cashiersRemove')}
+              </Button>
+            </section>
+          </Sheet>
           {passwordId === member.id ? (
             <div className="inline-panel">
               <PasswordFields draft={draft} />
