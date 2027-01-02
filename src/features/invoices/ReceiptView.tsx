@@ -6,7 +6,7 @@ import { Button } from '../../ui/Button';
 import { MoneyText } from '../../ui/MoneyText';
 import { t } from '../../i18n/ar';
 import { formatMoney } from '../../domain/money';
-import { formatQty } from '../../domain/sale';
+import { formatQtyUnit } from '../../domain/sale';
 import type { SaleLineRow, SaleRow } from '../../data/repos/sales';
 
 export interface ReceiptViewProps {
@@ -68,7 +68,7 @@ export function ReceiptView({
             <span>{line.name_snapshot}</span>
             <span>
               <bdi dir="ltr">
-                {formatQty(line.unit, line.qty)} × {formatMoney(line.price_snapshot)}
+                {formatQtyUnit(line.unit, line.qty)} × {formatMoney(line.price_snapshot)}
               </bdi>
             </span>
             <MoneyText piastres={line.line_total} />

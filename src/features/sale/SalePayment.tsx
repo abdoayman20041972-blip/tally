@@ -13,6 +13,7 @@ export interface SalePaymentProps {
   customers: CustomerRow[];
   onClose: () => void;
   onConfirm: (result: PaymentResult) => Promise<void>;
+  onCreateCustomer?: (input: { name: string; phone: string | null }) => Promise<string | null>;
 }
 
 export function SalePayment({
@@ -22,6 +23,7 @@ export function SalePayment({
   customers,
   onClose,
   onConfirm,
+  onCreateCustomer,
 }: SalePaymentProps) {
   return (
     <PaymentSheet
@@ -31,6 +33,7 @@ export function SalePayment({
       customers={customers}
       onClose={onClose}
       onConfirm={onConfirm}
+      {...(onCreateCustomer ? { onCreateCustomer } : {})}
     />
   );
 }
