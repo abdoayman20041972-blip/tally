@@ -62,30 +62,41 @@ export function ReceiptView({
         ) : null}
       </dl>
 
-      <ul className="receipt__lines">
-        {live.map((line) => (
-          <li key={line.id}>
-            <span>{line.name_snapshot}</span>
-            <span>
-              <bdi dir="ltr">
-                {formatQtyUnit(line.unit, line.qty)} × {formatMoney(line.price_snapshot)}
-              </bdi>
-            </span>
-            <MoneyText piastres={line.line_total} />
-          </li>
-        ))}
-      </ul>
+      {/* أربع خانات ثابتة (2 يناير 2027): الصنف | الكمية | السعر | الإجمالي،
+          عشان الأرقام تقرا تحت بعضها مش ملزوقة في سطر واحد. */}
+      <div className="receipt__table">
+        <div className="receipt__cols" aria-hidden="true">
+          <span>{t('receiptColItem')}</span>
+          <span>{t('receiptColQty')}</span>
+          <span>{t('receiptColPrice')}</span>
+          <span>{t('saleTotal')}</span>
+        </div>
+        <ul className="receipt__lines">
+          {live.map((line) => (
+            <li key={line.id}>
+              <span className="receipt__line-name">{line.name_snapshot}</span>
+              <span className="receipt__line-qty">
+                <bdi dir="ltr">{formatQtyUnit(line.unit, line.qty)}</bdi>
+              </span>
+              <span className="receipt__line-price">
+                <bdi dir="ltr">{formatMoney(line.price_snapshot)}</bdi>
+              </span>
+              <MoneyText piastres={line.line_total} className="receipt__line-total" />
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <div className="receipt__totals">
-        <div>
+        <div className="receipt__total-row receipt__total-row--sum">
           <span>{t('saleTotal')}</span>
           <MoneyText piastres={sale.total} strong />
         </div>
-        <div>
+        <div className="receipt__total-row">
           <span>{t('receiptPaid')}</span>
           <MoneyText piastres={sale.paid_cash} />
         </div>
-        <div>
+        <div className="receipt__total-row">
           <span>{t('receiptCredit')}</span>
           <MoneyText piastres={sale.on_credit} />
         </div>

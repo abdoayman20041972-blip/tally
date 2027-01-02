@@ -1,0 +1,96 @@
+/**
+ * شكل الفاتورة (2 يناير 2027): أعمدة ثابتة للأصناف، وصفوف إجمالي مصفوفة.
+ *
+ * الملف منفصل عشان `phase3-invoices.css` يفضل تحت حد الـ300 سطر.
+ */
+
+/* ---------- الأصناف: أربع خانات ---------- */
+
+.receipt__table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+
+.receipt__cols,
+.receipt__lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem 3.75rem 5rem;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.receipt__cols {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+}
+
+.receipt__cols span,
+.receipt__lines li > span,
+.receipt__lines li > .money {
+  text-align: end;
+}
+
+/* اسم الصنف في أول خانة (يمين في RTL): ياخد المساحة ويلتف. */
+.receipt__cols span:first-child,
+.receipt__line-name {
+  text-align: start;
+}
+
+.receipt__lines li {
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border);
+}
+
+.receipt__line-name {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* الكمية والسعر أرقام مساعدة: أصغر وأهدى من الإجمالي. */
+.receipt__line-qty,
+.receipt__line-price {
+  color: var(--text-muted);
+  font-size: var(--text-helper);
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt__line-total {
+  justify-content: flex-end;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- الإجماليات: صف لكل مبلغ، والمبالغ على محور واحد ---------- */
+
+.receipt__totals {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+
+.receipt__total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.receipt__total-row > span {
+  color: var(--text-muted);
+}
+
+.receipt__total-row--sum > span {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
+.receipt__total-row .money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
