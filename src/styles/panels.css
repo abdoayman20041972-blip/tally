@@ -238,3 +238,50 @@
   color: var(--text-muted);
   font-size: var(--text-card-title);
 }
+
+/* ---------- قايمة الحسابات (2 يناير 2027) ---------- */
+
+/* الاسم وحالته على سطر واحد، والإيميل تحته؛ والأفعال في صف مستقل بعرض كامل
+   بدل ما تتفرّق حوالين الصف. */
+.users__row {
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-4);
+}
+
+.users__member {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.users__identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.users__name {
+  font-size: 1.125rem;
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  text-decoration: none;
+}
+
+.users__email {
+  margin: 0;
+}
+
+.users__actions {
+  flex: 1 1 100%;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+/* كل الأزرار بنفس المقاس: اتنين في السطر، و«حذف» مش أكبر من غيره. */
+.users__actions .btn {
+  flex: 1 1 calc(50% - var(--space-2));
+  min-inline-size: 0;
+}

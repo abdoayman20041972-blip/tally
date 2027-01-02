@@ -56,13 +56,15 @@ export function CashiersList({
   return (
     <ul className="list">
       {members.map((member) => (
-        <li key={member.id} className="list__row list__row--wrap">
-          <div className="list__member">
-            <strong>{member.display_name}</strong>
-            <p className="muted">{member.email}</p>
-            <span className="tag">{t(memberTagKey(member))}</span>
+        <li key={member.id} className="list__row list__row--wrap users__row">
+          <div className="list__member users__member">
+            <div className="users__identity">
+              <strong className="users__name">{member.display_name}</strong>
+              <span className="tag">{t(memberTagKey(member))}</span>
+            </div>
+            <p className="muted users__email">{member.email}</p>
           </div>
-          <div className="row">
+          <div className="row users__actions">
             {member.role === 'cashier' ? (
               <Button
                 variant="secondary"

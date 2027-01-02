@@ -19,6 +19,7 @@ import { arPolish } from './ar-polish';
 import { arSaleSimple } from './ar-sale-simple';
 import { arUpdate } from './ar-update';
 import { arSettings } from './ar-settings';
+import { arReceipt } from './ar-receipt';
 export const ar = {
   ...arPhase1,
   ...arPhase2,
@@ -34,6 +35,7 @@ export const ar = {
   ...arSaleSimple,
   ...arUpdate,
   ...arSettings,
+  ...arReceipt,
   appName: 'Tally',
   tagline: 'بيع ومخزون وديون — يعمل دون اتصال',
   navHome: 'الرئيسية',
