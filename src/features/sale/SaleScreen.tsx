@@ -24,6 +24,7 @@ import { SaleEntryColumn } from './SaleEntryColumn';
 import { SaleInvoiceColumn } from './SaleInvoiceColumn';
 import { SaleTabs } from './SaleTabs';
 import { SaleBar } from './SaleBar';
+import { useHideOnScrollDown } from './use-scroll-hide';
 import type { SaleSource } from './sale-source';
 import type { ProductRow } from '../../data/repos/products';
 import { useBlockedReason } from './use-blocked-reason';
@@ -69,6 +70,8 @@ export function SaleScreen({ source, onFinished, canEditPrice = true }: SaleScre
   const [selected, setSelected] = useState<ProductRow | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [payOpen, setPayOpen] = useState(false);
+  // شريط الإجمالي يختفي مع النزول ويرجع مع الطلوع (2 يناير 2027).
+  const barHidden = useHideOnScrollDown();
   const [noteDraft, setNoteDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
@@ -224,6 +227,7 @@ export function SaleScreen({ source, onFinished, canEditPrice = true }: SaleScre
       )}
 
       <SaleBar
+        hidden={barHidden}
         count={liveLines.length}
         total={total}
         busy={busy}
