@@ -37,7 +37,6 @@
 }
 
 .navbar__item {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -54,18 +53,6 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-}
-
-/* فاصل رفيع بين الخمس أقسام (طلب المستخدم، 2 يناير 2027): خط قصير في نص
-   الفراغ بين كل عنصر واللي بعده، مش على طول الشريط. */
-.navbar__item + .navbar__item::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: calc(var(--space-1) / -2);
-  inset-block-start: calc(50% - var(--space-3));
-  inline-size: 1px;
-  block-size: var(--space-6);
-  background: var(--border-strong);
 }
 
 .navbar__item:hover {
